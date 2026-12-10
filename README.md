@@ -1,4 +1,4 @@
-# CTA Larp
+# CTA Launcher
 
 A launcher for the [Larp](https://github.com/iceboerg00/larp-amd) engine, with a console-style interface for pad, keyboard and mouse. French, English and Spanish.
 
