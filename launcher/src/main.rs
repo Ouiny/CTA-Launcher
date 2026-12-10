@@ -454,13 +454,15 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             }
             send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
         }
-        // Larp's mouse and keyboard keys (`bindings.ini`). The engine reads the file once a
-        // run, so a change is refused while the game runs: it would only count at the next start.
+        // The engine's mouse and keyboard keys (larp-amd's `bindings.ini`, LarpCity's `controls.ini`). The
+        // engine reads the file once a run (LarpCity's menu then writes back what it read), so a change is
+        // refused while the game runs: it would only count at the next start, if it survived.
         "larp_bindings" | "larp_bind" | "larp_bind_reset" => {
             let res = match cmd.as_str() {
                 "larp_bindings" => Ok(()),
                 _ if GAME_PID.load(Ordering::SeqCst) != 0 => Err("Ferme le jeu avant de changer les touches.".to_string()),
-                "larp_bind_reset" => backend::reset_larp_bindings(&root),
+                "larp_bind_reset" => backend::reset_larp_bindings(&root, v["profile"].as_str().unwrap_or("classic")),
+                _ if v["driving"].is_boolean() => backend::set_city_driving(&root, v["driving"] == true),
                 _ => {
                     let changes: Vec<(String, Vec<String>)> = v["changes"]
                         .as_array()
@@ -774,7 +776,7 @@ fn main() -> wry::Result<()> {
             let keys = a.get(i + 2).map(|k| k.split(',').filter(|k| !k.is_empty()).map(String::from).collect()).unwrap_or_default();
             backend::set_larp_binding(&root, &[(a.get(i + 1).cloned().unwrap_or_default(), keys)])
         } else if a.iter().any(|x| x == "--bind-reset") {
-            backend::reset_larp_bindings(&root)
+            backend::reset_larp_bindings(&root, a.iter().position(|x| x == "--bind-reset").and_then(|i| a.get(i + 1)).map_or("classic", |p| p.as_str()))
         } else {
             Ok(())
         };

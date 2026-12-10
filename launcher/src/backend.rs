@@ -6,7 +6,7 @@
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -552,6 +552,10 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
             cmd.env(k, v);
         }
     }
+    // LarpCity reads its keys from the file the launcher edits: named first, so no other copy goes before it.
+    if city_engine(root) {
+        cmd.env("LARP_CONTROLS_INI", city_controls_file(&dir));
+    }
     cmd.stdout(out).stderr(err);
     cmd.creation_flags(ABOVE_NORMAL_PRIORITY_CLASS);
     cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
@@ -701,6 +705,15 @@ pub struct LarpBindings {
     pub items: Vec<LarpBinding>,
     pub file: bool,
     pub problem: Option<String>,
+    /// `city` for a LarpCity engine (its `controls.ini`); absent for larp-amd's `bindings.ini`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<&'static str>,
+    /// LarpCity: the profile the engine takes the file as (classic, modern or custom).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<&'static str>,
+    /// LarpCity: whether keyboard driving is on (the vehicle's own keys need it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub driving: Option<bool>,
 }
 
 fn larp_bindings_file(root: &Path) -> Option<PathBuf> {
@@ -773,11 +786,14 @@ fn parse_larp_bindings(text: &str) -> (Vec<LarpBinding>, Option<String>) {
 /// the file is missing, as the engine does. Nothing without the engine.
 pub fn larp_bindings(root: &Path) -> LarpBindings {
     let Some(path) = larp_bindings_file(root) else {
-        return LarpBindings { items: Vec::new(), file: false, problem: None };
+        return LarpBindings { items: Vec::new(), file: false, problem: None, model: None, profile: None, driving: None };
     };
+    if city_engine(root) {
+        return city_bindings(path.parent().unwrap_or(root));
+    }
     let text = fs::read_to_string(&path).ok();
     let (items, problem) = parse_larp_bindings(text.as_deref().unwrap_or(LARP_BINDINGS_DEFAULT));
-    LarpBindings { items, file: text.is_some(), problem }
+    LarpBindings { items, file: text.is_some(), problem, model: None, profile: None, driving: None }
 }
 
 /// `text` with each control of `changes` bound to its keys: its first line rewritten
@@ -827,11 +843,15 @@ fn rebind(text: &str, changes: &[(String, Vec<String>)]) -> Result<String, Strin
     Ok(out)
 }
 
-/// Binds controls to keys in `bindings.ini` ([`rebind`]): one control, or two at once
-/// when a key moves from one to another. Made from the defaults when the file is
-/// missing; only names the engine reads and does not keep for itself are written.
+/// Binds controls to keys in `bindings.ini` ([`rebind`]), or actions in LarpCity's `controls.ini`
+/// ([`city_rebind`]): one, or several at once when a key moves from one to others. Made from the
+/// defaults when the file is missing; only names the engine reads and does not keep for itself are written.
 pub fn set_larp_binding(root: &Path, changes: &[(String, Vec<String>)]) -> Result<(), String> {
     let path = larp_bindings_file(root).ok_or("Moteur Larp introuvable")?;
+    if city_engine(root) {
+        let path = city_controls_file(path.parent().unwrap_or(root));
+        return city_write(&path, &city_rebind(&city_text(&path)?.0, changes)?);
+    }
     let text = match fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => LARP_BINDINGS_DEFAULT.to_string(),
@@ -841,13 +861,519 @@ pub fn set_larp_binding(root: &Path, changes: &[(String, Vec<String>)]) -> Resul
     fs::write(&path, new).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Puts the package's `bindings.ini` back, the file before kept as `bindings.ini.bak`.
-pub fn reset_larp_bindings(root: &Path) -> Result<(), String> {
+/// Puts the package's `bindings.ini` back, the file before kept as `bindings.ini.bak`; with LarpCity,
+/// the keys of `profile` (classic or modern) in `controls.ini`, kept likewise.
+pub fn reset_larp_bindings(root: &Path, profile: &str) -> Result<(), String> {
     let path = larp_bindings_file(root).ok_or("Moteur Larp introuvable")?;
+    if city_engine(root) {
+        return reset_city(path.parent().unwrap_or(root), profile);
+    }
     if path.is_file() {
         fs::copy(&path, path.with_extension("ini.bak")).map_err(|e| format!("bindings.ini.bak: {e}"))?;
     }
     fs::write(&path, LARP_BINDINGS_DEFAULT).map_err(|e| format!("{}: {e}", path.display()))
+}
+// --- LarpCity's keys: `controls.ini` (larpcity/larp v1.3.0, larp-hle `modules/gameinput/mouse.rs`) ---
+// Each action is a line `name = key, key` (`none` unbinds it); a name the engine does not know is skipped,
+// and an action with no name it knows keeps its built-in key. The file is read once, when the game starts;
+// the engine's menu (F10 -> Controls) writes it back whole, from what it read then.
+
+/// One action of `controls.ini`: its name, the names the engine looks it up by, in its order (older
+/// spellings first for some), its built-in keys (virtual keys) when the file names none, and whether the
+/// engine takes only the first key.
+struct CityControl {
+    key: &'static str,
+    names: &'static [&'static str],
+    default: &'static [u8],
+    single: bool,
+}
+
+const fn cc(key: &'static str, names: &'static [&'static str], default: &'static [u8], single: bool) -> CityControl {
+    CityControl { key, names, default, single }
+}
+
+/// The actions `build_bindings` reads, in its order. `melee` adds keys to `jump`'s (both press X).
+const CITY_CONTROLS: [CityControl; 45] = [
+    cc("menu", &["menu", "start"], &[0x1B], false),
+    cc("pause", &["pause"], b"P", false),
+    cc("view", &["view", "back", "select"], b"V", false),
+    cc("map", &["map"], b"M", false),
+    cc("sprint", &["a", "sprint"], &[0x10], false),
+    cc("confirm", &["confirm"], &[0x0D], false),
+    cc("jump", &["x", "jump"], &[0x20], false),
+    cc("reload", &["b", "reload"], b"R", false),
+    cc("cancel", &["cancel"], &[0x08], false),
+    cc("enter_vehicle", &["y", "enter_vehicle"], b"F", false),
+    cc("interact", &["interact"], b"E", false),
+    cc("weapon_wheel", &["lb", "weapon_wheel"], &[0x09], false),
+    cc("cover", &["rb", "cover"], b"Q", false),
+    cc("crouch", &["ls", "crouch"], &[0x11], false),
+    cc("look_behind", &["rs", "look_behind"], b"C", false),
+    cc("dpad_up", &["dpadup", "dpad_up"], &[0x26], false),
+    cc("dpad_down", &["dpaddown", "dpad_down"], &[0x28], false),
+    cc("dpad_left", &["dpadleft", "dpad_left"], &[0x25], false),
+    cc("dpad_right", &["dpadright", "dpad_right"], &[0x27], false),
+    cc("melee", &["melee"], &[], false),
+    cc("focus", &["focus"], &[0x14], false),
+    cc("aim_key", &["lt", "aim_key"], b"Z", true),
+    cc("shoot_key", &["rt", "shoot_key"], b"X", true),
+    cc("move_up", &["moveup", "move_up"], b"W", false),
+    cc("move_down", &["movedown", "move_down"], b"S", false),
+    cc("move_left", &["moveleft", "move_left"], b"A", false),
+    cc("move_right", &["moveright", "move_right"], b"D", false),
+    cc("handbrake", &["handbrake"], &[0x20], true),
+    cc("right_stick_mouse", &["rightstickmouse", "right_stick_mouse"], &[0x12], true),
+    cc("walk", &["walk"], &[], false),
+    cc("horn", &["horn"], &[], false),
+    cc("radio_wheel", &["radio_wheel"], &[], false),
+    cc("headlights", &["headlights"], &[], false),
+    cc("left_stick_drag", &["left_stick_drag"], &[], false),
+    cc("right_stick_drag", &["right_stick_drag"], &[], false),
+    cc("flight_throttle_up", &["flight_throttle_up", "flightthrottleup"], &[], false),
+    cc("flight_throttle_down", &["flight_throttle_down", "flightthrottledown"], &[], false),
+    cc("flight_yaw_left", &["flight_yaw_left", "flightyawleft"], &[], false),
+    cc("flight_yaw_right", &["flight_yaw_right", "flightyawright"], &[], false),
+    cc("flight_pitch_down", &["flight_pitch_down", "flightpitchdown"], &[], false),
+    cc("flight_pitch_up", &["flight_pitch_up", "flightpitchup"], &[], false),
+    cc("flight_roll_left", &["flight_roll_left", "flightrollleft"], &[], false),
+    cc("flight_roll_right", &["flight_roll_right", "flightrollright"], &[], false),
+    cc("flight_fire", &["flight_fire", "flightfire"], &[], false),
+    cc("flight_gear", &["flight_gear", "flightgear"], &[], false),
+];
+
+/// The Classic PC profile, the engine's default (`CLASSIC_PRESET`): what a file without bindings means.
+const CITY_CLASSIC: &[(&str, &str)] = &[
+    ("move_up", "W"), ("move_down", "S"), ("move_left", "A"), ("move_right", "D"), ("walk", "G"),
+    ("sprint", "SPACE"), ("jump", "B"), ("crouch", "SHIFT"), ("reload", "CTRL"), ("enter_vehicle", "F, E"),
+    ("interact", "none"), ("weapon_wheel", "TAB"), ("cover", "Q, MOUSE3"), ("look_behind", "C"), ("focus", "CAPSLOCK"),
+    ("confirm", "ENTER"), ("cancel", "BACKSPACE"), ("view", "V, M"), ("menu", "ESC"), ("pause", "P"), ("map", "none"),
+    ("dpad_up", "UP, T"), ("dpad_down", "DOWN"), ("dpad_left", "LEFT"), ("dpad_right", "RIGHT"), ("aim_key", "Z"),
+    ("shoot_key", "X"), ("handbrake", "SPACE"), ("right_stick_mouse", "ALT"), ("horn", "G"), ("radio_wheel", "Q"),
+    ("headlights", "H"), ("left_stick_drag", "MOUSE4"), ("right_stick_drag", "R, MOUSE5"),
+    ("flight_throttle_up", "W, NUMADD"), ("flight_throttle_down", "S, NUMSUBTRACT"), ("flight_yaw_left", "A, NUM7"),
+    ("flight_yaw_right", "D, NUM9"), ("flight_pitch_down", "NUM8, I"), ("flight_pitch_up", "NUM5, K"),
+    ("flight_roll_left", "NUM4, J"), ("flight_roll_right", "NUM6, L"), ("flight_fire", "SPACE, NUM0"), ("flight_gear", "G"),
+];
+
+/// Classic keys added after the profile first shipped: a Classic file without them is still Classic (`PRESET_ADDITIONS`).
+const CITY_ADDITIONS: [&str; 12] = [
+    "left_stick_drag", "right_stick_drag", "flight_throttle_up", "flight_throttle_down", "flight_yaw_left", "flight_yaw_right",
+    "flight_pitch_down", "flight_pitch_up", "flight_roll_left", "flight_roll_right", "flight_fire", "flight_gear",
+];
+
+/// The file written when there is none: the Classic profile, as the engine takes a missing file.
+fn city_default_text() -> String {
+    let mut t = String::from("; Mouse and keyboard keys for LarpCity (larp.exe), read when the game starts.\n; The game's menu (F10 -> Controls) and the launcher both write this file.\nprofile = classic\nkeyboard_driving = 1\n");
+    for (k, v) in CITY_CLASSIC {
+        t.push_str(&format!("{k} = {v}\n"));
+    }
+    t
+}
+
+/// A key name as the engine reads it (`parse_vk`): its virtual key, mouse buttons 1, 2, 4, 5, 6.
+fn city_vk(name: &str) -> Option<u8> {
+    let s = name.trim().to_ascii_uppercase();
+    if s.len() == 1 && s.as_bytes()[0].is_ascii_alphanumeric() {
+        return Some(s.as_bytes()[0]);
+    }
+    if let Some(hex) = s.strip_prefix("0X") {
+        return u8::from_str_radix(hex, 16).ok();
+    }
+    let vk = match s.as_str() {
+        "MOUSE1" | "LMB" | "LEFTMOUSE" => 0x01,
+        "MOUSE2" | "RMB" | "RIGHTMOUSE" => 0x02,
+        "MOUSE3" | "MMB" => 0x04,
+        "MOUSE4" | "XBUTTON1" => 0x05,
+        "MOUSE5" | "XBUTTON2" => 0x06,
+        "SPACE" | "SPACEBAR" => 0x20,
+        "SHIFT" => 0x10,
+        "LSHIFT" | "LEFT_SHIFT" | "LEFTSHIFT" => 0xA0,
+        "RSHIFT" | "RIGHT_SHIFT" | "RIGHTSHIFT" => 0xA1,
+        "CTRL" | "CONTROL" => 0x11,
+        "LCTRL" | "LCONTROL" | "LEFT_CTRL" | "LEFTCTRL" => 0xA2,
+        "RCTRL" | "RCONTROL" | "RIGHT_CTRL" | "RIGHTCTRL" => 0xA3,
+        "ALT" | "MENU" => 0x12,
+        "LALT" | "LMENU" | "LEFT_ALT" | "LEFTALT" => 0xA4,
+        "RALT" | "RMENU" | "RIGHT_ALT" | "RIGHTALT" => 0xA5,
+        "TAB" => 0x09,
+        "ENTER" | "RETURN" => 0x0D,
+        "ESC" | "ESCAPE" => 0x1B,
+        "BACKSPACE" | "BACK" => 0x08,
+        "UP" | "ARROW_UP" => 0x26,
+        "DOWN" | "ARROW_DOWN" => 0x28,
+        "LEFT" | "ARROW_LEFT" => 0x25,
+        "RIGHT" | "ARROW_RIGHT" => 0x27,
+        "CAPSLOCK" | "CAPS" => 0x14,
+        "INSERT" | "INS" => 0x2D,
+        "DELETE" | "DEL" => 0x2E,
+        "HOME" => 0x24,
+        "END" => 0x23,
+        "PAGEUP" | "PGUP" => 0x21,
+        "PAGEDOWN" | "PGDN" => 0x22,
+        "NUMMULTIPLY" | "NUMPADMULTIPLY" | "NUM*" => 0x6A,
+        "NUMADD" | "NUMPADADD" | "NUMPLUS" | "NUM+" => 0x6B,
+        "NUMSUBTRACT" | "NUMPADSUBTRACT" | "NUMMINUS" | "NUM-" => 0x6D,
+        "NUMDECIMAL" | "NUMPADDECIMAL" | "NUM." => 0x6E,
+        "NUMDIVIDE" | "NUMPADDIVIDE" | "NUM/" => 0x6F,
+        "MINUS" | "-" => 0xBD,
+        "EQUALS" | "PLUS" | "=" => 0xBB,
+        "COMMA" | "," => 0xBC,
+        "PERIOD" | "DOT" | "." => 0xBE,
+        "SLASH" | "/" => 0xBF,
+        "SEMICOLON" | ";" => 0xBA,
+        "LBRACKET" | "[" => 0xDB,
+        "RBRACKET" | "]" => 0xDD,
+        "BACKSLASH" | "\\" => 0xDC,
+        "GRAVE" | "TILDE" | "`" => 0xC0,
+        "QUOTE" | "'" => 0xDE,
+        f if f.len() <= 3 && f.starts_with('F') => return f[1..].parse::<u8>().ok().filter(|n| (1..=12).contains(n)).map(|n| 0x6F + n),
+        n if n.len() >= 4 && (n.starts_with("NUM")) => {
+            let d = n.trim_start_matches("NUMPAD").trim_start_matches("NUM");
+            return d.parse::<u8>().ok().filter(|d| *d <= 9).map(|d| 0x60 + d);
+        }
+        _ => return None,
+    };
+    Some(vk)
+}
+
+/// A virtual key in the engine's own spelling (`vk_name`), as its menu writes the file.
+fn city_name(vk: u8) -> String {
+    let named = match vk {
+        b'0'..=b'9' | b'A'..=b'Z' => return (vk as char).to_string(),
+        0x70..=0x7B => return format!("F{}", vk - 0x6F),
+        0x60..=0x69 => return format!("Num{}", vk - 0x60),
+        0x01 => "Mouse1", 0x02 => "Mouse2", 0x04 => "Mouse3", 0x05 => "Mouse4", 0x06 => "Mouse5",
+        0x20 => "Space", 0x10 => "Shift", 0xA0 => "LShift", 0xA1 => "RShift", 0x11 => "Ctrl", 0xA2 => "LCtrl", 0xA3 => "RCtrl",
+        0x12 => "Alt", 0xA4 => "LAlt", 0xA5 => "RAlt", 0x09 => "Tab", 0x0D => "Enter", 0x1B => "Esc", 0x08 => "Backspace",
+        0x26 => "Up", 0x28 => "Down", 0x25 => "Left", 0x27 => "Right", 0x14 => "CapsLock", 0x2D => "Insert", 0x2E => "Delete",
+        0x24 => "Home", 0x23 => "End", 0x21 => "PageUp", 0x22 => "PageDown", 0x6A => "NumMultiply", 0x6B => "NumAdd",
+        0x6D => "NumSubtract", 0x6E => "NumDecimal", 0x6F => "NumDivide", 0xBD => "Minus", 0xBB => "Equals", 0xBC => "Comma",
+        0xBE => "Period", 0xBF => "Slash", 0xBA => "Semicolon", 0xDB => "LBracket", 0xDD => "RBracket", 0xDC => "Backslash",
+        0xC0 => "Grave", 0xDE => "Quote",
+        _ => return format!("0x{vk:02X}"),
+    };
+    named.to_string()
+}
+
+/// A virtual key in the page's spelling, the one `bindings.ini` uses (a letter or digit, a few names, `0x` and the key).
+fn city_page_name(vk: u8) -> String {
+    let named = match vk {
+        b'0'..=b'9' | b'A'..=b'Z' => return (vk as char).to_string(),
+        0x01 => "Mouse1", 0x02 => "Mouse2", 0x04 => "Mouse3", 0x05 => "Mouse4", 0x06 => "Mouse5",
+        0x08 => "Backspace", 0x09 => "Tab", 0x0D => "Enter", 0x10 => "Shift", 0x11 => "Ctrl", 0x12 => "Alt", 0x1B => "Esc",
+        0x20 => "Space", 0x25 => "Left", 0x26 => "Up", 0x27 => "Right", 0x28 => "Down",
+        _ => return format!("0x{vk:02X}"),
+    };
+    named.to_string()
+}
+
+/// Keys the engine keeps for itself while the game runs: F5 (on-foot keys at the wheel), F6 (the mouse let go),
+/// F7 (first person), F8 (the vehicle camera), F9 (the performance panel), F10 (its menu), the virtual keys of
+/// `[` and `]` (the mouse's sensitivity), and 1 to 4, always the D-pad besides any binding.
+fn city_reserved(vk: u8) -> bool {
+    (0x74..=0x79).contains(&vk) || matches!(vk, 0xDB | 0xDD | b'1'..=b'4')
+}
+
+/// A key the engine can read and that is not its own: a mouse button, or a keyboard key it polls (0x08 to 0xFE),
+/// the Windows keys apart.
+fn city_key_ok(vk: u8) -> bool {
+    matches!(vk, 0x01 | 0x02 | 0x04..=0x06) || ((0x08..=0xFE).contains(&vk) && !matches!(vk, 0x5B | 0x5C) && !city_reserved(vk))
+}
+
+/// The file's values by key, as the engine reads them (`parse_ini_text`): text before `;` or `#`, keys in
+/// lower case, sections skipped, an empty value ignored, the last line of a key counting.
+fn city_entries(text: &str) -> HashMap<String, String> {
+    text.trim_start_matches('\u{feff}').lines().filter_map(city_line).filter(|(_, v)| !v.is_empty()).collect()
+}
+
+/// A line's key (lower case) and value, when it sets one.
+fn city_line(line: &str) -> Option<(String, String)> {
+    let code = line.split([';', '#']).next().unwrap_or("").trim();
+    if code.starts_with('[') {
+        return None;
+    }
+    let (k, v) = code.split_once('=')?;
+    let k = k.trim().trim_start_matches('\u{feff}').to_ascii_lowercase();
+    (!k.is_empty()).then(|| (k, v.trim().to_string()))
+}
+
+fn city_none(v: &str) -> bool {
+    v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("unbound")
+}
+
+/// The keys an action presses with these values (`build_bindings`): the first of its names with a key the
+/// engine knows, none for `none`, else its built-in keys; the first only for a one-key action.
+fn city_resolve(entries: &HashMap<String, String>, c: &CityControl) -> Vec<u8> {
+    let mut keys = c.default.to_vec();
+    for name in c.names {
+        let Some(v) = entries.get(*name) else { continue };
+        if city_none(v.trim()) {
+            keys.clear();
+            break;
+        }
+        let parsed: Vec<u8> = v.split(',').filter_map(city_vk).collect();
+        if !parsed.is_empty() {
+            keys = parsed;
+            break;
+        }
+    }
+    keys.dedup();
+    if c.single {
+        keys.truncate(1);
+    }
+    keys
+}
+
+/// Every action's keys: what decides whether two files press the same keys.
+fn city_layout(entries: &HashMap<String, String>) -> Vec<Vec<u8>> {
+    CITY_CONTROLS.iter().map(|c| city_resolve(entries, c)).collect()
+}
+
+fn city_preset(p: &[(&str, &str)]) -> HashMap<String, String> {
+    p.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+}
+
+fn city_has(entries: &HashMap<String, String>, key: &str) -> bool {
+    CITY_CONTROLS.iter().find(|c| c.key == key).is_some_and(|c| c.names.iter().any(|n| entries.contains_key(*n)))
+}
+
+/// `entries` with the Classic keys added later filled in where the file has none (`with_preset_additions`).
+fn city_with_additions(entries: &HashMap<String, String>) -> HashMap<String, String> {
+    let mut filled = entries.clone();
+    for (k, v) in CITY_CLASSIC.iter().filter(|(k, _)| CITY_ADDITIONS.contains(k) && !city_has(entries, k)) {
+        filled.insert(k.to_string(), v.to_string());
+    }
+    filled
+}
+
+/// Whether the file presses the Classic keys, as now or as earlier versions of the profile were
+/// (`matches_preset`, `matches_previous_classic`): such a file is Classic, and the engine rewrites it so.
+fn city_is_classic(entries: &HashMap<String, String>) -> bool {
+    let filled = city_with_additions(entries);
+    let classic = city_preset(CITY_CLASSIC);
+    if city_layout(&classic) == city_layout(&filled) {
+        return true;
+    }
+    // Before the puzzle drag changed (R added) and before Mouse3 moved from melee to cover.
+    let before_drag = |mut actual: HashMap<String, String>, mut previous: HashMap<String, String>| {
+        previous.insert("right_stick_drag".into(), "MOUSE5".into());
+        if !entries.contains_key("right_stick_drag") {
+            actual.insert("right_stick_drag".into(), "MOUSE5".into());
+        }
+        let actual = city_layout(&actual);
+        let mut same = actual == city_layout(&previous);
+        previous.insert("cover".into(), "Q".into());
+        previous.insert("jump".into(), "MOUSE3, B".into());
+        same |= actual == city_layout(&previous);
+        previous.insert("jump".into(), "none".into());
+        previous.insert("melee".into(), "MOUSE3, B".into());
+        same || actual == city_layout(&previous)
+    };
+    if before_drag(filled.clone(), classic.clone()) {
+        return true;
+    }
+    // The first flight keys, on the move keys and the numpad.
+    let (mut previous, mut actual) = (classic, filled);
+    for (k, v) in [("flight_throttle_up", "NUMADD"), ("flight_throttle_down", "NUMSUBTRACT"), ("flight_yaw_left", "Q, NUM7"),
+        ("flight_yaw_right", "E, NUM9"), ("flight_pitch_down", "W, NUM8"), ("flight_pitch_up", "S, NUM5"),
+        ("flight_roll_left", "A, NUM4"), ("flight_roll_right", "D, NUM6")]
+    {
+        previous.insert(k.into(), v.into());
+        if !city_has(entries, k) {
+            actual.insert(k.into(), v.into());
+        }
+    }
+    city_layout(&actual) == city_layout(&previous) || before_drag(actual, previous)
+}
+
+/// The profile the engine takes the file as (`infer_profile`): Classic for a file without bindings or with
+/// Classic's keys (unless it says otherwise), Modern for the built-in keys, Custom for anything else, whatever
+/// its `profile` line says.
+fn city_profile(entries: &HashMap<String, String>) -> &'static str {
+    let named = entries.get("profile").map(|v| v.trim().to_ascii_lowercase());
+    let named = match named.as_deref() {
+        Some("classic") => Some("classic"),
+        Some("modern" | "default") => Some("modern"),
+        Some("custom") => Some("custom"),
+        _ => None,
+    };
+    let bound = CITY_CONTROLS.iter().flat_map(|c| c.names.iter()).any(|n| entries.contains_key(*n));
+    match named {
+        Some("classic") | None if !bound || city_is_classic(entries) => "classic",
+        Some("modern") | None if city_layout(entries) == city_layout(&HashMap::new()) => "modern",
+        _ => "custom",
+    }
+}
+
+/// Where the engine finds `controls.ini` under the launcher (`store`): beside its `bin` folder, in its data
+/// folder, beside `larp.exe`; the first that is there, else the first place (where its menu would write it).
+pub fn city_controls_file(larp: &Path) -> PathBuf {
+    let places = [larp.join("controls.ini"), larp.join("data").join("7952987A").join("controls.ini"), larp.join("bin").join("controls.ini")];
+    places.iter().find(|p| p.is_file()).unwrap_or(&places[0]).clone()
+}
+
+/// `text` (without its byte order mark) with `key = value`: the first line setting it or one of `aliases`
+/// rewritten in place, its indent and comment kept; the others dropped; a line added at the end when none.
+fn city_upsert(text: &str, key: &str, aliases: &[&str], value: &str) -> String {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let (mut out, mut done) = (String::new(), false);
+    for line in text.split_inclusive('\n') {
+        let body = line.trim_end_matches(['\r', '\n']);
+        match city_line(body) {
+            Some((k, _)) if k == key || aliases.contains(&k.as_str()) => {
+                if !done {
+                    let indent = &body[..body.len() - body.trim_start().len()];
+                    let note = body.find([';', '#']).map_or("", |i| &body[i..]);
+                    let sep = if note.is_empty() { "" } else { " " };
+                    out.push_str(&format!("{indent}{key} = {value}{sep}{note}{}", &line[body.len()..]));
+                    done = true;
+                }
+            }
+            _ => out.push_str(line),
+        }
+    }
+    if !done {
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push_str(nl);
+        }
+        out.push_str(&format!("{key} = {value}{nl}"));
+    }
+    out
+}
+
+/// `text` without the lines setting any of `names`.
+fn city_remove(text: &str, names: &[&str]) -> String {
+    text.split_inclusive('\n').filter(|l| !city_line(l).is_some_and(|(k, _)| names.contains(&k.as_str()))).collect()
+}
+
+/// `text` with a profile's keys (Classic's, or none for Modern's built-in ones), its other options kept, as
+/// the engine's menu switches profiles (`apply_profile_to`) but each line rewritten where it is.
+fn city_apply(text: &str, preset: &[(&str, &str)], profile: &str) -> String {
+    let mut t = text.to_string();
+    for c in &CITY_CONTROLS {
+        let aliases: Vec<&str> = c.names.iter().copied().filter(|n| *n != c.key).collect();
+        t = match preset.iter().find(|(k, _)| *k == c.key) {
+            Some((k, v)) => city_upsert(&t, k, &aliases, v),
+            None => city_remove(&t, c.names),
+        };
+    }
+    city_upsert(&t, "profile", &[], profile)
+}
+
+/// `text` with each action of `changes` bound to its keys (the page's names; none unbinds it). The profile
+/// the file was taken as is written out first, so that every other key stays; then the profile becomes Custom,
+/// as any change in the engine's menu makes it, and keyboard driving keeps the value the engine gave it.
+fn city_rebind(text: &str, changes: &[(String, Vec<String>)]) -> Result<String, String> {
+    let (bom, body) = text.strip_prefix('\u{feff}').map_or(("", text), |t| ("\u{feff}", t));
+    let entries = city_entries(body);
+    let profile = city_profile(&entries);
+    let mut t = if profile == "classic" { city_apply(body, CITY_CLASSIC, "classic") } else { body.to_string() };
+    if !entries.contains_key("keyboard_driving") {
+        t = city_upsert(&t, "keyboard_driving", &[], if profile == "classic" { "1" } else { "0" });
+    }
+    for (control, keys) in changes {
+        let c = CITY_CONTROLS.iter().find(|c| c.key == control.trim() && c.key != "melee").ok_or(format!("Commande inconnue : {control}"))?;
+        let mut vks: Vec<u8> = Vec::new();
+        for k in keys {
+            let vk = city_vk(k).ok_or(format!("Touche refusée par le moteur : {k}"))?;
+            if !city_key_ok(vk) {
+                return Err(format!("Touche réservée par le moteur : {k}"));
+            }
+            if !vks.contains(&vk) {
+                vks.push(vk);
+            }
+        }
+        if c.single && vks.len() > 1 {
+            return Err(format!("Une seule touche pour {}", c.key));
+        }
+        let value = if vks.is_empty() { "none".to_string() } else { vks.iter().map(|&v| city_name(v)).collect::<Vec<_>>().join(", ") };
+        // `melee` adds keys to `jump`'s: the action's keys are all on its own line from now on.
+        let mut aliases: Vec<&str> = c.names.iter().copied().filter(|n| *n != c.key).collect();
+        if c.key == "jump" {
+            aliases.push("melee");
+        }
+        t = city_upsert(&t, c.key, &aliases, &value);
+    }
+    Ok(format!("{bom}{}", city_upsert(&t, "profile", &[], "custom")))
+}
+
+/// The keys as the page shows them: each action (`melee`'s keys under `jump`), in the page's spelling, of the
+/// profile the engine will take; the first value it cannot read, by line.
+fn city_parse(text: &str) -> LarpBindings {
+    let entries = city_entries(text);
+    let profile = city_profile(&entries);
+    let shown = if profile == "classic" { city_preset(CITY_CLASSIC) } else { entries.clone() };
+    let mut items: Vec<LarpBinding> = Vec::new();
+    for c in CITY_CONTROLS.iter().filter(|c| c.key != "melee") {
+        let mut vks = city_resolve(&shown, c);
+        if c.key == "jump" {
+            vks.extend(city_resolve(&shown, CITY_CONTROLS.iter().find(|c| c.key == "melee").unwrap()).into_iter().filter(|v| !vks.contains(v)).collect::<Vec<_>>());
+        }
+        items.push(LarpBinding { control: c.key.to_string(), keys: vks.into_iter().map(city_page_name).collect(), note: String::new() });
+    }
+    let names: Vec<&str> = CITY_CONTROLS.iter().flat_map(|c| c.names.iter().copied()).collect();
+    let problem = text.trim_start_matches('\u{feff}').lines().enumerate().find_map(|(i, l)| {
+        let (k, v) = city_line(l)?;
+        let bad = names.contains(&k.as_str()) && !city_none(&v) && v.split(',').any(|p| city_vk(p).is_none());
+        bad.then(|| format!("{} : {}", i + 1, l.trim()))
+    });
+    let driving = entries.get("keyboard_driving").map_or(profile == "classic", |v| ["1", "true", "on"].contains(&v.to_ascii_lowercase().as_str()));
+    LarpBindings { items, file: true, problem, model: Some("city"), profile: Some(profile), driving: Some(driving) }
+}
+
+/// Whether the installed engine is one of LarpCity's, whose keys are in `controls.ini`.
+pub fn city_engine(root: &Path) -> bool {
+    engine_installed(root).0.starts_with("city")
+}
+
+/// The file's text, or the default one when it is missing.
+fn city_text(path: &Path) -> Result<(String, bool), String> {
+    match fs::read(path) {
+        Ok(b) => Ok((String::from_utf8_lossy(&b).into_owned(), true)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((city_default_text(), false)),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+fn city_bindings(larp: &Path) -> LarpBindings {
+    let (text, file) = city_text(&city_controls_file(larp)).unwrap_or_else(|_| (city_default_text(), false));
+    LarpBindings { file, ..city_parse(&text) }
+}
+
+/// Writes `controls.ini` in place (through a new file, as the engine does).
+fn city_write(path: &Path, text: &str) -> Result<(), String> {
+    let tmp = path.with_extension("ini.new");
+    fs::write(&tmp, text).and_then(|_| fs::rename(&tmp, path)).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Turns keyboard driving on or off (the vehicle keys work only with it); the rest of the file kept.
+pub fn set_city_driving(root: &Path, on: bool) -> Result<(), String> {
+    let path = city_controls_file(&larp_dir(root).ok_or("Moteur Larp introuvable")?);
+    let (text, _) = city_text(&path)?;
+    let (bom, body) = text.strip_prefix('\u{feff}').map_or(("", text.as_str()), |t| ("\u{feff}", t));
+    city_write(&path, &format!("{bom}{}", city_upsert(body, "keyboard_driving", &[], if on { "1" } else { "0" })))
+}
+
+/// Puts a profile's keys back (Classic's, or Modern's built-in ones) with the file's other options, the file
+/// before kept as `controls.ini.bak`; keyboard driving keeps the value the engine gave it.
+fn reset_city(larp: &Path, profile: &str) -> Result<(), String> {
+    let preset: &[(&str, &str)] = match profile {
+        "classic" => CITY_CLASSIC,
+        "modern" => &[],
+        _ => return Err(format!("Profil inconnu : {profile}")),
+    };
+    let path = city_controls_file(larp);
+    let (text, file) = city_text(&path)?;
+    if file {
+        fs::copy(&path, path.with_extension("ini.bak")).map_err(|e| format!("controls.ini.bak: {e}"))?;
+    }
+    let (bom, body) = text.strip_prefix('\u{feff}').map_or(("", text.as_str()), |t| ("\u{feff}", t));
+    let entries = city_entries(body);
+    let mut t = city_apply(body, preset, profile);
+    if !entries.contains_key("keyboard_driving") {
+        t = city_upsert(&t, "keyboard_driving", &[], if city_profile(&entries) == "classic" { "1" } else { "0" });
+    }
+    city_write(&path, &format!("{bom}{t}"))
 }
 
 /// `larp warm` with no game running, in the environment a run gets so that
@@ -1173,6 +1699,115 @@ mod tests {
         assert!(!out.contains("Y =") && out.contains("X = F\n"));
         assert_eq!(parse_larp_bindings(&out).1, None);
         assert_eq!(out.lines().count(), LARP_BINDINGS_DEFAULT.lines().count() - 1);
+    }
+
+    fn city_keys(b: &LarpBindings, c: &str) -> Vec<String> {
+        keys(&b.items, c)
+    }
+
+    fn ch(c: &str, k: &[&str]) -> Vec<(String, Vec<String>)> {
+        vec![(c.to_string(), k.iter().map(|s| s.to_string()).collect())]
+    }
+
+    /// A Classic file as a player copies it: comments, options, the Classic keys without the later ones.
+    const CITY_COPY: &str = "; my keys\r\nprofile = classic\r\nsensitivity = 1.5\r\nmove_up = W\r\nmove_down = S\r\nmove_left = A\r\nmove_right = D\r\nwalk = G\r\n\
+        sprint = SPACE\r\njump = B ; melee\r\ncrouch = SHIFT\r\nreload = CTRL\r\nenter_vehicle = F, E\r\ninteract = none\r\nweapon_wheel = TAB\r\n\
+        cover = Q, MOUSE3\r\nlook_behind = C\r\nfocus = CAPSLOCK\r\nconfirm = ENTER\r\ncancel = BACKSPACE\r\nview = V, M\r\nmenu = ESC\r\npause = P\r\n\
+        map = none\r\ndpad_up = UP, T\r\ndpad_down = DOWN\r\ndpad_left = LEFT\r\ndpad_right = RIGHT\r\naim_key = Z\r\nshoot_key = X\r\nhandbrake = SPACE\r\n\
+        right_stick_mouse = ALT\r\nhorn = G\r\nradio_wheel = Q\r\nheadlights = H\r\n";
+
+    #[test]
+    fn a_missing_or_copied_city_file_is_the_classic_profile() {
+        let b = city_parse(&city_default_text());
+        assert_eq!((b.profile, b.driving, b.problem.as_deref(), b.model), (Some("classic"), Some(true), None, Some("city")));
+        assert_eq!(b.items.len(), 44);
+        assert_eq!(city_keys(&b, "sprint"), ["Space"]);
+        assert_eq!(city_keys(&b, "cover"), ["Q", "Mouse3"]);
+        assert_eq!(city_keys(&b, "flight_throttle_up"), ["W", "0x6B"]);
+        assert_eq!(city_keys(&b, "right_stick_drag"), ["R", "Mouse5"]);
+        assert!(city_keys(&b, "interact").is_empty());
+        // Without the later puzzle and flight keys it is still Classic, and they are shown.
+        let b = city_parse(CITY_COPY);
+        assert_eq!(b.profile, Some("classic"));
+        assert_eq!(city_keys(&b, "flight_gear"), ["G"]);
+        // Options only, or nothing: Classic too; the built-in keys: Modern; a key changed: Custom, whatever it says.
+        assert_eq!(city_parse("sensitivity = 2\n").profile, Some("classic"));
+        assert_eq!(city_parse("").profile, Some("classic"));
+        let modern = city_parse("profile = modern\n");
+        assert_eq!((modern.profile, modern.driving), (Some("modern"), Some(false)));
+        assert_eq!(city_keys(&modern, "sprint"), ["Shift"]);
+        assert!(city_keys(&modern, "flight_fire").is_empty());
+        assert_eq!(city_parse(&CITY_COPY.replace("horn = G", "horn = J")).profile, Some("custom"));
+        assert_eq!(city_parse("profile = modern\nsprint = SPACE\n").profile, Some("custom"));
+        // The first flight keys, an earlier Classic: still Classic.
+        assert_eq!(city_parse(&format!("{CITY_COPY}flight_pitch_down = W, NUM8\n")).profile, Some("classic"));
+    }
+
+    #[test]
+    fn city_values_read_as_the_engine_reads_them() {
+        // Older spellings first, `melee` with `jump`, `none`, a name it does not know skipped, all unknown: the built-in key.
+        let b = city_parse("profile = custom\na = LShift\nsprint = Enter\njump = B\nmelee = Mouse4\nreload = none\ncover = Q, Foo # x\nview = Bar\naim_key = Z, Y\n");
+        assert_eq!(city_keys(&b, "sprint"), ["0xA0"]);
+        assert_eq!(city_keys(&b, "jump"), ["B", "Mouse4"]);
+        assert!(city_keys(&b, "reload").is_empty());
+        assert_eq!(city_keys(&b, "cover"), ["Q"]);
+        assert_eq!(city_keys(&b, "view"), ["V"]);
+        assert_eq!(city_keys(&b, "aim_key"), ["Z"]);
+        assert_eq!(b.problem.as_deref(), Some("7 : cover = Q, Foo # x"));
+        for (_, v) in CITY_CLASSIC {
+            for k in v.split(", ").filter(|k| *k != "none") {
+                let vk = city_vk(k).unwrap();
+                assert_eq!(city_vk(&city_name(vk)), Some(vk), "{k}");
+                assert_eq!(city_vk(&city_page_name(vk)), Some(vk), "{k}");
+            }
+        }
+        assert_eq!((city_vk("F12"), city_vk("f13"), city_vk("Num+"), city_vk("numpad7"), city_vk("NumLock")), (Some(0x7B), None, Some(0x6B), Some(0x67), None));
+    }
+
+    #[test]
+    fn a_city_key_changes_in_place_and_the_profile_turns_custom() {
+        // From Classic: the keys written out where they are, comments and options kept, driving kept on.
+        let out = city_rebind(&format!("\u{feff}{CITY_COPY}"), &ch("jump", &["g", "0x6B"])).unwrap();
+        assert!(out.starts_with("\u{feff}; my keys\r\nprofile = custom\r\nsensitivity = 1.5\r\nmove_up = W\r\n"));
+        assert!(out.contains("\r\njump = G, NumAdd ; melee\r\n") && out.contains("\r\nkeyboard_driving = 1\r\n"));
+        assert!(out.contains("\r\nflight_gear = G\r\n") && !out.replace("\r\n", "").contains('\n'), "every line ends as the file's do");
+        let b = city_parse(&out);
+        assert_eq!(b.profile, Some("custom"));
+        assert_eq!(city_keys(&b, "jump"), ["G", "0x6B"]);
+        assert_eq!(city_keys(&b, "cover"), ["Q", "Mouse3"]);
+        assert_eq!(b.driving, Some(true));
+        // From Modern: only that action written, the built-in keys kept, driving kept off; older spellings replaced.
+        let out = city_rebind("profile = modern\na = Shift\n", &[("sprint".into(), vec!["Mouse4".into()]), ("reload".into(), vec![])]).unwrap();
+        assert_eq!(out, "profile = custom\nsprint = Mouse4\nkeyboard_driving = 0\nreload = none\n");
+        assert_eq!(city_keys(&city_parse(&out), "weapon_wheel"), ["Tab"]);
+        // `melee` goes with `jump`.
+        let out = city_rebind("profile = custom\njump = B\nmelee = Mouse4\n", &ch("jump", &["B"])).unwrap();
+        assert_eq!(out, "profile = custom\njump = B\nkeyboard_driving = 0\n");
+    }
+
+    #[test]
+    fn city_keys_the_engine_keeps_or_cannot_read_are_refused() {
+        let base = city_default_text();
+        for k in ["0x79", "0x74", "0xDB", "0xDD", "1", "4", "0x5B", "Foo", "0x03"] {
+            assert!(city_rebind(&base, &ch("pause", &[k])).is_err(), "{k}");
+        }
+        for k in ["5", "0", "Mouse1", "Mouse5", "0x7A", "0xBC", "Esc"] {
+            assert!(city_rebind(&base, &ch("pause", &[k])).is_ok(), "{k}");
+        }
+        assert!(city_rebind(&base, &ch("aim_key", &["Z", "Y"])).is_err());
+        assert!(city_rebind(&base, &ch("melee", &["Z"])).is_err());
+        assert!(city_rebind(&base, &ch("nothing", &["Z"])).is_err());
+    }
+
+    #[test]
+    fn a_city_profile_comes_back_with_the_other_options() {
+        let custom = city_rebind(CITY_COPY, &ch("jump", &["G"])).unwrap();
+        let modern = city_apply(&custom, &[], "modern");
+        assert!(modern.starts_with("; my keys\r\nprofile = modern\r\nsensitivity = 1.5\r\n") && !modern.contains("jump"));
+        assert_eq!(city_parse(&modern).profile, Some("modern"));
+        let classic = city_apply(&modern, CITY_CLASSIC, "classic");
+        assert_eq!(city_parse(&classic).profile, Some("classic"));
+        assert_eq!(city_entries(&classic).len(), CITY_CLASSIC.len() + 3);
     }
 }
 
