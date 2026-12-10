@@ -53,6 +53,26 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// The console mode's window when nothing is over a game: over the whole
+/// screen, or a window with its title bar (`WINDOWED`), at the size the
+/// window was made with.
+fn whole_or_window(window: &tao::window::Window) {
+    if WINDOWED.load(Ordering::SeqCst) {
+        window.set_fullscreen(None);
+        window.set_decorations(true);
+        if let Some(m) = window.current_monitor().or_else(|| window.primary_monitor()) {
+            // Three quarters of the screen, centred: the quick menu's strip left it narrow.
+            let (size, at) = (m.size(), m.position());
+            let (w, h) = (size.width * 3 / 4, size.height * 3 / 4);
+            window.set_inner_size(tao::dpi::PhysicalSize::new(w, h));
+            window.set_outer_position(tao::dpi::PhysicalPosition::new(at.x + (size.width - w) as i32 / 2, at.y + (size.height - h) as i32 / 2));
+        }
+    } else {
+        window.set_decorations(false);
+        window.set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+    }
+}
+
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
@@ -93,11 +113,15 @@ enum UserEvent {
     Minimize,
     /// A warm-up ended: the taskbar button flashes if the player is elsewhere.
     Attention,
+    /// The console mode in a window (true) or over the whole screen.
+    Windowed(bool),
 }
 
 /// The running game's process id, 0 without one.
 static GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// The warm-up this launcher started (`larp warm`), 0 with none.
+/// The console mode is shown in a window, not over the whole screen.
+static WINDOWED: AtomicBool = AtomicBool::new(false);
 static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -325,6 +349,30 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, json!({"type": "cover", "url": cover(&root), "own": backend::COVERS.iter().any(|(n, _)| root.join(n).exists())}));
             });
         }
+        "window_mode" => {
+            let _ = proxy.send_event(UserEvent::Windowed(v["windowed"].as_bool().unwrap_or(false)));
+        }
+        "self_check" => {
+            std::thread::spawn(move || match backend::launcher_latest() {
+                Ok((tag, _, newer)) => send(&proxy, json!({"type": "self", "version": backend::launcher_version(), "tag": tag, "newer": newer})),
+                Err(e) => send(&proxy, json!({"type": "self", "version": backend::launcher_version(), "error": e})),
+            });
+        }
+        "self_update" => {
+            std::thread::spawn(move || match backend::launcher_update(&root) {
+                Ok(tag) => send(&proxy, json!({"type": "self_done", "tag": tag})),
+                Err(e) => send(&proxy, json!({"type": "self_done", "error": e})),
+            });
+        }
+        "restart" => {
+            if RUNNING.load(Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne encore.");
+            }
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = std::process::Command::new(exe).args(std::env::args().skip(1)).spawn();
+            }
+            std::process::exit(0);
+        }
         "minimize" => {
             let _ = proxy.send_event(UserEvent::Minimize);
         }
@@ -389,6 +437,25 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 error(&proxy, e);
             }
             send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
+        }
+        // Larp's mouse and keyboard keys (`bindings.ini`). The engine reads the file once a
+        // run, so a change is refused while the game runs: it would only count at the next start.
+        "larp_bindings" | "larp_bind" | "larp_bind_reset" => {
+            let res = match cmd.as_str() {
+                "larp_bindings" => Ok(()),
+                _ if GAME_PID.load(Ordering::SeqCst) != 0 => Err("Ferme le jeu avant de changer les touches.".to_string()),
+                "larp_bind_reset" => backend::reset_larp_bindings(&root),
+                _ => {
+                    let changes: Vec<(String, Vec<String>)> = v["changes"]
+                        .as_array()
+                        .map(|a| a.iter().map(|c| (c["control"].as_str().unwrap_or("").to_string(), serde_json::from_value(c["keys"].clone()).unwrap_or_default())).collect())
+                        .unwrap_or_default();
+                    backend::set_larp_binding(&root, &changes)
+                }
+            };
+            // The refusal in the list's own message: an `error` would tell the page the game stopped.
+            send(&proxy, json!({"type": "larp_bindings", "data": backend::larp_bindings(&root), "done": cmd != "larp_bindings" && res.is_ok(),
+                                "reset": cmd == "larp_bind_reset", "error": res.err()}));
         }
         "launch" => {
             let Some(s) = settings else { return };
@@ -622,6 +689,15 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
 
 fn main() -> wry::Result<()> {
     let root = backend::find_root();
+    if std::env::args().any(|a| a == "--test-self") {
+        // Check: this launcher's version against its newest release, and with `--update` the swap, to a file.
+        let mut lines = vec![format!("{} {:?}", backend::launcher_version(), backend::launcher_latest())];
+        if std::env::args().any(|a| a == "--update") {
+            lines.push(format!("{:?}", backend::launcher_update(&root)));
+        }
+        let _ = fs::write(backend::store_dir(&root).join("test_self.txt"), lines.join("\n"));
+        return Ok(());
+    }
     if let Some(i) = std::env::args().position(|a| a == "--test-engine") {
         // Check: the newest release of an engine, and with `--update` its install, to a file.
         let source = std::env::args().nth(i + 1).unwrap_or_default();
@@ -672,6 +748,22 @@ fn main() -> wry::Result<()> {
         }
         let t = serde_json::to_string_pretty(&backend::larp_settings(&root)).unwrap_or_default();
         let _ = fs::write(backend::store_dir(&root).join("test_larp.json"), t);
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-larp-bindings") {
+        // Check: the engine's keys as the interface gets them, after `--bind CONTROL KEY,KEY`
+        // (an empty list unbinds) or `--bind-reset` when given; the outcome first.
+        let a: Vec<String> = std::env::args().collect();
+        let res = if let Some(i) = a.iter().position(|x| x == "--bind") {
+            let keys = a.get(i + 2).map(|k| k.split(',').filter(|k| !k.is_empty()).map(String::from).collect()).unwrap_or_default();
+            backend::set_larp_binding(&root, &[(a.get(i + 1).cloned().unwrap_or_default(), keys)])
+        } else if a.iter().any(|x| x == "--bind-reset") {
+            backend::reset_larp_bindings(&root)
+        } else {
+            Ok(())
+        };
+        let t = serde_json::to_string_pretty(&json!({"result": format!("{res:?}"), "bindings": backend::larp_bindings(&root)})).unwrap_or_default();
+        let _ = fs::write(backend::store_dir(&root).join("test_larp_bindings.json"), t);
         return Ok(());
     }
     if std::env::args().any(|a| a == "--test-warm") {
@@ -731,9 +823,11 @@ fn main() -> wry::Result<()> {
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))
         .build(&event_loop)
         .expect("window");
+    backend::remove_old_launcher();
     if console_mode() {
-        window.set_decorations(false);
-        window.set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+        let s = backend::load_settings(&root, &backend::profiles(&root));
+        WINDOWED.store(s.display.get("launcher_window").map(String::as_str) == Some("windowed"), Ordering::SeqCst);
+        whole_or_window(&window);
     }
     if let Some(m) = window.primary_monitor() {
         backend::set_screen(m.size().width, m.size().height);
@@ -809,7 +903,12 @@ fn main() -> wry::Result<()> {
                     // the front from a full-screen game by asking for focus.
                     let over_game = mode == "home" && GAME_PID.load(Ordering::SeqCst) != 0;
                     window.set_always_on_top(over_game);
-                    window.set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+                    if over_game {
+                        window.set_decorations(false);
+                        window.set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+                    } else {
+                        whole_or_window(&window);
+                    }
                     if mode == "home" {
                         window.set_minimized(false);
                         window.set_focus();
@@ -823,6 +922,12 @@ fn main() -> wry::Result<()> {
                     }
                 }
                 overlay = mode;
+            }
+            Event::UserEvent(UserEvent::Windowed(on)) => {
+                WINDOWED.store(on, Ordering::SeqCst);
+                if overlay == "none" {
+                    whole_or_window(&window);
+                }
             }
             Event::UserEvent(UserEvent::Minimize) => window.set_minimized(true),
             // Skipped by tao while the launcher is the active window, not minimized.

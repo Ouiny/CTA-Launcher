@@ -6,7 +6,7 @@ No game file and no game artwork is part of this project: you need your own copy
 
 ## Install
 
-1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](../../releases) and unpack it into a new, empty folder.
+1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Larp/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
 3. On the home screen, choose **Install the engine**: the launcher downloads the official Larp build beside itself (127 MB).
 4. Choose **Pick the game's exe** and point it at your game.
@@ -21,6 +21,8 @@ Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Wind
 - Keeps the engine up to date, from official Larp or from [our fork](https://github.com/Ouiny/CTA-Engine), which adds a shader warm-up that runs with no game running.
 - Warms up the shaders with a progress bar, and offers it when the engine reports shaders to prepare.
 - Your own picture on the home screen (System, Home picture).
+- Keyboard section: Larp's `bindings.ini` shown and changed by pressing the key.
+- Checks at each start whether a newer launcher exists and installs it on request.
 
 ## Build
 

@@ -639,6 +639,217 @@ pub fn clear_larp_cache(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The pad controls Larp's mouse and keyboard reads from `bindings.ini`
+/// (larp-hle `gameinput/mnk.rs`: `BUTTON_NAMES` and `AXES`), in its spelling.
+pub const LARP_CONTROLS: [&str; 24] = [
+    "MoveUp", "MoveDown", "MoveLeft", "MoveRight", "A", "X", "LS", "RT", "LT", "B", "RB", "LB", "RS", "Y", "DpadRight", "DpadLeft",
+    "DpadUp", "DpadDown", "Menu", "View", "LookUp", "LookDown", "LookLeft", "LookRight",
+];
+
+/// The key names the engine reads (`mnk::key`) besides a letter, a digit and `0x` and a
+/// virtual key, in its spelling.
+const LARP_KEY_NAMES: [&str; 19] = [
+    "Mouse1", "Mouse2", "Mouse3", "Mouse4", "Mouse5", "WheelUp", "WheelDown", "Backspace", "Tab", "Enter", "Shift", "Ctrl", "Alt", "Esc",
+    "Space", "Left", "Up", "Right", "Down",
+];
+
+/// The file the Larp package ships: Darner's keys (the engine's `DEFAULT_BINDINGS`,
+/// without its `Sensitivity`, which the engine skips) under the package's comments.
+/// The engine does not write the file back when it is missing (it then uses those
+/// keys from memory), so restoring the defaults writes this text.
+const LARP_BINDINGS_DEFAULT: &str = "# Keys for mouse and keyboard as in Darner (darner_mouse = on in options.ini).
+# One line per pad control: control = key, key, ...  (# starts a comment)
+# Keys: letters and digits, Space, Enter, Esc, Tab, Shift, Ctrl, Alt, Backspace,
+# Up, Down, Left, Right, Mouse1 (left), Mouse2 (right), Mouse3 (middle), Mouse4, Mouse5.
+# Read at the start: a change takes effect at the next start.
+MoveUp = W
+MoveDown = S
+MoveLeft = A
+MoveRight = D
+RT = Mouse1
+LT = Mouse2
+A = Shift, Enter
+B = R, Backspace
+X = Space
+Y = F
+LB = Tab
+RB = Q
+LS = Ctrl
+RS = Mouse3
+Menu = Esc
+View = V
+DpadUp = Up
+DpadDown = Down
+DpadLeft = Left
+DpadRight = Right
+";
+
+/// One pad control of `bindings.ini` and the keys that press it, as the file names them.
+#[derive(Serialize, Clone)]
+pub struct LarpBinding {
+    pub control: String,
+    pub keys: Vec<String>,
+    /// What the file says after `#` on the control's lines.
+    pub note: String,
+}
+
+/// The keys of every control, whether the file is there (without it the engine uses
+/// the defaults), and the first line the engine would refuse: one such line and the
+/// engine drops the whole file for the defaults.
+#[derive(Serialize, Clone)]
+pub struct LarpBindings {
+    pub items: Vec<LarpBinding>,
+    pub file: bool,
+    pub problem: Option<String>,
+}
+
+fn larp_bindings_file(root: &Path) -> Option<PathBuf> {
+    Some(larp_dir(root)?.join("bindings.ini"))
+}
+
+/// A key as the engine reads it, in its spelling: a letter (a US keyboard's, by its
+/// place for the letters the engine reads so), a digit, a name, or `0x` and a
+/// virtual key from 1 to 254. `None` for what the engine refuses.
+fn larp_key(name: &str) -> Option<String> {
+    let n = name.trim();
+    if n.len() == 1 && n.as_bytes()[0].is_ascii_alphanumeric() {
+        return Some(n.to_ascii_uppercase());
+    }
+    if let Some(hex) = n.strip_prefix("0x").or_else(|| n.strip_prefix("0X")) {
+        let vk = u8::from_str_radix(hex, 16).ok().filter(|v| *v > 0 && *v < 255)?;
+        return Some(format!("0x{vk:02X}"));
+    }
+    LARP_KEY_NAMES.iter().find(|k| k.eq_ignore_ascii_case(n)).map(|k| k.to_string())
+}
+
+/// Keys the engine keeps for itself while the game runs: F6 (the mouse let go), F7 to
+/// F10 (its own), and the virtual keys of `[` and `]` (the mouse's sensitivity).
+fn larp_key_reserved(key: &str) -> bool {
+    key.strip_prefix("0x").and_then(|h| u8::from_str_radix(h, 16).ok()).is_some_and(|vk| (0x75..=0x79).contains(&vk) || vk == 0xDB || vk == 0xDD)
+}
+
+/// A line's code and its comment (from `#`), as the engine splits them.
+fn code_and_note(line: &str) -> (&str, &str) {
+    line.find('#').map_or((line, ""), |i| (&line[..i], &line[i..]))
+}
+
+fn parse_larp_bindings(text: &str) -> (Vec<LarpBinding>, Option<String>) {
+    let mut items: Vec<LarpBinding> = LARP_CONTROLS.iter().map(|c| LarpBinding { control: c.to_string(), keys: Vec::new(), note: String::new() }).collect();
+    let mut problem = None;
+    for (i, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        let (code, note) = code_and_note(line);
+        if code.trim().is_empty() {
+            continue;
+        }
+        let mut bad = || if problem.is_none() { problem = Some(format!("{} : {}", i + 1, line.trim())) };
+        let Some((name, keys)) = code.split_once('=') else {
+            bad();
+            continue;
+        };
+        // The old stick mode's setting, which the engine skips.
+        if name.trim().eq_ignore_ascii_case("Sensitivity") {
+            continue;
+        }
+        let Some(b) = items.iter_mut().find(|b| b.control.eq_ignore_ascii_case(name.trim())) else {
+            bad();
+            continue;
+        };
+        for k in keys.split(',') {
+            match larp_key(k) {
+                Some(k) if !b.keys.contains(&k) => b.keys.push(k),
+                Some(_) => {}
+                None => bad(),
+            }
+        }
+        let note = note.trim_start_matches('#').trim();
+        if !note.is_empty() {
+            b.note = if b.note.is_empty() { note.to_string() } else { format!("{} {note}", b.note) };
+        }
+    }
+    (items, problem)
+}
+
+/// Larp's mouse and keyboard keys (`<larp>\bindings.ini`); the package's defaults when
+/// the file is missing, as the engine does. Nothing without the engine.
+pub fn larp_bindings(root: &Path) -> LarpBindings {
+    let Some(path) = larp_bindings_file(root) else {
+        return LarpBindings { items: Vec::new(), file: false, problem: None };
+    };
+    let text = fs::read_to_string(&path).ok();
+    let (items, problem) = parse_larp_bindings(text.as_deref().unwrap_or(LARP_BINDINGS_DEFAULT));
+    LarpBindings { items, file: text.is_some(), problem }
+}
+
+/// `text` with each control of `changes` bound to its keys: its first line rewritten
+/// in place (its indent and comment kept), its other lines dropped, a line added at
+/// the end for a control the file lacks; a control left with no key loses its lines,
+/// since an empty one is refused. Every other byte is kept.
+fn rebind(text: &str, changes: &[(String, Vec<String>)]) -> Result<String, String> {
+    let mut want: Vec<(&str, Vec<String>, bool)> = Vec::new();
+    for (control, keys) in changes {
+        let c = *LARP_CONTROLS.iter().find(|c| c.eq_ignore_ascii_case(control.trim())).ok_or(format!("Commande inconnue : {control}"))?;
+        let mut ks: Vec<String> = Vec::new();
+        for k in keys {
+            let k = larp_key(k).ok_or(format!("Touche refusée par le moteur : {k}"))?;
+            if larp_key_reserved(&k) {
+                return Err(format!("Touche réservée par le moteur : {k}"));
+            }
+            if !ks.contains(&k) {
+                ks.push(k);
+            }
+        }
+        want.push((c, ks, false));
+    }
+    let (bom, text) = text.strip_prefix('\u{feff}').map_or(("", text), |t| ("\u{feff}", t));
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut out = String::from(bom);
+    for line in text.split_inclusive('\n') {
+        let body = line.trim_end_matches(['\r', '\n']);
+        let (code, note) = code_and_note(body);
+        let hit = code.split_once('=').and_then(|(name, _)| want.iter_mut().find(|w| w.0.eq_ignore_ascii_case(name.trim())));
+        let Some(w) = hit else {
+            out.push_str(line);
+            continue;
+        };
+        if !w.2 && !w.1.is_empty() {
+            let indent = &code[..code.len() - code.trim_start().len()];
+            let sep = if note.is_empty() { "" } else { " " };
+            out.push_str(&format!("{indent}{} = {}{sep}{note}{}", w.0, w.1.join(", "), &line[body.len()..]));
+        }
+        w.2 = true;
+    }
+    for (c, keys, _) in want.iter().filter(|w| !w.2 && !w.1.is_empty()) {
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push_str(nl);
+        }
+        out.push_str(&format!("{c} = {}{nl}", keys.join(", ")));
+    }
+    Ok(out)
+}
+
+/// Binds controls to keys in `bindings.ini` ([`rebind`]): one control, or two at once
+/// when a key moves from one to another. Made from the defaults when the file is
+/// missing; only names the engine reads and does not keep for itself are written.
+pub fn set_larp_binding(root: &Path, changes: &[(String, Vec<String>)]) -> Result<(), String> {
+    let path = larp_bindings_file(root).ok_or("Moteur Larp introuvable")?;
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => LARP_BINDINGS_DEFAULT.to_string(),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let new = rebind(&text, changes)?;
+    fs::write(&path, new).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Puts the package's `bindings.ini` back, the file before kept as `bindings.ini.bak`.
+pub fn reset_larp_bindings(root: &Path) -> Result<(), String> {
+    let path = larp_bindings_file(root).ok_or("Moteur Larp introuvable")?;
+    if path.is_file() {
+        fs::copy(&path, path.with_extension("ini.bak")).map_err(|e| format!("bindings.ini.bak: {e}"))?;
+    }
+    fs::write(&path, LARP_BINDINGS_DEFAULT).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 /// `larp warm` with no game running, in the environment a run gets so that
 /// the pipelines it counts or makes are the ones the run asks for; its
 /// output piped, no window.
@@ -865,4 +1076,136 @@ pub fn engine_update(root: &Path, source: &str, mut said: impl FnMut(&str)) -> R
     })();
     let _ = fs::remove_dir_all(&tmp);
     done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keys(items: &[LarpBinding], c: &str) -> Vec<String> {
+        items.iter().find(|b| b.control == c).unwrap().keys.clone()
+    }
+
+    #[test]
+    fn the_package_file_reads_as_the_engine_reads_it() {
+        let (items, problem) = parse_larp_bindings(LARP_BINDINGS_DEFAULT);
+        assert_eq!(problem, None);
+        assert_eq!(items.len(), 24);
+        assert_eq!(keys(&items, "A"), ["Shift", "Enter"]);
+        assert_eq!(keys(&items, "RT"), ["Mouse1"]);
+        assert!(keys(&items, "LookUp").is_empty());
+        // One line the engine refuses, and it drops the file: named.
+        let (_, problem) = parse_larp_bindings("\u{feff}A = Shift\nB = Pause\n");
+        assert_eq!(problem.as_deref(), Some("2 : B = Pause"));
+        assert_eq!(parse_larp_bindings("sensitivity = 0.1\nx = 0x7b, 9\n").1, None);
+    }
+
+    #[test]
+    fn keys_are_written_in_the_engines_spelling_or_refused() {
+        assert_eq!(larp_key(" space "), Some("Space".into()));
+        assert_eq!(larp_key("0xbc"), Some("0xBC".into()));
+        assert_eq!(larp_key("q"), Some("Q".into()));
+        assert_eq!(larp_key("0x00"), None);
+        assert_eq!(larp_key("F1"), None);
+        assert!(larp_key_reserved("0x75") && larp_key_reserved("0xDD") && !larp_key_reserved("0x7A"));
+        let ch = |c: &str, k: &[&str]| vec![(c.to_string(), k.iter().map(|s| s.to_string()).collect::<Vec<_>>())];
+        assert!(rebind(LARP_BINDINGS_DEFAULT, &ch("Jump", &["G"])).is_err());
+        assert!(rebind(LARP_BINDINGS_DEFAULT, &ch("X", &["0x77"])).is_err());
+        assert!(rebind(LARP_BINDINGS_DEFAULT, &ch("X", &["Pause"])).is_err());
+    }
+
+    #[test]
+    fn a_binding_changes_in_place_and_every_other_byte_stays() {
+        let text = "\u{feff}# keys\r\nMoveUp = W\r\n  a = Shift, Enter  # sprint\r\nB = R\r\nb = Backspace\r\n# end";
+        let ch = vec![("A".to_string(), vec!["g".to_string()]), ("b".to_string(), vec!["Backspace".to_string()]), ("LookUp".to_string(), vec!["I".to_string()])];
+        assert_eq!(
+            rebind(text, &ch).unwrap(),
+            "\u{feff}# keys\r\nMoveUp = W\r\n  A = G # sprint\r\nB = Backspace\r\n# end\r\nLookUp = I\r\n"
+        );
+        // A key moved off a control that had only it: its line goes, the engine refusing an empty one.
+        let out = rebind(LARP_BINDINGS_DEFAULT, &[("Y".into(), vec![]), ("X".into(), vec!["F".into()])]).unwrap();
+        assert!(!out.contains("Y =") && out.contains("X = F\n"));
+        assert_eq!(parse_larp_bindings(&out).1, None);
+        assert_eq!(out.lines().count(), LARP_BINDINGS_DEFAULT.lines().count() - 1);
+    }
+}
+
+/// Where the launcher's own releases are.
+const LAUNCHER_REPO: &str = "Ouiny/CTA-Larp";
+
+/// This launcher's version, as its releases are tagged.
+pub fn launcher_version() -> String {
+    format!("v{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// A release tag's numbers (`v0.2.0` is 0, 2, 0), to tell newer from older.
+fn version_numbers(tag: &str) -> Vec<u32> {
+    tag.trim_start_matches('v').split('.').map(|n| n.parse().unwrap_or(0)).collect()
+}
+
+/// The newest release of the launcher: its tag, its archive, and whether it
+/// is newer than this one.
+pub fn launcher_latest() -> Result<(String, String, bool), String> {
+    let out = curl()
+        .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest")])
+        .output()
+        .map_err(|e| format!("curl : {e}"))?;
+    if !out.status.success() {
+        return Err("Version non trouvée (pas de connexion ?).".into());
+    }
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let tag = v["tag_name"].as_str().unwrap_or("").to_string();
+    let zip = v["assets"]
+        .as_array()
+        .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(".zip"))))
+        .and_then(|x| x["browser_download_url"].as_str())
+        .ok_or("Cette version n'a pas d'archive.")?;
+    let newer = version_numbers(&tag) > version_numbers(&launcher_version());
+    Ok((tag, zip.to_string(), newer))
+}
+
+/// Puts the newest release's launcher in place of this one and returns its
+/// tag: the running exe is renamed aside (Windows allows that, not a write
+/// over it) as `*.old`, which the next start removes. The new one runs from
+/// the next start.
+pub fn launcher_update(root: &Path) -> Result<String, String> {
+    let (tag, url, _) = launcher_latest()?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let tmp = store_dir(root).join("update");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("x")).map_err(|e| e.to_string())?;
+    let done = (|| {
+        let zip = tmp.join("launcher.zip");
+        if !curl().arg("-o").arg(&zip).arg(&url).status().is_ok_and(|s| s.success()) {
+            return Err("Téléchargement interrompu.".to_string());
+        }
+        let tar = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into())).join("System32").join("tar.exe");
+        let unpacked = Command::new(tar).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(CREATE_NO_WINDOW).status();
+        if !unpacked.is_ok_and(|s| s.success()) {
+            return Err("Archive illisible.".to_string());
+        }
+        let new = fs::read_dir(tmp.join("x"))
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|e| e == "exe"))
+            .ok_or("L'archive ne contient pas le launcher.")?;
+        let old = exe.with_extension("old");
+        let _ = fs::remove_file(&old);
+        fs::rename(&exe, &old).map_err(|e| format!("Launcher non remplacé : {e}"))?;
+        if let Err(e) = fs::copy(&new, &exe) {
+            let _ = fs::rename(&old, &exe);
+            return Err(format!("Launcher non remplacé : {e}"));
+        }
+        Ok(tag.clone())
+    })();
+    let _ = fs::remove_dir_all(&tmp);
+    done
+}
+
+/// What an update of the launcher left behind (`launcher_update`).
+pub fn remove_old_launcher() {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = fs::remove_file(exe.with_extension("old"));
+    }
 }
