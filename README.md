@@ -6,7 +6,7 @@ No game file and no game artwork is part of this project: you need your own copy
 
 ## Install
 
-1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Larp/releases) and unpack it into a new, empty folder.
+1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Launcher/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
 3. On the home screen, choose **Install the engine**: the launcher downloads the official Larp build beside itself (127 MB).
 4. Choose **Pick the game's exe** and point it at your game.

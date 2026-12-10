@@ -1131,7 +1131,7 @@ mod tests {
 }
 
 /// Where the launcher's own releases are.
-const LAUNCHER_REPO: &str = "Ouiny/CTA-Larp";
+const LAUNCHER_REPO: &str = "Ouiny/CTA-Launcher";
 
 /// This launcher's version, as its releases are tagged.
 pub fn launcher_version() -> String {
