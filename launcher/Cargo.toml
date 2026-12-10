@@ -1,0 +1,24 @@
+[package]
+name = "xen-launcher"
+version = "0.1.0"
+edition = "2021"
+description = "Claude Theft Auto launcher: the Larp engine, its settings and its shader warm-up"
+publish = false
+
+[[bin]]
+name = "xen-launcher"
+path = "src/main.rs"
+
+[dependencies]
+tao = "=0.35.3"
+wry = "=0.55.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true

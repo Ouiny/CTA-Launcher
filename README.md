@@ -1,0 +1,34 @@
+# Claude Theft Auto
+
+A launcher for the [Larp](https://github.com/iceboerg00/larp-amd) engine, with a console-style interface for pad, keyboard and mouse. French, English and Spanish.
+
+No game file and no game artwork is part of this project: you need your own copy of the game.
+
+## Install
+
+1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](../../releases) and unpack it into a new, empty folder.
+2. Start `Claude Theft Auto Launcher.exe`.
+3. On the home screen, choose **Install the engine**: the launcher downloads the official Larp build beside itself (127 MB).
+4. Choose **Pick the game's exe** and point it at your game.
+5. Play.
+
+Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Windows 10 it comes with Edge).
+
+## What it does
+
+- Starts the game through Larp and shows its state; a pad's home button brings the launcher or a quick menu back over the game.
+- Edits Larp's own settings file (the one the in-game F10 menu uses): picture, performance, ray-traced shadows, and the experimental settings.
+- Keeps the engine up to date, from official Larp or from [our fork](https://github.com/Ouiny/CTA-Engine), which adds a shader warm-up that runs with no game running.
+- Warms up the shaders with a progress bar, and offers it when the engine reports shaders to prepare.
+- Your own picture on the home screen (System, Home picture).
+
+## Build
+
+```
+cd launcher
+cargo build --release --locked
+```
+
+## Licence
+
+GPL-3.0, see `LICENSE`.

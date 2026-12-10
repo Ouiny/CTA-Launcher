@@ -1,0 +1,872 @@
+#![windows_subsystem = "windows"]
+//! Claude Theft Auto launcher: one window to pick a profile, tune explained settings,
+//! play, and read each run's results. The UI is `ui/index.html` in a WebView2.
+
+mod analyze;
+mod backend;
+
+mod pad;
+use analyze::RunResult;
+use backend::Settings;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use tao::dpi::LogicalSize;
+use tao::event::{Event, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
+use tao::window::WindowBuilder;
+use wry::{WebContext, WebViewBuilder};
+
+const HTML: &str = include_str!("../ui/index.html");
+/// The console mode (`--console`, experimental): a rail of tiles for a pad.
+const DASH_HTML: &str = include_str!("../ui/dash.html");
+
+/// Whether this run shows the console mode: asked for on the command line
+/// (`--console`, or `--classic` for the other one), else the interface the
+/// user left through last (`display.ui` in the settings).
+/// The cover the pages show, as a data URL: the player's own picture when
+/// there is one beside the launcher (`cover.webp`, `.png`, `.jpg`), else a
+/// launcher's own drawing (`ui/cover.svg`: a city across the water at dusk).
+/// No game artwork is built in.
+fn cover(root: &Path) -> String {
+    const PLAIN: &str = include_str!("../ui/cover.svg");
+    for (name, kind) in backend::COVERS {
+        if let Ok(bytes) = fs::read(root.join(name)) {
+            return format!("data:image/{kind};base64,{}", base64(&bytes));
+        }
+    }
+    format!("data:image/svg+xml;base64,{}", base64(PLAIN.as_bytes()))
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            out.push(if i <= c.len() { SET[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
+}
+
+/// What the page shows of the installed engine.
+fn engine_info(root: &Path) -> Value {
+    let (source, tag) = backend::engine_installed(root);
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some()})
+}
+
+/// The console interface, the one made for Larp, unless the classic one
+/// (it sets the older engine only) is asked for.
+fn console_mode() -> bool {
+    !std::env::args().any(|a| a == "--classic")
+}
+/// The window icon, 64x64 RGBA: the player's own beside the launcher
+/// (`icon64.rgba`) when there is one of that size, else the dusk gradient
+/// of the plain cover.
+fn icon(root: &Path) -> Vec<u8> {
+    match fs::read(root.join("icon64.rgba")) {
+        Ok(own) if own.len() == 64 * 64 * 4 => own,
+        _ => (0..64 * 64u32)
+            .flat_map(|i| {
+                let t = (i / 64 + i % 64) as f32 / 126.0;
+                let mix = |a: f32, b: f32| (a + (b - a) * t) as u8;
+                [mix(58.0, 242.0), mix(29.0, 164.0), mix(92.0, 92.0), 255]
+            })
+            .collect(),
+    }
+}
+
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+enum UserEvent {
+    Js(String),
+    /// A pad's home button (console mode).
+    Home(pad::Press),
+    /// What the console mode shows over the running game: "home" (the whole
+    /// launcher), "guide" (the quick menu, a strip on the left), "none".
+    Overlay(String),
+    /// The window down to the taskbar (console mode, for a warm-up).
+    Minimize,
+    /// A warm-up ended: the taskbar button flashes if the player is elsewhere.
+    Attention,
+}
+
+/// The running game's process id, 0 without one.
+static GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The warm-up this launcher started (`larp warm`), 0 with none.
+static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+#[derive(Serialize, Deserialize, Clone)]
+struct RunEntry {
+    id: String,
+    date: String,
+    profile: String,
+    variant: Option<String>,
+    framegen: bool,
+    safe: bool,
+    overrides: BTreeMap<String, Option<String>>,
+    log: String,
+    imported: bool,
+    result: RunResult,
+}
+
+fn history_path(root: &Path) -> PathBuf {
+    backend::store_dir(root).join("history.json")
+}
+
+fn load_history(root: &Path) -> Vec<RunEntry> {
+    fs::read_to_string(history_path(root))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn save_history(root: &Path, h: &[RunEntry]) {
+    if let Ok(t) = serde_json::to_string_pretty(h) {
+        let _ = fs::write(history_path(root), t);
+    }
+}
+
+/// First start: earlier runs we saved by hand (`logs/run_*.log`) become history entries.
+fn import_old_logs(root: &Path) -> Vec<RunEntry> {
+    let mut out = Vec::new();
+    let Ok(rd) = fs::read_dir(root.join("logs")) else { return out };
+    let mut files: Vec<_> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let n = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            n.starts_with("run_") && n.ends_with(".log")
+        })
+        .collect();
+    files.sort();
+    for p in files {
+        let name = p.file_stem().unwrap().to_string_lossy().to_string();
+        let Ok(bytes) = fs::read(&p) else { continue };
+        let result = analyze::analyze(&String::from_utf8_lossy(&bytes));
+        if result.world_seconds < 10 {
+            continue;
+        }
+        let low = name.to_ascii_lowercase();
+        let profile = if low.contains("w16") {
+            "W16"
+        } else if low.contains("merge") {
+            "MERGE"
+        } else if low.contains("patch") {
+            "PATCH"
+        } else {
+            "DIAG"
+        }
+        .to_string();
+        let date = name.get(4..14).unwrap_or("").to_string();
+        out.push(RunEntry {
+            id: name.clone(),
+            date,
+            profile,
+            variant: None,
+            framegen: !low.contains("fg_off"),
+            safe: false,
+            overrides: BTreeMap::new(),
+            log: p.display().to_string(),
+            imported: true,
+            result,
+        });
+    }
+    out
+}
+
+fn send(proxy: &EventLoopProxy<UserEvent>, v: Value) {
+    let _ = proxy.send_event(UserEvent::Js(format!("window.host({v})")));
+}
+
+fn error(proxy: &EventLoopProxy<UserEvent>, msg: impl Into<String>) {
+    send(proxy, json!({"type": "error", "message": msg.into()}));
+}
+
+/// The game's executable as the UI shows it.
+fn game_info(root: &Path) -> Value {
+    let (exe, ok) = backend::game_exe(root);
+    json!({"type": "game", "exe": exe, "ok": ok})
+}
+
+/// True when `config.bat` names a game executable that exists; else asks for
+/// one with a file dialog and writes it (false when cancelled).
+fn ensure_game(root: &Path, proxy: &EventLoopProxy<UserEvent>) -> bool {
+    let (exe, ok) = backend::game_exe(root);
+    if ok {
+        return true;
+    }
+    send(proxy, json!({"type": "status", "text": "Exe du jeu introuvable : choisis-le dans la fenêtre qui s'ouvre…"}));
+    let Some(picked) = backend::pick_game_exe(exe.as_deref()) else {
+        send(proxy, json!({"type": "status", "text": ""}));
+        error(proxy, "Exe du jeu introuvable. Clique sur « Changer… » pour le choisir.");
+        return false;
+    };
+    if let Err(e) = backend::set_game_exe(root, &picked) {
+        error(proxy, format!("config.bat non écrit : {e}"));
+        return false;
+    }
+    send(proxy, game_info(root));
+    send(proxy, json!({"type": "status", "text": ""}));
+    true
+}
+
+/// Asks the engine, off the interface's thread, how many shaders a warm-up
+/// would make, and tells the interface (nothing when it cannot say). Not
+/// while the game or a warm-up runs, and one at a time.
+fn warm_check(root: &Path, s: Settings, proxy: &EventLoopProxy<UserEvent>) {
+    static CHECKING: AtomicBool = AtomicBool::new(false);
+    if backend::larp_dir(root).is_none() || RUNNING.load(Ordering::SeqCst) || CHECKING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let (root, proxy) = (root.to_path_buf(), proxy.clone());
+    std::thread::spawn(move || {
+        if let Some((missing, of)) = backend::warm_check_larp(&root, &s) {
+            send(&proxy, json!({"type": "larp_warm_check", "missing": missing, "of": of}));
+        }
+        CHECKING.store(false, Ordering::SeqCst);
+    });
+}
+
+fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
+    let Ok(v) = serde_json::from_str::<Value>(msg) else { return };
+    let cmd = v["cmd"].as_str().unwrap_or("").to_string();
+    let settings: Option<Settings> = serde_json::from_value(v["settings"].clone()).ok();
+    let (root, proxy) = (root.to_path_buf(), proxy.clone());
+    match cmd.as_str() {
+        "init" => {
+            std::thread::spawn(move || {
+                let profiles = backend::profiles(&root);
+                let settings = backend::load_settings(&root, &profiles);
+                let mut history = load_history(&root);
+                if history.is_empty() {
+                    history = import_old_logs(&root);
+                    save_history(&root, &history);
+                }
+                send(&proxy, json!({
+                    "type": "init",
+                    "cover_own": backend::COVERS.iter().any(|(n, _)| root.join(n).exists()),
+                    "root": root.display().to_string(),
+                    "profiles": profiles,
+                    "settings": settings,
+                    "history": history,
+                    "running": RUNNING.load(Ordering::Relaxed),
+                    "larp": backend::larp_dir(&root).is_some(),
+                }));
+                send(&proxy, game_info(&root));
+                send(&proxy, json!({"type": "hardware", "hw": backend::hardware()}));
+                warm_check(&root, settings, &proxy);
+            });
+        }
+        "capture" => {
+            let Some(s) = settings else { return };
+            std::thread::spawn(move || {
+                let _ = backend::save_settings(&root, &s);
+                if !ensure_game(&root, &proxy) {
+                    return;
+                }
+                match backend::capture(&root, &s) {
+                    Ok(cap) => send(&proxy, json!({"type": "captured", "profile": s.profile, "cap": cap})),
+                    Err(e) => error(&proxy, e),
+                }
+            });
+        }
+        // The game's executable from a file dialog; the interface is told what
+        // it is afterwards, the dialog cancelled too.
+        "pick_game" => {
+            std::thread::spawn(move || {
+                let (exe, _) = backend::game_exe(&root);
+                if let Some(p) = backend::pick_game_exe(exe.as_deref()) {
+                    if let Err(e) = backend::set_game_exe(&root, &p) {
+                        return error(&proxy, format!("config.bat non écrit : {e}"));
+                    }
+                }
+                send(&proxy, game_info(&root));
+            });
+        }
+        "engine_info" => {
+            std::thread::spawn(move || send(&proxy, engine_info(&root)));
+        }
+        "engine_check" => {
+            let source = v["source"].as_str().unwrap_or("").to_string();
+            std::thread::spawn(move || match backend::engine_latest(&source) {
+                Ok((tag, _, size)) => send(&proxy, json!({"type": "engine_latest", "source": source, "tag": tag, "size": size})),
+                Err(e) => send(&proxy, json!({"type": "engine_latest", "source": source, "error": e})),
+            });
+        }
+        "engine_update" => {
+            let source = v["source"].as_str().unwrap_or("").to_string();
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = backend::engine_update(&root, &source, |step| send(&proxy, json!({"type": "engine_step", "step": step})));
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(tag) => send(&proxy, json!({"type": "engine_done", "tag": tag})),
+                    Err(e) => send(&proxy, json!({"type": "engine_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        "pick_cover" | "reset_cover" => {
+            let reset = cmd == "reset_cover";
+            std::thread::spawn(move || {
+                let picked = if reset { None } else { backend::pick_cover() };
+                if reset || picked.is_some() {
+                    if let Err(e) = backend::set_cover(&root, picked.as_deref()) {
+                        return error(&proxy, e);
+                    }
+                }
+                send(&proxy, json!({"type": "cover", "url": cover(&root), "own": backend::COVERS.iter().any(|(n, _)| root.join(n).exists())}));
+            });
+        }
+        "minimize" => {
+            let _ = proxy.send_event(UserEvent::Minimize);
+        }
+        "save" => {
+            if let Some(s) = settings {
+                if let Err(e) = backend::save_settings(&root, &s) {
+                    error(&proxy, e);
+                }
+            }
+        }
+        "larp_warm" => {
+            let Some(s) = settings else { return };
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = backend::warm_larp(
+                    &root,
+                    &s,
+                    |pid| WARM_PID.store(pid, Ordering::SeqCst),
+                    |made, of| send(&proxy, json!({"type": "larp_warm", "made": made, "of": of})),
+                );
+                // Stopped by the player when its id was taken back first.
+                let stopped = WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok((made, of)) => send(&proxy, json!({"type": "larp_warm_done", "made": made, "of": of, "stopped": stopped})),
+                    Err(e) => send(&proxy, json!({"type": "larp_warm_done", "error": e})),
+                }
+                let _ = proxy.send_event(UserEvent::Attention);
+            });
+        }
+        "larp_warm_stop" => {
+            let pid = WARM_PID.swap(0, Ordering::SeqCst);
+            if pid != 0 {
+                use std::os::windows::process::CommandExt;
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/PID", &pid.to_string(), "/T", "/F"])
+                    .creation_flags(0x0800_0000)
+                    .spawn();
+            }
+        }
+        "larp_clear_cache" => {
+            if RUNNING.load(Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne.");
+            }
+            match backend::clear_larp_cache(&root) {
+                Ok(()) => {
+                    send(&proxy, json!({"type": "cache_cleared"}));
+                    if let Some(s) = settings {
+                        warm_check(&root, s, &proxy);
+                    }
+                }
+                Err(e) => error(&proxy, e),
+            }
+        }
+        "larp_settings" => {
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
+        }
+        "larp_set" => {
+            if let Err(e) = backend::set_larp_setting(&root, v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {
+                error(&proxy, e);
+            }
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
+        }
+        "launch" => {
+            let Some(s) = settings else { return };
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                error(&proxy, "Le jeu tourne déjà.");
+                return;
+            }
+            std::thread::spawn(move || {
+                let after = s.clone();
+                run_game(&root, &proxy, s);
+                RUNNING.store(false, Ordering::SeqCst);
+                warm_check(&root, after, &proxy);
+            });
+        }
+        "warm" => {
+            let Some(s) = settings else { return };
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                error(&proxy, "Le jeu tourne déjà.");
+                return;
+            }
+            std::thread::spawn(move || {
+                if ensure_game(&root, &proxy) {
+                    match backend::capture(&root, &s) {
+                        Ok(cap) => {
+                            let env = backend::final_env(&cap, &s);
+                            warm(&root, &proxy, &cap, &env, "warm");
+                        }
+                        Err(e) => error(&proxy, e),
+                    }
+                }
+                RUNNING.store(false, Ordering::SeqCst);
+                send(&proxy, json!({"type": "warm_done"}));
+            });
+        }
+        "open" => {
+            let p = match v["what"].as_str().unwrap_or("") {
+                "root" => root.clone(),
+                "logs" => root.join("logs"),
+                "cache" => root.join("cache"),
+                "runs" => backend::store_dir(&root).join("runs"),
+                "file" => PathBuf::from(v["path"].as_str().unwrap_or("")),
+                _ => return,
+            };
+            backend::open_in_explorer(&p);
+        }
+        // The other interface: this launcher again, with or without
+        // `--console`, in place of this one.
+        "switch_ui" => {
+            if RUNNING.load(Ordering::SeqCst) {
+                error(&proxy, "Ferme le jeu avant de changer d'interface.");
+                return;
+            }
+            // The settings carry the interface asked for (`display.ui`):
+            // saved, the launcher starts in it from now on.
+            if let Some(s) = &settings {
+                let _ = backend::save_settings(&root, s);
+            }
+            if let Ok(exe) = std::env::current_exe() {
+                let mut again = std::process::Command::new(exe);
+                again.arg(if v["to"].as_str() == Some("console") { "--console" } else { "--classic" });
+                if again.spawn().is_ok() {
+                    std::process::exit(0);
+                }
+            }
+        }
+        // The pads changed, as the interface saw: what they are, at once.
+        "pads" => {
+            std::thread::spawn(move || {
+                for wait in [0, 400, 1500] {
+                    std::thread::sleep(std::time::Duration::from_millis(wait));
+                    send(&proxy, pad::status());
+                }
+            });
+        }
+        "overlay" => {
+            let _ = proxy.send_event(UserEvent::Overlay(v["mode"].as_str().unwrap_or("none").to_string()));
+        }
+        // Closes the running game (asked twice in the interface).
+        "stop_game" => {
+            let pid = GAME_PID.load(Ordering::SeqCst);
+            if pid != 0 {
+                use std::os::windows::process::CommandExt;
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/PID", &pid.to_string(), "/T", "/F"])
+                    .creation_flags(0x0800_0000)
+                    .spawn();
+            }
+        }
+        "quit" => {
+            if RUNNING.load(Ordering::SeqCst) {
+                error(&proxy, "Le jeu tourne encore.");
+                return;
+            }
+            std::process::exit(0);
+        }
+        "forget" => {
+            let id = v["id"].as_str().unwrap_or("").to_string();
+            let mut h = load_history(&root);
+            h.retain(|e| e.id != id);
+            save_history(&root, &h);
+            send(&proxy, json!({"type": "history", "history": h}));
+        }
+        _ => {}
+    }
+}
+
+/// The warm-up's lines as the interface shows them.
+fn warm_text(line: &str) -> String {
+    let n = |after: &str| -> Option<String> {
+        let at = line.find(after)?;
+        let before = line[..at].trim_end();
+        Some(before.rsplit([' ', ';', ',']).next()?.to_string())
+    };
+    if line.contains("pipelines known") {
+        return match (n(" to make"), n(" made before")) {
+            (Some(todo), Some(done)) if todo == "0" => format!("Shaders déjà prêts ({done} en cache)."),
+            (Some(todo), Some(done)) => format!("Préchauffage des shaders : {todo} à préparer ({done} déjà en cache)…"),
+            _ => "Préchauffage des shaders…".into(),
+        };
+    }
+    if let Some((count, rest)) = line.split_once(" of ") {
+        let total = rest.split(',').next().unwrap_or("");
+        return format!("Préchauffage des shaders : {count} sur {total}…");
+    }
+    if line.contains(" made in ") {
+        let made = line.split(' ').next().unwrap_or("0");
+        let secs = n(" s (").unwrap_or_default();
+        return format!("Préchauffage terminé : {made} shaders préparés en {secs} s.");
+    }
+    String::new()
+}
+
+/// Warms the pipelines for `s`, telling the interface as it goes.
+fn warm(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Captured, env: &BTreeMap<String, String>, kind: &str) -> bool {
+    send(proxy, json!({"type": kind, "text": "Préchauffage des shaders…"}));
+    let res = backend::warm(root, cap, env, |line| {
+        let text = warm_text(line);
+        if !text.is_empty() {
+            send(proxy, json!({"type": kind, "text": text}));
+        }
+    });
+    match res {
+        Ok(last) => {
+            let text = warm_text(&last);
+            if !text.is_empty() {
+                send(proxy, json!({"type": kind, "text": text}));
+            }
+            true
+        }
+        Err(e) => {
+            send(proxy, json!({"type": kind, "text": e}));
+            false
+        }
+    }
+}
+
+fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
+    let _ = backend::save_settings(root, &s);
+    if !ensure_game(root, proxy) {
+        return;
+    }
+    if backend::larp_chosen(root, &s) {
+        let (mut child, log) = match backend::launch_larp(root, &s) {
+            Ok(c) => c,
+            Err(e) => return error(proxy, e),
+        };
+        send(proxy, json!({
+            "type": "running",
+            "exe": "larp.exe",
+            "variant": "Larp",
+            "started": chrono::Local::now().to_rfc3339(),
+        }));
+        GAME_PID.store(child.id(), Ordering::SeqCst);
+        let _ = child.wait();
+        GAME_PID.store(0, Ordering::SeqCst);
+        let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+        let _ = log;
+        return send(proxy, json!({"type": "finished", "entry": Value::Null}));
+    }
+    send(proxy, json!({"type": "status", "text": "Préparation du profil…"}));
+    let cap = match backend::capture(root, &s) {
+        Ok(c) => c,
+        Err(e) => return error(proxy, e),
+    };
+    let env = backend::final_env(&cap, &s);
+    if s.display.get("warm").map(String::as_str) == Some("1") {
+        // A warm-up that fails does not keep the game from starting.
+        warm(root, proxy, &cap, &env, "status");
+    }
+    let mut child = match backend::launch(root, &cap, &env) {
+        Ok(c) => c,
+        Err(e) => return error(proxy, e),
+    };
+    let started = chrono::Local::now();
+    send(proxy, json!({
+        "type": "running",
+        "exe": cap.exe,
+        "variant": cap.variant,
+        "started": started.to_rfc3339(),
+    }));
+    GAME_PID.store(child.id(), Ordering::SeqCst);
+    let _ = child.wait();
+    GAME_PID.store(0, Ordering::SeqCst);
+    let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+    send(proxy, json!({"type": "status", "text": "Analyse de la partie…"}));
+    let Some(log) = cap.log_file.clone() else {
+        return send(proxy, json!({"type": "finished", "entry": Value::Null}));
+    };
+    let text = fs::read(&log).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
+    let result = analyze::analyze(&text);
+    let id = format!("{}_{}", started.format("%Y-%m-%d_%H%M%S"), s.profile);
+    let kept = backend::store_dir(root).join("runs").join(format!("{id}.log"));
+    let _ = fs::copy(&log, &kept);
+    let entry = RunEntry {
+        id,
+        date: started.format("%Y-%m-%d %H:%M").to_string(),
+        profile: s.profile.clone(),
+        variant: cap.variant.clone(),
+        framegen: s.framegen,
+        safe: s.safe,
+        overrides: s.overrides.clone(),
+        log: kept.display().to_string(),
+        imported: false,
+        result,
+    };
+    let mut h = load_history(root);
+    h.push(entry.clone());
+    save_history(root, &h);
+    send(proxy, json!({"type": "finished", "entry": entry, "history": h}));
+}
+
+fn main() -> wry::Result<()> {
+    let root = backend::find_root();
+    if let Some(i) = std::env::args().position(|a| a == "--test-engine") {
+        // Check: the newest release of an engine, and with `--update` its install, to a file.
+        let source = std::env::args().nth(i + 1).unwrap_or_default();
+        let mut lines = vec![format!("{:?}", backend::engine_latest(&source))];
+        if std::env::args().any(|a| a == "--update") {
+            let mut steps = Vec::new();
+            let res = backend::engine_update(&root, &source, |s| steps.push(s.to_string()));
+            lines.push(format!("{steps:?} {res:?} {:?} warm={}", backend::engine_installed(&root), backend::engine_warms(&root)));
+        }
+        let _ = fs::write(backend::store_dir(&root).join("test_engine.txt"), lines.join("\n"));
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-larp-warm") {
+        // Check: fifteen seconds of the warm-up as the interface runs it, its counts to a file.
+        let profiles = backend::profiles(&root);
+        let s = backend::load_settings(&root, &profiles);
+        let mut lines = Vec::new();
+        let res = backend::warm_larp(
+            &root,
+            &s,
+            |pid| {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(15));
+                    let _ = std::process::Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).output();
+                });
+            },
+            |made, of| lines.push(format!("{made} / {of}")),
+        );
+        lines.push(format!("{res:?}"));
+        let _ = fs::write(backend::store_dir(&root).join("test_larp_warm.txt"), lines.join("\n"));
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-larp-check") {
+        // Check: what the engine says a warm-up would make, and how long it took to say it.
+        let s = backend::load_settings(&root, &backend::profiles(&root));
+        let t = std::time::Instant::now();
+        let res = backend::warm_check_larp(&root, &s);
+        let _ = fs::write(backend::store_dir(&root).join("test_larp_check.txt"), format!("{res:?} in {} ms", t.elapsed().as_millis()));
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-larp") {
+        // Check: the engine's settings as the interface gets them.
+        let a: Vec<String> = std::env::args().collect();
+        if let Some(i) = a.iter().position(|x| x == "--set") {
+            if let (Some(k), Some(v)) = (a.get(i + 1), a.get(i + 2)) {
+                let _ = fs::write(backend::store_dir(&root).join("test_larp_set.txt"), format!("{:?}", backend::set_larp_setting(&root, k, v)));
+            }
+        }
+        let t = serde_json::to_string_pretty(&backend::larp_settings(&root)).unwrap_or_default();
+        let _ = fs::write(backend::store_dir(&root).join("test_larp.json"), t);
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-warm") {
+        // Check: warm as the interface would, the lines to a file.
+        let profiles = backend::profiles(&root);
+        let s = backend::load_settings(&root, &profiles);
+        let mut lines = Vec::new();
+        match backend::capture(&root, &s) {
+            Ok(cap) => {
+                let env = backend::final_env(&cap, &s);
+                let res = backend::warm(&root, &cap, &env, |l| lines.push(format!("{l}\n  -> {}", warm_text(l))));
+                lines.push(format!("{res:?}"));
+            }
+            Err(e) => lines.push(e),
+        }
+        let _ = fs::write(backend::store_dir(&root).join("test_warm.txt"), lines.join("\n"));
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-pad") {
+        // Check: what the console mode's top bar would show for the pad.
+        pad::status();
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let _ = fs::write(backend::store_dir(&root).join("test_pad.json"), pad::status().to_string());
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-capture") {
+        // Check: capture every profile with saved settings, write what each would launch.
+        let profiles = backend::profiles(&root);
+        let base = backend::load_settings(&root, &profiles);
+        let mut out = serde_json::Map::new();
+        for p in &profiles {
+            let s = Settings { profile: p.id.clone(), ..base.clone() };
+            let v = match backend::capture(&root, &s) {
+                Ok(c) => json!({"exe": c.exe, "args": c.args, "variant": c.variant, "log": c.log_file,
+                                "vars": c.env.len(), "env": c.env}),
+                Err(e) => json!({"error": e}),
+            };
+            out.insert(p.id.clone(), v);
+        }
+        let imported: Vec<_> = import_old_logs(&root)
+            .into_iter()
+            .map(|e| json!({"id": e.id, "fps": e.result.fps, "p99": e.result.p99, "s100": e.result.spikes100_per_slice, "wait": e.result.present_wait_ms}))
+            .collect();
+        out.insert("_imported".into(), json!(imported));
+        let _ = fs::write(
+            backend::store_dir(&root).join("test_capture.json"),
+            serde_json::to_string_pretty(&out).unwrap_or_default(),
+        );
+        return Ok(());
+    }
+    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    let proxy = event_loop.create_proxy();
+    let window = WindowBuilder::new()
+        .with_title("Claude Theft Auto")
+        .with_window_icon(tao::window::Icon::from_rgba(icon(&root), 64, 64).ok())
+        .with_inner_size(LogicalSize::new(1120.0, 740.0))
+        .with_min_inner_size(LogicalSize::new(900.0, 600.0))
+        .build(&event_loop)
+        .expect("window");
+    if console_mode() {
+        window.set_decorations(false);
+        window.set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+    }
+    if let Some(m) = window.primary_monitor() {
+        backend::set_screen(m.size().width, m.size().height);
+    }
+    let data = std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join("ClaudeTheftAuto").join("launcher-webview"));
+    let mut ctx = WebContext::new(data);
+    if console_mode() {
+        // The pad's kind and battery, for the top bar.
+        let proxy = proxy.clone();
+        let home = proxy.clone();
+        pad::watch(move |press| {
+            let _ = home.send_event(UserEvent::Home(press));
+        });
+        std::thread::spawn(move || {
+            let mut last = Value::Null;
+            loop {
+            // Every second, and told only when something changed.
+            let now = pad::status();
+            if now != last {
+                send(&proxy, now.clone());
+                last = now;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+        });
+    }
+    let ipc_root = root.clone();
+    let ipc_proxy = proxy.clone();
+    let webview = WebViewBuilder::new_with_web_context(&mut ctx)
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover(&root)))
+        .with_background_color((15, 10, 24, 255))
+        .with_devtools(cfg!(debug_assertions))
+        .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))
+        .build(&window)?;
+    let mut overlay = String::from("none");
+    let overlay_proxy = proxy.clone();
+    event_loop.run(move |event, _, control_flow| {
+        *control_flow = ControlFlow::Wait;
+        match event {
+            Event::UserEvent(UserEvent::Js(js)) => {
+                let _ = webview.evaluate_script(&js);
+            }
+            // The home button, while the game runs: a press shows the launcher
+            // over it (or goes back to the game), held it shows the quick menu.
+            Event::UserEvent(UserEvent::Home(press)) => {
+                if GAME_PID.load(Ordering::SeqCst) != 0 {
+                    let next = match (press, overlay.as_str()) {
+                        (pad::Press::Long, "guide") | (pad::Press::Short, "home" | "guide") => "none",
+                        (pad::Press::Long, _) => "guide",
+                        (pad::Press::Short, _) => "home",
+                    };
+                    let _ = overlay_proxy.send_event(UserEvent::Overlay(next.into()));
+                }
+            }
+            Event::UserEvent(UserEvent::Overlay(mode)) => {
+                let ended = mode == "ended";
+                let mode = if ended { "none".to_string() } else { mode };
+                if mode == "guide" {
+                    // A strip down the left of the screen, over the game.
+                    window.set_fullscreen(None);
+                    if let Some(m) = window.current_monitor().or_else(|| window.primary_monitor()) {
+                        let (size, at) = (m.size(), m.position());
+                        let wide = (f64::from(size.height) * 0.46).min(f64::from(size.width) * 0.4) as u32;
+                        window.set_outer_position(tao::dpi::PhysicalPosition::new(at.x, at.y));
+                        window.set_inner_size(tao::dpi::PhysicalSize::new(wide, size.height));
+                    }
+                    window.set_always_on_top(true);
+                    window.set_focus();
+                } else {
+                    // Over a running game the launcher is held on top while it
+                    // is shown: Windows does not let a background window take
+                    // the front from a full-screen game by asking for focus.
+                    let over_game = mode == "home" && GAME_PID.load(Ordering::SeqCst) != 0;
+                    window.set_always_on_top(over_game);
+                    window.set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+                    if mode == "home" {
+                        window.set_minimized(false);
+                        window.set_focus();
+                    }
+                }
+                let _ = webview.evaluate_script(&format!("window.host({})", json!({"type": "overlay", "mode": mode})));
+                if mode == "none" && !ended {
+                    let pid = GAME_PID.load(Ordering::SeqCst);
+                    if pid != 0 {
+                        pad::focus_process(pid);
+                    }
+                }
+                overlay = mode;
+            }
+            Event::UserEvent(UserEvent::Minimize) => window.set_minimized(true),
+            // Skipped by tao while the launcher is the active window, not minimized.
+            Event::UserEvent(UserEvent::Attention) => {
+                window.request_user_attention(Some(tao::window::UserAttentionType::Informational));
+            }
+            // Back from the taskbar: Windows put the window back over the whole
+            // screen itself; tao is told it is minimized no more, or its later
+            // changes (the quick menu's strip) would not apply.
+            Event::WindowEvent { event: WindowEvent::Focused(true), .. } => window.set_minimized(false),
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                *control_flow = ControlFlow::Exit;
+            }
+            _ => {}
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn base64_pads() {
+        assert_eq!(super::base64(b""), "");
+        assert_eq!(super::base64(b"f"), "Zg==");
+        assert_eq!(super::base64(b"fo"), "Zm8=");
+        assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn cover_is_set_and_reset_keeping_the_one_before() {
+        let root = std::env::temp_dir().join(format!("cta-cover-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("cover.webp"), b"old").unwrap();
+        let picked = root.join("mine.PNG");
+        std::fs::write(&picked, b"new").unwrap();
+        super::backend::set_cover(&root, Some(&picked)).unwrap();
+        assert_eq!(std::fs::read(root.join("cover.png")).unwrap(), b"new");
+        assert_eq!(std::fs::read(root.join("cover_precedente.webp")).unwrap(), b"old");
+        assert!(!root.join("cover.webp").exists());
+        assert!(super::cover(&root).starts_with("data:image/png;base64,bmV3"));
+        assert!(super::backend::set_cover(&root, Some(&root.join("x.gif"))).is_err());
+        super::backend::set_cover(&root, None).unwrap();
+        assert!(super::cover(&root).starts_with("data:image/svg+xml;base64,"));
+        assert_eq!(std::fs::read(root.join("cover_precedente.png")).unwrap(), b"new");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
