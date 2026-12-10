@@ -31,14 +31,26 @@ const DASH_HTML: &str = include_str!("../ui/dash.html");
 /// there is one beside the launcher (`cover.webp`, `.png`, `.jpg`), else a
 /// launcher's own drawing (`ui/cover.svg`: a city across the water at dusk).
 /// No game artwork is built in.
+/// The cover written into the page itself: the player's own one when it is
+/// small, else the built-in one, since a page given as text is refused by
+/// the web view past 2 MB. A larger one is sent once the page has started.
+fn cover_in_page(root: &Path) -> String {
+    Some(cover(root)).filter(|c| c.len() <= COVER_IN_PAGE).unwrap_or_else(cover_plain)
+}
+
+const COVER_IN_PAGE: usize = 1 << 20;
+
+fn cover_plain() -> String {
+    format!("data:image/svg+xml;base64,{}", base64(include_str!("../ui/cover.svg").as_bytes()))
+}
+
 fn cover(root: &Path) -> String {
-    const PLAIN: &str = include_str!("../ui/cover.svg");
     for (name, kind) in backend::COVERS {
         if let Ok(bytes) = fs::read(root.join(name)) {
             return format!("data:image/{kind};base64,{}", base64(&bytes));
         }
     }
-    format!("data:image/svg+xml;base64,{}", base64(PLAIN.as_bytes()))
+    cover_plain()
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -281,6 +293,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     "running": RUNNING.load(Ordering::Relaxed),
                     "larp": backend::larp_dir(&root).is_some(),
                 }));
+                let own = cover(&root);
+                if own.len() > COVER_IN_PAGE {
+                    send(&proxy, json!({"type": "cover", "url": own, "own": true}));
+                }
                 send(&proxy, game_info(&root));
                 send(&proxy, json!({"type": "hardware", "hw": backend::hardware()}));
                 warm_check(&root, settings, &proxy);
@@ -858,7 +874,7 @@ fn main() -> wry::Result<()> {
     let ipc_root = root.clone();
     let ipc_proxy = proxy.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover(&root)))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))
@@ -971,6 +987,9 @@ mod tests {
         assert!(super::backend::set_cover(&root, Some(&root.join("x.gif"))).is_err());
         super::backend::set_cover(&root, None).unwrap();
         assert!(super::cover(&root).starts_with("data:image/svg+xml;base64,"));
+        // A cover too large for the page's own text leaves the built-in one there.
+        std::fs::write(root.join("cover.png"), vec![0u8; super::COVER_IN_PAGE]).unwrap();
+        assert!(super::cover(&root).starts_with("data:image/png;") && super::cover_in_page(&root).starts_with("data:image/svg+xml;"));
         assert_eq!(std::fs::read(root.join("cover_precedente.png")).unwrap(), b"new");
         let _ = std::fs::remove_dir_all(&root);
     }

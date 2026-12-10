@@ -1,6 +1,6 @@
 [package]
 name = "xen-launcher"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 description = "Claude Theft Auto launcher: the Larp engine, its settings and its shader warm-up"
 publish = false
