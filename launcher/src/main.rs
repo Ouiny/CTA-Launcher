@@ -76,7 +76,7 @@ fn whole_or_window(window: &tao::window::Window) {
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
-    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some()})
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "suggest": backend::engine_for_gpu()})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -318,7 +318,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "engine_check" => {
             let source = v["source"].as_str().unwrap_or("").to_string();
             std::thread::spawn(move || match backend::engine_latest(&source) {
-                Ok((tag, _, size)) => send(&proxy, json!({"type": "engine_latest", "source": source, "tag": tag, "size": size})),
+                Ok((tag, _, size, test)) => send(&proxy, json!({"type": "engine_latest", "source": source, "tag": tag, "size": size, "test": test})),
                 Err(e) => send(&proxy, json!({"type": "engine_latest", "source": source, "error": e})),
             });
         }
@@ -701,7 +701,7 @@ fn main() -> wry::Result<()> {
     if let Some(i) = std::env::args().position(|a| a == "--test-engine") {
         // Check: the newest release of an engine, and with `--update` its install, to a file.
         let source = std::env::args().nth(i + 1).unwrap_or_default();
-        let mut lines = vec![format!("{:?}", backend::engine_latest(&source))];
+        let mut lines = vec![format!("{:?} gpu={}", backend::engine_latest(&source), backend::engine_for_gpu())];
         if std::env::args().any(|a| a == "--update") {
             let mut steps = Vec::new();
             let res = backend::engine_update(&root, &source, |s| steps.push(s.to_string()));

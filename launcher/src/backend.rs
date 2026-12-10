@@ -950,9 +950,46 @@ pub fn warm_check_larp(root: &Path, s: &Settings) -> Option<(u64, u64)> {
     None
 }
 
-/// Where each engine's releases are: the official Larp build this launcher
-/// is made for, and our fork of it (the one with `larp warm`).
-pub const ENGINES: [(&str, &str); 2] = [("larp", "iceboerg00/larp-amd"), ("cta", "Ouiny/CTA-Engine")];
+/// Each engine the launcher can install: where its releases are, and how
+/// the name of its archive ends there. larp-amd is the Radeon fork this
+/// launcher was made for and our fork (the one with `larp warm`) goes over
+/// it; LarpCity, the project both come from, has one archive per card maker.
+pub const ENGINES: [(&str, &str, &str); 5] = [
+    ("larp", "iceboerg00/larp-amd", ".zip"),
+    ("cta", "Ouiny/CTA-Engine", ".zip"),
+    ("city-nv", "larpcity/larp", "-windows-FULL.zip"),
+    ("city-amd", "larpcity/larp", "-windows-amd-FULL.zip"),
+    ("city-arc", "larpcity/larp", "-windows-arc-FULL.zip"),
+];
+
+/// The engine made for this PC's graphics card: a GeForce takes LarpCity's
+/// NVIDIA build, an Arc its Intel one, anything else larp-amd. With several
+/// cards it is the one with the most memory that counts (the registry holds
+/// the whole figure, the display adapter's own property stops at 4 GB).
+pub fn engine_for_gpu() -> &'static str {
+    static FOUND: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    FOUND.get_or_init(|| {
+        const BY_MEMORY: &str = r"Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' -ErrorAction SilentlyContinue | Where-Object { $_.'HardwareInformation.qwMemorySize' } | Sort-Object { [uint64]$_.'HardwareInformation.qwMemorySize' } -Descending | ForEach-Object { $_.DriverDesc }";
+        let names = Command::new("powershell")
+            .args(["-NoProfile", "-Command", BY_MEMORY])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase())
+            .unwrap_or_default();
+        engine_for_card(names.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(""))
+    })
+}
+
+/// The engine for a card of this name, in lower case.
+fn engine_for_card(name: &str) -> &'static str {
+    if name.contains("nvidia") || name.contains("geforce") {
+        "city-nv"
+    } else if name.contains("intel") && name.contains("arc") {
+        "city-arc"
+    } else {
+        "larp"
+    }
+}
 
 /// The engine an update of ours installed, as (source, release tag); empty
 /// strings for one put there by hand. Kept in `larp\engine.txt`.
@@ -979,28 +1016,34 @@ fn curl() -> Command {
     cmd
 }
 
-/// The newest release of an engine: its tag, and its first `.zip` with its
-/// size. An error also when the releases cannot be seen (none yet, or a
-/// repository that is not public).
-pub fn engine_latest(source: &str) -> Result<(String, String, u64), String> {
-    let repo = ENGINES.iter().find(|(s, _)| *s == source).ok_or("Moteur inconnu")?.1;
+/// The newest release of an engine that holds its archive: the tag, the
+/// archive with its size, and whether it is a test version. A finished
+/// version is taken before a test one, which is taken when there is no
+/// other (LarpCity's Intel build). An error also when the releases cannot
+/// be seen (none yet, or a repository that is not public).
+pub fn engine_latest(source: &str) -> Result<(String, String, u64, bool), String> {
+    let (_, repo, ending) = ENGINES.iter().find(|(s, _, _)| *s == source).ok_or("Moteur inconnu")?;
     let out = curl()
-        .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{repo}/releases/latest")])
+        .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{repo}/releases?per_page=40")])
         .output()
         .map_err(|e| format!("curl : {e}"))?;
+    let none = "Aucune version publiée à cette adresse (ou pas de connexion).";
     if !out.status.success() {
-        return Err("Aucune version publiée à cette adresse (ou pas de connexion).".into());
+        return Err(none.into());
     }
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
-    let zip = v["assets"]
-        .as_array()
-        .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(".zip"))))
-        .ok_or("Cette version n'a pas d'archive.")?;
-    Ok((
-        v["tag_name"].as_str().unwrap_or("").to_string(),
-        zip["browser_download_url"].as_str().unwrap_or("").to_string(),
-        zip["size"].as_u64().unwrap_or(0),
-    ))
+    let all: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let with_archive = |test: bool| {
+        all.as_array()?.iter().filter(|r| r["draft"] != true && (r["prerelease"] == true) == test).find_map(|r| {
+            let zip = r["assets"].as_array()?.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(ending)))?;
+            Some((
+                r["tag_name"].as_str().unwrap_or("").to_string(),
+                zip["browser_download_url"].as_str().unwrap_or("").to_string(),
+                zip["size"].as_u64().unwrap_or(0),
+                test,
+            ))
+        })
+    };
+    with_archive(false).or_else(|| with_archive(true)).ok_or_else(|| none.to_string())
 }
 
 /// The folder under `at` that holds `bin\larp.exe`: `at` itself or the one
@@ -1032,11 +1075,14 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 /// `larp.exe` kept as `larp.exe.bak_avant_maj`). `cache` and `data` are not
 /// touched. `said` is given each step: "download", "unpack", "install".
 pub fn engine_update(root: &Path, source: &str, mut said: impl FnMut(&str)) -> Result<String, String> {
-    let (tag, url, _) = engine_latest(source)?;
+    let (tag, url, _, _) = engine_latest(source)?;
     let dir = root.join("larp");
     let bin = dir.join("bin");
     if source == "cta" && !bin.join("larp.exe").exists() {
         return Err("Installe d'abord Larp officiel : notre fork se pose par-dessus.".into());
+    }
+    if source == "cta" && engine_installed(root).0.starts_with("city") {
+        return Err("Notre fork se pose sur larp-amd, pas sur LarpCity : installe d'abord larp-amd.".into());
     }
     let tmp = dir.join("update");
     let _ = fs::remove_dir_all(&tmp);

@@ -23,6 +23,8 @@ Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Wind
 - Your own picture on the home screen (System, Home picture).
 - Keyboard section: Larp's `bindings.ini` shown and changed by pressing the key.
 - Checks at each start whether a newer launcher exists and installs it on request.
+- Drawn keyboard and mouse in the Keyboard section: pick a key, choose what it does.
+- Installs the engine made for the graphics card: larp-amd for Radeon, LarpCity for NVIDIA and Intel Arc.
 
 ## Build
 
