@@ -487,6 +487,54 @@ pub fn larp_dir(root: &Path) -> Option<PathBuf> {
     d.join("bin").join("larp.exe").is_file().then_some(d)
 }
 
+/// Where the engine looks for mods: every `.dll` and `.asi` of this folder is
+/// loaded into the game when it starts.
+pub fn mods_dir(root: &Path) -> PathBuf {
+    root.join("larp").join("mods")
+}
+
+/// What a mod's file is put aside as: the engine loads `.dll` and `.asi` only.
+const MOD_OFF: &str = ".off";
+
+/// A mod's file name as the engine takes it, if `file` is one (on) or one put aside (off).
+fn mod_name(file: &str) -> Option<(&str, bool)> {
+    let (name, on) = match file.strip_suffix(MOD_OFF) {
+        Some(n) => (n, false),
+        None => (file, true),
+    };
+    let lower = name.to_ascii_lowercase();
+    (lower.ends_with(".dll") || lower.ends_with(".asi")).then_some((name, on))
+}
+
+/// The mods in the engine's folder, by name, each with whether it is on.
+pub fn mods(root: &Path) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = fs::read_dir(mods_dir(root))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_file())
+        .filter_map(|e| mod_name(&e.file_name().to_string_lossy()).map(|(n, on)| (n.to_string(), on)))
+        .collect();
+    out.sort_by_key(|(n, _)| n.to_lowercase());
+    // A mod present both ways counts once, as on (the engine loads it).
+    out.dedup_by(|b, a| a.0.eq_ignore_ascii_case(&b.0) && { a.1 |= b.1; true });
+    out
+}
+
+/// Puts a mod aside or back: its file renamed, nothing else touched.
+pub fn mod_toggle(root: &Path, name: &str) -> Result<(), String> {
+    if name.contains(['\\', '/', ':']) || mod_name(name).is_none_or(|(_, on)| !on) {
+        return Err("Mod inconnu".into());
+    }
+    let dir = mods_dir(root);
+    let (on, off) = (dir.join(name), dir.join(format!("{name}{MOD_OFF}")));
+    let (from, to) = if on.is_file() { (on, off) } else if off.is_file() { (off, on) } else { return Err("Mod inconnu".into()) };
+    if to.exists() {
+        let _ = fs::remove_file(&to);
+    }
+    fs::rename(&from, &to).map_err(|e| format!("Mod non changé : {e}"))
+}
+
 /// Whether the run uses the Larp engine: it is the engine wherever it is installed.
 pub fn larp_chosen(root: &Path, _s: &Settings) -> bool {
     larp_dir(root).is_some()
@@ -555,6 +603,10 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     }
     if whole_screen {
         cmd.env("LARP_DISPLAY_MODE", "borderless");
+    }
+    // The mods folder left alone for this run, to tell a mod's crash from the engine's.
+    if get("larp_mods", "") == "off" {
+        cmd.env("LARP_NO_MODS", "1");
     }
     // The variables the settings name themselves (`LARP_*` overrides).
     for (k, v) in &s.overrides {
@@ -2201,4 +2253,27 @@ pub fn remove_old_launcher() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = fs::remove_file(exe.with_extension("old"));
     }
+}
+
+#[test]
+fn mods_are_listed_and_put_aside() {
+    let root = std::env::temp_dir().join(format!("cta-mods-{}", std::process::id()));
+    let dir = mods_dir(&root);
+    fs::create_dir_all(&dir).unwrap();
+    for f in ["Trainer.asi", "hook.DLL", "old.dll.off", "readme.txt", "both.asi", "both.asi.off"] {
+        fs::write(dir.join(f), b"x").unwrap();
+    }
+    let on = |n: &str| mods(&root).into_iter().find(|m| m.0 == n).map(|m| m.1);
+    assert_eq!(mods(&root).len(), 4);
+    assert_eq!((on("Trainer.asi"), on("hook.DLL"), on("old.dll"), on("both.asi"), on("readme.txt")), (Some(true), Some(true), Some(false), Some(true), None));
+    mod_toggle(&root, "Trainer.asi").unwrap();
+    assert!(dir.join("Trainer.asi.off").is_file() && !dir.join("Trainer.asi").exists());
+    assert_eq!(on("Trainer.asi"), Some(false));
+    mod_toggle(&root, "Trainer.asi").unwrap();
+    mod_toggle(&root, "old.dll").unwrap();
+    assert_eq!((on("Trainer.asi"), on("old.dll")), (Some(true), Some(true)));
+    for bad in ["..\\x.dll", "readme.txt", "none.dll", "old.dll.off", ""] {
+        assert!(mod_toggle(&root, bad).is_err(), "{bad}");
+    }
+    let _ = fs::remove_dir_all(&root);
 }

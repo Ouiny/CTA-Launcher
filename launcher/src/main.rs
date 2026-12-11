@@ -520,9 +520,26 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, json!({"type": "warm_done"}));
             });
         }
+        "mods" => {
+            send(&proxy, json!({"type": "mods", "items": backend::mods(&root)}));
+        }
+        // Not while the game runs: it holds the files of the mods it loaded.
+        "mod_toggle" => {
+            if GAME_PID.load(Ordering::SeqCst) != 0 {
+                error(&proxy, "Ferme le jeu avant de changer les mods.");
+            } else if let Err(e) = backend::mod_toggle(&root, v["name"].as_str().unwrap_or("")) {
+                error(&proxy, e);
+            }
+            send(&proxy, json!({"type": "mods", "items": backend::mods(&root)}));
+        }
         "open" => {
             let p = match v["what"].as_str().unwrap_or("") {
                 "root" => root.clone(),
+                "mods" => {
+                    let d = backend::mods_dir(&root);
+                    let _ = std::fs::create_dir_all(&d);
+                    d
+                }
                 "logs" => root.join("logs"),
                 "cache" => root.join("cache"),
                 "runs" => backend::store_dir(&root).join("runs"),
