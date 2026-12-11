@@ -684,7 +684,39 @@ fn larp_settings_file(root: &Path) -> Option<PathBuf> {
 /// The options of the file as it describes them itself: the comment above
 /// each key gives its label, what it does, and its values.
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
-    larp_settings_file(root).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default()
+    let mut out = larp_settings_file(root).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
+    if city_engine(root) {
+        city_more(&mut out);
+    }
+    out
+}
+
+/// What LarpCity 1.3.0 takes and a settings file written by an older engine
+/// does not list (the engine writes the comments once, and only its own menu
+/// writes them again): the two ultrawide output sizes, and the two keys of the
+/// radar on an ultrawide output, `(key, label, about, values)`.
+const CITY_WIDE: [&str; 2] = ["3440x1440", "5120x1440"];
+const CITY_KEYS: [(&str, &str, &str, &[&str]); 2] = [
+    ("hud_placement", "HUD placement", "Experimental radar placement on native ultrawide output.", &["default", "centered", "screen edges"]),
+    ("hud_scale", "HUD scale", "Experimental radar size, anchored at the bottom left.", &["default", "50%", "75%", "100%", "125%", "150%"]),
+];
+
+fn city_more(out: &mut Vec<LarpSetting>) {
+    let Some(at) = out.iter().position(|s| s.key == "resolution") else { return };
+    for size in CITY_WIDE {
+        if !out[at].values.iter().any(|v| v == size) {
+            // After the largest 16:9 size, as the engine lists them.
+            let after = out[at].values.iter().position(|v| v == "3840x2160").map_or(out[at].values.len(), |i| i + 1);
+            out[at].values.insert(after, size.to_string());
+        }
+    }
+    let section = out[at].section.clone();
+    for (i, (key, label, about, values)) in CITY_KEYS.iter().enumerate() {
+        if !out.iter().any(|s| s.key == *key) {
+            let s = LarpSetting { key: key.to_string(), section: section.clone(), label: label.to_string(), about: about.to_string(), values: values.iter().map(|v| v.to_string()).collect(), value: "default".into() };
+            out.insert((at + 1 + i).min(out.len()), s);
+        }
+    }
 }
 
 /// The values a comment lists after `Values:`, as the ones that can be
@@ -742,13 +774,13 @@ pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), Strin
     let path = larp_settings_file(root).ok_or("Moteur Larp introuvable")?;
     let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let lines: Vec<String> = text
-        .lines()
-        .map(|l| match l.split_once('=') {
-            Some((k, _)) if !l.trim_start().starts_with(';') && k.trim() == key => format!("{key} = {value}"),
-            _ => l.to_string(),
-        })
-        .collect();
+    let is = |l: &str, key: &str| !l.trim_start().starts_with(';') && l.split_once('=').is_some_and(|(k, _)| k.trim() == key);
+    let mut lines: Vec<String> = text.lines().map(|l| if is(l, key) { format!("{key} = {value}") } else { l.to_string() }).collect();
+    // A key the file does not hold yet (one of `CITY_KEYS`): written after the resolution's line, in its section.
+    if !text.lines().any(|l| is(l, key)) {
+        let at = lines.iter().position(|l| is(l, "resolution")).map_or(lines.len(), |i| i + 1);
+        lines.insert(at, format!("{key} = {value}"));
+    }
     fs::write(&path, lines.join(nl) + nl).map_err(|e| e.to_string())
 }
 
@@ -2276,4 +2308,16 @@ fn mods_are_listed_and_put_aside() {
         assert!(mod_toggle(&root, bad).is_err(), "{bad}");
     }
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn city_settings_gain_ultrawide() {
+    let text = "[picture]\n; Resolution. Output size.\n; Values: default, 3840x2160, 2560x1440, 1280x720. Takes effect at the next start.\nresolution = 2560x1440\n\n[layer]\n; Log. What.\n; Values: default, on.\nlog = default\n";
+    let mut s = parse_larp_settings(text);
+    city_more(&mut s);
+    assert_eq!(s[0].values, ["default", "3840x2160", "5120x1440", "3440x1440", "2560x1440", "1280x720"]);
+    assert_eq!(s.iter().map(|s| (s.key.as_str(), s.section.as_str())).collect::<Vec<_>>(), [("resolution", "picture"), ("hud_placement", "picture"), ("hud_scale", "picture"), ("log", "layer")]);
+    let n = s.len();
+    city_more(&mut s);
+    assert_eq!((s.len(), s[0].values.len()), (n, 6));
 }

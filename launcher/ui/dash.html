@@ -431,6 +431,8 @@ addEventListener("focus",()=>{if(ROOT)post("mods");});
 const LTXT={
  fr:{language:["Langue","La langue du menu du jeu (F10) et du panneau de performances."],
  resolution:["Résolution","La taille de l'image que le jeu sort. Prend effet au prochain lancement du jeu."],
+ hud_placement:["Position du radar","Sur une image ultra large (3440x1440 ou 5120x1440) : le radar et l'affichage restent au centre comme en 16:9, ou vont aux bords de l'écran. Expérimental."],
+ hud_scale:["Taille du radar","La taille du radar, ancré en bas à gauche. Expérimental."],
  frame_rate:["Images par seconde","La cadence que le jeu vise. Celle du jeu d'origine est 30."],
  upscaler:["Upscaler","Ce qui agrandit l'image rendue jusqu'à la taille de l'écran : FSR (FSR 4 sur les cartes AMD qui l'ont), DLSS sur une carte NVIDIA, ou celui du jeu."],
  upscaler_mode:["Qualité de l'upscaler","La taille de l'image rendue avant agrandissement : qualité 67 %, équilibré 58 %, performance 50 %, ultra performance 33 % de chaque côté."],
@@ -458,6 +460,8 @@ const LTXT={
  sync_interval:["Intervalle de synchronisation","Le nombre de rafraîchissements de l'écran entre deux images présentées."]},
  en:{language:["Language","The language of the game's menu (F10) and of the performance panel."],
  resolution:["Resolution","The size of the picture the game puts out. Takes effect the next time the game starts."],
+ hud_placement:["Radar position","On an ultrawide picture (3440x1440 or 5120x1440): the radar and the display stay in the centre as in 16:9, or go to the edges of the screen. Experimental."],
+ hud_scale:["Radar size","The size of the radar, anchored at the bottom left. Experimental."],
  frame_rate:["Frame rate","How many frames per second the game aims for. The original game runs at 30."],
  upscaler:["Upscaler","What scales the rendered picture up to the size of the screen: FSR (FSR 4 on AMD cards that have it), DLSS on an NVIDIA card, or the game's own."],
  upscaler_mode:["Upscaler quality","The size of the picture rendered before it's scaled up: quality 67%, balanced 58%, performance 50%, ultra performance 33% on each side."],
@@ -485,6 +489,8 @@ const LTXT={
  sync_interval:["Sync interval","How many screen refreshes pass between two frames shown."]},
  es:{language:["Idioma","El idioma del menú del juego (F10) y del panel de rendimiento."],
  resolution:["Resolución","El tamaño de la imagen que genera el juego. Se aplica la próxima vez que inicies el juego."],
+ hud_placement:["Posición del radar","En una imagen ultrapanorámica (3440x1440 o 5120x1440): el radar y la interfaz se quedan en el centro como en 16:9, o van a los bordes de la pantalla. Experimental."],
+ hud_scale:["Tamaño del radar","El tamaño del radar, anclado abajo a la izquierda. Experimental."],
  frame_rate:["Imágenes por segundo","Las imágenes por segundo que busca el juego. El juego original va a 30."],
  upscaler:["Upscaler","Lo que amplía la imagen renderizada hasta el tamaño de la pantalla: FSR (FSR 4 en las tarjetas AMD que lo tienen), DLSS en una tarjeta NVIDIA o el del propio juego."],
  upscaler_mode:["Calidad del upscaler","El tamaño de la imagen renderizada antes de ampliarla: calidad 67 %, equilibrado 58 %, rendimiento 50 %, ultra rendimiento 33 % por lado."],
@@ -513,11 +519,11 @@ const LTXT={
 // Names of the options' values, per language; languages keep their own name in every language.
 const LVAL={
  fr:{default:"Par défaut",off:"Désactivé",on:"Activé",full:"Complet","1 level down":"Un niveau plus bas","2 levels down":"Deux niveaux plus bas",quality:"Qualité",balanced:"Équilibré",
-  performance:"Performance","ultra performance":"Ultra performance",native:"Natif",low:"Bas",medium:"Moyen",high:"Élevé",ultra:"Ultra",boost:"Activé, renforcé",fsr:"FSR",dlss:"DLSS"},
+  performance:"Performance","ultra performance":"Ultra performance",native:"Natif",low:"Bas",medium:"Moyen",high:"Élevé",ultra:"Ultra",boost:"Activé, renforcé",fsr:"FSR",dlss:"DLSS",centered:"Au centre","screen edges":"Aux bords de l'écran"},
  en:{default:"Default",off:"Off",on:"On",full:"Full","1 level down":"One level lower","2 levels down":"Two levels lower",quality:"Quality",balanced:"Balanced",
-  performance:"Performance","ultra performance":"Ultra performance",native:"Native",low:"Low",medium:"Medium",high:"High",ultra:"Ultra",boost:"On, boosted",fsr:"FSR",dlss:"DLSS"},
+  performance:"Performance","ultra performance":"Ultra performance",native:"Native",low:"Low",medium:"Medium",high:"High",ultra:"Ultra",boost:"On, boosted",fsr:"FSR",dlss:"DLSS",centered:"Centred","screen edges":"Screen edges"},
  es:{default:"Predeterminado",off:"Desactivado",on:"Activado",full:"Completo","1 level down":"Un nivel más bajo","2 levels down":"Dos niveles más bajo",quality:"Calidad",balanced:"Equilibrado",
-  performance:"Rendimiento","ultra performance":"Ultra rendimiento",native:"Nativo",low:"Bajo",medium:"Medio",high:"Alto",ultra:"Ultra",boost:"Activado, reforzado",fsr:"FSR",dlss:"DLSS"}};
+  performance:"Rendimiento","ultra performance":"Ultra rendimiento",native:"Nativo",low:"Bajo",medium:"Medio",high:"Alto",ultra:"Ultra",boost:"Activado, reforzado",fsr:"FSR",dlss:"DLSS",centered:"En el centro","screen edges":"En los bordes de la pantalla"}};
 const LNAT={en:"English",fr:"Français",es:"Español",de:"Deutsch",pl:"Polski",tr:"Türkçe","zh-CN":"中文 (简体)","zh-TW":"中文 (繁體)"};
 const lv=v=>LVAL[lang()][v]||LNAT[v]||v,lget=k=>LSET.find(s=>s.key===k);
 // What `default` stands for. The title's own values, read in the engine's log at its first settings apply (each key set once, the line names the title's value),
