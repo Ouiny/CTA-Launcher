@@ -1,0 +1,948 @@
+{
+  "custom": {
+    "driving": false,
+    "file": true,
+    "items": [
+      {
+        "control": "menu",
+        "keys": [
+          "Esc"
+        ],
+        "note": ""
+      },
+      {
+        "control": "pause",
+        "keys": [
+          "P"
+        ],
+        "note": ""
+      },
+      {
+        "control": "view",
+        "keys": [
+          "V"
+        ],
+        "note": ""
+      },
+      {
+        "control": "map",
+        "keys": [
+          "M"
+        ],
+        "note": ""
+      },
+      {
+        "control": "sprint",
+        "keys": [
+          "Space"
+        ],
+        "note": ""
+      },
+      {
+        "control": "confirm",
+        "keys": [
+          "Enter"
+        ],
+        "note": ""
+      },
+      {
+        "control": "jump",
+        "keys": [
+          "Mouse4",
+          "B"
+        ],
+        "note": ""
+      },
+      {
+        "control": "reload",
+        "keys": [
+          "R"
+        ],
+        "note": ""
+      },
+      {
+        "control": "cancel",
+        "keys": [
+          "Backspace"
+        ],
+        "note": ""
+      },
+      {
+        "control": "enter_vehicle",
+        "keys": [
+          "F"
+        ],
+        "note": ""
+      },
+      {
+        "control": "interact",
+        "keys": [
+          "E"
+        ],
+        "note": ""
+      },
+      {
+        "control": "weapon_wheel",
+        "keys": [
+          "Tab"
+        ],
+        "note": ""
+      },
+      {
+        "control": "cover",
+        "keys": [
+          "Q"
+        ],
+        "note": ""
+      },
+      {
+        "control": "crouch",
+        "keys": [
+          "Ctrl"
+        ],
+        "note": ""
+      },
+      {
+        "control": "look_behind",
+        "keys": [
+          "C"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_up",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_down",
+        "keys": [
+          "Down"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_left",
+        "keys": [
+          "Left"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_right",
+        "keys": [
+          "Right"
+        ],
+        "note": ""
+      },
+      {
+        "control": "focus",
+        "keys": [
+          "0x14"
+        ],
+        "note": ""
+      },
+      {
+        "control": "aim_key",
+        "keys": [
+          "Mouse2"
+        ],
+        "note": ""
+      },
+      {
+        "control": "shoot_key",
+        "keys": [
+          "X"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_up",
+        "keys": [
+          "W"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_down",
+        "keys": [
+          "S"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_left",
+        "keys": [
+          "A"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_right",
+        "keys": [
+          "D"
+        ],
+        "note": ""
+      },
+      {
+        "control": "handbrake",
+        "keys": [
+          "Space"
+        ],
+        "note": ""
+      },
+      {
+        "control": "right_stick_mouse",
+        "keys": [
+          "Alt"
+        ],
+        "note": ""
+      },
+      {
+        "control": "walk",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      },
+      {
+        "control": "horn",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      },
+      {
+        "control": "radio_wheel",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "headlights",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "left_stick_drag",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "right_stick_drag",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_throttle_up",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_throttle_down",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_yaw_left",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_yaw_right",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_pitch_down",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_pitch_up",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_roll_left",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_roll_right",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "flight_fire",
+        "keys": [
+          "Mouse1"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_gear",
+        "keys": [],
+        "note": ""
+      }
+    ],
+    "model": "city",
+    "problem": "6 : cover = Q, Foo",
+    "profile": "custom"
+  },
+  "default": {
+    "driving": true,
+    "file": true,
+    "items": [
+      {
+        "control": "menu",
+        "keys": [
+          "Esc"
+        ],
+        "note": ""
+      },
+      {
+        "control": "pause",
+        "keys": [
+          "P"
+        ],
+        "note": ""
+      },
+      {
+        "control": "view",
+        "keys": [
+          "V",
+          "M"
+        ],
+        "note": ""
+      },
+      {
+        "control": "map",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "sprint",
+        "keys": [
+          "Space"
+        ],
+        "note": ""
+      },
+      {
+        "control": "confirm",
+        "keys": [
+          "Enter"
+        ],
+        "note": ""
+      },
+      {
+        "control": "jump",
+        "keys": [
+          "B"
+        ],
+        "note": ""
+      },
+      {
+        "control": "reload",
+        "keys": [
+          "Ctrl"
+        ],
+        "note": ""
+      },
+      {
+        "control": "cancel",
+        "keys": [
+          "Backspace"
+        ],
+        "note": ""
+      },
+      {
+        "control": "enter_vehicle",
+        "keys": [
+          "F",
+          "E"
+        ],
+        "note": ""
+      },
+      {
+        "control": "interact",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "weapon_wheel",
+        "keys": [
+          "Tab"
+        ],
+        "note": ""
+      },
+      {
+        "control": "cover",
+        "keys": [
+          "Q",
+          "Mouse3"
+        ],
+        "note": ""
+      },
+      {
+        "control": "crouch",
+        "keys": [
+          "Shift"
+        ],
+        "note": ""
+      },
+      {
+        "control": "look_behind",
+        "keys": [
+          "C"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_up",
+        "keys": [
+          "Up",
+          "T"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_down",
+        "keys": [
+          "Down"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_left",
+        "keys": [
+          "Left"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_right",
+        "keys": [
+          "Right"
+        ],
+        "note": ""
+      },
+      {
+        "control": "focus",
+        "keys": [
+          "0x14"
+        ],
+        "note": ""
+      },
+      {
+        "control": "aim_key",
+        "keys": [
+          "Z"
+        ],
+        "note": ""
+      },
+      {
+        "control": "shoot_key",
+        "keys": [
+          "X"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_up",
+        "keys": [
+          "W"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_down",
+        "keys": [
+          "S"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_left",
+        "keys": [
+          "A"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_right",
+        "keys": [
+          "D"
+        ],
+        "note": ""
+      },
+      {
+        "control": "handbrake",
+        "keys": [
+          "Space"
+        ],
+        "note": ""
+      },
+      {
+        "control": "right_stick_mouse",
+        "keys": [
+          "Alt"
+        ],
+        "note": ""
+      },
+      {
+        "control": "walk",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      },
+      {
+        "control": "horn",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      },
+      {
+        "control": "radio_wheel",
+        "keys": [
+          "Q"
+        ],
+        "note": ""
+      },
+      {
+        "control": "headlights",
+        "keys": [
+          "H"
+        ],
+        "note": ""
+      },
+      {
+        "control": "left_stick_drag",
+        "keys": [
+          "Mouse4"
+        ],
+        "note": ""
+      },
+      {
+        "control": "right_stick_drag",
+        "keys": [
+          "R",
+          "Mouse5"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_throttle_up",
+        "keys": [
+          "W",
+          "0x6B"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_throttle_down",
+        "keys": [
+          "S",
+          "0x6D"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_yaw_left",
+        "keys": [
+          "A",
+          "0x67"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_yaw_right",
+        "keys": [
+          "D",
+          "0x69"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_pitch_down",
+        "keys": [
+          "0x68",
+          "I"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_pitch_up",
+        "keys": [
+          "0x65",
+          "K"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_roll_left",
+        "keys": [
+          "0x64",
+          "J"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_roll_right",
+        "keys": [
+          "0x66",
+          "L"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_fire",
+        "keys": [
+          "Space",
+          "0x60"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_gear",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      }
+    ],
+    "model": "city",
+    "problem": null,
+    "profile": "classic"
+  },
+  "example": {
+    "driving": true,
+    "file": true,
+    "items": [
+      {
+        "control": "menu",
+        "keys": [
+          "Esc"
+        ],
+        "note": ""
+      },
+      {
+        "control": "pause",
+        "keys": [
+          "P"
+        ],
+        "note": ""
+      },
+      {
+        "control": "view",
+        "keys": [
+          "V",
+          "M"
+        ],
+        "note": ""
+      },
+      {
+        "control": "map",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "sprint",
+        "keys": [
+          "Space"
+        ],
+        "note": ""
+      },
+      {
+        "control": "confirm",
+        "keys": [
+          "Enter"
+        ],
+        "note": ""
+      },
+      {
+        "control": "jump",
+        "keys": [
+          "B"
+        ],
+        "note": ""
+      },
+      {
+        "control": "reload",
+        "keys": [
+          "Ctrl"
+        ],
+        "note": ""
+      },
+      {
+        "control": "cancel",
+        "keys": [
+          "Backspace"
+        ],
+        "note": ""
+      },
+      {
+        "control": "enter_vehicle",
+        "keys": [
+          "F",
+          "E"
+        ],
+        "note": ""
+      },
+      {
+        "control": "interact",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "weapon_wheel",
+        "keys": [
+          "Tab"
+        ],
+        "note": ""
+      },
+      {
+        "control": "cover",
+        "keys": [
+          "Q",
+          "Mouse3"
+        ],
+        "note": ""
+      },
+      {
+        "control": "crouch",
+        "keys": [
+          "Shift"
+        ],
+        "note": ""
+      },
+      {
+        "control": "look_behind",
+        "keys": [
+          "C"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_up",
+        "keys": [
+          "Up",
+          "T"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_down",
+        "keys": [
+          "Down"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_left",
+        "keys": [
+          "Left"
+        ],
+        "note": ""
+      },
+      {
+        "control": "dpad_right",
+        "keys": [
+          "Right"
+        ],
+        "note": ""
+      },
+      {
+        "control": "focus",
+        "keys": [
+          "0x14"
+        ],
+        "note": ""
+      },
+      {
+        "control": "aim_key",
+        "keys": [
+          "Z"
+        ],
+        "note": ""
+      },
+      {
+        "control": "shoot_key",
+        "keys": [
+          "X"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_up",
+        "keys": [
+          "W"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_down",
+        "keys": [
+          "S"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_left",
+        "keys": [
+          "A"
+        ],
+        "note": ""
+      },
+      {
+        "control": "move_right",
+        "keys": [
+          "D"
+        ],
+        "note": ""
+      },
+      {
+        "control": "handbrake",
+        "keys": [
+          "Space"
+        ],
+        "note": ""
+      },
+      {
+        "control": "right_stick_mouse",
+        "keys": [
+          "Alt"
+        ],
+        "note": ""
+      },
+      {
+        "control": "walk",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      },
+      {
+        "control": "horn",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      },
+      {
+        "control": "radio_wheel",
+        "keys": [
+          "Q"
+        ],
+        "note": ""
+      },
+      {
+        "control": "headlights",
+        "keys": [
+          "H"
+        ],
+        "note": ""
+      },
+      {
+        "control": "left_stick_drag",
+        "keys": [
+          "Mouse4"
+        ],
+        "note": ""
+      },
+      {
+        "control": "right_stick_drag",
+        "keys": [
+          "R",
+          "Mouse5"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_throttle_up",
+        "keys": [
+          "W",
+          "0x6B"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_throttle_down",
+        "keys": [
+          "S",
+          "0x6D"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_yaw_left",
+        "keys": [
+          "A",
+          "0x67"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_yaw_right",
+        "keys": [
+          "D",
+          "0x69"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_pitch_down",
+        "keys": [
+          "0x68",
+          "I"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_pitch_up",
+        "keys": [
+          "0x65",
+          "K"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_roll_left",
+        "keys": [
+          "0x64",
+          "J"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_roll_right",
+        "keys": [
+          "0x66",
+          "L"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_fire",
+        "keys": [
+          "Space",
+          "0x60"
+        ],
+        "note": ""
+      },
+      {
+        "control": "flight_gear",
+        "keys": [
+          "G"
+        ],
+        "note": ""
+      }
+    ],
+    "model": "city",
+    "problem": null,
+    "profile": "classic"
+  }
+}

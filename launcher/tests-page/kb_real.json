@@ -1,0 +1,171 @@
+{
+  "bindings": {
+    "file": true,
+    "items": [
+      {
+        "control": "MoveUp",
+        "keys": [
+          "W"
+        ],
+        "note": ""
+      },
+      {
+        "control": "MoveDown",
+        "keys": [
+          "S"
+        ],
+        "note": ""
+      },
+      {
+        "control": "MoveLeft",
+        "keys": [
+          "A"
+        ],
+        "note": ""
+      },
+      {
+        "control": "MoveRight",
+        "keys": [
+          "D"
+        ],
+        "note": ""
+      },
+      {
+        "control": "A",
+        "keys": [
+          "Shift",
+          "Enter"
+        ],
+        "note": ""
+      },
+      {
+        "control": "X",
+        "keys": [
+          "Space"
+        ],
+        "note": ""
+      },
+      {
+        "control": "LS",
+        "keys": [
+          "Ctrl"
+        ],
+        "note": ""
+      },
+      {
+        "control": "RT",
+        "keys": [
+          "Mouse1"
+        ],
+        "note": ""
+      },
+      {
+        "control": "LT",
+        "keys": [
+          "Mouse2"
+        ],
+        "note": ""
+      },
+      {
+        "control": "B",
+        "keys": [
+          "R",
+          "Backspace"
+        ],
+        "note": ""
+      },
+      {
+        "control": "RB",
+        "keys": [
+          "Q"
+        ],
+        "note": ""
+      },
+      {
+        "control": "LB",
+        "keys": [
+          "Tab"
+        ],
+        "note": ""
+      },
+      {
+        "control": "RS",
+        "keys": [
+          "Mouse3"
+        ],
+        "note": ""
+      },
+      {
+        "control": "Y",
+        "keys": [
+          "F"
+        ],
+        "note": ""
+      },
+      {
+        "control": "DpadRight",
+        "keys": [
+          "Right"
+        ],
+        "note": ""
+      },
+      {
+        "control": "DpadLeft",
+        "keys": [
+          "Left"
+        ],
+        "note": ""
+      },
+      {
+        "control": "DpadUp",
+        "keys": [
+          "Up"
+        ],
+        "note": ""
+      },
+      {
+        "control": "DpadDown",
+        "keys": [
+          "Down"
+        ],
+        "note": ""
+      },
+      {
+        "control": "Menu",
+        "keys": [
+          "Esc"
+        ],
+        "note": ""
+      },
+      {
+        "control": "View",
+        "keys": [
+          "V"
+        ],
+        "note": ""
+      },
+      {
+        "control": "LookUp",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "LookDown",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "LookLeft",
+        "keys": [],
+        "note": ""
+      },
+      {
+        "control": "LookRight",
+        "keys": [],
+        "note": ""
+      }
+    ],
+    "problem": null
+  },
+  "result": "Ok(())"
+}

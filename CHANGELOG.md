@@ -15,6 +15,9 @@
 - **Picture settings.** Each value shows what it costs in frames per second and in card memory, as measured on an RX 7800 XT, and what "default" stands for.
 - **Memory.** The card's and the PC's memory used by the last session, read from its log.
 - **Downloads** are checked against the published SHA-256 and given up when they stall.
+- **Card without ray tracing.** When the engine refuses to start on such a card (its exit code 78), the launcher says so instead of showing a bare code.
+- **Messages in your language.** The launcher's error messages follow the chosen language (English and Spanish; they were French only).
+- The page's tests are in the repository: `node launcher/tests-page/run.js`.
 - The engine's finished version is found behind its test versions; our build only goes over the engine it was made from; the last sessions' logs are kept.
 
 ### Known limits
