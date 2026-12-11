@@ -4,7 +4,8 @@
 
 ### Engine (CTA Larp fork, LarpCity 1.3.0)
 
-- **Frame generation reaches the screen (AMD build).** With the card at 100%, the generated frame and the game's own frame were ready at the same moment and Windows dropped one of each pair. Presents now go through a queue of their own and each frame is shown once the card has really made the generated one. Measured with PresentMon on an RX 7800 XT at 100%, game at 36 to 40 fps: 40 to 53 frames displayed a second of 70 to 83 sent before, 66 to 85 of 68 to 87 after. `LARP_PRESENT_QUEUE=0` puts the old path back. Not in the NVIDIA build; in the Intel Arc build it is off unless `LARP_PRESENT_QUEUE=1`, and was never tried there.
+- **Frame generation works (AMD build); it is broken in the original LarpCity.** There, with the card at 100%, the generated frame and the game's own frame were ready at the same moment and Windows dropped one of each pair. Presents now go through a queue of their own and each frame is shown once the card has really made the generated one. Measured with PresentMon on an RX 7800 XT at 100%, game at 36 to 40 fps: 40 to 53 frames displayed a second of 70 to 83 sent before, 66 to 85 of 68 to 87 after. `LARP_PRESENT_QUEUE=0` puts the old path back. Not in the NVIDIA build; in the Intel Arc build it is off unless `LARP_PRESENT_QUEUE=1`, and was never tried there.
+- **Shader warm-up outside the game** (`larp warm`): only in this fork, the original LarpCity has none.
 - **Controller.** While another window is in front (the launcher's menu over the game), the game no longer reads the pad. `LARP_PAD_BACKGROUND=1` gives the old behaviour.
 
 ### Launcher
