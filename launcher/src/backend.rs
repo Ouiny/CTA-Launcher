@@ -592,6 +592,27 @@ fn keep_logs(logs: &Path) {
     }
 }
 
+/// What the last run took, read in its log (the engine writes both counts
+/// every five seconds): the most of the card's own memory in use and the
+/// budget Windows gave the game, then the most memory of the PC the game
+/// held and the PC's whole, all in MB. The run before when the last one
+/// did not get that far.
+pub fn last_run_memory(root: &Path) -> Option<[u64; 4]> {
+    let logs = larp_dir(root)?.join("logs");
+    ["play.log", "play.1.log"].iter().find_map(|name| run_memory(&String::from_utf8_lossy(&fs::read(logs.join(name)).ok()?)))
+}
+
+fn run_memory(log: &str) -> Option<[u64; 4]> {
+    let most = |pattern: &str| {
+        let re = regex::Regex::new(pattern).ok()?;
+        re.captures_iter(log).filter_map(|c| Some((c[1].parse::<u64>().ok()?, c.get(2).and_then(|m| m.as_str().parse().ok()).unwrap_or(0)))).max()
+    };
+    let (card, budget) = most(r"the card's own in use (\d+) MB of a budget of (\d+) MB")?;
+    let (held, _) = most(r"process (\d+) MB private")?;
+    let (whole, _) = most(r"(\d+) MB of RAM")?;
+    Some([card, budget, held, whole])
+}
+
 /// One option of the Larp engine's settings file (the one its menu over
 /// the game, F10, reads and writes): `data\7952987A\settings.ini`.
 #[derive(Serialize, Clone)]
@@ -1553,8 +1574,8 @@ fn engine_base(source: &str) -> Option<&'static str> {
     }
 }
 
-/// The engine made for this PC's graphics card: a GeForce takes LarpCity's
-/// NVIDIA build, an Arc its Intel one, anything else larp-amd. With several
+/// The engine made for this PC's graphics card: LarpCity's build for its
+/// maker (NVIDIA, AMD, Intel Arc), larp-amd for a card that names none. With several
 /// cards it is the one with the most memory that counts (the registry holds
 /// the whole figure, the display adapter's own property stops at 4 GB).
 pub fn engine_for_gpu() -> &'static str {
@@ -1577,6 +1598,8 @@ fn engine_for_card(name: &str) -> &'static str {
         "city-nv"
     } else if name.contains("intel") && name.contains("arc") {
         "city-arc"
+    } else if name.contains("radeon") || name.contains("amd") {
+        "city-amd"
     } else {
         "larp"
     }
@@ -1954,6 +1977,17 @@ mod tests {
         assert!(!base_fits(&["city-arc-cta", "city-1.3.0-1", "v1.3.1-arc-rc.4"], "city-arc-cta", "city-arc", "1.3.0"));
         assert!(!base_fits(&["city-amd-cta", "city-1.3.0-1"], "city-amd-cta", "city-amd", "1.3.1"));
         assert!(!base_fits(&[], "cta", "larp", "4.6.1") && !base_fits(&["city-nv", "v1.3.0"], "city-amd-cta", "city-amd", "1.3.0"));
+    }
+
+    #[test]
+    fn the_memory_of_the_last_run_is_read_in_its_log() {
+        let log = "memory         32373 MB of RAM; commit limit 65141 MB\n\
+            INFO larp_gpu::host:   card memory, the system's count: the card's own in use 1714 MB of a budget of 15408 MB, the PC's shared\n\
+            INFO larp_gpu::shadow: memory: process 5013 MB private and resident; host copies\n\
+            INFO larp_gpu::host:   card memory, the system's count: the card's own in use 9638 MB of a budget of 15408 MB, the PC's shared\n\
+            INFO larp_gpu::shadow: memory: process 11802 MB private and resident; host copies\n";
+        assert_eq!(run_memory(log), Some([9638, 15408, 11802, 32373]));
+        assert_eq!(run_memory("nothing of the kind"), None);
     }
 
     #[test]
