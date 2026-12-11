@@ -11,7 +11,7 @@
 
 - **One engine to choose.** System, Engine now shows CTA Larp fork (the build for your card is picked for you, over the LarpCity release it starts from, installed first) and the original LarpCity as a fallback. A warning is shown for Intel Arc, where our build was never tried.
 - **Home button in game.** On the launcher's screen shown over a running game, the last line closes the game (asked twice) instead of offering to quit the launcher.
-- **What's new.** System, What's new shows this list and the current version.
+- **What's new.** A window on the Play screen shows this list at the first start of each version; it opens again from the Play screen's What's new line and from System. The current version is written under the name on the Play screen.
 - **Picture settings.** Each value shows what it costs in frames per second and in card memory, as measured on an RX 7800 XT, and what "default" stands for.
 - **Memory.** The card's and the PC's memory used by the last session, read from its log.
 - **Downloads** are checked against the published SHA-256 and given up when they stall.

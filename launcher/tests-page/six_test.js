@@ -48,22 +48,22 @@ R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="gdir");draw();`);console.log("gdir r
 clear();R("enter()");ok(cmds().join()==="pick_game","pick_game not posted");console.log("picking status:",ids.status.textContent);
 host({type:"game",exe:"C:\\Gone\\game.exe",ok:false});ok(ids.status.textContent==="","picking status not cleared");
 ok(R("SECS[sec].id")==="sys","section lost on rebuild");console.log("gdir missing:",R("SECS[sec].rows[rcur].val()"),R("SECS[sec].rows[rcur].isSet()"));
-ok(home()==="pick,quit","home without game: "+home());
+ok(home()==="pick,news,quit","home without game: "+home());
 console.log("home no game:",R("ROWEL[0].note.querySelector('b').textContent"),"|",R("ROWEL[0].note.querySelector('span').textContent"),"|",R("ROWEL[0].querySelector('.l').textContent"));
 host({type:"game",exe:null,ok:false});R("draw()");console.log("home no exe:",R("ROWEL[0].note.querySelector('span').textContent"));
 clear();R("rcur=0;nav('a')");ok(cmds().join()==="pick_game","home pick");
-host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});ok(home()==="play,quit","home with game: "+home());
+host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});ok(home()==="play,news,quit","home with game: "+home());
 
 // 3. The proposal: only from PROPOSE_MIN, play kept first, later hides it.
-host({type:"larp_warm_check",missing:120,of:9000});ok(home()==="play,quit","proposal below the minimum");
-host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,wnow,wlater,quit","proposal: "+home());
+host({type:"larp_warm_check",missing:120,of:9000});ok(home()==="play,news,quit","proposal below the minimum");
+host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,wnow,wlater,news,quit","proposal: "+home());
 console.log("proposal:",R("ROWEL[1].note.querySelector('b').textContent"),"|",R("ROWEL[1].note.querySelector('span').textContent"));
-R("rcur=2;nav('a')");ok(home()==="play,quit"&&R("LATER"),"later");host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,quit","later did not stick");
+R("rcur=2;nav('a')");ok(home()==="play,news,quit"&&R("LATER"),"later");host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,news,quit","later did not stick");
 R("LATER=false");host({type:"larp_warm_check",missing:12345,of:20000});
 
 // 2. Warm-up from the proposal: bar, count, play refused and faded, Système row in step.
 clear();R("rcur=1;nav('a')");ok(cmds().join()==="larp_warm","warm not posted: "+cmds());
-ok(home()==="min,wstop,play,quit"&&R("rcur")===0,"warming home: "+home()+" rcur "+R("rcur"));
+ok(home()==="min,wstop,play,news,quit"&&R("rcur")===0,"warming home: "+home()+" rcur "+R("rcur"));
 console.log("start:",R("ROWEL[0].note.querySelector('span').textContent"),R("ROWEL[0].note.querySelector('i').style.width"),"| play off:",R("ROWEL[2].classList.contains('off')"),R("ROWEL[2].querySelector('small').textContent"));
 host({type:"larp_warm",made:0,of:0});ok(R("ROWEL[0].note.querySelector('i').style.width")==="0.0%","of=0 width");
 host({type:"larp_warm",made:2500,of:10000});
@@ -71,7 +71,7 @@ console.log("count:",R("ROWEL[0].note.querySelector('b').textContent"),"|",R("RO
 ok(R("ROWEL[0].note.querySelector('i').style.width")==="25.0%","bar width");
 ok(R("SECS.find(s=>s.id==='sys').rows.find(r=>r.id==='warm').val()")==="2,500 / 10,000","sys warm row");
 clear();R("rcur=2;nav('a')");ok(sent.length===0&&ids.status.textContent==="Warm-up running: stop it before you play.","play during warm: "+JSON.stringify(sent)+ids.status.textContent);
-host({type:"larp_warm_check",missing:5000,of:9000});ok(home()==="min,wstop,play,quit","proposal during warm");
+host({type:"larp_warm_check",missing:5000,of:9000});ok(home()==="min,wstop,play,news,quit","proposal during warm");
 // 1. Minimise: the row, Y on the pad, R on the keyboard; nothing while unfocused or while the game runs.
 clear();R("rcur=0;nav('a')");ok(cmds().join()==="minimize","min row");
 clear();on.keydown({key:"r",preventDefault(){}});on.keydown({key:"R",preventDefault(){}});ok(cmds().join()==="minimize,minimize","R key: "+cmds());
@@ -82,11 +82,11 @@ pad=btn(-1);R("pads()");pad=null;
 console.log("hint:",ids["k-y"].textContent,ids["h-min"].style.display===""?"shown":"hidden");
 R("hints('ps')");console.log("ps hint:",ids["k-y"].textContent);R("hints('key')");console.log("key hint:",ids["k-y"].textContent);
 clear();R("rcur=1;nav('a')");ok(cmds().join()==="larp_warm_stop","stop from home");
-host({type:"larp_warm_done",made:2600,of:10000,stopped:true});ok(home()==="play,quit"&&R("rcur")===0,"after done: "+home());console.log("done status:",ids.status.textContent);
+host({type:"larp_warm_done",made:2600,of:10000,stopped:true});ok(home()==="play,news,quit"&&R("rcur")===0,"after done: "+home());console.log("done status:",ids.status.textContent);
 R("RUN=true;draw()");ok(ids["h-min"].style.display==="none","hint shown while running");clear();R("mini()");ok(sent.length===0,"minimize while running");R("RUN=false;draw()");
 // Warm from Système keeps the section and the line, home follows.
 R(`sec=${sysi};zone="list";rcur=SECS[sec].rows.findIndex(r=>r.id==="warm");draw();`);const wr=R("rcur");clear();R("enter()");
-ok(cmds().join()==="larp_warm"&&R("SECS[sec].id")==="sys"&&R("rcur")===wr&&R("SECS[0].rows.map(r=>r.id).join()")==="min,wstop,play,quit","warm from sys");
+ok(cmds().join()==="larp_warm"&&R("SECS[sec].id")==="sys"&&R("rcur")===wr&&R("SECS[0].rows.map(r=>r.id).join()")==="min,wstop,play,news,quit","warm from sys");
 console.log("sys row:",R("SECS[sec].rows[rcur].label()"),R("SECS[sec].rows[rcur].val()"));
 host({type:"larp_warm_done",error:"boom"});ok(R("!WARMING")&&R("SECS[sec].id")==="sys","done from sys");
 

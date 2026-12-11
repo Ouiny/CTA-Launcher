@@ -65,4 +65,18 @@ R(`${q}.act()`);ok(J(last()).includes("stop_game"),lang+" second press stops "+J
 R(`${q}.act()`);R(`rcur=0;draw()`);ok(T(q+".label")===l0,lang+" disarmed");
 host({type:"finished",code:0,seconds:100});ok(T(q+".label")!==l0,lang+" back to quit");
 }
+// the window of what's new: at the first start of a version, closed by A, not shown again
+{const news=()=>ids["news"].classList.contains("show");
+host({type:"init",version:"0.6.0",settings:{console:"series-s",display:{lang:"fr"},overrides:{}},root:"C:\\g",running:false});
+ok(news()&&R("NEWS"),"news opens at first start");ok(ids["n-ver"].textContent==="Launcher 0.6.0"&&ids["n-list"].children.length>=8&&!/^•/.test(ids["n-list"].children[0].textContent),"news content "+ids["n-ver"].textContent+" "+ids["n-list"].children.length);
+clear();R(`nav("down")`);ok(news(),"other keys do nothing");R(`nav("a")`);ok(!news()&&J(sent).includes('"news_seen":"0.6.0"'),"A closes and notes it "+J(sent).slice(0,200));
+host({type:"init",version:"0.6.0",settings:{console:"series-s",display:{lang:"fr",news_seen:"0.6.0"},overrides:{}},root:"C:\\g",running:false});ok(!news(),"not shown again");
+host({type:"init",version:"0.6.1",settings:{console:"series-s",display:{lang:"fr",news_seen:"0.6.0"},overrides:{}},root:"C:\\g",running:false});ok(news(),"shown for the next version");R(`nav("b")`);ok(!news(),"B closes");
+host({type:"init",version:"0.7.0",settings:{console:"series-s",display:{lang:"fr"},overrides:{}},root:"C:\\g",running:true});ok(!news(),"not over a running game");
+host({type:"init",version:"0.6.0",settings:{console:"series-s",display:{lang:"fr",news_seen:"0.6.0"},overrides:{}},root:"C:\\g",running:false});
+host({type:"engine",source:"city-amd-cta",tag:"t",warm:true,installed:true,city:true,suggest:"city-amd"});host({type:"game",ok:true,exe:"C:\\g\\x.exe"});
+R(`sec=0;draw()`);ok(ids["ver"].textContent==="Version 0.6.0","version on the Play screen "+ids["ver"].textContent);
+const row=R(`(r=>r&&({l:r.label(),s:r.sub()}))(SECS[0].rows.find(r=>r.id==="news"))`);ok(row&&row.l==="Nouveautés"&&row.s==="Version 0.6.0","news line "+J(row));
+R(`SECS[0].rows.find(r=>r.id==="news").act()`);ok(news(),"opens from the Play screen");R(`nav("a")`);
+R(`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="news").act()`);ok(news(),"opens from System");R(`nav("b")`);ok(!news(),"closed");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

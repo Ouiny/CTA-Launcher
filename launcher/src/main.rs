@@ -287,6 +287,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
                 send(&proxy, json!({
                     "type": "init",
+                    "version": env!("CARGO_PKG_VERSION"),
                     "cover_own": backend::COVERS.iter().any(|(n, _)| root.join(n).exists()),
                     "root": root.display().to_string(),
                     "profiles": profiles,
