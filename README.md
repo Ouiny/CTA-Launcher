@@ -8,7 +8,7 @@ No game file and no game artwork is part of this project: you need your own copy
 
 1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Launcher/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
-3. On the home screen, choose **Install the engine**: the launcher downloads the official Larp build beside itself (127 MB).
+3. On the home screen, choose **Install the engine**: the launcher downloads the engine beside itself (about 130 MB). It takes the CTA Larp fork in the build made for your graphics card (NVIDIA, AMD or Intel Arc) and first installs the LarpCity release it starts from, so there is nothing to install beforehand.
 4. Choose **Pick the game's exe** and point it at your game.
 5. Play.
 
@@ -24,7 +24,8 @@ Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Wind
 - Keyboard section: Larp's `bindings.ini` shown and changed by pressing the key.
 - Checks at each start whether a newer launcher exists and installs it on request.
 - Drawn keyboard and mouse in the Keyboard section: pick a key, choose what it does.
-- Installs the engine made for the graphics card: larp-amd for Radeon, LarpCity for NVIDIA and Intel Arc.
+- One engine to choose, the CTA Larp fork, taken in the build for the graphics card; the original LarpCity stays available as a fallback. The Intel Arc build was never tried on an Arc card.
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md), and **System, What's new** in the launcher.
 
 ## Build
 
