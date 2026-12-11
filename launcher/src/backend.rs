@@ -505,19 +505,24 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
         fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     // Over the whole screen unless the player chose otherwise, in the file so
-    // that the choice stays the player's.
-    if larp_settings(root).iter().any(|s| s.key == "borderless" && s.value == "default") {
+    // that the choice stays the player's. LarpCity keeps the choice in another
+    // file (`menu_style.ini`, written by Alt+Enter and its menu): until that file
+    // holds one, the start is asked over the whole screen, and never after, the
+    // variable going before the file.
+    let city = city_engine(root);
+    let whole_screen = city && !city_display_chosen(&dir);
+    if !city && larp_settings(root).iter().any(|s| s.key == "borderless" && s.value == "default") {
         let _ = set_larp_setting(root, "borderless", "on");
     }
     let log = logs.join("play.log");
+    keep_logs(&logs);
     let out = fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
     let get = |k: &str, d: &str| s.display.get(k).cloned().unwrap_or_else(|| d.to_string());
     let mut cmd = Command::new(bin.join("larp.exe"));
     cmd.arg("run").arg(&game).arg("--execute");
-    if s.console == "series-s" {
-        cmd.args(["--console", "series-s"]);
-    }
+    // Named either way: left out, LarpCity takes the console its own settings last chose.
+    cmd.args(["--console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
     let budget = get("larp_stream_budget", "default");
     if budget.parse::<u32>().is_ok() {
         cmd.args(["--stream-budget", &budget]);
@@ -539,12 +544,17 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
         .env("LARP_DLSS_PATH", bin.join("dlss"))
         .env("LARP_FSR_PATH", bin.join("fsr"));
     // How the game prepares its shaders at its menu: the workers, and what it waits for.
+    // larp-amd's own: LarpCity reads neither, and its nearest variable lifts the
+    // limit it sets on Radeon cards against a driver crash, so nothing is passed to it.
     let workers = get("larp_workers", "");
-    if ["low", "medium", "high", "max"].contains(&workers.as_str()) {
+    if !city && ["low", "medium", "high", "max"].contains(&workers.as_str()) {
         cmd.env("LARP_PIPELINE_WORKERS", &workers);
     }
-    if get("larp_hold", "") == "drawn" {
+    if !city && get("larp_hold", "") == "drawn" {
         cmd.env("LARP_PIPELINE_HOLD", "drawn");
+    }
+    if whole_screen {
+        cmd.env("LARP_DISPLAY_MODE", "borderless");
     }
     // The variables the settings name themselves (`LARP_*` overrides).
     for (k, v) in &s.overrides {
@@ -553,12 +563,33 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
         }
     }
     // LarpCity reads its keys from the file the launcher edits: named first, so no other copy goes before it.
-    if city_engine(root) {
+    if city {
         cmd.env("LARP_CONTROLS_INI", city_controls_file(&dir));
     }
     cmd.stdout(out).stderr(err);
     cmd.creation_flags(ABOVE_NORMAL_PRIORITY_CLASS);
     cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
+}
+
+/// Whether LarpCity's own file holds a choice of window (`display_mode` in
+/// `data\7952987A\menu_style.ini`, plain text or UTF-16).
+fn city_display_chosen(dir: &Path) -> bool {
+    let bytes = fs::read(dir.join("data").join("7952987A").join("menu_style.ini")).unwrap_or_default();
+    let text: String = String::from_utf8_lossy(&bytes).chars().filter(|c| *c != '\0').collect();
+    text.lines().any(|l| l.trim_start().starts_with("display_mode"))
+}
+
+/// Keeps the logs of the four runs before this one beside `play.log`, which
+/// each start empties: `play.1.log` is the last run's, `play.4.log` the oldest.
+fn keep_logs(logs: &Path) {
+    let at = |n: u32| logs.join(if n == 0 { "play.log".to_string() } else { format!("play.{n}.log") });
+    if fs::metadata(at(0)).map(|m| m.len()).unwrap_or(0) == 0 {
+        return;
+    }
+    let _ = fs::remove_file(at(4));
+    for n in (0..4).rev() {
+        let _ = fs::rename(at(n), at(n + 1));
+    }
 }
 
 /// One option of the Larp engine's settings file (the one its menu over
@@ -580,9 +611,29 @@ fn larp_settings_file(root: &Path) -> Option<PathBuf> {
 /// The options of the file as it describes them itself: the comment above
 /// each key gives its label, what it does, and its values.
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
-    let Some(text) = larp_settings_file(root).and_then(|p| fs::read_to_string(p).ok()) else {
-        return Vec::new();
-    };
+    larp_settings_file(root).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default()
+}
+
+/// The values a comment lists after `Values:`, as the ones that can be
+/// written: the list stops at its full stop, `0 to 30` is every whole number
+/// between, `default (off)` is `default`, and a description in place of a
+/// value (`a folder's path`) is not one.
+fn setting_values(listed: &str) -> Vec<String> {
+    let list = listed.split(". ").next().unwrap_or("").trim().trim_end_matches('.');
+    let mut out = Vec::new();
+    for v in list.split(", ") {
+        let v = v.split(" (").next().unwrap_or("").trim();
+        let range = v.split_once(" to ").and_then(|(a, b)| Some((a.trim().parse::<i32>().ok()?, b.trim().parse::<i32>().ok()?)));
+        match range {
+            Some((a, b)) if a <= b && b - a <= 200 => out.extend((a..=b).map(|n| n.to_string())),
+            _ if v.is_empty() || ["a ", "an ", "any "].iter().any(|w| v.starts_with(w)) => {}
+            _ => out.push(v.to_string()),
+        }
+    }
+    out
+}
+
+fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
     let (mut out, mut section, mut notes) = (Vec::new(), String::new(), Vec::<String>::new());
     for line in text.trim_start_matches('\u{feff}').lines() {
         let line = line.trim();
@@ -592,13 +643,12 @@ pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
             section = line.trim_matches(|c| c == '[' || c == ']').to_string();
             notes.clear();
         } else if let Some((k, v)) = line.split_once('=') {
-            let first = notes.iter().rev().find(|n| !n.starts_with("Values:")).cloned().unwrap_or_default();
+            // The comment above the key, which may run over several lines: what the
+            // option is, then its values.
+            let at = notes.iter().position(|n| n.starts_with("Values:")).unwrap_or(notes.len());
+            let first = notes[..at].join(" ");
             let (label, about) = first.split_once(". ").map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((first.clone(), String::new()));
-            let values = notes
-                .iter()
-                .find_map(|n| n.strip_prefix("Values:"))
-                .map(|v| v.split(". Takes effect").next().unwrap_or("").split(", ").map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
-                .unwrap_or_default();
+            let values = notes.get(at).map(|_| setting_values(notes[at..].join(" ").trim_start_matches("Values:"))).unwrap_or_default();
             out.push(LarpSetting { key: k.trim().to_string(), section: section.clone(), label, about, values, value: v.trim().to_string() });
             notes.clear();
         } else {
@@ -1394,7 +1444,7 @@ fn larp_warm_cmd(root: &Path, s: &Settings) -> Result<Command, String> {
         .env("LARP_DLSS_PATH", bin.join("dlss"))
         .env("LARP_FSR_PATH", bin.join("fsr"));
     let workers = s.display.get("larp_workers").cloned().unwrap_or_default();
-    if ["low", "medium", "high", "max"].contains(&workers.as_str()) {
+    if !city_engine(root) && ["low", "medium", "high", "max"].contains(&workers.as_str()) {
         cmd.env("LARP_PIPELINE_WORKERS", &workers);
     }
     for (k, v) in &s.overrides {
@@ -1551,10 +1601,129 @@ pub fn engine_warms(root: &Path) -> bool {
     })
 }
 
+/// A program of Windows itself, by its full path: a file of the same name
+/// beside the launcher is never the one started.
+fn system32(name: &str) -> PathBuf {
+    let at = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into())).join("System32").join(name);
+    if at.is_file() { at } else { PathBuf::from(name) }
+}
+
+/// curl for a short answer: it gives up when the address does not answer
+/// within 15 seconds or the whole answer takes more than 40.
 fn curl() -> Command {
-    let mut cmd = Command::new("curl.exe");
-    cmd.args(["-sSL", "--fail", "-A", "cta-launcher"]).creation_flags(CREATE_NO_WINDOW);
+    let mut cmd = Command::new(system32("curl.exe"));
+    cmd.args(["-sSL", "--fail", "-A", "cta-launcher", "--connect-timeout", "15", "--max-time", "40"]).creation_flags(CREATE_NO_WINDOW);
     cmd
+}
+
+/// Downloads `url` into `to`. A download that stalls (under 2 kB a second
+/// for 30 seconds) is given up instead of being waited on for ever, and
+/// when the release names the file's SHA-256 a file that differs is refused.
+fn fetch(url: &str, to: &Path, sha256: &str) -> Result<(), String> {
+    let got = Command::new(system32("curl.exe"))
+        .args(["-sSL", "--fail", "-A", "cta-launcher", "--connect-timeout", "15", "--speed-limit", "2000", "--speed-time", "30", "--retry", "2"])
+        .arg("-o")
+        .arg(to)
+        .arg(url)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+    if !got.is_ok_and(|s| s.success()) {
+        return Err("Téléchargement interrompu (connexion coupée ou trop lente).".into());
+    }
+    if sha256.is_empty() {
+        return Ok(());
+    }
+    match file_sha256(to) {
+        Some(found) if found.eq_ignore_ascii_case(sha256) => Ok(()),
+        Some(_) => Err("Fichier téléchargé différent de celui publié (empreinte SHA-256) : rien n'a été installé.".into()),
+        None => Err("Empreinte du fichier téléchargé non calculée : rien n'a été installé.".into()),
+    }
+}
+
+/// A file's SHA-256 in hexadecimal, from Windows' own certutil.
+fn file_sha256(file: &Path) -> Option<String> {
+    let out = Command::new(system32("certutil.exe")).arg("-hashfile").arg(file).arg("SHA256").creation_flags(CREATE_NO_WINDOW).output().ok()?;
+    String::from_utf8_lossy(&out.stdout).lines().map(|l| l.replace(' ', "")).find(|l| l.len() == 64 && l.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// One release's archive for an engine: the tag, the archive with its size,
+/// whether it is a test version, and the SHA-256 the release names for it
+/// (empty when it names none).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EngineRelease {
+    pub tag: String,
+    pub url: String,
+    pub size: u64,
+    pub test: bool,
+    pub sha256: String,
+}
+
+/// The version a release tag names: `v1.3.0` and `amd-4.6.1` are 1.3.0 and
+/// 4.6.1, `v1.3.1-arc-rc.4` is 1.3.1-arc-rc.4.
+fn tag_version(tag: &str) -> &str {
+    tag.trim_start_matches(|c: char| !c.is_ascii_digit())
+}
+
+/// The version of the engine one of ours was built from, read in its tag:
+/// `city-1.3.0-1` and `cta-4.6.1-1` (our first build of each) are from 1.3.0 and 4.6.1.
+fn base_version(tag: &str) -> &str {
+    let v = tag_version(tag);
+    v.rsplit_once('-').map_or(v, |(base, _)| base)
+}
+
+/// The release to take among a repository's (newest first): the newest
+/// finished version that holds the archive, else the newest test version
+/// (LarpCity's Intel build has no other). With `version`, only the release
+/// of that very version.
+fn pick_release(all: &[serde_json::Value], start: &str, ending: &str, version: Option<&str>) -> Option<EngineRelease> {
+    let with_archive = |test: bool| {
+        all.iter().filter(|r| r["draft"] != true && (r["prerelease"] == true) == test).find_map(|r| {
+            let tag = r["tag_name"].as_str().unwrap_or("");
+            if version.is_some_and(|v| tag_version(tag) != v) {
+                return None;
+            }
+            let zip = r["assets"].as_array()?.iter().find(|x| x["name"].as_str().is_some_and(|n| n.starts_with(start) && n.ends_with(ending)))?;
+            Some(EngineRelease {
+                tag: tag.to_string(),
+                url: zip["browser_download_url"].as_str().unwrap_or("").to_string(),
+                size: zip["size"].as_u64().unwrap_or(0),
+                test,
+                sha256: zip["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or("").to_string(),
+            })
+        })
+    };
+    with_archive(false).or_else(|| with_archive(true))
+}
+
+/// Every release of a repository, newest first: read a hundred at a time, up
+/// to three hundred (LarpCity publishes test versions almost daily, and its
+/// finished one must still be seen behind them).
+fn releases(repo: &str) -> Result<Vec<serde_json::Value>, String> {
+    let mut all = Vec::new();
+    for page in 1..=3 {
+        let out = curl()
+            .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{repo}/releases?per_page=100&page={page}")])
+            .output()
+            .map_err(|e| format!("curl : {e}"))?;
+        if !out.status.success() {
+            if all.is_empty() {
+                return Err("Aucune version publiée à cette adresse (ou pas de connexion).".into());
+            }
+            break;
+        }
+        let got: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+        let last = got.len() < 100;
+        all.extend(got);
+        if last {
+            break;
+        }
+    }
+    Ok(all)
+}
+
+fn engine_release(source: &str, version: Option<&str>) -> Result<EngineRelease, String> {
+    let (_, repo, start, ending) = ENGINES.iter().find(|e| e.0 == source).ok_or("Moteur inconnu")?;
+    pick_release(&releases(repo)?, start, ending, version).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
 }
 
 /// The newest release of an engine that holds its archive: the tag, the
@@ -1563,28 +1732,7 @@ fn curl() -> Command {
 /// other (LarpCity's Intel build). An error also when the releases cannot
 /// be seen (none yet, or a repository that is not public).
 pub fn engine_latest(source: &str) -> Result<(String, String, u64, bool), String> {
-    let (_, repo, start, ending) = ENGINES.iter().find(|e| e.0 == source).ok_or("Moteur inconnu")?;
-    let out = curl()
-        .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{repo}/releases?per_page=40")])
-        .output()
-        .map_err(|e| format!("curl : {e}"))?;
-    let none = "Aucune version publiée à cette adresse (ou pas de connexion).";
-    if !out.status.success() {
-        return Err(none.into());
-    }
-    let all: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
-    let with_archive = |test: bool| {
-        all.as_array()?.iter().filter(|r| r["draft"] != true && (r["prerelease"] == true) == test).find_map(|r| {
-            let zip = r["assets"].as_array()?.iter().find(|x| x["name"].as_str().is_some_and(|n| n.starts_with(start) && n.ends_with(ending)))?;
-            Some((
-                r["tag_name"].as_str().unwrap_or("").to_string(),
-                zip["browser_download_url"].as_str().unwrap_or("").to_string(),
-                zip["size"].as_u64().unwrap_or(0),
-                test,
-            ))
-        })
-    };
-    with_archive(false).or_else(|| with_archive(true)).ok_or_else(|| none.to_string())
+    engine_release(source, None).map(|r| (r.tag, r.url, r.size, r.test))
 }
 
 /// The folder under `at` that holds `bin\larp.exe`: `at` itself or the one
@@ -1609,65 +1757,91 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Whether the engine under one of ours is the version ours was built from
+/// (`version`). `has` is what `engine.txt` holds: the source, its tag, and
+/// under one of ours the tag of the engine it went over.
+fn base_fits(has: &[&str], source: &str, base: &str, version: &str) -> bool {
+    match has {
+        [s, tag, ..] if *s == base => tag_version(tag) == version,
+        [s, _, under] if *s == source => tag_version(under) == version,
+        // One of ours installed before the launcher noted what it went over: it went
+        // over the newest engine of its day, taken as the one its own tag names.
+        [s, tag] if *s == source => base_version(tag) == version,
+        _ => false,
+    }
+}
+
 /// Installs the newest release of an engine into `larp\bin` and returns its
 /// tag. The official archive replaces the whole `bin` (the one before kept
 /// as `bin_avant_maj`); our fork's holds only what it builds, `larp.exe` and
-/// `shader-replace`, and goes over an installed official `bin` (its
-/// `larp.exe` kept as `larp.exe.bak_avant_maj`). `cache` and `data` are not
-/// touched. `said` is given each step: "download", "unpack", "install".
+/// `shader-replace`, and goes over the official engine of the very version
+/// it was built from, which is installed first when another one (or none)
+/// is there (its `larp.exe` kept as `larp.exe.bak_avant_maj`). `cache` and
+/// `data` are not touched. `said` is given each step: "download", "unpack",
+/// "install".
 pub fn engine_update(root: &Path, source: &str, mut said: impl FnMut(&str)) -> Result<String, String> {
-    engine_put(root, source, &mut said)
+    let new = engine_release(source, None)?;
+    let dir = root.join("larp");
+    let Some(base) = engine_base(source) else {
+        engine_put(root, source, &new, "", &mut said)?;
+        return Ok(new.tag);
+    };
+    let version = base_version(&new.tag);
+    let noted = fs::read_to_string(dir.join("engine.txt")).unwrap_or_default();
+    let has: Vec<&str> = noted.split_whitespace().collect();
+    let mut under = match has[..] {
+        [s, tag, ..] if s == base => tag.to_string(),
+        [_, _, under] => under.to_string(),
+        _ => format!("v{version}"),
+    };
+    if !(dir.join("bin").join("larp.exe").exists() && base_fits(&has, source, base, version)) {
+        let below = engine_release(base, Some(version)).map_err(|_| {
+            format!("Cette version ({}) se pose sur le moteur {version}, qui n'est plus publié : rien n'a été changé. Prends le moteur officiel en attendant.", new.tag)
+        })?;
+        engine_put(root, base, &below, "", &mut said)?;
+        under = below.tag;
+    }
+    engine_put(root, source, &new, &under, &mut said)?;
+    Ok(new.tag)
 }
 
-fn engine_put(root: &Path, source: &str, said: &mut dyn FnMut(&str)) -> Result<String, String> {
-    let (tag, url, _, _) = engine_latest(source)?;
+/// Puts one release in place: over the installed engine for one of ours
+/// (`under` is that engine's tag), in place of the whole `bin` otherwise.
+fn engine_put(root: &Path, source: &str, new: &EngineRelease, under: &str, said: &mut dyn FnMut(&str)) -> Result<(), String> {
     let dir = root.join("larp");
     let bin = dir.join("bin");
-    let base = engine_base(source);
-    if let Some(base) = base {
-        // One of ours needs its own engine under it: installed first unless it is there
-        // already. A larp-amd put there by hand (no note of ours) counts for our fork of it.
-        let has = engine_installed(root).0;
-        let there = bin.join("larp.exe").exists() && (has == base || has == source || (source == "cta" && has.is_empty()));
-        if !there {
-            engine_put(root, base, said)?;
-        }
-    }
+    let over = engine_base(source).is_some();
     let tmp = dir.join("update");
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(tmp.join("x")).map_err(|e| e.to_string())?;
     let done = (|| {
         said("download");
         let zip = tmp.join("engine.zip");
-        if !curl().arg("-o").arg(&zip).arg(&url).status().is_ok_and(|s| s.success()) {
-            return Err("Téléchargement interrompu.".to_string());
-        }
+        fetch(&new.url, &zip, &new.sha256)?;
         said("unpack");
         // Windows' own tar reads zip archives.
-        let tar = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into())).join("System32").join("tar.exe");
-        let unpacked = Command::new(tar).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(CREATE_NO_WINDOW).status();
+        let unpacked = Command::new(system32("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(CREATE_NO_WINDOW).status();
         if !unpacked.is_ok_and(|s| s.success()) {
             return Err("Archive illisible.".to_string());
         }
-        let new = unpacked_root(&tmp.join("x")).ok_or("L'archive ne contient pas bin\\larp.exe.")?.join("bin");
+        let fresh = unpacked_root(&tmp.join("x")).ok_or("L'archive ne contient pas bin\\larp.exe.")?.join("bin");
         said("install");
-        if base.is_some() {
+        if over {
             fs::copy(bin.join("larp.exe"), bin.join("larp.exe.bak_avant_maj")).map_err(|e| e.to_string())?;
-            copy_dir(&new, &bin).map_err(|e| format!("Moteur non installé : {e}"))?;
+            copy_dir(&fresh, &bin).map_err(|e| format!("Moteur non installé : {e}"))?;
         } else {
             let before = dir.join("bin_avant_maj");
             let _ = fs::remove_dir_all(&before);
             if bin.exists() {
                 fs::rename(&bin, &before).map_err(|e| format!("Moteur en cours d'utilisation : {e}"))?;
             }
-            if let Err(e) = fs::rename(&new, &bin).or_else(|_| copy_dir(&new, &bin)) {
+            if let Err(e) = fs::rename(&fresh, &bin).or_else(|_| copy_dir(&fresh, &bin)) {
                 let _ = fs::remove_dir_all(&bin);
                 let _ = fs::rename(&before, &bin);
                 return Err(format!("Moteur non installé : {e}"));
             }
         }
-        fs::write(dir.join("engine.txt"), format!("{source} {tag}")).map_err(|e| e.to_string())?;
-        Ok(tag.clone())
+        fs::write(dir.join("engine.txt"), format!("{source} {} {under}", new.tag).trim_end()).map_err(|e| e.to_string())
     })();
     let _ = fs::remove_dir_all(&tmp);
     done
@@ -1722,6 +1896,87 @@ mod tests {
         assert!(!out.contains("Y =") && out.contains("X = F\n"));
         assert_eq!(parse_larp_bindings(&out).1, None);
         assert_eq!(out.lines().count(), LARP_BINDINGS_DEFAULT.lines().count() - 1);
+    }
+
+    #[test]
+    fn the_settings_file_gives_values_that_can_be_written() {
+        let text = "; About the file.\n\n[picture]\n\n; Gamma. The picture's gamma, 2.4 at the title's default of 15.\n; Values: default, 0 to 30. Takes effect at once.\ngamma = default\n\
+            \n; Upscaler sharpening. Sharpening of the picture.\n; Values: default, off, 0.1, 0.9, 1. Takes effect at once. LARP_SHARPENING wins over it.\nupscaler_sharpening = 0.7\nfirst_person = off\n\
+            \n[layer]\n\n; Pipeline cache folder. Where compiled pipelines are kept, in place of the `pipelines` folder. A path with `;` in it\n; cannot be written here (the variable takes any).\n\
+            ; Values: default, a folder's path. Takes effect at the next start. LARP_PIPELINE_CACHE_DIR wins over it.\npipeline_cache_dir = default\n\
+            \n; Keep warmed graphics pipelines resident in system RAM. Enable only on PCs with 64 GB\n; or more of installed system RAM and sufficient commit headroom.\n\
+            ; Values: default (off), off, on. Takes effect at the next start. LARP_KEEP_GRAPHICS_PIPELINES wins.\nkeep_graphics_pipelines = default\n\
+            \n; Texture detail. Coarser textures.\n; Values: default, full, 1 level down, 2 levels down. Takes effect at once.\ntexture_detail = default\n";
+        let all = parse_larp_settings(text);
+        let of = |k: &str| all.iter().find(|s| s.key == k).unwrap();
+        assert_eq!(of("gamma").values.len(), 32);
+        assert_eq!(of("gamma").values[..3], ["default", "0", "1"]);
+        assert_eq!(of("gamma").values[31], "30");
+        assert_eq!(of("upscaler_sharpening").values, ["default", "off", "0.1", "0.9", "1"]);
+        // A key the engine's menu added without its comment: no value is known for it.
+        assert!(of("first_person").values.is_empty() && of("first_person").label.is_empty());
+        assert_eq!(of("pipeline_cache_dir").values, ["default"]);
+        assert_eq!(of("pipeline_cache_dir").label, "Pipeline cache folder");
+        assert_eq!(of("pipeline_cache_dir").section, "layer");
+        assert_eq!(of("keep_graphics_pipelines").values, ["default", "off", "on"]);
+        assert_eq!(of("keep_graphics_pipelines").about, "Enable only on PCs with 64 GB or more of installed system RAM and sufficient commit headroom.");
+        assert_eq!(of("texture_detail").values, ["default", "full", "1 level down", "2 levels down"]);
+    }
+
+    #[test]
+    fn the_finished_version_is_taken_before_a_test_one_and_ours_asks_for_its_own_base() {
+        let rel = |tag: &str, test: bool, names: &[&str]| {
+            let assets: Vec<_> = names.iter().map(|n| serde_json::json!({"name": n, "browser_download_url": format!("u/{n}"), "size": 7, "digest": "sha256:ab"})).collect();
+            serde_json::json!({"tag_name": tag, "prerelease": test, "draft": false, "assets": assets})
+        };
+        let city = [
+            rel("v1.3.1-arc-rc.4", true, &["larp-v1.3.1-arc-rc.4-windows-arc-FULL.zip"]),
+            rel("v1.3.1-rc.4", true, &["larp-v1.3.1-rc.4-windows-FULL.zip"]),
+            rel("v1.3.0", false, &["larp-v1.3.0-windows-FULL.zip", "larp-v1.3.0-amd-windows-amd-FULL.zip"]),
+            rel("v1.2.0", false, &["larp-v1.2.0-windows-FULL.zip"]),
+        ];
+        let got = pick_release(&city, "", "-windows-FULL.zip", None).unwrap();
+        assert_eq!((got.tag.as_str(), got.test, got.sha256.as_str()), ("v1.3.0", false, "ab"));
+        assert_eq!(pick_release(&city, "", "-windows-amd-FULL.zip", None).unwrap().url, "u/larp-v1.3.0-amd-windows-amd-FULL.zip");
+        // Intel: only test versions hold its archive.
+        let arc = pick_release(&city, "", "-windows-arc-FULL.zip", None).unwrap();
+        assert_eq!((arc.tag.as_str(), arc.test), ("v1.3.1-arc-rc.4", true));
+        // The engine under one of ours is the version ours names, or none.
+        assert_eq!(base_version("city-1.3.0-1"), "1.3.0");
+        assert_eq!(base_version("cta-4.6.1-1"), "4.6.1");
+        assert_eq!(tag_version("amd-4.6.1"), "4.6.1");
+        assert_eq!(pick_release(&city, "", "-windows-FULL.zip", Some("1.2.0")).unwrap().tag, "v1.2.0");
+        assert_eq!(pick_release(&city, "", "-windows-arc-FULL.zip", Some("1.3.0")), None);
+        assert!(base_fits(&["city-amd", "v1.3.0"], "city-amd-cta", "city-amd", "1.3.0"));
+        assert!(!base_fits(&["city-amd", "v1.3.1"], "city-amd-cta", "city-amd", "1.3.0"));
+        assert!(base_fits(&["city-amd-cta", "city-1.3.0-1"], "city-amd-cta", "city-amd", "1.3.0"));
+        assert!(base_fits(&["city-amd-cta", "city-1.3.0-1", "v1.3.0"], "city-amd-cta", "city-amd", "1.3.0"));
+        assert!(!base_fits(&["city-arc-cta", "city-1.3.0-1", "v1.3.1-arc-rc.4"], "city-arc-cta", "city-arc", "1.3.0"));
+        assert!(!base_fits(&["city-amd-cta", "city-1.3.0-1"], "city-amd-cta", "city-amd", "1.3.1"));
+        assert!(!base_fits(&[], "cta", "larp", "4.6.1") && !base_fits(&["city-nv", "v1.3.0"], "city-amd-cta", "city-amd", "1.3.0"));
+    }
+
+    #[test]
+    fn the_logs_of_the_runs_before_are_kept() {
+        let dir = std::env::temp_dir().join(format!("cta_logs_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        for run in 1..=6 {
+            keep_logs(&dir);
+            std::fs::write(dir.join("play.log"), format!("run {run}")).unwrap();
+        }
+        assert_eq!(fs::read_to_string(dir.join("play.1.log")).unwrap(), "run 5");
+        assert_eq!(fs::read_to_string(dir.join("play.4.log")).unwrap(), "run 2");
+        assert!(!dir.join("play.5.log").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_download_that_differs_from_the_published_one_is_told() {
+        let file = std::env::temp_dir().join(format!("cta_sha_{}.txt", std::process::id()));
+        std::fs::write(&file, "abc").unwrap();
+        assert_eq!(file_sha256(&file).as_deref(), Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+        let _ = fs::remove_file(&file);
     }
 
     fn city_keys(b: &LarpBindings, c: &str) -> Vec<String> {
@@ -1847,8 +2102,9 @@ fn version_numbers(tag: &str) -> Vec<u32> {
     tag.trim_start_matches('v').split('.').map(|n| n.parse().unwrap_or(0)).collect()
 }
 
-/// The newest release of the launcher: its tag, its archive, and whether it
-/// is newer than this one.
+/// The newest release of the launcher: its tag, its archive (the address,
+/// then after a space the SHA-256 the release names for it, when it names
+/// one), and whether it is newer than this one.
 pub fn launcher_latest() -> Result<(String, String, bool), String> {
     let out = curl()
         .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest")])
@@ -1862,10 +2118,11 @@ pub fn launcher_latest() -> Result<(String, String, bool), String> {
     let zip = v["assets"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(".zip"))))
-        .and_then(|x| x["browser_download_url"].as_str())
         .ok_or("Cette version n'a pas d'archive.")?;
+    let url = zip["browser_download_url"].as_str().ok_or("Cette version n'a pas d'archive.")?;
+    let sha256 = zip["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or("");
     let newer = version_numbers(&tag) > version_numbers(&launcher_version());
-    Ok((tag, zip.to_string(), newer))
+    Ok((tag, format!("{url} {sha256}"), newer))
 }
 
 /// Puts the newest release's launcher in place of this one and returns its
@@ -1873,18 +2130,16 @@ pub fn launcher_latest() -> Result<(String, String, bool), String> {
 /// over it) as `*.old`, which the next start removes. The new one runs from
 /// the next start.
 pub fn launcher_update(root: &Path) -> Result<String, String> {
-    let (tag, url, _) = launcher_latest()?;
+    let (tag, archive, _) = launcher_latest()?;
+    let (url, sha256) = archive.split_once(' ').unwrap_or((&archive, ""));
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let tmp = store_dir(root).join("update");
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(tmp.join("x")).map_err(|e| e.to_string())?;
     let done = (|| {
         let zip = tmp.join("launcher.zip");
-        if !curl().arg("-o").arg(&zip).arg(&url).status().is_ok_and(|s| s.success()) {
-            return Err("Téléchargement interrompu.".to_string());
-        }
-        let tar = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into())).join("System32").join("tar.exe");
-        let unpacked = Command::new(tar).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(CREATE_NO_WINDOW).status();
+        fetch(url, &zip, sha256)?;
+        let unpacked = Command::new(system32("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(CREATE_NO_WINDOW).status();
         if !unpacked.is_ok_and(|s| s.success()) {
             return Err("Archive illisible.".to_string());
         }

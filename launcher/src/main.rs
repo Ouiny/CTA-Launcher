@@ -88,7 +88,7 @@ fn whole_or_window(window: &tao::window::Window) {
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
-    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "suggest": backend::engine_for_gpu()})
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "suggest": backend::engine_for_gpu()})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -131,6 +131,8 @@ enum UserEvent {
 
 /// The running game's process id, 0 without one.
 static GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Set when the launcher itself closes the game: that end is not a crash.
+static STOP_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// The warm-up this launcher started (`larp warm`), 0 with none.
 /// The console mode is shown in a window, not over the whole screen.
 static WINDOWED: AtomicBool = AtomicBool::new(false);
@@ -425,6 +427,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let pid = WARM_PID.swap(0, Ordering::SeqCst);
             if pid != 0 {
                 use std::os::windows::process::CommandExt;
+                STOP_ASKED.store(true, Ordering::SeqCst);
                 let _ = std::process::Command::new("taskkill")
                     .args(["/PID", &pid.to_string(), "/T", "/F"])
                     .creation_flags(0x0800_0000)
@@ -446,6 +449,12 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             }
         }
         "larp_settings" => {
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
+        }
+        // Not written while the game runs: its own menu (F10) then saves the whole
+        // file from what it read at the start, and the change would be lost. The
+        // page shows these rows as closed meanwhile.
+        "larp_set" if GAME_PID.load(Ordering::SeqCst) != 0 => {
             send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
         }
         "larp_set" => {
@@ -485,6 +494,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let after = s.clone();
                 run_game(&root, &proxy, s);
                 RUNNING.store(false, Ordering::SeqCst);
+                // The run is over however it ended (a start that failed sends no "finished").
+                send(&proxy, json!({"type": "idle"}));
                 warm_check(&root, after, &proxy);
             });
         }
@@ -556,6 +567,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let pid = GAME_PID.load(Ordering::SeqCst);
             if pid != 0 {
                 use std::os::windows::process::CommandExt;
+                STOP_ASKED.store(true, Ordering::SeqCst);
                 let _ = std::process::Command::new("taskkill")
                     .args(["/PID", &pid.to_string(), "/T", "/F"])
                     .creation_flags(0x0800_0000)
@@ -647,11 +659,15 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
             "started": chrono::Local::now().to_rfc3339(),
         }));
         GAME_PID.store(child.id(), Ordering::SeqCst);
-        let _ = child.wait();
+        STOP_ASKED.store(false, Ordering::SeqCst);
+        let began = std::time::Instant::now();
+        let code = child.wait().ok().and_then(|s| s.code());
         GAME_PID.store(0, Ordering::SeqCst);
         let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
-        let _ = log;
-        return send(proxy, json!({"type": "finished", "entry": Value::Null}));
+        // How the run ended, for the page to say when the game stopped by itself:
+        // the engine's exit code (0 after a normal end), and where its log is.
+        let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
+        return send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": began.elapsed().as_secs(), "log": log.display().to_string()}));
     }
     send(proxy, json!({"type": "status", "text": "Préparation du profil…"}));
     let cap = match backend::capture(root, &s) {
