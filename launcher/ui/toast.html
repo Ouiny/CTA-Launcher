@@ -6,8 +6,8 @@
 <style>
 /* The card shown over the game when it unlocks an achievement: a small window of its own, always on top, that takes
    neither the keyboard nor the mouse. It comes down, says "new achievement", swaps that for the achievement's name with
-   how many are unlocked, then leaves the way it came. Everything is a transition on two classes (`on`, `sw`), so taking
-   them off plays the same motion backwards. Only transform and opacity move. */
+   how many are unlocked, then leaves the way it came, the name still on it. Everything is a transition on two classes
+   (`on`, `sw`); taking `on` off plays the entrance backwards. Only transform and opacity move. */
 :root{--night:#0c0920;--a:#ff4f8b;--b:#ffa24a;--foam:#f3ecff;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,1.25,.3,1)}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:transparent;color:var(--foam);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
@@ -44,6 +44,7 @@ body{display:flex;justify-content:center;align-items:flex-start;padding:14px 18p
 .fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--a),var(--b));transform-origin:0 50%;transform:scaleX(var(--from,0));
   transition:transform 900ms var(--ease) 380ms}
 .sw .fill{transform:scaleX(var(--to,0))}
+.still *,.still .card::after{transition:none!important}
 /* Motion asked to be light, in the launcher or in Windows: the card fades in place and nothing travels. */
 .calm .card,.calm .line,.calm .star,.calm .ring,.calm .fill,.calm .card::after{transition:opacity 200ms linear;transform:none}
 .calm .ring{stroke-dashoffset:0}.calm .card::after{display:none}.calm .fill{transform:scaleX(var(--to,0))}
@@ -63,13 +64,16 @@ body{display:flex;justify-content:center;align-items:flex-start;padding:14px 18p
 </div>
 <script>
 "use strict";
-// The times of one card, in milliseconds: when the name replaces the heading, when it gives the place back, when the
-// card leaves, and when the window may go.
-const AT={swap:1500,back:6200,out:6750,gone:7350};
+// The times of one card, in milliseconds: when the name replaces the heading, when the card leaves (the name still on
+// it: the texts do not swap back), and when the window may go.
+const AT={swap:1500,out:6500,gone:7100};
 const $=id=>document.getElementById(id),post=cmd=>{try{window.ipc.postMessage(JSON.stringify({cmd}));}catch(e){}};
 const waiting=[];let busy=false;
 function show(t){waiting.push(t);if(!busy)next();}
-function next(){const t=waiting.shift(),b=document.body;if(!t){busy=false;post("toast_done");return;}busy=true;
+function next(){const t=waiting.shift(),b=document.body;
+  // The heading put back for the next card while nothing shows, at once: no transition plays.
+  b.classList.add("still");b.classList.remove("sw");void b.offsetWidth;b.classList.remove("still");
+  if(!t){busy=false;post("toast_done");return;}busy=true;
   const root=document.documentElement.style;
   if(t.night)root.setProperty("--night",t.night);
   if(t.a){root.setProperty("--a",t.a);$("g0").setAttribute("stop-color",t.a);}
@@ -81,7 +85,6 @@ function next(){const t=waiting.shift(),b=document.body;if(!t){busy=false;post("
   // Two frames, so the starting state is painted before the first transition.
   requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add("on")));
   setTimeout(()=>b.classList.add("sw"),AT.swap);
-  setTimeout(()=>b.classList.remove("sw"),AT.back);
   setTimeout(()=>b.classList.remove("on"),AT.out);
   setTimeout(next,AT.gone);}
 window.show=show;post("toast_ready");
