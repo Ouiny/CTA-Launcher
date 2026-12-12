@@ -2306,7 +2306,7 @@ function shotNav(k){const n=(SHOTS||[]).length;if(k==="b")return shotClose();
   if(m.type==="shots"){SHOTS=m.items||[];SHOTBASE=m.base||"";if(SHOTV>=0){SHOTV=Math.min(SHOTV,SHOTS.length-1);shotDraw();}rebuild();}
   if(m.type==="shot"){if(m.error){STK=null;$("status").textContent=said(m.error);}else{const css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue(k).trim();
       STK=null;$("status").textContent=T("shotDone",T("shotWhy_"+(m.why||"key")));
-      post("toast",{card:{head:T("shotHead"),name:T("shotWhy_"+(m.why||"key")),left:"F4",count:1,total:1,picture:"",a:col("--flamingo"),b:col("--mango"),night:col("--night"),calm:!!S.display.dash_motion}});post("shots");}}
+      post("toast",{card:{head:T("shotHead"),name:T("shotWhy_"+(m.why||"key")),left:"F4",count:1,total:1,picture:"",shot:m.name||"",a:col("--flamingo"),b:col("--mango"),night:col("--night"),calm:!!S.display.dash_motion}});post("shots");}}
   if(m.type==="finished"&&(m.summary||m.why)){SUM=m;if(!achIsOn())sumShow();}
   if(m.type==="achievements"&&SUM&&!RUN)sumShow();};}
 relang();setInterval(clock,10000);requestAnimationFrame(pads);

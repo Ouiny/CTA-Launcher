@@ -649,6 +649,9 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let mut card = v["card"].clone();
             if let Some((bytes, kind)) = card["picture"].as_str().and_then(|name| achievements::picture(&root, name)) {
                 card["pic"] = json!(format!("data:{kind};base64,{}", base64(&bytes)));
+            } else if let Some(bytes) = card["shot"].as_str().and_then(|name| capture::picture(&root, name)) {
+                // A picture of the game just kept: itself in the card's medal.
+                card["pic"] = json!(format!("data:image/jpeg;base64,{}", base64(&bytes)));
             }
             let _ = proxy.send_event(UserEvent::Toast(card));
         }

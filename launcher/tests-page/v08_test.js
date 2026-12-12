@@ -71,7 +71,7 @@ for(const lang of ["fr","en","es"]){
   host({type:"shots",items:[{name:"2026-12-13_08-00-00_ach.jpg",size:1500000,at:1}],base:"http://x/shot/"});ok(R("SHOTV")===0,lang+" the one left is shown");
   R("nav('b')");ok(R("SHOTV")===-1&&ids["sv-img"].src==="",lang+" closed");
   // A picture just taken: told, on a card over the game, the list asked again.
-  sent.length=0;host({type:"shot",name:"2026-12-13_09-00-00_key.jpg",why:"key"});ok(sent.some(m=>m.cmd==="toast"&&m.card.head===R(`T("shotHead")`))&&sent.some(m=>m.cmd==="shots")&&st().length>5,lang+" a new one told: "+JSON.stringify(sent));
+  sent.length=0;host({type:"shot",name:"2026-12-13_09-00-00_key.jpg",why:"key"});ok(sent.some(m=>m.cmd==="toast"&&m.card.head===R(`T("shotHead")`)&&m.card.shot==="2026-12-13_09-00-00_key.jpg")&&sent.some(m=>m.cmd==="shots")&&st().length>5,lang+" a new one told: "+JSON.stringify(sent));
   sent.length=0;host({type:"shot",error:"Capture non faite : écran introuvable",why:"key"});ok(!sent.some(m=>m.cmd==="toast")&&st().length>5,lang+" one that failed: "+st());
 }
 if(bad.length){console.log("FAILED:\n"+bad.join("\n"));process.exit(1);}console.log("NO PROBLEMS");
