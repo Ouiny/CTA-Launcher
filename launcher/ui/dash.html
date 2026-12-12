@@ -280,6 +280,60 @@ body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
 @keyframes flash{20%{opacity:.85}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}.sun{animation:none}}
 #p-text{white-space:pre-line}
+/* The guided tour (the very first start, and from Système): a veil over the page with a hole around what a step is about,
+   moving from one place to the next, and a card beside it that says what it is for. With less motion asked it jumps. */
+.tour{position:fixed;inset:0;z-index:70;display:none;pointer-events:none}
+.tour.show{display:block}
+.tspot{position:fixed;left:50%;top:50%;width:0;height:0;border-radius:1.2rem;box-shadow:0 0 0 300vmax rgba(var(--shade),.74);
+  transition:left .55s var(--ease),top .55s var(--ease),width .55s var(--ease),height .55s var(--ease)}
+.tspot::after{content:"";position:absolute;inset:-3px;border-radius:inherit;border:3px solid var(--flamingo);box-shadow:0 0 2.4rem rgba(var(--glow),.55);animation:tpulse 1.8s ease-in-out infinite}
+.tspot.none::after{display:none}
+@keyframes tpulse{50%{border-color:var(--mango);box-shadow:0 0 .8rem rgba(var(--glow),.3)}}
+.tcard{position:fixed;left:50%;top:50%;width:min(31rem,92vw);padding:1.4rem 1.7rem 1.3rem;border-radius:1.3rem;background:rgba(var(--lift),.97);border:1px solid var(--edge);
+  box-shadow:0 2rem 5rem rgba(0,0,0,.6),0 0 0 1px rgba(var(--glow),.25);pointer-events:auto;transition:left .55s var(--ease),top .55s var(--ease)}
+.tc-top,.tc-foot{display:flex;align-items:center;gap:.7rem}.tc-top .sp,.tc-foot .sp{flex:1}
+.tc-top{font:600 .9rem var(--display);color:var(--dim);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.tc-skip,.tc-btn{display:inline-flex;align-items:center;gap:.5rem;padding:.45rem 1rem;border-radius:2rem;border:1.5px solid var(--edge);color:var(--foam);font:600 1rem var(--display);cursor:pointer;transition:background .2s}
+.tc-skip:hover,.tc-btn:hover{background:rgba(255,255,255,.08)}.tc-btn.main{border-color:var(--mango)}.tc-btn.gone{visibility:hidden}
+.tc-body h3{font:700 1.8rem/1.1 var(--display);font-stretch:90%;margin-top:.8rem}
+.tc-body p{color:var(--dim);line-height:1.5;font-size:1.08rem;margin-top:.55rem}
+.tc-body.swap{animation:swap .35s var(--ease)}
+.tc-do{margin-top:1rem;padding:.7rem .9rem;border-radius:.8rem;border:1.5px dashed rgba(var(--glow),.75);font:600 1.02rem/1.6 var(--display);animation:wait 1.4s ease-in-out infinite}
+.tc-do:empty{display:none}.tc-do.ok{border-style:solid;border-color:var(--lagoon);color:var(--lagoon);animation:none}
+.tc-dots{display:flex;gap:.35rem;margin:1.1rem 0 1rem}
+.tc-dots i{width:.5rem;height:.5rem;border-radius:1rem;background:rgba(255,255,255,.18);transition:width .3s var(--ease)}.tc-dots i.on{width:1.6rem;background:var(--grad)}
+.tcard kbd,.setup kbd{font:700 .8rem var(--display);min-width:1.75rem;height:1.75rem;padding:0 .45rem;border-radius:1rem;display:inline-grid;place-items:center;color:#150a1f;vertical-align:middle}
+.key .tcard kbd,.key .setup kbd{background:rgba(255,255,255,.12);color:var(--foam);border-radius:.45rem;font-size:.75rem}
+@media (prefers-reduced-motion:reduce){.tspot,.tcard{transition:none}.tspot::after,.tc-do,.tc-body.swap{animation:none}}
+/* The first configuration: a window over the page with each step it takes to play, where it stands, and what does it. */
+.setup{position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;background:rgba(var(--shade),.78);backdrop-filter:blur(14px)}
+.setup.show{display:flex}.setup.show .box{animation:swap .35s var(--ease)}
+.setup .box{width:min(66rem,92vw);max-height:94vh;overflow:hidden auto;scrollbar-width:none;padding:2.1rem 2.6rem 1.7rem;border-radius:1.6rem;background:rgba(var(--lift),.96);border:1px solid var(--edge);box-shadow:0 2rem 6rem rgba(0,0,0,.55)}
+.setup h2{font:700 2.6rem/1.05 var(--display);font-stretch:88%}
+.su-sub{color:var(--dim);margin:.5rem 0 1.2rem;font-size:1.05rem;line-height:1.45;max-width:62ch}
+.su-step{display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:1.1rem;padding:1rem 0;border-top:1px solid var(--edge)}
+.su-n{width:2.6rem;height:2.6rem;border-radius:50%;display:grid;place-items:center;font:700 1.15rem var(--display);border:2px solid var(--faint);color:var(--dim)}
+.su-step.done .su-n{background:var(--lagoon);border-color:var(--lagoon);color:#0c1a1a}.su-step.todo .su-n,.su-step.busy .su-n{border-color:var(--mango);color:var(--mango)}
+.su-h{display:flex;align-items:center;gap:.8rem}.su-h b{font:600 1.35rem var(--display)}
+.su-st{font:600 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;padding:.12rem .55rem;border-radius:1rem;border:1.5px solid currentColor;color:var(--dim)}
+.su-st.done{color:var(--lagoon)}.su-st.todo,.su-st.busy{color:var(--mango)}
+.su-p{color:var(--dim);margin-top:.3rem;line-height:1.45;max-width:70ch}
+.su-v{margin-top:.45rem;font:500 1.02rem var(--display);color:var(--foam);overflow-wrap:anywhere}.su-v.warn{color:var(--mango)}
+.su-acts{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.7rem}
+.su-b{display:inline-flex;align-items:center;gap:.6rem;padding:.6rem 1.15rem;border-radius:.9rem;border:2px solid var(--edge);background:var(--glass);font:600 1.05rem var(--display);cursor:pointer;transition:background .2s,transform .2s var(--ease)}
+.su-b.main{background:var(--grad);color:#1a0b22;border-color:transparent}.su-b.off{opacity:.5}
+.su-b.on{border-color:var(--flamingo);background-color:rgba(255,255,255,.1);transform:translateY(-1px)}.su-b.main.on{box-shadow:0 0 0 3px var(--foam)}
+.su-o{flex:1 1 20rem;display:block;padding:.8rem 1rem}.su-o b{display:flex;align-items:center;gap:.55rem;font:600 1.1rem var(--display)}
+.su-o small{display:block;color:var(--dim);font:400 .92rem/1.4 var(--body);margin-top:.3rem}
+.su-o i{width:.7rem;height:.7rem;border-radius:50%;border:2px solid var(--faint);flex:none}.su-o.cur i{border-color:var(--lagoon);background:var(--lagoon)}
+.su-o em{font:600 .7rem var(--display);font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:var(--lagoon);border:1.5px solid var(--lagoon);border-radius:1rem;padding:.06rem .5rem;white-space:nowrap}
+.su-o em.warn{color:var(--mango);border-color:var(--mango)}
+.su-prog{display:flex;gap:1.1rem;margin-top:.55rem;font:600 .92rem var(--display);color:var(--faint)}.su-prog .on{color:var(--mango)}
+.su-bar{height:.45rem;border-radius:1rem;background:rgba(255,255,255,.14);margin-top:.6rem;overflow:hidden;max-width:28rem}
+.su-bar i{display:block;width:35%;height:100%;border-radius:1rem;background:var(--grad);animation:slide 1.4s ease-in-out infinite}
+.su-foot{display:flex;align-items:center;gap:.9rem;margin-top:.4rem;padding-top:1.1rem;border-top:1px solid var(--edge)}.su-foot .sp{flex:1}
+.su-need{color:var(--dim);font-size:.98rem}.su-need.err{color:#ff9b9b}
+@media (prefers-reduced-motion:reduce){.setup.show .box,.su-bar i{animation:none}}
 /* Motion: a few durations and the page's one easing (--ease) for everything that moves, so that the focus, the sections,
    the values and the windows move alike. Only transform and opacity are animated, never the layout. The focus moves on the
    press; what shows it glides after it and never holds it up. Système, Apparence, "Animations": all of it, reduced (fades,
@@ -354,6 +408,10 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
 <div class="flash" id="flash"></div>
 <div class="intro" id="intro" aria-hidden="true"><div class="up"><div class="isun"></div><h1><span><i>Claude</i></span><span><i>Theft</i></span><span><i>Auto</i></span></h1></div>
   <div class="dn"><p>Made by <b>UniqueDreamers</b></p></div><div class="hz"></div></div>
+<div class="tour" id="tour"><div class="tspot none" id="t-spot"></div><div class="tcard" id="t-card"><div class="tc-top"><span id="t-n"></span><span class="sp"></span><span class="tc-skip" id="t-skip"></span></div>
+  <div class="tc-body" id="t-body"><h3 id="t-title"></h3><p id="t-text"></p><div class="tc-do" id="t-do"></div></div><div class="tc-dots" id="t-dots"></div>
+  <div class="tc-foot"><span class="tc-btn" id="t-back"></span><span class="sp"></span><span class="tc-btn main" id="t-next"></span></div></div></div>
+<div class="setup" id="setup"><div class="box"><h2 id="su-title"></h2><p class="su-sub" id="su-sub"></p><div id="su-list"></div><div class="su-foot" id="su-foot"></div></div></div>
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></symbol>
   <symbol id="i-pad-xbox" viewBox="0 0 24 24"><path d="M7.5 6.5h9c2.2 0 3.6 1.3 4.2 3.6l1 5.200c.5 2.300-.6 3.700-2.200 3.700-1.300 0-2.100-.800-2.900-2.000l-.9-1.300H8.300l-.9 1.300c-.8 1.200-1.600 2.000-2.900 2.000-1.600 0-2.700-1.400-2.200-3.700l1-5.200C3.900 7.800 5.300 6.500 7.500 6.500z"/><circle cx="8" cy="10.600" r="1.300"/><circle cx="14.300" cy="13.200" r="1.300"/><path d="M16.800 9.400h.01M18.300 10.900h.01"/></symbol>
@@ -1530,6 +1588,243 @@ Object.assign(I18N.es,{aboutRow:"Acerca de",aboutText:"El launcher de Claude The
   if(sys){const i=sys.rows.findIndex(r=>r.id==="self");sys.rows.splice(i<0?sys.rows.length:i+1,0,{id:"about",info:true,label:T("aboutRow"),
     about:()=>T("aboutText",SELF.version||VERSION)+"\n"+SIGN,val:()=>"Launcher "+(SELF.version||VERSION)+" · "+SIGN});}
   return all;};}
+// --- The guided tour: shown once at the very first start (after the opening and the window of what's new), and from a line
+// of Système. A veil over the page with a hole around what each step is about, moving from place to place, while the page
+// itself goes to the section shown. Three steps wait for the player to do the thing (change section, open a list of values,
+// close it) and go on when he has. Skipped at any moment (its button, Escape, the pad's Start); noted as seen either way
+// (`display.tour`: "due" from the first start until then, "done" after). Steps about what is not there are left out.
+Object.assign(I18N.fr,{trSkip:"Passer",trNext:"Suivant",trBack:"Retour",trEnd:"Terminer",trOf:"Étape {0} sur {1}",trDone:"Bien joué !",
+  trHelloT:"Bienvenue",trHelloX:"Ce launcher installe le moteur Larp, règle le jeu et le lance. Voici un petit tour de l'écran ; tu peux le passer à tout moment. Il se pilote à la manette, au clavier ou à la souris.",
+  trTabsT:"Les sections",trTabsX:"Tout est rangé en sections, nommées ici en haut : Jouer d'abord, puis les réglages par thème, jusqu'à Système.",trTabsDo:"Essaie : appuie sur {0} ou {1} pour changer de section.",
+  trPlayT:"Jouer",trPlayX:"Le grand bouton lance le jeu. Au-dessus apparaît ce qui attend ton accord : le moteur à installer, une préchauffe ou une mise à jour proposée.",
+  trRowsT:"Les réglages",trRowsX:"Chaque section est une liste de lignes, avec leur valeur actuelle à droite.",trRowsDo:"Essaie : appuie sur {0} ou {1} pour ouvrir la liste des valeurs de la ligne choisie.",
+  trPanelT:"Ce que fait une ligne",trPanelX:"Ce panneau explique ce que change la ligne choisie. Liste ouverte, monte ou descends pour voir chaque valeur ; {0} la garde.",trPanelDo:"Appuie sur {0} pour refermer la liste sans rien changer.",
+  trPerfT:"Performance",trPerfX:"Ce qui joue sur la fluidité : la console que le jeu croit être (Series S ou X) et, une fois le moteur installé, la limite d'images, la frame generation et les réglages que Larp recommande pour ton PC.",
+  trKbT:"Clavier",trKbX:"Le clavier et la souris dessinés : chaque touche a la couleur de ce qu'elle fait en jeu. Choisis-en une pour lui donner une autre commande.",
+  trModsT:"Mods",trModsX:"Les mods posés dans leur dossier (fichiers .dll ou .asi), à activer un par un. Si le jeu plante, coupe-les tous le temps d'un lancement pour savoir si l'un d'eux en est la cause.",
+  trUpT:"Mises à jour",trUpX:"Dans Système, le launcher et le moteur vérifient s'il existe une version plus récente et l'installent d'ici ; tes sauvegardes et tes réglages sont gardés.",
+  trStT:"Stockage",trStX:"La place que prennent le moteur et ses caches, et ce que les anciennes versions ont laissé : ce qui ne sert plus s'efface ici.",
+  trKeysT:"En jeu",trKeysX:"La ligne du bas rappelle les touches. Pendant la partie, F1 fait revenir le launcher par-dessus le jeu et F2 ouvre le menu rapide, comme le bouton Home de la manette. Le jeu est mis en pause pendant ce temps (réglable dans Système).",
+  trEndT:"À toi de jouer",trEndX:"Ce tour se revoit quand tu veux dans Système, ligne « Revoir le tutoriel ».",
+  trRow:"Revoir le tutoriel",trRowAbout:"Le tour guidé du launcher montré au premier démarrage : les sections, l'écran Jouer, les réglages, les mises à jour, le stockage et les touches en jeu.",trRowGo:"Lancer"});
+Object.assign(I18N.en,{trSkip:"Skip",trNext:"Next",trBack:"Back",trEnd:"Finish",trOf:"Step {0} of {1}",trDone:"Well done!",
+  trHelloT:"Welcome",trHelloX:"This launcher installs the Larp engine, sets up the game and starts it. Here is a short tour of the screen; you can skip it at any moment. It works with a controller, the keyboard or the mouse.",
+  trTabsT:"Sections",trTabsX:"Everything is sorted into sections, named up here: Play first, then the settings by theme, down to System.",trTabsDo:"Try it: press {0} or {1} to change section.",
+  trPlayT:"Play",trPlayX:"The big button starts the game. Above it shows what waits for your OK: the engine to install, a warm-up or an update on offer.",
+  trRowsT:"Settings",trRowsX:"Each section is a list of lines, with their current value on the right.",trRowsDo:"Try it: press {0} or {1} to open the list of values of the chosen line.",
+  trPanelT:"What a line does",trPanelX:"This panel tells what the chosen line changes. With the list open, go up or down to see each value; {0} keeps it.",trPanelDo:"Press {0} to close the list without changing anything.",
+  trPerfT:"Performance",trPerfX:"What weighs on smoothness: the console the game thinks it runs on (Series S or X) and, once the engine is installed, the frame rate limit, frame generation and the settings Larp recommends for your PC.",
+  trKbT:"Keyboard",trKbX:"The keyboard and mouse drawn: each key has the colour of what it does in game. Choose one to give it another control.",
+  trModsT:"Mods",trModsX:"The mods put in their folder (.dll or .asi files), turned on one by one. If the game crashes, turn them all off for one run to know whether one of them is the cause.",
+  trUpT:"Updates",trUpX:"In System, the launcher and the engine check whether a newer version exists and install it from here; your saves and settings are kept.",
+  trStT:"Storage",trStX:"The space taken by the engine and its caches, and what older versions left behind: what is no longer used is removed here.",
+  trKeysT:"In game",trKeysX:"The bottom line recalls the keys. During play, F1 brings the launcher back over the game and F2 opens the quick menu, like the controller's Home button. The game is paused meanwhile (can be changed in System).",
+  trEndT:"Your turn",trEndX:"You can take this tour again whenever you like in System, “Replay the tutorial”.",
+  trRow:"Replay the tutorial",trRowAbout:"The launcher's guided tour shown at the first start: the sections, the Play screen, the settings, updates, storage and the keys in game.",trRowGo:"Start"});
+Object.assign(I18N.es,{trSkip:"Saltar",trNext:"Siguiente",trBack:"Atrás",trEnd:"Terminar",trOf:"Paso {0} de {1}",trDone:"¡Bien hecho!",
+  trHelloT:"Bienvenido",trHelloX:"Este launcher instala el motor Larp, configura el juego y lo inicia. Aquí tienes un breve recorrido por la pantalla; puedes saltarlo en cualquier momento. Funciona con mando, teclado o ratón.",
+  trTabsT:"Las secciones",trTabsX:"Todo está ordenado en secciones, nombradas aquí arriba: Jugar primero, luego los ajustes por tema, hasta Sistema.",trTabsDo:"Pruébalo: pulsa {0} o {1} para cambiar de sección.",
+  trPlayT:"Jugar",trPlayX:"El botón grande inicia el juego. Encima aparece lo que espera tu visto bueno: el motor por instalar, un precalentamiento o una actualización propuesta.",
+  trRowsT:"Los ajustes",trRowsX:"Cada sección es una lista de líneas, con su valor actual a la derecha.",trRowsDo:"Pruébalo: pulsa {0} o {1} para abrir la lista de valores de la línea elegida.",
+  trPanelT:"Lo que hace una línea",trPanelX:"Este panel explica lo que cambia la línea elegida. Con la lista abierta, sube o baja para ver cada valor; {0} lo guarda.",trPanelDo:"Pulsa {0} para cerrar la lista sin cambiar nada.",
+  trPerfT:"Rendimiento",trPerfX:"Lo que influye en la fluidez: la consola que el juego cree ser (Series S o X) y, con el motor instalado, el límite de imágenes, la frame generation y los ajustes que Larp recomienda para tu PC.",
+  trKbT:"Teclado",trKbX:"El teclado y el ratón dibujados: cada tecla tiene el color de lo que hace en el juego. Elige una para darle otro control.",
+  trModsT:"Mods",trModsX:"Los mods puestos en su carpeta (archivos .dll o .asi), que se activan uno a uno. Si el juego se cierra, desactívalos todos durante un inicio para saber si uno de ellos es la causa.",
+  trUpT:"Actualizaciones",trUpX:"En Sistema, el launcher y el motor comprueban si hay una versión más reciente y la instalan desde aquí; tus partidas guardadas y tus ajustes se conservan.",
+  trStT:"Almacenamiento",trStX:"El espacio que ocupan el motor y sus cachés, y lo que dejaron las versiones anteriores: lo que ya no sirve se borra aquí.",
+  trKeysT:"En el juego",trKeysX:"La línea de abajo recuerda las teclas. Durante la partida, F1 trae el launcher sobre el juego y F2 abre el menú rápido, como el botón Home del mando. El juego se pausa mientras tanto (se cambia en Sistema).",
+  trEndT:"Te toca",trEndX:"Puedes repetir este recorrido cuando quieras en Sistema, “Ver el tutorial de nuevo”.",
+  trRow:"Ver el tutorial de nuevo",trRowAbout:"El recorrido guiado del launcher que se muestra al primer inicio: las secciones, la pantalla Jugar, los ajustes, las actualizaciones, el almacenamiento y las teclas en el juego.",trRowGo:"Iniciar"});
+// TOUR: the tour under way ({steps, i: the step shown, ok: the step's thing done, first: started by itself}), else null.
+// KNOWN: the engine and the game as the host told them, both needed before anything is put over the page by itself.
+let TOUR=null,FIRSTRUN=false,LAYT=0,TSTART=false,afterTour=()=>{};const KNOWN={engine:false,game:false};
+const unT=i=>{if(i&&typeof clearTimeout==="function")clearTimeout(i);};
+// A key or button as the device in use shows it: the pad's own sign, or the keyboard's key (B is ← there: Escape skips).
+function tk(k){const kind=padKind||"key",ps=kind==="ps"||kind==="ps4",key=kind==="key",s=SIGNS[ps?"ps":"xbox"],
+  m={a:["a",key?T("kEnter"):s[0]],b:["b",key?"←":s[1]],lb:["lr",key?SIGNS.key[3]:s[3]],rb:["lr",key?SIGNS.key[4]:s[4]],right:["lr","→"],start:["lr",key?T("kEsc"):ps?"Options":"☰"]}[k];
+  return `<kbd class="${m[0]}">${m[1]}</kbd>`;}
+// The steps for the page as it is: the settings shown on the first section that has a line with values; Clavier and Mods only when there.
+function tourSteps(){const has=id=>SECS.some(s=>s.id===id),open=r=>!!r&&!!r.opts&&!(r.closed&&r.closed()),
+    set=["image","perf","game","sys"].find(id=>{const s=SECS.find(x=>x.id===id);return s&&s.rows.some(open);}),at=t=>ROWEL[t.row];
+  return [{id:"hello"},
+    {id:"tabs",sec:"home",el:()=>$("tabs"),wait:{keys:["lb","rb"],done:t=>sec!==t.from,click:e=>$("tabs").contains(e.target)},doing:()=>T("trTabsDo",tk("lb"),tk("rb"))},
+    {id:"play",sec:"home",el:()=>$("rows")},
+    set&&{id:"rows",sec:set,row:open,el:()=>$("rows"),doing:()=>T("trRowsDo",tk("right"),tk("a")),
+      wait:{keys:["right","a"],can:()=>open(SECS[sec].rows[rcur]),done:()=>zone==="opts",click:e=>{const i=ROWEL.findIndex(d=>d.contains&&d.contains(e.target));return i>=0&&open(SECS[sec].rows[i]);}}},
+    set&&{id:"panel",sec:set,row:open,open:true,el:()=>$("panel"),say:()=>[tk("a")],doing:()=>T("trPanelDo",tk("b")),wait:{keys:["b","left","up","down"],done:()=>zone==="list"}},
+    {id:"perf",sec:"perf",el:()=>$("rows")},
+    {id:"kb",sec:"kb",el:()=>$("page")},
+    {id:"mods",sec:"mods",el:()=>$("rows")},
+    {id:"up",sec:"sys",row:r=>r.id==="engup",el:at},
+    {id:"st",sec:"sys",row:r=>/^st[_:]/.test(r.id),el:at},
+    {id:"keys",sec:"home",el:()=>document.querySelector&&document.querySelector(".hints")},
+    {id:"end",sec:"home"}].filter(s=>s&&(!s.sec||has(s.sec)));}
+function tourStart(first){if(!S||RUN||TOUR||NEWS||!SECS.length)return SND.no();TOUR={i:0,steps:tourSteps(),first:!!first};
+  if(S.display.tour!=="done"){S.display.tour="due";post("save");}$("tour").classList.add("show");SND.open();tourGo(0);}
+// A step: the page goes to its section and line (a list of values opened when the step is about it), then the card says it.
+function tourGo(i){const t=TOUR,st=t.steps[i];unT(t.wt);t.i=i;t.ok=false;CAP=null;POP=null;
+  const n=st.sec?SECS.findIndex(s=>s.id===st.sec):-1;
+  if(n>=0){if(n!==sec){sec=n;rcur=0;zone="list";}if(st.row&&!(st.open&&zone==="opts"))rcur=Math.max(0,SECS[sec].rows.findIndex(st.row));}
+  t.row=rcur;if(st.open&&n>=0&&zone!=="opts"&&st.row(SECS[sec].rows[rcur])){zone="list";draw();enter();}else{if(!st.open)zone="list";draw();}
+  t.from=sec;tourShow(true);}
+function tourShow(swap){const t=TOUR;if(!t)return;const st=t.steps[t.i],n=t.steps.length,k="tr"+st.id[0].toUpperCase()+st.id.slice(1);
+  $("t-n").textContent=T("trOf",t.i+1,n);$("t-skip").innerHTML=T("trSkip")+" "+tk("start");
+  $("t-title").textContent=T(k+"T");$("t-text").innerHTML=T(k+"X",...(st.say?st.say():[]));
+  const d=$("t-do");d.innerHTML=st.doing?(t.ok?"✓ "+T("trDone"):st.doing()):"";d.classList.toggle("ok",!!t.ok);
+  const dots=$("t-dots");dots.innerHTML="";for(let j=0;j<n;j++){const e=document.createElement("i");e.className=j===t.i?"on":"";dots.appendChild(e);}
+  $("t-back").innerHTML=tk("b")+" "+T("trBack");$("t-back").classList.toggle("gone",!t.i);$("t-next").innerHTML=tk("a")+" "+T(t.i===n-1?"trEnd":"trNext");
+  if(swap){const b=$("t-body");b.classList.remove("swap");void b.offsetWidth;b.classList.add("swap");}
+  tourPlace();unT(t.pt);t.pt=setTimeout(tourPlace,360);}
+// The hole around the step's place, and the card beside it where it fits (under or over what is as wide as the page), else in its corner;
+// both in the middle, the veil whole, for a step about no place. Measured again once the section's entrance has played.
+function tourPlace(){const t=TOUR;if(!t)return;const st=t.steps[t.i],W=window.innerWidth||1280,H=window.innerHeight||720,g=18,m=16,
+    sp=$("t-spot"),c=$("t-card"),cw=c.offsetWidth||480,ch=c.offsetHeight||300,e=st.el&&st.el(t);
+  let r=e&&e.getBoundingClientRect?e.getBoundingClientRect():null,x=(W-cw)/2,y=(H-ch)/2;if(r&&!(r.width>0&&r.height>0))r=null;
+  if(!r){sp.classList.add("none");Object.assign(sp.style,{left:W/2+"px",top:H/2+"px",width:"0px",height:"0px"});}
+  else{const L=Math.max(4,r.left-10),U=Math.max(4,r.top-10),R=Math.min(W-4,r.right+10),B=Math.min(H-4,r.bottom+10),wide=R-L>W*.55,
+      cx=v=>Math.min(Math.max(m,v),W-cw-m),cy=v=>Math.min(Math.max(m,v),H-ch-m);
+    sp.classList.remove("none");Object.assign(sp.style,{left:L+"px",top:U+"px",width:(R-L)+"px",height:(B-U)+"px"});
+    const fit=(wide?[]:[[R+g,cy(U)],[L-g-cw,cy(U)]]).concat([[cx(L),B+g],[cx(L),U-g-ch]]).find(([a,b])=>a>=m&&b>=m&&a+cw<=W-m&&b+ch<=H-m);
+    if(fit)[x,y]=fit;else{x=cx(R-cw-g);y=cy(B-ch-g);}}
+  c.style.left=Math.round(x)+"px";c.style.top=Math.round(y)+"px";}
+// The pad and the keys while it runs: A and → go on, B and ← go back; on a step that waits, its keys reach the page (only a line
+// with values is opened) and the step goes on by itself once done. The sound's key still works; the rest does nothing.
+function tourNav(k,page){const t=TOUR,st=t.steps[t.i],w=st.wait;
+  if(w&&!t.ok&&w.keys.includes(k)){if(w.can&&!w.can())return SND.no();page(k);return tourCheck();}
+  if(k==="a"||k==="right")return tourStep(1);if(k==="b"||k==="left")return tourStep(-1);if(k==="mute")return page(k);SND.no();}
+function tourCheck(){const t=TOUR;if(!t)return;const w=t.steps[t.i].wait;if(!w||t.ok||!w.done(t))return tourPlace();
+  t.ok=true;tourShow();t.wt=setTimeout(()=>{if(TOUR===t&&t.ok)tourStep(1);},1100);}
+function tourStep(d){const t=TOUR,i=t.i+d;if(i<0)return SND.no();if(i>=t.steps.length)return tourEnd();SND.move();tourGo(i);}
+// Ended by its last step or skipped: seen, not shown by itself again, the page back on Play. Ended by the game starting (keep): due still.
+function tourEnd(keep){const t=TOUR;if(!t)return;unT(t.wt);unT(t.pt);TOUR=null;$("tour").classList.remove("show");
+  if(!keep){S.display.tour="done";post("save");SND.back();}sec=0;zone="list";rcur=0;draw();if(t.first&&!keep)afterTour(true);}
+$("t-next").onclick=()=>{if(TOUR)tourStep(1);};$("t-back").onclick=()=>{if(TOUR)tourStep(-1);};$("t-skip").onclick=()=>tourEnd();
+// Escape and the pad's Start skip it (listened to on the document, before the page's own keys); a click reaches only the card, and on a step that waits, the place it is about.
+const onDoc=(t,f,o)=>{if(document.addEventListener)document.addEventListener(t,f,o);};
+onDoc("keydown",e=>{if(TOUR&&e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();tourEnd();}},true);
+["mousedown","click","dblclick","contextmenu","wheel"].forEach(ty=>onDoc(ty,e=>{if(!TOUR)return;const c=$("t-card"),t=TOUR,w=t.steps[t.i].wait;
+  if(c.contains&&c.contains(e.target))return;if(w&&!t.ok&&w.click&&ty!=="wheel"&&w.click(e))return;e.preventDefault();e.stopImmediatePropagation();},{capture:true,passive:false}));
+onDoc("click",()=>{if(TOUR)tourCheck();});if(window.addEventListener)window.addEventListener("resize",()=>{if(TOUR)tourPlace();});
+function tourPads(){const g=[...(navigator.getGamepads&&navigator.getGamepads()||[])].filter(x=>x&&x.connected),on=g.some(x=>x.buttons[9]&&x.buttons[9].pressed);
+  if(on&&!TSTART&&TOUR&&document.hasFocus())tourEnd();TSTART=on;requestAnimationFrame(tourPads);}
+requestAnimationFrame(tourPads);
+{const n=nav;nav=function(k){return TOUR&&!NEWS?tourNav(k,n):n(k);};}
+// What the page puts over itself once it has started: when the opening has gone, the window of what's new is closed and the
+// engine and the game are known, never over a running game. At the very first start, the tour; what follows it, after it.
+function layersSoon(){if(LAYT)return;LAYT=setTimeout(()=>{LAYT=0;layersNext();},400);}
+function layersNext(){if(!S||!KNOWN.engine||!KNOWN.game||RUN||NEWS||TOUR||!SECS.length)return;if(INTRO||!$("intro").classList.contains("gone"))return layersSoon();
+  if(FIRSTRUN&&S.display.tour!=="done")return tourStart(true);afterTour(false);}
+{const c=newsClose;newsClose=function(){const was=NEWS;c();if(was)layersSoon();};}
+// The very first start: no tour seen, no version's news seen, nothing played here; "due" kept in memory rides on the next save.
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="init"){KNOWN.engine=KNOWN.game=false;const d=S.display;if(d.tour!=="done")d.tour="due";FIRSTRUN=d.tour==="due";}
+  if(m.type==="engine")KNOWN.engine=true;if(m.type==="game")KNOWN.game=true;
+  if(TOUR&&(m.type==="running"||(m.type==="overlay"&&m.mode!=="none")))tourEnd(true);if(TOUR)tourPlace();
+  if(["init","engine","game","finished"].includes(m.type))layersSoon();};}
+// Its line in Système, after the one of what's new.
+{const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="sys");
+  if(s)s.rows.splice(s.rows.findIndex(r=>r.id==="news")+1,0,{id:"tour",label:T("trRow"),about:T("trRowAbout"),val:()=>T("trRowGo"),act:()=>{if(RUN)return SND.no();tourStart(false);}});return a;};}
+
+// --- The first configuration: a window with what it takes to play and where each step stands. Opened after the tour of the very
+// first start, at any start while the game or the engine is missing, and from Système. 1: the game's exe (the host's file dialog,
+// `pick_game`). 2: the engine for this PC's card (`engine_update`, followed by its `engine_step` / `engine_done`). 3: LarpCity as
+// published or our fork over it (`display.larp_source`, the choice the engine line of Système makes). Terminer once 1 and 2 are
+// done; Plus tard (B, Escape) closes it anyway, until the next start. The launcher checks nothing else a game needs, so no more steps.
+Object.assign(I18N.fr,{suTitle:"Première configuration",suSub:"Ce qu'il faut pour jouer, étape par étape. Tu peux finir plus tard : cette fenêtre revient au démarrage tant qu'il manque quelque chose, et elle reste dans Système.",
+  suDone:"Fait",suTodo:"À faire",suBusy:"En cours",suChoice:"Au choix",suChange:"Changer",suFolder:"Dossier : {0}",
+  su1T:"Où est le jeu",su1X:"Choisis le fichier game_scarlett_master.exe, dans le dossier où le jeu est installé : c'est lui que le moteur lance.",
+  su2T:"Installer le moteur",suCard:"Carte graphique détectée : {0}",suBuild:"Version préparée pour elle : {0}",suInstall:"Installer {0}",suHas:"Installé : {0}",
+  su3T:"Le choix du moteur",su3X:"Les deux font tourner le jeu. En gros, la différence : CTA Larp fork sert à avoir nos fonctions maison en plus.",
+  suOrigX:"Le moteur tel que son projet le publie, une version par marque de carte (NVIDIA, AMD, Intel Arc). Sans nos ajouts ; utile en secours.",
+  suForkX:"Notre fork, posé sur le LarpCity de ta carte : la préchauffe des shaders hors du jeu, une frame generation qui fonctionne avec la carte à 100 % (cartes AMD pour l'instant) et nos autres fonctions.",
+  suNeed:"Pour terminer : le jeu trouvé et le moteur installé.",suReady:"Tout est prêt pour jouer.",suEnd:"Terminer",suLater:"Plus tard",
+  suRow:"Première configuration",suRowAbout:"La fenêtre des premières étapes : où est le jeu, l'installation du moteur pour ta carte graphique et le choix entre LarpCity d'origine et CTA Larp fork. Elle s'ouvre d'elle-même au démarrage tant qu'il manque le jeu ou le moteur.",
+  suAll:"Tout est prêt",suLeft:"{0} à faire"});
+Object.assign(I18N.en,{suTitle:"First setup",suSub:"What it takes to play, step by step. You can finish later: this window comes back at start while something is missing, and it stays in System.",
+  suDone:"Done",suTodo:"To do",suBusy:"Under way",suChoice:"Your pick",suChange:"Change",suFolder:"Folder: {0}",
+  su1T:"Where the game is",su1X:"Choose the file game_scarlett_master.exe, in the folder where the game is installed: it is the one the engine starts.",
+  su2T:"Install the engine",suCard:"Graphics card found: {0}",suBuild:"Build made for it: {0}",suInstall:"Install {0}",suHas:"Installed: {0}",
+  su3T:"The choice of engine",su3X:"Both run the game. Basically, the difference: CTA Larp fork is there to give you our own features on top.",
+  suOrigX:"The engine as its project publishes it, one build per card maker (NVIDIA, AMD, Intel Arc). Without our additions; useful as a fallback.",
+  suForkX:"Our fork, laid over the LarpCity for your card: the shader warm-up outside the game, a frame generation that works with the card at 100% (AMD cards for now) and our other features.",
+  suNeed:"To finish: the game found and the engine installed.",suReady:"Everything is ready to play.",suEnd:"Finish",suLater:"Later",
+  suRow:"First setup",suRowAbout:"The window of the first steps: where the game is, installing the engine for your graphics card and the choice between the original LarpCity and CTA Larp fork. It opens by itself at start while the game or the engine is missing.",
+  suAll:"All ready",suLeft:"{0} to do"});
+Object.assign(I18N.es,{suTitle:"Primera configuración",suSub:"Lo necesario para jugar, paso a paso. Puedes terminar más tarde: esta ventana vuelve al iniciar mientras falte algo, y sigue en Sistema.",
+  suDone:"Hecho",suTodo:"Pendiente",suBusy:"En curso",suChoice:"A elegir",suChange:"Cambiar",suFolder:"Carpeta: {0}",
+  su1T:"Dónde está el juego",su1X:"Elige el archivo game_scarlett_master.exe, en la carpeta donde está instalado el juego: es el que inicia el motor.",
+  su2T:"Instalar el motor",suCard:"Tarjeta gráfica detectada: {0}",suBuild:"Versión preparada para ella: {0}",suInstall:"Instalar {0}",suHas:"Instalado: {0}",
+  su3T:"La elección del motor",su3X:"Los dos hacen funcionar el juego. En resumen, la diferencia: CTA Larp fork sirve para tener nuestras funciones propias además.",
+  suOrigX:"El motor tal como lo publica su proyecto, una versión por marca de tarjeta (NVIDIA, AMD, Intel Arc). Sin nuestros añadidos; útil como alternativa.",
+  suForkX:"Nuestro fork, instalado sobre el LarpCity de tu tarjeta: el precalentamiento de shaders fuera del juego, una frame generation que funciona con la tarjeta al 100 % (tarjetas AMD por ahora) y nuestras otras funciones.",
+  suNeed:"Para terminar: el juego encontrado y el motor instalado.",suReady:"Todo está listo para jugar.",suEnd:"Terminar",suLater:"Más tarde",
+  suRow:"Primera configuración",suRowAbout:"La ventana de los primeros pasos: dónde está el juego, la instalación del motor para tu tarjeta gráfica y la elección entre el LarpCity original y CTA Larp fork. Se abre sola al iniciar mientras falte el juego o el motor.",
+  suAll:"Todo listo",suLeft:"{0} pendientes"});
+// SETUP: the window is open; SUI: what can be pressed in it, in order (SUF the one with the focus, SUFID its name across redraws);
+// SUAUTO: it was considered for this start; SUERR: the host's last refusal, said in the window; HWGPU: the host's first look at the card.
+let SETUP=false,SUI=[],SUF=0,SUFID="",SUAUTO=false,SUERR="",HWGPU="";
+const suGame=()=>!!GAME&&!!GAME.ok,suReady=()=>suGame()&&ENG.installed,
+  // The engine chosen is the one installed (or one installed by hand, nothing chosen).
+  suSame=()=>ENG.installed&&(ENG.source===esrc()||(!ENG.source&&!S.display.larp_source)),
+  // The card the engine is picked for: the one with the most memory, as the host's own choice of build does.
+  suCard=()=>{const g=((SYSINFO&&SYSINFO.gpus)||[]).slice().sort((a,b)=>(b.vram_mb||0)-(a.vram_mb||0))[0];return g?g.name:HWGPU||"…";},
+  suEl=(tag,cls,txt)=>{const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=null)d.textContent=txt;return d;},
+  suKey=k=>k==="b"&&(padKind||"key")==="key"?`<kbd class="b">${T("kEsc")}</kbd>`:tk(k);
+function setupOpen(){if(!S||RUN||TOUR)return SND.no();if(NEWS)newsClose();SETUP=true;SUFID="";SUERR="";$("setup").classList.add("show");SND.open();setupDraw();}
+function setupClose(){if(!SETUP)return;SETUP=false;$("setup").classList.remove("show");SND.back();draw();}
+function suFocus(){SUI.forEach((x,i)=>x.el.classList.toggle("on",i===SUF));const x=SUI[SUF];if(x&&x.el.scrollIntoView)x.el.scrollIntoView({block:"nearest"});}
+function suItem(box,id,act,cls,fill){const d=suEl("span","su-b"+(cls?" "+cls:"")),i=SUI.length;fill(d);SUI.push({id,act,el:d});
+  d.onmouseenter=()=>{if(SUF!==i){SUF=i;SUFID=id;SND.move();suFocus();}};d.onclick=()=>{SUF=i;SUFID=id;suFocus();act();};box.appendChild(d);}
+function suStep(n,state,title,text){const s=suEl("div","su-step "+state),b=suEl("div"),h=suEl("div","su-h");
+  s.appendChild(suEl("div","su-n",state==="done"?"✓":String(n)));h.appendChild(suEl("b","",title));
+  h.appendChild(suEl("span","su-st "+state,T({done:"suDone",todo:"suTodo",busy:"suBusy"}[state]||"suChoice")));b.appendChild(h);b.appendChild(suEl("div","su-p",text));
+  s.appendChild(b);$("su-list").appendChild(s);return b;}
+const suActs=b=>{const a=suEl("div","su-acts");b.appendChild(a);return a;},suText=(b,t,cls)=>b.appendChild(suEl("div","su-v"+(cls?" "+cls:""),t));
+// Drawn again at each change the host tells (the game found, each step of an install, the engine in place); the focus stays on its item.
+function setupDraw(){if(!SETUP)return;$("su-title").textContent=T("suTitle");$("su-sub").textContent=T("suSub");$("su-list").innerHTML="";SUI=[];
+  // 1. The game's exe: its folder once found, the file dialog to find it.
+  let b=suStep(1,suGame()?"done":"todo",T("su1T"),T("su1X"));
+  suText(b,STK==="gdirPicking"?T("gdirPicking"):suGame()?T("suFolder",GAME.exe.replace(/[\\/][^\\/]*$/,"")):GAME&&GAME.exe?T("gdirGone",GAME.exe):T("gdirNone"),suGame()?"":"warn");
+  suItem(suActs(b),"game",()=>{if(STK==="gdirPicking")return SND.no();pickGame();setupDraw();},suGame()?"":"main",d=>{d.textContent=T(suGame()?"suChange":"gdirPick");});
+  // 2. The engine: the card found and the build made for its maker; the steps of the install as the host tells them.
+  b=suStep(2,ENG.installed?"done":EST?"busy":"todo",T("su2T"),T("engMissingSub"));
+  suText(b,T("suCard",suCard()));suText(b,ENG.installed?T("suHas",ENG.source?eName(ENG.source)+" "+ENG.tag:T("engBy")):T("suBuild",T(ENGN[eCard()]||"engLarp")));
+  if(EST){const p=suEl("div","su-prog"),steps=["engDl","engUnpack","engInst"];steps.forEach(k=>p.appendChild(suEl("span",k===EST?"on":"",T(k))));b.appendChild(p);
+    const bar=suEl("div","su-bar");bar.appendChild(suEl("i"));b.appendChild(bar);}
+  else if(!ENG.installed)suItem(suActs(b),"install",()=>suInstall(esrc()),"main",d=>{d.textContent=T("suInstall",eName(esrc()));});
+  // 3. Which engine: LarpCity for the card as published, or our fork over it (the one proposed, with the Intel Arc warning).
+  const arc=eCard()==="city-arc";b=suStep(3,EST?"busy":!ENG.installed?"pick":suSame()?"done":"todo",T("su3T"),T("su3X"));const a=suActs(b);
+  [[eCard(),T("engOfficial"),T("suOrigX"),""],[eFork(),T("engFork"),T("suForkX"),arc?T("engArcShort"):T("engSuggest")]].forEach(([k,name,sub,tag])=>
+    suItem(a,"src:"+k,()=>suChoose(k),"su-o"+(esrc()===k?" cur":""),d=>{const h=suEl("b");h.appendChild(suEl("i"));h.appendChild(suEl("span","",name));
+      if(tag)h.appendChild(suEl("em",arc?"warn":"",tag));d.appendChild(h);d.appendChild(suEl("small","",sub));}));
+  if(arc)suText(b,T("engArcWarn"),"warn");
+  if(ENG.installed&&!EST&&!suSame())suItem(suActs(b),"switch",()=>suInstall(esrc()),"main",d=>{d.textContent=T("suInstall",eName(esrc()));});
+  // The end: what is missing (or the host's refusal), Plus tard, Terminer.
+  const f=$("su-foot");f.innerHTML="";f.appendChild(suEl("span","su-need"+(SUERR?" err":""),SUERR||T(suReady()?"suReady":"suNeed")));f.appendChild(suEl("span","sp"));
+  suItem(f,"later",setupClose,"",d=>{d.innerHTML=suKey("b")+" ";d.appendChild(suEl("span","",T("suLater")));});
+  suItem(f,"end",suEnd,suReady()?"main":"off",d=>{d.textContent=T("suEnd");});
+  // The focus: where it was, else on what is to do first, else Terminer.
+  SUF=SUI.findIndex(x=>x.id===SUFID);if(SUF<0)SUF=Math.max(0,SUI.findIndex(x=>x.id===(!suGame()?"game":!ENG.installed&&!EST?"install":ENG.installed&&!suSame()&&!EST?"switch":"end")));
+  SUFID=SUI[SUF].id;suFocus();}
+function suEnd(){if(!suReady()){SND.no();SUFID=!suGame()?"game":"install";return setupDraw();}SND.pick();SETUP=false;$("setup").classList.remove("show");draw();}
+// The same install as the home screen's and Système's: the host does it all, the window follows its steps.
+function suInstall(src){if(EST)return SND.no();if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}
+  SND.pick();SUERR="";EST="engDl";S.display.larp_source=src;post("save");post("engine_update",{source:src});rebuild();setupDraw();}
+function suChoose(k){if(EST)return SND.no();SND.pick();if(esrc()!==k){S.display.larp_source=k;post("save");echeck();}setupDraw();}
+// Its keys: up and down (left and right too) move the focus, A presses, B and Escape close it for later; the sound's key still works.
+function setupNav(k,page){if(k==="mute")return page(k);if(k==="b")return setupClose();if(k==="a"){const x=SUI[SUF];if(!x)return SND.no();SUFID=x.id;return x.act();}
+  if(["up","down","left","right"].includes(k)){const n=SUF+(k==="up"||k==="left"?-1:1);if(n<0||n>=SUI.length)return SND.no();SUF=n;SUFID=SUI[n].id;SND.move();return suFocus();}SND.no();}
+{const n=nav;nav=function(k){return SETUP&&!NEWS&&!TOUR?setupNav(k,n):n(k);};}
+// After the tour of the very first start, always; else once a start, when the game or the engine is missing.
+afterTour=first=>{if(SETUP||RUN||NEWS||TOUR||(!first&&SUAUTO))return;SUAUTO=true;if(first||!suReady())setupOpen();};
+{const h=window.host;window.host=m=>{h(m);if(m.type==="init")SUAUTO=false;if(m.type==="hardware"&&m.hw)HWGPU=m.hw.gpu||"";
+  if(m.type==="engine_done")SUERR=m.error?said(m.error):"";if(m.type==="error"&&SETUP)SUERR=said(m.message);
+  if(SETUP&&(m.type==="running"||(m.type==="overlay"&&m.mode!=="none")))setupClose();
+  if(SETUP&&["engine","engine_step","engine_done","engine_latest","game","sysinfo","hardware","error"].includes(m.type))setupDraw();};}
+// Its line in Système, after the tour's.
+{const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="sys"),left=()=>[suGame(),ENG.installed].filter(x=>!x).length;
+  if(s)s.rows.splice(s.rows.findIndex(r=>r.id==="tour")+1,0,{id:"setup",label:T("suRow"),about:T("suRowAbout"),val:()=>left()?T("suLeft",left()):T("suAll"),isSet:()=>!!left(),
+    act:()=>{if(RUN)return SND.no();setupOpen();}});return a;};}
 relang();setInterval(clock,10000);requestAnimationFrame(pads);
 post("init");
 </script>
