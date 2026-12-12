@@ -5,6 +5,7 @@
 mod analyze;
 mod backend;
 
+mod ingame;
 mod notice;
 mod pad;
 use analyze::RunResult;
@@ -119,6 +120,8 @@ enum UserEvent {
     Js(String),
     /// A pad's home button (console mode).
     Home(pad::Press),
+    /// One of the launcher's keys over the game, F1 or F2 (console mode).
+    Key(ingame::Key),
     /// What the console mode shows over the running game: "home" (the whole
     /// launcher), "guide" (the quick menu, a strip on the left), "none".
     Overlay(String),
@@ -140,6 +143,27 @@ static STOP_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// The console mode is shown in a window, not over the whole screen.
 static WINDOWED: AtomicBool = AtomicBool::new(false);
 static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The game is held still while the launcher or the quick menu is shown over
+/// it (`display.menu_pause`, on unless "0").
+static MENU_PAUSE: AtomicBool = AtomicBool::new(true);
+
+/// Takes the player's choice from the settings; turned off, a game held is let go at once.
+fn menu_pause_from(s: &Settings) {
+    let on = s.display.get("menu_pause").map(String::as_str) != Some("0");
+    if MENU_PAUSE.swap(on, Ordering::SeqCst) && !on {
+        ingame::resume();
+    }
+}
+
+/// Back to the game from a menu over it, once the key that asked is let go.
+fn back_to_game(proxy: &EventLoopProxy<UserEvent>) {
+    let proxy = proxy.clone();
+    std::thread::spawn(move || {
+        ingame::keys_up();
+        let _ = proxy.send_event(UserEvent::Overlay("none".into()));
+    });
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 struct RunEntry {
@@ -277,6 +301,9 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
     let Ok(v) = serde_json::from_str::<Value>(msg) else { return };
     let cmd = v["cmd"].as_str().unwrap_or("").to_string();
     let settings: Option<Settings> = serde_json::from_value(v["settings"].clone()).ok();
+    if let Some(s) = &settings {
+        menu_pause_from(s);
+    }
     let (root, proxy) = (root.to_path_buf(), proxy.clone());
     match cmd.as_str() {
         "init" => {
@@ -583,6 +610,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
             });
         }
+        "overlay" if v["mode"] == "none" && GAME_PID.load(Ordering::SeqCst) != 0 => back_to_game(&proxy),
         "overlay" => {
             let _ = proxy.send_event(UserEvent::Overlay(v["mode"].as_str().unwrap_or("none").to_string()));
         }
@@ -592,6 +620,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             if pid != 0 {
                 use std::os::windows::process::CommandExt;
                 STOP_ASKED.store(true, Ordering::SeqCst);
+                // Never closed while held still.
+                ingame::resume();
                 let _ = std::process::Command::new("taskkill")
                     .args(["/PID", &pid.to_string(), "/T", "/F"])
                     .creation_flags(0x0800_0000)
@@ -872,6 +902,12 @@ fn main() -> wry::Result<()> {
         );
         return Ok(());
     }
+    // A game held still is let go whatever ends the launcher, a panic included.
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        ingame::resume();
+        before(info);
+    }));
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
@@ -885,6 +921,7 @@ fn main() -> wry::Result<()> {
     if console_mode() {
         let s = backend::load_settings(&root, &backend::profiles(&root));
         WINDOWED.store(s.display.get("launcher_window").map(String::as_str) == Some("windowed"), Ordering::SeqCst);
+        menu_pause_from(&s);
         whole_or_window(&window);
     }
     if let Some(m) = window.primary_monitor() {
@@ -900,6 +937,15 @@ fn main() -> wry::Result<()> {
         pad::watch(move |press| {
             let _ = home.send_event(UserEvent::Home(press));
         });
+        // F1 and F2 while a game runs, and the ones another program holds told to the page.
+        let (key, taken) = (proxy.clone(), proxy.clone());
+        ingame::watch_keys(
+            || GAME_PID.load(Ordering::SeqCst) != 0,
+            move |k| {
+                let _ = key.send_event(UserEvent::Key(k));
+            },
+            move |keys| send(&taken, json!({"type": "ingame", "taken": keys})),
+        );
         std::thread::spawn(move || {
             let mut last = Value::Null;
             loop {
@@ -941,9 +987,35 @@ fn main() -> wry::Result<()> {
                     let _ = overlay_proxy.send_event(UserEvent::Overlay(next.into()));
                 }
             }
+            // F1 and F2, while the game runs: each shows its menu over it, or
+            // goes back to the game when that menu is the one shown.
+            Event::UserEvent(UserEvent::Key(key)) => {
+                if GAME_PID.load(Ordering::SeqCst) != 0 {
+                    match ingame::next_overlay(key, &overlay) {
+                        "none" => back_to_game(&overlay_proxy),
+                        next => {
+                            let _ = overlay_proxy.send_event(UserEvent::Overlay(next.into()));
+                        }
+                    }
+                }
+            }
             Event::UserEvent(UserEvent::Overlay(mode)) => {
                 let ended = mode == "ended";
                 let mode = if ended { "none".to_string() } else { mode };
+                // The game runs again before it is given the keyboard back (and
+                // nothing stays held once it ended); it is held, when a menu
+                // opens over it, after it saw the keyboard go.
+                let pid = GAME_PID.load(Ordering::SeqCst);
+                if mode == "none" {
+                    ingame::resume();
+                } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) {
+                    let failed = overlay_proxy.clone();
+                    ingame::pause_soon(
+                        pid,
+                        move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst),
+                        move || send(&failed, json!({"type": "ingame", "pause": false})),
+                    );
+                }
                 if mode == "guide" {
                     // A strip down the left of the screen, over the game.
                     window.set_fullscreen(None);
@@ -1001,8 +1073,10 @@ fn main() -> wry::Result<()> {
             // changes (the quick menu's strip) would not apply.
             Event::WindowEvent { event: WindowEvent::Focused(true), .. } => window.set_minimized(false),
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                ingame::resume();
                 *control_flow = ControlFlow::Exit;
             }
+            Event::LoopDestroyed => ingame::resume(),
             _ => {}
         }
     });

@@ -891,9 +891,10 @@ fn larp_key(name: &str) -> Option<String> {
 }
 
 /// Keys the engine keeps for itself while the game runs: F6 (the mouse let go), F7 to
-/// F10 (its own), and the virtual keys of `[` and `]` (the mouse's sensitivity).
+/// F10 (its own), and the virtual keys of `[` and `]` (the mouse's sensitivity); and
+/// the launcher's own over the game, F1 and F2.
 fn larp_key_reserved(key: &str) -> bool {
-    key.strip_prefix("0x").and_then(|h| u8::from_str_radix(h, 16).ok()).is_some_and(|vk| (0x75..=0x79).contains(&vk) || vk == 0xDB || vk == 0xDD)
+    key.strip_prefix("0x").and_then(|h| u8::from_str_radix(h, 16).ok()).is_some_and(|vk| (0x75..=0x79).contains(&vk) || matches!(vk, 0xDB | 0xDD | 0x70 | 0x71))
 }
 
 /// A line's code and its comment (from `#`), as the engine splits them.
@@ -1224,9 +1225,10 @@ fn city_page_name(vk: u8) -> String {
 
 /// Keys the engine keeps for itself while the game runs: F5 (on-foot keys at the wheel), F6 (the mouse let go),
 /// F7 (first person), F8 (the vehicle camera), F9 (the performance panel), F10 (its menu), the virtual keys of
-/// `[` and `]` (the mouse's sensitivity), and 1 to 4, always the D-pad besides any binding.
+/// `[` and `]` (the mouse's sensitivity), and 1 to 4, always the D-pad besides any binding; and the launcher's
+/// own over the game, F1 and F2.
 fn city_reserved(vk: u8) -> bool {
-    (0x74..=0x79).contains(&vk) || matches!(vk, 0xDB | 0xDD | b'1'..=b'4')
+    (0x74..=0x79).contains(&vk) || matches!(vk, 0xDB | 0xDD | b'1'..=b'4' | 0x70 | 0x71)
 }
 
 /// A key the engine can read and that is not its own: a mouse button, or a keyboard key it polls (0x08 to 0xFE),
@@ -1984,6 +1986,8 @@ mod tests {
         assert_eq!(larp_key("0x00"), None);
         assert_eq!(larp_key("F1"), None);
         assert!(larp_key_reserved("0x75") && larp_key_reserved("0xDD") && !larp_key_reserved("0x7A"));
+        // F1 and F2 are the launcher's over the game, for either engine.
+        assert!(larp_key_reserved("0x70") && larp_key_reserved("0x71") && !city_key_ok(0x70) && !city_key_ok(0x71) && city_key_ok(0x7A));
         let ch = |c: &str, k: &[&str]| vec![(c.to_string(), k.iter().map(|s| s.to_string()).collect::<Vec<_>>())];
         assert!(rebind(LARP_BINDINGS_DEFAULT, &ch("Jump", &["G"])).is_err());
         assert!(rebind(LARP_BINDINGS_DEFAULT, &ch("X", &["0x77"])).is_err());
