@@ -225,8 +225,14 @@ mod tests {
         backend::set_larp_setting(&root, "frame_rate", "60").unwrap();
         assert!(std::fs::read_to_string(&ini).unwrap().contains("frame_rate = 60"));
         assert!(!data.join("settings.ini.cta").exists());
-        std::fs::write(root.join("larp").join("bin").join("larp.exe"), b"other").unwrap();
+        // An exe of another size is read anew: one without the switch, with the layer's own frame generator.
+        std::fs::write(&ini, "[picture]\n; Frame generator. Which.\n; Values: default, dlss, fsr. Takes effect at once.\nframe_generator = fsr\nfirst_person = off\n").unwrap();
+        assert!(!backend::larp_settings(&root).iter().any(|s| s.values.iter().any(|v| v == "mvfg")));
+        std::fs::write(root.join("larp").join("bin").join("larp.exe"), b"about: MVFG, the layer's own (any card)").unwrap();
         assert!(!backend::engine_rereads(&root));
+        let now = backend::larp_settings(&root);
+        assert_eq!(now.iter().find(|s| s.key == "frame_generator").unwrap().values, ["default", "dlss", "fsr", "mvfg"]);
+        assert_eq!(now.iter().find(|s| s.key == "first_person").unwrap().when, "now");
         let _ = std::fs::remove_dir_all(&root);
     }
 

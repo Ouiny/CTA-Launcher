@@ -122,4 +122,23 @@ for(const L of ["fr","en","es"]){
   const taa=b.children[p.R(`gItems().findIndex(x=>x.id==="taa")`)];ok(taa.innerHTML.includes(T("qReset")),"live: the picture made again is said: "+taa.innerHTML);
   // A new run starts as not live until the host says so.
   p.host({type:"running"});ok(p.R("QLIVE")===false,"live: forgotten at the next run");}
+// The advanced level: the options outside the picture section, those changed during play first; a value chosen there comes
+// back there, B goes back to the settings on its line. Past 2x with FSR's generator, the engine's own one is taken.
+{const p=page({display:{lang:"fr"}}),T=k=>p.R(`T(${JSON.stringify(k)})`);
+  const items=[{key:"frame_generation",section:"picture",value:"2x",values:["default","off","2x","3x","4x"],when:"now"},{key:"frame_generator",section:"picture",value:"fsr",values:["default","dlss","fsr","mvfg"],when:"now"},
+    {key:"water_quality",section:"untested",value:"default",values:["default","low","high"],when:"now"},{key:"mirror_quality",section:"untested",value:"default",values:["default","low","high"],when:"reset"},
+    {key:"odd",section:"untested",value:"default",values:["default","1"],when:""}];
+  p.host({type:"larp_settings",items,queued:{},live:true});p.host({type:"overlay",mode:"guide"});p.host({type:"larp_settings",items,queued:{},live:true});
+  p.R(`gcur=gItems().findIndex(x=>x.id==="set");drawGuide();`);p.R("nav('a')");ok(ids(p).includes("qadv"),"adv: offered "+ids(p));
+  p.R(`gcur=gItems().findIndex(x=>x.id==="qadv");drawGuide();`);p.R("nav('a')");
+  ok(p.R("GLV")==="adv"&&ids(p)==="#,water_quality,mirror_quality,#,odd","adv: lines "+ids(p));
+  ok(p.ids["g-crumb"].textContent===T("qAdv")&&p.ids.guide.classList.contains("lv-set"),"adv: its title");
+  p.sent.length=0;p.R("nav('right')");ok(p.sent.some(m=>m.cmd==="larp_set"&&m.key==="water_quality"&&m.value==="low"),"adv: right changes the value");
+  p.R("nav('a')");ok(p.R("GLV")==="vals","adv: A opens the values");p.R("nav('b')");ok(p.R("GLV")==="adv"&&p.R("gItems()[gcur].id")==="water_quality","adv: B comes back to it");
+  p.R("nav('b')");ok(p.R("GLV")==="set"&&p.R("gItems()[gcur].id")==="qadv","adv: B again goes to the settings");
+  p.R(`gcur=gItems().findIndex(x=>x.id==="frame_generation");drawGuide();`);p.R("nav('a')");
+  ok(p.R("gItems().find(x=>x.v==='3x').sub")===T("fgMvfg")&&!p.R("gItems().find(x=>x.v==='2x').sub"),"fg: 3x says the generator changes");
+  p.sent.length=0;p.R(`gcur=gItems().findIndex(x=>x.v==="4x");drawGuide();`);p.R("nav('a')");
+  ok(p.sent.some(m=>m.cmd==="larp_set"&&m.key==="frame_generator"&&m.value==="mvfg")&&p.sent.some(m=>m.cmd==="larp_set"&&m.key==="frame_generation"&&m.value==="4x"),"fg: 4x takes MVFG: "+JSON.stringify(p.sent));
+  ok(p.R("lget('frame_generator').value")==="mvfg","fg: shown at once");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

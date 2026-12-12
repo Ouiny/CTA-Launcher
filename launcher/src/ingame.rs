@@ -158,6 +158,28 @@ pub fn free_cursor() {
     unsafe { ClipCursor(std::ptr::null()) };
 }
 
+/// Whether a menu is shown over the running game ([`keep_cursor_free`]).
+static MENU_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Whether the thread of [`keep_cursor_free`] runs.
+static FREEING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// While a menu is shown over the game (`on`), the mouse is let go again five
+/// times a second: a game left running behind the menu, or one not yet held
+/// still, puts its clip back (one point at the middle of its window while it
+/// reads the mouse), and the pointer then shows but does not move.
+pub fn keep_cursor_free(on: bool) {
+    MENU_SHOWN.store(on, Ordering::SeqCst);
+    if on && !FREEING.swap(true, Ordering::SeqCst) {
+        std::thread::spawn(|| {
+            while MENU_SHOWN.load(Ordering::SeqCst) {
+                free_cursor();
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            FREEING.store(false, Ordering::SeqCst);
+        });
+    }
+}
+
 /// The pointer shown again for the calling thread (the window's): `ShowCursor`
 /// counts per thread and the pointer is hidden while that count is negative.
 /// Brought back to 0 exactly, never left above it.

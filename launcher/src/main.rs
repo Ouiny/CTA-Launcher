@@ -1335,6 +1335,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                 }
                 // The pointer free and shown over a menu: the game may have left
                 // it clipped to its window or hidden (the pause can catch it so).
+                ingame::keep_cursor_free(mode != "none" && pid != 0);
                 if mode != "none" {
                     ingame::free_cursor();
                     ingame::show_cursor();

@@ -811,9 +811,27 @@ fn setting_when(comment: &str) -> &'static str {
 /// that off. Read from the exe, not from `engine.txt`, so that an exe put
 /// there by hand counts too.
 pub fn engine_rereads(root: &Path) -> bool {
-    let Some(exe) = larp_dir(root).map(|d| d.join("bin").join("larp.exe")) else { return false };
-    let word = b"LARP_SETTINGS_WATCH";
-    fs::read(exe).is_ok_and(|b| b.windows(word.len()).any(|w| w == word))
+    engine_words(root).0
+}
+
+/// What the installed engine's exe names, read once for each exe (its size
+/// and time): the switch of the settings file read again, and the layer's
+/// own frame generator, `mvfg` (LarpCity 1.3.1), by the text of its option.
+fn engine_words(root: &Path) -> (bool, bool) {
+    static SEEN: std::sync::Mutex<Option<(PathBuf, u64, Option<std::time::SystemTime>, (bool, bool))>> = std::sync::Mutex::new(None);
+    let Some(exe) = larp_dir(root).map(|d| d.join("bin").join("larp.exe")) else { return (false, false) };
+    let Ok(meta) = fs::metadata(&exe) else { return (false, false) };
+    let key = (meta.len(), meta.modified().ok());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((p, len, at, found)) = seen.as_ref() {
+        if *p == exe && (*len, *at) == key {
+            return *found;
+        }
+    }
+    let has = |b: &[u8], word: &[u8]| b.windows(word.len()).any(|w| w == word);
+    let found = fs::read(&exe).map(|b| (has(&b, b"LARP_SETTINGS_WATCH"), has(&b, b"MVFG, the layer's own"))).unwrap_or((false, false));
+    *seen = Some((exe, key.0, key.1, found));
+    found
 }
 
 fn larp_settings_file(root: &Path) -> Option<PathBuf> {
@@ -826,6 +844,19 @@ pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
     let mut out = larp_settings_file(root).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
     if city_engine(root) {
         city_more(&mut out);
+    }
+    // What a file written by an older engine does not say (the engine writes
+    // the comments once): the layer's own frame generator, the only one past
+    // 2x on a card without DLSS, and when the first-person view takes effect.
+    if engine_words(root).1 {
+        if let Some(s) = out.iter_mut().find(|s| s.key == "frame_generator") {
+            if !s.values.is_empty() && !s.values.iter().any(|v| v == "mvfg") {
+                s.values.push("mvfg".into());
+            }
+        }
+    }
+    for s in out.iter_mut().filter(|s| s.when.is_empty() && s.key == "first_person") {
+        s.when = "now".into();
     }
     out
 }
