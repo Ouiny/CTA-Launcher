@@ -7,6 +7,7 @@ mod backend;
 
 mod notice;
 mod pad;
+mod storage;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -90,6 +91,12 @@ fn whole_or_window(window: &tao::window::Window) {
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
     json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu()})
+}
+
+/// The sizes on disk as the UI shows them.
+fn storage_info(root: &Path) -> Value {
+    let found = storage::scan(root, std::env::current_exe().ok().as_deref());
+    json!({"type": "storage", "engine": found.engine, "items": found.items})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -454,6 +461,28 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
                 Err(e) => error(&proxy, e),
             }
+        }
+        // What the engine, its caches and what updates left take on disk, measured off the interface's thread.
+        "storage" => {
+            std::thread::spawn(move || send(&proxy, storage_info(&root)));
+        }
+        // Old items removed, the ones named or all of them. Not while the game, a warm-up or an
+        // update of the engine runs, and none of them starts meanwhile.
+        "storage_delete" => {
+            let ids: Vec<String> = v["ids"].as_array().into_iter().flatten().filter_map(|i| i.as_str().map(String::from)).collect();
+            let all = v["all"].as_bool().unwrap_or(false);
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne.");
+            }
+            std::thread::spawn(move || {
+                let res = storage::remove(&root, std::env::current_exe().ok().as_deref(), &ids, all);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(freed) => send(&proxy, json!({"type": "storage_deleted", "freed": freed})),
+                    Err(e) => send(&proxy, json!({"type": "storage_deleted", "error": e})),
+                }
+                send(&proxy, storage_info(&root));
+            });
         }
         "larp_settings" => {
             send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
