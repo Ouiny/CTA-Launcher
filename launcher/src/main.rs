@@ -7,6 +7,7 @@ mod backend;
 
 mod notice;
 mod pad;
+mod stats;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -298,6 +299,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     "history": history,
                     "running": RUNNING.load(Ordering::Relaxed),
                     "larp": backend::larp_dir(&root).is_some(),
+                    "played": stats::played(&root),
                 }));
                 let own = cover(&root);
                 if own.len() > COVER_IN_PAGE {
@@ -526,6 +528,9 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, json!({"type": "warm_done"}));
             });
         }
+        "sysinfo" => {
+            std::thread::spawn(move || send(&proxy, json!({"type": "sysinfo", "info": stats::machine()})));
+        }
         "mods" => {
             send(&proxy, json!({"type": "mods", "items": backend::mods(&root)}));
         }
@@ -691,7 +696,8 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
         // How the run ended, for the page to say when the game stopped by itself:
         // the engine's exit code (0 after a normal end), and where its log is.
         let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
-        return send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": began.elapsed().as_secs(), "log": log.display().to_string()}));
+        let seconds = began.elapsed().as_secs();
+        return send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string()}));
     }
     send(proxy, json!({"type": "status", "text": "Préparation du profil…"}));
     let cap = match backend::capture(root, &s) {
@@ -715,12 +721,14 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
         "started": started.to_rfc3339(),
     }));
     GAME_PID.store(child.id(), Ordering::SeqCst);
+    let began = std::time::Instant::now();
     let _ = child.wait();
     GAME_PID.store(0, Ordering::SeqCst);
+    let played = stats::add_played(root, began.elapsed().as_secs());
     let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
     send(proxy, json!({"type": "status", "text": "Analyse de la partie…"}));
     let Some(log) = cap.log_file.clone() else {
-        return send(proxy, json!({"type": "finished", "entry": Value::Null}));
+        return send(proxy, json!({"type": "finished", "entry": Value::Null, "played": played}));
     };
     let text = fs::read(&log).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default();
     let result = analyze::analyze(&text);
@@ -742,7 +750,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
     let mut h = load_history(root);
     h.push(entry.clone());
     save_history(root, &h);
-    send(proxy, json!({"type": "finished", "entry": entry, "history": h}));
+    send(proxy, json!({"type": "finished", "entry": entry, "history": h, "played": played}));
 }
 
 fn main() -> wry::Result<()> {
@@ -786,6 +794,13 @@ fn main() -> wry::Result<()> {
         );
         lines.push(format!("{res:?}"));
         let _ = fs::write(backend::store_dir(&root).join("test_larp_warm.txt"), lines.join("\n"));
+        return Ok(());
+    }
+    if std::env::args().any(|a| a == "--test-sysinfo") {
+        // Check: the PC as the System section shows it, and the time played, to a file.
+        let text = format!("{}
+played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(), stats::played(&root));
+        let _ = fs::write(backend::store_dir(&root).join("test_sysinfo.txt"), text);
         return Ok(());
     }
     if std::env::args().any(|a| a == "--test-larp-check") {
