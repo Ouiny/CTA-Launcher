@@ -1146,6 +1146,13 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                         move || send(&failed, json!({"type": "ingame", "pause": false})),
                     );
                 }
+                // The pointer free and shown over a menu: the game may have left
+                // it clipped to its window or hidden (the pause can catch it so).
+                if mode != "none" {
+                    ingame::free_cursor();
+                    ingame::show_cursor();
+                    window.set_cursor_visible(true);
+                }
                 if mode == "guide" {
                     // A strip down the left of the screen, over the game.
                     window.set_fullscreen(None);
