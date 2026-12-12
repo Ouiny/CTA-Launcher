@@ -34,6 +34,16 @@ extern "system" {
     fn SetWindowPos(window: *mut c_void, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
 }
 
+const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+const DWMWA_BORDER_COLOR: u32 = 34;
+const DWMWA_COLOR_NONE: u32 = 0xFFFF_FFFE;
+const DWMWCP_DONOTROUND: u32 = 1;
+
+#[link(name = "dwmapi", kind = "raw-dylib")]
+extern "system" {
+    fn DwmSetWindowAttribute(window: *mut c_void, attribute: u32, value: *const c_void, size: u32) -> i32;
+}
+
 /// Where the window goes on a screen at `at` of `size` pixels, scaled by
 /// `scale`: its size, and its place at the top, in the middle.
 fn place(at: (i32, i32), size: (u32, u32), scale: f64) -> ((u32, u32), (i32, i32)) {
@@ -56,6 +66,7 @@ pub fn window<T>(target: &EventLoopWindowTarget<T>) -> Option<Window> {
         .with_visible(false)
         .with_focused(false)
         .with_skip_taskbar(true)
+        .with_undecorated_shadow(false)
         .build(target)
         .ok()?;
     let _ = window.set_ignore_cursor_events(true);
@@ -64,6 +75,10 @@ pub fn window<T>(target: &EventLoopWindowTarget<T>) -> Option<Window> {
     unsafe {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        // No line around the window (Windows 11 draws one) and square corners
+        // of its own: only the card shows.
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, (&raw const DWMWA_COLOR_NONE).cast(), 4);
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const DWMWCP_DONOTROUND).cast(), 4);
     }
     Some(window)
 }
