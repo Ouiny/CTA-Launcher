@@ -325,6 +325,8 @@ body.hasvid .list,body.hasvid .panel,body.hasvid .kboard,body.hasvid .note,body.
 body.hasvid .news{background:rgba(var(--shade),.88)}
 /* What runs unseen is held: the bar of the game's screen while that screen is not shown; the sun with no motion at all. */
 .stage:not(.on) .bar::after{animation-play-state:paused}html[data-motion="none"] .sun{animation:none}
+/* What only our fork of the engine offers, with another engine: there, faded, its arrow gone; the panel says where to change. */
+.row.xfork .l,.row.xfork .v,.row.xfork .c{opacity:.42}.row.xfork .go{visibility:hidden}.btn.xfork{opacity:.5}
 </style>
 </head>
 <body>
@@ -1487,6 +1489,28 @@ motionApply();
     opts:()=>[["",T("motionFull"),T("motionFullSub")],["reduced",T("motionReduced"),T("motionReducedSub")],["none",T("motionNone"),T("motionNoneSub")]],get:motionGet,
     set:v=>{S.display.dash_motion=v;post("save");motionApply();}});}
   return all;};}
+
+// --- What only our fork of the engine offers: shown greyed with another engine (taken from what the host found: `ENG.warm`,
+// the installed engine answering `larp warm`; `ENG.source`, the engine installed), never acted on, the panel saying where
+// to change engine. With our fork they look as any other line.
+Object.assign(I18N.fr,{forkOnly:"Disponible avec le moteur CTA Larp fork : il se choisit dans Système > Moteur.",forkShort:"Disponible avec le moteur CTA Larp fork",
+  forkFg:"Le correctif de la frame generation (une image sur deux qui n'arrive pas à l'écran quand la carte est à 100 %) est disponible avec le moteur CTA Larp fork : il se choisit dans Système > Moteur."});
+Object.assign(I18N.en,{forkOnly:"Available with the CTA Larp fork engine: choose it in System > Engine.",forkShort:"Available with the CTA Larp fork engine",
+  forkFg:"The frame generation fix (one frame in two never reaching the screen when the card is at 100%) is available with the CTA Larp fork engine: choose it in System > Engine."});
+Object.assign(I18N.es,{forkOnly:"Disponible con el motor CTA Larp fork: se elige en Sistema > Motor.",forkShort:"Disponible con el motor CTA Larp fork",
+  forkFg:"La corrección de la frame generation (una imagen de cada dos que no llega a la pantalla cuando la tarjeta va al 100 %) está disponible con el motor CTA Larp fork: se elige en Sistema > Motor."});
+// Our fork installed: larp-amd's (`cta`) or one over LarpCity (`city-*-cta`).
+const eIsFork=()=>/(^|-)cta$/.test(ENG.source||"");
+// The lines that need it: the warm-up (Système) and the home screen's proposal of one, both `larp warm`, which only our fork has.
+const FORKONLY={warm:()=>!ENG.warm&&!WARMING,wnow:()=>!ENG.warm&&!WARMING},forkOff=r=>!!r&&!!FORKONLY[r.id]&&FORKONLY[r.id](),
+  // Lines that stay usable but whose fix is our fork's: LarpCity's frame generation.
+  forkNote=r=>forkOff(r)?T("forkOnly"):r.id==="frame_generation"&&ENG.city&&!eIsFork()?T("forkFg"):"";
+// After each drawing: those lines greyed (on the home screen their second line says why), the panel's line under the description.
+{const draw1=draw;draw=function(){draw1.apply(this,arguments);if(!S||!SECS.length||kbBoard())return;const s=SECS[sec],home=s.id==="home";
+  ROWEL.forEach((d,i)=>{const r=s.rows[i];if(!r||!d||!d.classList)return;const off=forkOff(r);d.classList.toggle("xfork",off);
+    if(home&&off){const sm=d.querySelector("small");if(sm)sm.textContent=T("forkShort");}});
+  const n=!home&&forkNote(s.rows[rcur]||{}),p=$("p-text");if(n&&p)p.textContent+="\n\n"+n;};}
+{const enter0=enter;enter=function(){const r=SECS[sec]&&SECS[sec].rows[rcur];if(zone==="list"&&forkOff(r)){SND.no();return setStatus("forkShort");}return enter0.apply(this,arguments);};}
 
 relang();setInterval(clock,10000);requestAnimationFrame(pads);
 post("init");
