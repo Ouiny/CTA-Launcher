@@ -54,6 +54,13 @@ fn cover(root: &Path) -> String {
     cover_plain()
 }
 
+/// A choice of the interface written into the page itself (its colour
+/// theme): the settings' word when it is a plain one, else nothing, which
+/// the page takes as its default.
+fn page_word(root: &Path, key: &str) -> String {
+    backend::display_setting(root, key).filter(|w| w.len() <= 16 && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).unwrap_or_default()
+}
+
 fn base64(bytes: &[u8]) -> String {
     const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -916,7 +923,7 @@ fn main() -> wry::Result<()> {
     let ipc_root = root.clone();
     let ipc_proxy = proxy.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))
@@ -1016,6 +1023,17 @@ mod tests {
         assert_eq!(super::base64(b"f"), "Zg==");
         assert_eq!(super::base64(b"fo"), "Zm8=");
         assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn the_page_gets_a_plain_word_of_the_settings_or_nothing() {
+        let root = std::env::temp_dir().join(format!("cta-word-{}", std::process::id()));
+        let file = super::backend::store_dir(&root).join("settings.json");
+        assert_eq!(super::page_word(&root, "dash_theme"), "");
+        std::fs::write(&file, r#"{"display":{"dash_theme":"neon","bad":"a\"><b"}}"#).unwrap();
+        assert_eq!(super::page_word(&root, "dash_theme"), "neon");
+        assert_eq!(super::page_word(&root, "bad"), "");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

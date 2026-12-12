@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="__THEME__">
 <head>
 <meta charset="utf-8">
 <title>Claude Theft Auto</title>
@@ -13,19 +13,34 @@
   --display:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;
   --body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
+  /* What a colour theme changes besides the colours above (their names are the first theme's): the two accents and the
+     night as numbers for glows and veils, the panels' and the windows' tints, the top of the sky, the top of the sun. */
+  --glow:255,79,139;--warm:255,162,74;--shade:12,9,32;--deep:16,10,34;--lift:22,14,44;--sky:#0a0719;--sun:#ffd27a;
 }
+/* The colour themes (Système, Apparence): each its night, its two accents and its signal colour. Accents stay light
+   enough for the dark text of a main button, nights dark enough for the pale text over a bright cover's veil. */
+html[data-theme="neon"]{--night:#070b1c;--dusk:#101a45;--flamingo:#2fd4ff;--mango:#a99bff;--lagoon:#ff7ad9;
+  --glow:47,212,255;--warm:169,155,255;--shade:7,11,28;--deep:9,14,36;--lift:13,20,48;--sky:#050814;--sun:#d8f6ff}
+html[data-theme="palm"]{--night:#06140f;--dusk:#0d2b22;--flamingo:#3ddc84;--mango:#d4f04a;--lagoon:#ffb84a;
+  --glow:61,220,132;--warm:212,240,74;--shade:6,20,15;--deep:8,24,18;--lift:12,32,25;--sky:#040d0a;--sun:#f4ffc2}
+html[data-theme="gold"]{--night:#120c05;--dusk:#2c1a08;--flamingo:#ffb02e;--mango:#ffe27a;--lagoon:#5ad1ff;
+  --glow:255,176,46;--warm:255,226,122;--shade:18,12,5;--deep:24,16,7;--lift:33,22,10;--sky:#0b0703;--sun:#fff3c4}
+html[data-theme="heat"]{--night:#120608;--dusk:#33090f;--flamingo:#ff4545;--mango:#ff9a5c;--lagoon:#ffd24a;
+  --glow:255,69,69;--warm:255,154,92;--shade:18,6,8;--deep:26,8,11;--lift:36,11,15;--sky:#0b0405;--sun:#ffd9a8}
+html[data-theme="chrome"]{--night:#0a0c11;--dusk:#1a1f2b;--flamingo:#b9c6dd;--mango:#f4f7ff;--lagoon:#7fd0ff;
+  --glow:185,198,221;--warm:244,247,255;--shade:10,12,17;--deep:14,17,24;--lift:20,24,33;--sky:#06070b;--sun:#ffffff}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:var(--night);color:var(--foam);font-family:var(--body);font-size:15px;
   user-select:none;-webkit-user-select:none;cursor:default}
 .sky{position:fixed;inset:0;background:
-  radial-gradient(120% 70% at 50% 118%,rgba(255,162,74,.34),rgba(255,79,139,.20) 34%,transparent 62%),
-  linear-gradient(180deg,#0a0719 0%,var(--night) 38%,var(--dusk) 100%)}
+  radial-gradient(120% 70% at 50% 118%,rgba(var(--warm),.34),rgba(var(--glow),.20) 34%,transparent 62%),
+  linear-gradient(180deg,var(--sky) 0%,var(--night) 38%,var(--dusk) 100%)}
 .sun{position:fixed;left:62%;bottom:-34vh;width:62vh;height:62vh;border-radius:50%;
-  background:linear-gradient(180deg,#ffd27a,var(--mango) 38%,var(--flamingo) 78%);filter:blur(1px);opacity:.5;
+  background:linear-gradient(180deg,var(--sun),var(--mango) 38%,var(--flamingo) 78%);filter:blur(1px);opacity:.5;
   -webkit-mask:repeating-linear-gradient(180deg,#000 0 3.2vh,transparent 3.2vh 4vh);mask:repeating-linear-gradient(180deg,#000 0 3.2vh,transparent 3.2vh 4vh);
   animation:rise 90s ease-in-out infinite alternate}
 @keyframes rise{from{transform:translateY(5vh)}to{transform:translateY(-4vh)}}
-.haze{position:fixed;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(12,9,32,.55) 100%);pointer-events:none}
+.haze{position:fixed;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(var(--shade),.55) 100%);pointer-events:none}
 
 
 /* One frame for every screen: as wide as the screen up to two to one, centred, its sizes from the
@@ -38,7 +53,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .top .sp{flex:1}
 .pad{display:flex;align-items:center;gap:.6rem;padding:.4rem .9rem;border-radius:2rem;background:var(--glass);border:1px solid var(--edge)}
 .pad svg{width:1.6rem;height:1.6rem;fill:none;stroke:var(--faint);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.pad.on svg.dev{stroke:var(--lagoon);filter:drop-shadow(0 0 6px rgba(53,224,208,.6))}
+.pad.on svg.dev{stroke:var(--lagoon);filter:drop-shadow(0 0 6px var(--lagoon))}
 .batt{display:none;align-items:center;gap:.4rem;padding-left:.6rem;border-left:1px solid var(--edge);color:var(--foam);font:600 .9rem var(--display);font-variant-numeric:tabular-nums}
 .batt.on{display:flex}
 .batt .cell{width:26px;height:13px;border-radius:4px;border:1.6px solid var(--dim);padding:1.5px;position:relative}
@@ -64,14 +79,14 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 
 /* Home: the game's cover, and what starts it. */
 .page.home{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center}
-.art{aspect-ratio:16/9;max-height:100%;border-radius:1.6rem;background:var(--cover) center/cover,var(--grad);border:1px solid var(--edge);box-shadow:0 3vh 8vh -3vh rgba(255,79,139,.45);justify-self:end;width:100%}
+.art{aspect-ratio:16/9;max-height:100%;border-radius:1.6rem;background:var(--cover) center/cover,var(--grad);border:1px solid var(--edge);box-shadow:0 3vh 8vh -3vh rgba(var(--glow),.45);justify-self:end;width:100%}
 .side h1{font:700 3.9rem/1 var(--display);font-stretch:88%;letter-spacing:-.01em}
 .side .sum{margin:1rem 0 2rem;color:var(--dim);font-size:1.1rem;line-height:1.5}
 .side .sum b{color:var(--mango);font-weight:600}
 .side .ver{margin-top:.6rem;color:var(--mango);font:600 1.4rem var(--display);font-variant-numeric:tabular-nums}
 .news{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,5,20,.72);backdrop-filter:blur(14px)}
 .news.show{display:flex}
-.news .box{width:min(62rem,88vw);max-height:86vh;overflow:auto;padding:2.6rem 3rem 2.2rem;border-radius:1.6rem;background:rgba(22,14,44,.94);border:1px solid var(--edge);box-shadow:0 2rem 6rem rgba(0,0,0,.55)}
+.news .box{width:min(62rem,88vw);max-height:86vh;overflow:auto;padding:2.6rem 3rem 2.2rem;border-radius:1.6rem;background:rgba(var(--lift),.94);border:1px solid var(--edge);box-shadow:0 2rem 6rem rgba(0,0,0,.55)}
 .news h2{font:700 2.9rem/1.05 var(--display);font-stretch:88%;letter-spacing:-.01em}
 .news .v{margin:.5rem 0 1.6rem;color:var(--mango);font:600 1.3rem var(--display);font-variant-numeric:tabular-nums}
 .news ul{list-style:none;display:grid;gap:.95rem}
@@ -83,12 +98,12 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .btn small{display:block;font:400 .85rem var(--body);color:var(--dim);margin-top:.15rem}
 .btn.main{background:var(--grad);color:#1a0b22;border-color:transparent;font-size:1.55rem;padding:1.25rem 1.5rem}
 .btn.main small{color:rgba(26,11,34,.72)}
-.btn.on{transform:translateX(.5rem);box-shadow:0 0 0 3px var(--foam),0 1.6vh 4vh -1vh rgba(255,79,139,.7)}
+.btn.on{transform:translateX(.5rem);box-shadow:0 0 0 3px var(--foam),0 1.6vh 4vh -1vh rgba(var(--glow),.7)}
 .btn:not(.main).on{background:rgba(255,255,255,.12);box-shadow:0 0 0 2px var(--flamingo)}
 /* What can't be done now (play during a warm-up): there, faded, its gradient gone. */
 .btn.off{opacity:.5}.btn.main.off{background:var(--glass);color:var(--foam);border-color:var(--edge)}.btn.main.off small{color:var(--dim)}
 /* A note above a home action: a warm-up and its bar, one proposed, the game not found. */
-.note{max-width:26rem;margin:.3rem 0 .8rem;padding:1rem 1.2rem;border-radius:1rem;background:rgba(16,10,34,.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
+.note{max-width:26rem;margin:.3rem 0 .8rem;padding:1rem 1.2rem;border-radius:1rem;background:rgba(var(--deep),.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
 .note b{display:block;font:600 1.15rem var(--display)}
 .note span{display:block;color:var(--dim);margin-top:.3rem;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .note .meter{height:.5rem;border-radius:1rem;background:rgba(255,255,255,.14);margin-top:.85rem;overflow:hidden}
@@ -96,7 +111,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 
 /* A settings screen: the list on the left, what the chosen line means and its values on the right. */
 .page.set{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
-.list,.panel{min-height:0;border-radius:1.4rem;background:rgba(16,10,34,.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
+.list,.panel{min-height:0;border-radius:1.4rem;background:rgba(var(--deep),.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
 .list{overflow:hidden auto;padding:.7rem;scrollbar-width:none}
 .list::-webkit-scrollbar,.vals::-webkit-scrollbar{display:none}
 .row{display:flex;align-items:center;gap:1rem;padding:.95rem 1.15rem;border-radius:.9rem;border:2px solid transparent;transition:background .15s}
@@ -118,11 +133,11 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
    the cursor does under it, the choice of what a key does over it. The drawing keeps its proportions and fills what is left. */
 .page.kbp{grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vh;position:relative}
 .kbar{display:flex;gap:.6rem;flex-wrap:wrap}
-.kchip{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:2rem;background:rgba(16,10,34,.55);border:2px solid var(--edge);font:600 1rem var(--display);white-space:nowrap;transition:background .15s}
+.kchip{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:2rem;background:rgba(var(--deep),.55);border:2px solid var(--edge);font:600 1rem var(--display);white-space:nowrap;transition:background .15s}
 .kchip .v{color:var(--dim);font-weight:500}.kchip .v.set{color:var(--mango)}
 .kchip.on{background:rgba(255,255,255,.1);border-color:var(--flamingo)}
 .kchip.bad{border-color:#ff6b6b}.kchip.bad.on{border-color:var(--flamingo)}.kchip.bad .v{color:#ff9b9b}
-.kboard{min-height:0;display:flex;padding:1.1rem 1.4rem;border-radius:1.4rem;background:rgba(16,10,34,.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
+.kboard{min-height:0;display:flex;padding:1.1rem 1.4rem;border-radius:1.4rem;background:rgba(var(--deep),.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
 .kboard svg{flex:1;min-width:0;width:100%;height:100%;display:block;font-family:var(--body)}
 .kboard.off svg{opacity:.45}
 .kb-k{cursor:pointer}.kb-k text{pointer-events:none}
@@ -135,7 +150,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .kb-lk{fill:none;stroke:var(--faint);stroke-width:1.3;pointer-events:none}
 .kb-k.kb-dim{opacity:.28}
 .kb-k.kb-hl .kb-b{stroke:#fff;stroke-width:2}
-.kb-k.kb-cur .kb-b,.kb-k.kb-cur:hover .kb-b{stroke:var(--flamingo);stroke-width:2.5;filter:drop-shadow(0 0 4px rgba(255,79,139,.8))}
+.kb-k.kb-cur .kb-b,.kb-k.kb-cur:hover .kb-b{stroke:var(--flamingo);stroke-width:2.5;filter:drop-shadow(0 0 4px rgba(var(--glow),.8))}
 .kb-k.kb-lock,.kb-k.kb-fix{cursor:help}
 .kb-k.kb-lock .kb-b{stroke-dasharray:3 3;fill:rgba(0,0,0,.22)}
 .kb-k.kb-off{cursor:default;opacity:.35}
@@ -148,7 +163,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .kinfo{margin-top:.7rem;height:6.3rem;overflow:hidden;line-height:1.45;color:var(--dim);font-size:.95rem}
 .kinfo b{display:block;color:var(--foam);font:600 1.1rem var(--display);margin-bottom:.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kinfo span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.kpop{position:absolute;z-index:3;width:min(84rem,100%);max-height:100%;overflow:hidden auto;scrollbar-width:none;padding:1.1rem 1.3rem;border-radius:1.2rem;background:rgba(22,13,44,.97);border:1px solid var(--edge);box-shadow:0 2vh 6vh -1vh rgba(0,0,0,.85);display:none}
+.kpop{position:absolute;z-index:3;width:min(84rem,100%);max-height:100%;overflow:hidden auto;scrollbar-width:none;padding:1.1rem 1.3rem;border-radius:1.2rem;background:rgba(var(--lift),.97);border:1px solid var(--edge);box-shadow:0 2vh 6vh -1vh rgba(0,0,0,.85);display:none}
 .kpop.on{display:block}
 .kp-h{display:flex;align-items:baseline;gap:.9rem;margin-bottom:.5rem}.kp-h b{font:700 1.4rem var(--display);white-space:nowrap}.kp-h span{color:var(--dim);font-size:.9rem;line-height:1.4}
 .kp-r{display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:.8rem;align-items:start;margin-top:.45rem}.kp-r.nh{grid-template-columns:minmax(0,1fr)}
@@ -157,7 +172,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .kp-o{padding:.4rem .75rem;border-radius:.7rem;background:rgba(255,255,255,.07);border:2px solid transparent;line-height:1.25;cursor:pointer}
 .kp-o b{display:block;font:600 .98rem var(--display)}.kp-o small{display:block;color:var(--dim);font-size:.8rem}
 .kp-o.cur{background:var(--c,rgba(255,255,255,.3));color:#150a1f}.kp-o.cur small{color:rgba(21,10,31,.72)}
-.kp-o.on{border-color:var(--flamingo);box-shadow:0 0 0 2px rgba(255,79,139,.35)}
+.kp-o.on{border-color:var(--flamingo);box-shadow:0 0 0 2px rgba(var(--glow),.35)}
 .kp-o.off{opacity:.5}
 .panel{padding:2rem 2.1rem;display:flex;flex-direction:column}
 .panel h2{font:700 2.1rem/1.1 var(--display);font-stretch:90%}
@@ -196,7 +211,7 @@ body{--cover:url(__COVER__)}
 .stage.on{opacity:1;visibility:visible;transition:opacity .5s var(--ease)}
 .stage .bg{position:absolute;inset:0;background:var(--cover) center/cover,var(--grad);transform:scale(1.08);transition:transform 6s var(--ease)}
 .stage.on .bg{transform:none}
-.stage .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,9,32,.15) 45%,rgba(12,9,32,.92))}
+.stage .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(var(--shade),.15) 45%,rgba(var(--shade),.92))}
 .stage .box{position:absolute;left:50%;transform:translateX(-50%);width:min(100vw,200vh);padding:0 4vh;bottom:7vh}
 .stage .art{display:none}
 .stage h2{font:700 clamp(30px,5vh,56px) var(--display);font-stretch:88%}
@@ -205,7 +220,7 @@ body{--cover:url(__COVER__)}
 .stage .bar::after{content:"";display:block;width:40%;height:100%;border-radius:3px;background:var(--grad);animation:slide 1.4s ease-in-out infinite}
 @keyframes slide{from{transform:translateX(-110%)}to{transform:translateX(280%)}}
 /* The quick menu: the window itself is then a strip down the left of the screen, over the game. */
-.guide{position:fixed;inset:0;z-index:10;background:linear-gradient(180deg,#140d28,#1d1036);border-right:1px solid var(--edge);padding:7vh 30px 30px;display:none;flex-direction:column}
+.guide{position:fixed;inset:0;z-index:10;background:linear-gradient(180deg,rgb(var(--lift)),var(--dusk));border-right:1px solid var(--edge);padding:7vh 30px 30px;display:none;flex-direction:column}
 body.quick .guide{display:flex;animation:guidein .3s var(--ease)}
 @keyframes guidein{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
 .guide .who{display:flex;align-items:center;gap:12px;color:var(--dim);font-size:14px}
@@ -399,6 +414,23 @@ const I18N={
   now:"Ahora: {0}",
   hChoose:"Elegir",hBack:"Atrás",hSections:"Secciones",hResume:"Continuar",hMute:"Silenciar",hUnmute:"Activar sonido",kEnter:"Intro",kEsc:"Esc",
   padXbox:"Mando de Xbox",padKey:"Teclado",pct:"{0} %",battLow:"menos del 10 %",battChargingPct:"{0}, cargando",battCharging:"Cargando",battFull:"Cargado, conectado",battWiredPct:"{0}, conectado",battWired:"Conectado"}};
+// The appearance texts (Système: the colour themes), added here per language.
+Object.assign(I18N.fr,{grpLook:"Apparence",grpGame:"Jeu et moteur",theme:"Thème de couleurs",
+  themeAbout:"Les couleurs du launcher : l'accent des boutons et de la ligne choisie, la teinte de la nuit derrière. Le thème change tout de suite et reste aux prochains démarrages.",
+  th_bay:"Baie au couchant",ths_bay:"Rose et orange sur nuit indigo, celui d'origine",th_neon:"Néon de minuit",ths_neon:"Cyan et violet sur nuit bleue",th_palm:"Palmeraie",ths_palm:"Vert et citron sur nuit de jungle",
+  th_gold:"Lingot",ths_gold:"Or sur nuit brune",th_heat:"Alerte rouge",ths_heat:"Rouge et orange sur nuit bordeaux",th_chrome:"Chrome",ths_chrome:"Acier clair sur nuit grise"});
+Object.assign(I18N.en,{grpLook:"Appearance",grpGame:"Game and engine",theme:"Colour theme",
+  themeAbout:"The launcher's colours: the accent of the buttons and of the chosen line, the tint of the night behind. The theme changes right away and stays for the next starts.",
+  th_bay:"Sunset bay",ths_bay:"Pink and orange on an indigo night, the original",th_neon:"Midnight neon",ths_neon:"Cyan and violet on a blue night",th_palm:"Palm grove",ths_palm:"Green and lime on a jungle night",
+  th_gold:"Gold bar",ths_gold:"Gold on a brown night",th_heat:"Red alert",ths_heat:"Red and orange on a burgundy night",th_chrome:"Chrome",ths_chrome:"Pale steel on a grey night"});
+Object.assign(I18N.es,{grpLook:"Apariencia",grpGame:"Juego y motor",theme:"Tema de colores",
+  themeAbout:"Los colores del launcher: el acento de los botones y de la línea elegida, el tono de la noche de fondo. El tema cambia al instante y se mantiene en los próximos inicios.",
+  th_bay:"Bahía al atardecer",ths_bay:"Rosa y naranja sobre noche índigo, el original",th_neon:"Neón de medianoche",ths_neon:"Cian y violeta sobre noche azul",th_palm:"Palmeral",ths_palm:"Verde y lima sobre noche de selva",
+  th_gold:"Lingote",ths_gold:"Oro sobre noche parda",th_heat:"Alerta roja",ths_heat:"Rojo y naranja sobre noche burdeos",th_chrome:"Cromo",ths_chrome:"Acero claro sobre noche gris"});
+// The colour theme: the chosen one (`display.dash_theme`), the first when none is; written on the page's root, where the styles read it.
+// The host writes it there too before the page starts, so that the first picture already has its colours.
+const THEMES=["bay","neon","palm","gold","heat","chrome"],themeOf=()=>{const t=S&&S.display&&S.display.dash_theme;return THEMES.includes(t)?t:"bay";};
+function theme(){const h=document.documentElement;if(h.setAttribute)h.setAttribute("data-theme",themeOf());}
 // The language: the one chosen in the launcher, else the system's (French, Spanish, or English for any other).
 function lang(){const l=S&&S.display&&S.display.lang;if(l==="fr"||l==="en"||l==="es")return l;
   const n=(navigator.language||"").toLowerCase();return n.startsWith("fr")?"fr":n.startsWith("es")?"es":"en";}
@@ -924,9 +956,12 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        opts:()=>[["0",T("sndOn"),""],["1",T("sndOff"),""]],get:()=>MUTE?"1":"0",set:v=>{if((v==="1")!==MUTE)nav("mute");}},
      {id:"padinfo",info:true,label:T("pad"),about:T("padAbout"),
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
+     // Apparence: the colour theme, then the cover.
+     {id:"theme",grp:"grpLook",label:T("theme"),about:T("themeAbout"),val:()=>T("th_"+themeOf()),isSet:()=>themeOf()!=="bay",
+       opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;post("save");theme();}},
      {id:"cov",label:T("cov"),about:T("covAbout"),val:()=>T(COVOWN?"covOwn":"covDef"),isSet:()=>COVOWN,act:()=>{SND.pick();post("pick_cover");}},
 {id:"covr",label:T("covReset"),about:T("covResetAbout"),val:()=>"",act:()=>{if(!COVOWN)return SND.no();SND.pick();post("reset_cover");}},
-{id:"gdir",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
+{id:"gdir",grp:"grpGame",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
        now:()=>GAME&&GAME.exe||T("gdirNone"),act:pickGame},
      // Which engine runs the game: our fork in the build for this PC's card (it goes over the LarpCity it starts from, installed first), that LarpCity as it is published, and the one installed if it is neither.
      {id:"engine",label:T("eng"),about:()=>T("engAbout")+(eCard()==="city-arc"?"\n\n"+T("engArcWarn"):""),val:()=>eName(esrc()),
@@ -1099,6 +1134,7 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
+    theme();
     RUN=!!m.running;relang();post("pads");post("mods");post("larp_settings");post("larp_bindings");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "larp_settings":{const first=!LSET.length;LSET=m.items||[];if(first)rebuild();else draw();break;}

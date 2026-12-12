@@ -233,6 +233,14 @@ pub fn load_settings(root: &Path, profiles: &[Profile]) -> Settings {
     Settings { profile, framegen, safe: false, cpu_path: "auto".into(), console: default_console(), overrides: BTreeMap::new(), display: BTreeMap::new() }
 }
 
+/// One of the interface's own choices (`display.<key>`) as the settings file
+/// has it, for what the page needs before it has started: its colour theme.
+pub fn display_setting(root: &Path, key: &str) -> Option<String> {
+    let t = fs::read_to_string(store_dir(root).join("settings.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&t).ok()?;
+    v["display"][key].as_str().map(str::to_string)
+}
+
 pub fn save_settings(root: &Path, s: &Settings) -> Result<(), String> {
     let t = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
     fs::write(store_dir(root).join("settings.json"), t).map_err(|e| e.to_string())
