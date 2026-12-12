@@ -230,7 +230,8 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
         } else if *dir && name.to_lowercase().starts_with("sauvegarde") {
             add(&[name], "backup", State::Other, measure(&path).0);
         } else if !*dir && !same(&path, exe) && (launcher_before(name) || exe.is_some_and(|e| same(&path, Some(&e.with_extension("old"))))) {
-            add(&[name], "launcher", State::Old, measure(&path).0);
+            // A copy named by hand is a backup of the player's; the `.old` an update left is ours.
+            add(&[name], "launcher", if launcher_before(name) { State::Other } else { State::Old }, measure(&path).0);
         }
     }
     Storage { engine, items }
@@ -369,7 +370,7 @@ mod tests {
                 ("_ancien_moteur\\cache", "family", Old, 23),
                 ("_ancien_moteur", "folder", Other, 47),
                 ("cache", "family", Old, 21),
-                ("Claude Theft Auto Launcher (avant 0.6.0).exe", "launcher", Old, 80),
+                ("Claude Theft Auto Launcher (avant 0.6.0).exe", "launcher", Other, 80),
                 ("Claude Theft Auto Launcher.old", "launcher", Old, 90),
                 ("sauvegarde_avant_1.3.1", "backup", Other, 25),
                 ("vkd3d-proton.cache", "family", Old, 22),
@@ -470,12 +471,13 @@ mod tests {
         // All the old ones: what the engine reads, the saves, the mods and the backups made by hand stay.
         let exe = root.join("Claude Theft Auto Launcher.exe");
         let freed = remove(&root, Some(&exe), &[], true).unwrap();
-        assert_eq!(freed, 15 + 16 + 900 + 600 + 23 + 80 + 90 + 22);
-        for gone in ["larp\\cache\\pipelines\\blobs", "larp\\bin\\larp.exe.bak_avant_maj", "larp\\update", "_ancien_moteur\\cache", "vkd3d-proton.cache", "Claude Theft Auto Launcher.old", "Claude Theft Auto Launcher (avant 0.6.0).exe"] {
+        assert_eq!(freed, 15 + 16 + 900 + 600 + 23 + 90 + 22);
+        for gone in ["larp\\cache\\pipelines\\blobs", "larp\\bin\\larp.exe.bak_avant_maj", "larp\\update", "_ancien_moteur\\cache", "vkd3d-proton.cache", "Claude Theft Auto Launcher.old"] {
             assert!(!root.join(gone).exists(), "{gone}");
         }
         for stays in [
             "Claude Theft Auto Launcher.exe",
+            "Claude Theft Auto Launcher (avant 0.6.0).exe",
             "config.bat",
             "logs\\launcher\\settings.json",
             "larp\\bin\\larp.exe",
