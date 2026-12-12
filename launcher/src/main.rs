@@ -903,6 +903,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         }
         "mods" => {
             send(&proxy, json!({"type": "mods", "items": backend::mods(&root)}));
+            // What each file says of itself comes after: Windows takes a moment to read them.
+            std::thread::spawn(move || send(&proxy, json!({"type": "mods_about", "about": backend::mods_about(&root)})));
         }
         // Not while the game runs: it holds the files of the mods it loaded.
         "mod_toggle" => {

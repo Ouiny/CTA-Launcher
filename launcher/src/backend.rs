@@ -610,6 +610,21 @@ pub fn mods(root: &Path) -> Vec<(String, bool)> {
     out
 }
 
+/// What each mod's file says of itself (the description, version and maker
+/// its author wrote in it, when there are any), with its size and date, by
+/// the mod's name. Windows reads the files' own notes; a file is not run.
+pub fn mods_about(root: &Path) -> BTreeMap<String, serde_json::Value> {
+    let script = "Get-ChildItem -LiteralPath $env:CTA_DIR -File | Where-Object { $_.Name -match '\\.(dll|asi)(\\.off)?$' } | ForEach-Object { $v=$_.VersionInfo;         [pscustomobject]@{ name=($_.Name -replace '\\.off$',''); about=[string]$v.FileDescription; version=[string]$v.FileVersion; maker=[string]$v.CompanyName; size=$_.Length; at=$_.LastWriteTime.ToString('yyyy-MM-dd') } } | ConvertTo-Json -Compress";
+    let out = Command::new("powershell").args(["-NoProfile", "-Command", script]).env("CTA_DIR", mods_dir(root)).creation_flags(CREATE_NO_WINDOW).output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let items = match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(serde_json::Value::Array(a)) => a,
+        Ok(one @ serde_json::Value::Object(_)) => vec![one],
+        _ => Vec::new(),
+    };
+    items.into_iter().filter_map(|i| Some((i["name"].as_str()?.to_string(), i))).collect()
+}
+
 /// Puts a mod aside or back: its file renamed, nothing else touched.
 pub fn mod_toggle(root: &Path, name: &str) -> Result<(), String> {
     if name.contains(['\\', '/', ':']) || mod_name(name).is_none_or(|(_, on)| !on) {

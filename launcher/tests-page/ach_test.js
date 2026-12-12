@@ -20,18 +20,27 @@ for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievemen
   sent.length=0;R("ACH=null;ACHASK=false;");
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
   host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-1",city:true,warm:true});
-  ok(R(`SECS.map(s=>s.id).join()`).includes("saves,ach,sys"),lang+" after the saves: "+R(`SECS.map(s=>s.id).join()`));
+  ok(R(`SECS.map(s=>s.id).join()`).includes("saves,ach,shot,sys"),lang+" after the saves: "+R(`SECS.map(s=>s.id).join()`));
   ok(R(`SECS.find(s=>s.id==="ach").name`)===word,lang+" its name");
   ok(sent.some(m=>m.cmd==="achievements"),lang+" asks for the list");
-  ok(rows().length===58&&rows()[0][0]==="ach_on"&&rows()[1][0]==="ach_count"&&rows()[2][0]==="ach_pics"&&rows()[3][1]==="Just Like Paradise"&&rows()[57][1]==="Vice Got a Price!",lang+" the option, the count, the pictures and the whole list: "+JSON.stringify(rows().map(r=>r[0])));
+  ok(rows().length===59&&rows()[0][0]==="ach_on"&&rows()[1][0]==="ach_count"&&rows()[2][0]==="ach_sort"&&rows()[3][0]==="ach_pics"&&rows()[4][1]==="Just Like Paradise"&&rows()[58][1]==="Vice Got a Price!",lang+" the option, the count, the pictures and the whole list: "+JSON.stringify(rows().map(r=>r[0])));
   // Off at first; turned on, saved for the host to pass to the engine.
   ok(R(`S.display.larp_achievements`)===undefined&&!R(`forkOff(SECS.find(s=>s.id==="ach").rows[0])`),lang+" off, not greyed with our engine");
   sent.length=0;R(`SECS.find(s=>s.id==="ach").rows[0].set("1")`);
   ok(R(`S.display.larp_achievements`)==="1"&&sent.some(m=>m.cmd==="save"&&m.settings.display.larp_achievements==="1"),lang+" turned on and saved");
   // The list: unlocked with its date, in progress with its percentage; the count is of the unlocked.
   sent.length=0;host({type:"achievements",items:[{id:"12",percent:50,at:NOW},{id:"7",percent:100,at:NOW-60000}],pictures:{"7":"7.png"},base:"http://x/ach/"});
-  const r=rows(),st=R(`sections().find(s=>s.id==="ach").rows.slice(3).map(r=>r.ach.st+r.ach.percent+r.ach.pic).join()`).split(",");ok(r.length===58&&r[1][2].startsWith("1 ")&&r[1][2].includes("55")&&!r[1][2].includes("G")&&r[14][1]==="Snow Storm"&&r[14][2].includes("50")&&st[11]==="part50"&&r[9][1]==="Trust"&&r[9][3].includes("Breakfast Run")&&r[9][3].includes(got)&&st[6]==="got100http://x/ach/7.png"&&st[0]==="lock0"&&r[3][2]===""&&st.filter(x=>x.startsWith("lock")).length===53,lang+" the list: "+JSON.stringify(r.slice(0,16).map(x=>x.slice(0,3)))+st.slice(0,12));
+  const r=rows(),st=R(`sections().find(s=>s.id==="ach").rows.slice(4).map(r=>r.ach.st+r.ach.percent+r.ach.pic).join()`).split(",");ok(r.length===59&&r[1][2].startsWith("1 ")&&r[1][2].includes("55")&&!r[1][2].includes("G")&&r[15][1]==="Snow Storm"&&r[15][2].includes("50")&&st[11]==="part50"&&r[10][1]==="Trust"&&r[10][3].includes("Breakfast Run")&&r[10][3].includes(got)&&st[6]==="got100http://x/ach/7.png"&&st[0]==="lock0"&&r[4][2]===""&&st.filter(x=>x.startsWith("lock")).length===53,lang+" the list: "+JSON.stringify(r.slice(0,16).map(x=>x.slice(0,3)))+st.slice(0,12));
   ok(!sent.some(m=>m.cmd==="toast"),lang+" nothing told for what was there at the first reading");
+  // The order asked for: one kind first, the game's order within it; the nearest one under way on the Play screen.
+  const names=()=>R(`sections().find(s=>s.id==="ach").rows.slice(4,7).map(r=>r.label).join()`);
+  ok(names()==="Just Like Paradise,Paradise Lost,T**s Ass Drug Money",lang+" the game's order: "+names());
+  R(`SECS.find(s=>s.id==="ach").rows[2].set("got")`);ok(names()==="Trust,Snow Storm,Just Like Paradise"&&sent.some(m=>m.cmd==="save"&&m.settings.display.ach_sort==="got"),lang+" unlocked first: "+names());
+  R(`SECS.find(s=>s.id==="ach").rows[2].set("part")`);ok(names()==="Snow Storm,Just Like Paradise,Paradise Lost",lang+" under way first: "+names());
+  R(`SECS.find(s=>s.id==="ach").rows[2].set("lock")`);ok(names().startsWith("Just Like Paradise,Paradise Lost")&&R(`sections().find(s=>s.id==="ach").rows.slice(-2).map(r=>r.label).join()`)==="Snow Storm,Trust",lang+" remaining first");
+  R(`SECS.find(s=>s.id==="ach").rows[2].set("")`);
+  const nx=R(`(r=>r&&[r.label(),r.sub()])(SECS[0].rows.find(r=>r.id==="achnext"))`);ok(nx&&nx[0]==="Snow Storm"&&nx[1].includes("50"),lang+" the nearest on the Play screen: "+JSON.stringify(nx));
+  sent.length=0;
   // A new one while playing: told once.
   host({type:"achievements",items:[{id:"12",percent:100,at:NOW+5000},{id:"7",percent:100,at:NOW-60000}]});
   const told=sent.filter(m=>m.cmd==="toast").map(m=>m.card);ok(told.length===1&&told[0].name==="Snow Storm"&&told[0].count===2&&told[0].total===55&&told[0].left.includes("2")&&told[0].left.includes("55")&&told[0].head.length>5,lang+" the new one on a card: "+JSON.stringify(told));
