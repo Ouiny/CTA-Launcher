@@ -25,6 +25,11 @@ Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Wind
 - Checks at each start whether a newer launcher exists and installs it on request.
 - Drawn keyboard and mouse in the Keyboard section: pick a key, choose what it does.
 - One engine to choose, the CTA Larp fork, taken in the build for the graphics card; the original LarpCity stays available as a fallback. The Intel Arc build was never tried on an Arc card.
+- Saves: copies of the game's saves, made before each start and on request, restored, exported and imported.
+- Mods: the engine's mods listed and turned on or off.
+- Achievements (with our fork): what the game unlocks is kept on the PC, listed, and announced by a card over the game. No achievement picture is part of this project; the launcher uses yours.
+- In game: F1 for the launcher, F2 for the quick menu, the game paused meanwhile.
+- Colour themes, your own background video, a guided tour at the first start.
 - What changed in each version: [CHANGELOG.md](CHANGELOG.md), and **System, What's new** in the launcher.
 
 ## Build
