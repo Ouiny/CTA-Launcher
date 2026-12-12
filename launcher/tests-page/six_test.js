@@ -23,7 +23,7 @@ const items=[{key:"frame_rate",section:"picture",value:"default",values:["defaul
 host({type:"larp_settings",items});host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});
 
 // 5. The Ray tracing section, between Performance and Game; nothing of it left in Performance or Advanced.
-ok(R("SECS.map(s=>s.id).join()")==="home,image,perf,rt,game,adv,mods,sys","sections order: "+R("SECS.map(s=>s.id).join()"));
+ok(R("SECS.map(s=>s.id).join()")==="home,image,perf,rt,game,adv,mods,saves,sys","sections order: "+R("SECS.map(s=>s.id).join()"));
 const rti=R("SECS.findIndex(s=>s.id==='rt')");R(`sec=${rti};zone="list";rcur=0;draw();`);
 ok(rows()==="rton,rts,rt_directional_shadows,rt_local_shadows,rt_lod_light_shadows,rt_dynamic_shadows,bvh_quality","rt rows: "+rows());
 ok(!R("SECS.find(s=>s.id==='perf').rows.some(r=>r.id==='rts')"),"rts still in perf");

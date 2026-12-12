@@ -1206,6 +1206,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      ...MODS.map(m=>({id:"mod:"+m[0],label:m[0],about:T("modAbout"),val:()=>T(m[1]?"modOn":"modOff"),isSet:()=>!m[1],
        act:()=>{if(RUN){SND.no();return setStatus("modsRun");}SND.pick();post("mod_toggle",{name:m[0]});}})),
      {id:"modsdir",label:T("modsDir"),about:T("modsDirAbout"),val:()=>MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone"),act:()=>{SND.pick();post("open",{what:"mods"});}}]}]:[]),
+   ...svSec(),
    {id:"sys",name:T("secSys"),rows:[
      {id:"win",label:T("win"),about:T("winAbout"),val:()=>T(winMode()?"winWin":"winFull"),opts:()=>[["",T("winFull"),""],["windowed",T("winWin"),""]],get:()=>winMode()?"windowed":"",
        set:v=>{S.display.launcher_window=v;post("save");post("window_mode",{windowed:!!v});}},
@@ -1477,6 +1478,107 @@ window.host=m=>{switch(m.type){
 }};
 // The sizes are asked again after what changes them; a refusal of the host ends a removal.
 {const h=window.host;window.host=m=>{h(m);if(["cache_cleared","engine_done","finished","larp_warm_done"].includes(m.type))post("storage");if(m.type==="error"&&STBUSY){STBUSY=false;draw();}};}
+// --- Saves: the game's saves as the engine keeps them (larp\data\<title>\saves), and the launcher's copies of them (larp\save-backups):
+// made now with a label, made before a start when they changed, put back, removed, exported, imported. Nothing while the game runs.
+Object.assign(I18N.fr,{secSaves:"Sauvegarde",svScan:"Lecture des sauvegardes…",svScanAbout:"Le launcher lit les sauvegardes du jeu et les copies qu'il en a faites.",
+  svNow:"Sauvegardes du jeu",svAll:"Sauvegardes du jeu",svAllAbout:"Ce que le jeu a enregistré : la progression, le profil du joueur et les réglages du jeu lui-même. Le moteur les garde dans le dossier larp\\data\\7952987A\\saves. Les réglages du moteur (settings.ini, menu_style.ini) sont à côté et ne font pas partie des sauvegardes : une restauration ne les change pas.",
+  svNone:"Aucune",svNoneAbout:"Le jeu n'a encore rien enregistré, ou le dossier des sauvegardes n'est pas là. Lance une partie : le jeu y enregistre ta progression.",
+  svCont:"Le conteneur « {0} » tel que le jeu l'a enregistré : la date de sa dernière écriture et sa taille.",svPlayer:"Profil du joueur",svProfile:"Réglages du jeu",svSlot:"Emplacement {0}",svWhole:"Sauvegardes",
+  svBackup:"Sauvegarder maintenant",svBackupAbout:"Fait une copie datée des sauvegardes du jeu dans le dossier larp\\save-backups. Choisis une étiquette pour la retrouver. Une copie faite ici n'est jamais supprimée toute seule.",
+  svBackupVal:"Dernière copie : {0}",svBackupNo:"Aucune copie encore",svLblNone:"Sans étiquette",svL_mission:"Avant une mission",svL_update:"Avant une mise à jour",svL_mods:"Avant d'essayer des mods",svL_keep:"À garder",
+  svAuto:"Copie automatique",svAutoAbout:"Avant chaque lancement du jeu, le launcher copie les sauvegardes si elles ont changé depuis la dernière copie. Seules les dernières copies automatiques sont gardées ; les copies faites à la main restent toutes.",
+  svAutoOn:"Activée",svAutoOff:"Désactivée",svKeep:"Copies automatiques gardées",svKeepAbout:"Combien de copies automatiques le launcher garde. Au-delà, la plus ancienne est supprimée. Les copies faites à la main ne comptent pas.",svKeepN:"Les {0} dernières",
+  svCopies:"Copies",svNoCopy:"Aucune copie",svNoCopyAbout:"Le launcher n'a encore fait aucune copie des sauvegardes. « Sauvegarder maintenant » en fait une.",
+  svCopyAbout:"Une copie des sauvegardes du jeu ({0}). Restaurer la remet à la place des sauvegardes actuelles, qui sont d'abord copiées elles aussi : une restauration peut se défaire. Les réglages du moteur ne changent pas.",
+  svK_manual:"faite à la main",svK_auto:"automatique",svK_restore:"avant une restauration",svK_import:"importée",
+  svRestore:"Restaurer",svRestoreSub:"Remet cette copie à la place des sauvegardes actuelles",svExport:"Exporter",svExportSub:"La copie dans un dossier que tu choisis",svDelete:"Supprimer",
+  svRestoreArm:"Confirmer : remplacer les sauvegardes du {0}",svDeleteArm:"Confirmer : supprimer ({0} libérés)",svArmRestore:"Choisis encore « Restaurer » pour remplacer les sauvegardes du {0}.",svArmDelete:"Choisis encore « Supprimer » pour libérer {0}.",
+  svImport:"Importer une sauvegarde",svImportAbout:"Ajoute aux copies une sauvegarde prise dans un dossier que tu choisis (une copie exportée, ou un dossier saves de ce jeu). Elle est vérifiée avant d'être acceptée, puis tu peux la restaurer.",
+  svOpenSaves:"Dossier des sauvegardes",svOpenSavesAbout:"Ouvre dans l'Explorateur le dossier où le jeu enregistre.",svOpenCopies:"Dossier des copies",svOpenCopiesAbout:"Ouvre dans l'Explorateur le dossier des copies du launcher (larp\\save-backups).",
+  svRun:"Ferme le jeu avant de toucher aux sauvegardes.",svWork:"Sauvegardes : travail en cours…",svPick:"Choisis le dossier dans la fenêtre qui s'ouvre…",svBusy:"En cours…",
+  svMade:"Copie des sauvegardes faite.",svRestored:"Sauvegardes du {0} restaurées.",svUndo:" Les précédentes sont dans les copies.",svFreed:"Copie supprimée : {0} libérés.",svExported:"Copie exportée dans {0}",svImported:"Sauvegarde importée : elle est dans les copies.",
+  svAutoMade:"Sauvegardes copiées avant le lancement.",svAutoFail:"Copie automatique des sauvegardes non faite : {0}"});
+Object.assign(I18N.en,{secSaves:"Saves",svScan:"Reading the saves…",svScanAbout:"The launcher reads the game's saves and the copies it made of them.",
+  svNow:"Game saves",svAll:"Game saves",svAllAbout:"What the game saved: the progress, the player's profile and the game's own settings. The engine keeps them in the folder larp\\data\\7952987A\\saves. The engine's settings (settings.ini, menu_style.ini) sit beside them and are not part of the saves: a restore does not change them.",
+  svNone:"None",svNoneAbout:"The game has not saved anything yet, or the saves folder is not there. Play: the game saves your progress there.",
+  svCont:"The container “{0}” as the game saved it: when it was last written, and its size.",svPlayer:"Player profile",svProfile:"Game settings",svSlot:"Slot {0}",svWhole:"Saves",
+  svBackup:"Back up now",svBackupAbout:"Makes a dated copy of the game's saves in the folder larp\\save-backups. Pick a label to find it again. A copy made here is never removed by itself.",
+  svBackupVal:"Last copy: {0}",svBackupNo:"No copy yet",svLblNone:"No label",svL_mission:"Before a mission",svL_update:"Before an update",svL_mods:"Before trying mods",svL_keep:"Keep",
+  svAuto:"Automatic backup",svAutoAbout:"Before each game start, the launcher copies the saves if they changed since the last copy. Only the latest automatic copies are kept; copies made by hand all stay.",
+  svAutoOn:"On",svAutoOff:"Off",svKeep:"Automatic copies kept",svKeepAbout:"How many automatic copies the launcher keeps. Past that, the oldest is removed. Copies made by hand do not count.",svKeepN:"The last {0}",
+  svCopies:"Copies",svNoCopy:"No copy",svNoCopyAbout:"The launcher has not made any copy of the saves yet. “Back up now” makes one.",
+  svCopyAbout:"A copy of the game's saves ({0}). Restoring puts it in place of the current saves, which are copied first too: a restore can be undone. The engine's settings do not change.",
+  svK_manual:"made by hand",svK_auto:"automatic",svK_restore:"before a restore",svK_import:"imported",
+  svRestore:"Restore",svRestoreSub:"Puts this copy in place of the current saves",svExport:"Export",svExportSub:"The copy into a folder you pick",svDelete:"Delete",
+  svRestoreArm:"Confirm: replace the saves of {0}",svDeleteArm:"Confirm: delete ({0} freed)",svArmRestore:"Pick “Restore” again to replace the saves of {0}.",svArmDelete:"Pick “Delete” again to free {0}.",
+  svImport:"Import a save",svImportAbout:"Adds to the copies a save taken from a folder you pick (an exported copy, or a saves folder of this game). It is checked before it is accepted, then you can restore it.",
+  svOpenSaves:"Saves folder",svOpenSavesAbout:"Opens in Explorer the folder the game saves into.",svOpenCopies:"Copies folder",svOpenCopiesAbout:"Opens in Explorer the folder of the launcher's copies (larp\\save-backups).",
+  svRun:"Close the game before touching the saves.",svWork:"Saves: working…",svPick:"Pick the folder in the window that opens…",svBusy:"Working…",
+  svMade:"Saves copied.",svRestored:"Saves of {0} restored.",svUndo:" The previous ones are among the copies.",svFreed:"Copy deleted: {0} freed.",svExported:"Copy exported to {0}",svImported:"Save imported: it is among the copies.",
+  svAutoMade:"Saves copied before the start.",svAutoFail:"Automatic backup of the saves not made: {0}"});
+Object.assign(I18N.es,{secSaves:"Partidas",svScan:"Leyendo las partidas guardadas…",svScanAbout:"El launcher lee las partidas guardadas del juego y las copias que hizo de ellas.",
+  svNow:"Partidas guardadas",svAll:"Partidas guardadas",svAllAbout:"Lo que el juego guardó: el progreso, el perfil del jugador y los ajustes del propio juego. El motor las guarda en la carpeta larp\\data\\7952987A\\saves. Los ajustes del motor (settings.ini, menu_style.ini) están al lado y no forman parte de las partidas: una restauración no los cambia.",
+  svNone:"Ninguna",svNoneAbout:"El juego todavía no ha guardado nada, o la carpeta de partidas no está. Juega: el juego guarda ahí tu progreso.",
+  svCont:"El contenedor «{0}» tal como lo guardó el juego: cuándo se escribió por última vez y su tamaño.",svPlayer:"Perfil del jugador",svProfile:"Ajustes del juego",svSlot:"Ranura {0}",svWhole:"Partidas",
+  svBackup:"Copiar ahora",svBackupAbout:"Hace una copia con fecha de las partidas del juego en la carpeta larp\\save-backups. Elige una etiqueta para encontrarla. Una copia hecha aquí nunca se borra sola.",
+  svBackupVal:"Última copia: {0}",svBackupNo:"Ninguna copia todavía",svLblNone:"Sin etiqueta",svL_mission:"Antes de una misión",svL_update:"Antes de una actualización",svL_mods:"Antes de probar mods",svL_keep:"Conservar",
+  svAuto:"Copia automática",svAutoAbout:"Antes de cada inicio del juego, el launcher copia las partidas si cambiaron desde la última copia. Solo se conservan las últimas copias automáticas; las copias hechas a mano se quedan todas.",
+  svAutoOn:"Activada",svAutoOff:"Desactivada",svKeep:"Copias automáticas conservadas",svKeepAbout:"Cuántas copias automáticas conserva el launcher. Más allá, se borra la más antigua. Las copias hechas a mano no cuentan.",svKeepN:"Las {0} últimas",
+  svCopies:"Copias",svNoCopy:"Ninguna copia",svNoCopyAbout:"El launcher todavía no ha hecho ninguna copia de las partidas. «Copiar ahora» hace una.",
+  svCopyAbout:"Una copia de las partidas del juego ({0}). Restaurarla la pone en lugar de las partidas actuales, que antes también se copian: una restauración se puede deshacer. Los ajustes del motor no cambian.",
+  svK_manual:"hecha a mano",svK_auto:"automática",svK_restore:"antes de una restauración",svK_import:"importada",
+  svRestore:"Restaurar",svRestoreSub:"Pone esta copia en lugar de las partidas actuales",svExport:"Exportar",svExportSub:"La copia en una carpeta que elijas",svDelete:"Borrar",
+  svRestoreArm:"Confirmar: reemplazar las partidas del {0}",svDeleteArm:"Confirmar: borrar ({0} liberados)",svArmRestore:"Elige otra vez «Restaurar» para reemplazar las partidas del {0}.",svArmDelete:"Elige otra vez «Borrar» para liberar {0}.",
+  svImport:"Importar una partida",svImportAbout:"Añade a las copias una partida tomada de una carpeta que elijas (una copia exportada, o una carpeta saves de este juego). Se comprueba antes de aceptarla, luego puedes restaurarla.",
+  svOpenSaves:"Carpeta de partidas",svOpenSavesAbout:"Abre en el Explorador la carpeta donde guarda el juego.",svOpenCopies:"Carpeta de copias",svOpenCopiesAbout:"Abre en el Explorador la carpeta de las copias del launcher (larp\\save-backups).",
+  svRun:"Cierra el juego antes de tocar las partidas.",svWork:"Partidas: trabajando…",svPick:"Elige la carpeta en la ventana que se abre…",svBusy:"En curso…",
+  svMade:"Partidas copiadas.",svRestored:"Partidas del {0} restauradas.",svUndo:" Las anteriores están en las copias.",svFreed:"Copia borrada: {0} liberados.",svExported:"Copia exportada a {0}",svImported:"Partida importada: está en las copias.",
+  svAutoMade:"Partidas copiadas antes del inicio.",svAutoFail:"Copia automática de las partidas no hecha: {0}"});
+ERRS.push(["Attends la fin du jeu, du préchauffage ou de la mise à jour.","Wait for the game, the warm-up or the update to end.","Espera a que terminen el juego, el precalentamiento o la actualización."],
+  ["Aucune sauvegarde à copier.","No save to copy.","Ninguna partida que copiar."],["Pas de sauvegardes de ce jeu dans ce dossier : ","No saves of this game in this folder: ","No hay partidas de este juego en esta carpeta: "],
+  ["Copie introuvable : ","Copy not found: ","Copia no encontrada: "],["Copie non faite : ","Copy not made: ","Copia no hecha: "],["Restauration non faite : ","Restore not done: ","Restauración no hecha: "],
+  ["Suppression non faite : ","Not deleted: ","No borrada: "],["Export non fait : ","Export not done: ","Exportación no hecha: "],["Chemin refusé : ","Path refused: ","Ruta rechazada: "]);
+// SAVES: the host's list ({there, current: {containers, size, modified}, backups}), null until read. SVBUSY: the change asked, until told done.
+// SVARM: a restore or a removal chosen once ({row, what}); chosen again on the same line it is asked, the focus elsewhere disarms.
+let SAVES=null,SVASK=false,SVBUSY="",SVARM=null;
+const svWhen=t=>t?new Date(t).toLocaleString(LOC[lang()],{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"—",
+  svName=n=>n==="Player"?T("svPlayer"):n==="SettingsProfileSettings"?T("svProfile"):/^SARC\d+$/.test(n)?T("svSlot",parseInt(n.slice(4),10)):n||T("svWhole"),
+  svLabel=l=>["mission","update","mods","keep"].includes(l)?T("svL_"+l):l||"",
+  svKeep=()=>["3","5","10"].includes(S.display.save_keep)?S.display.save_keep:"5",
+  svArmed=row=>{if(SVARM&&(zone==="tabs"||((SECS[sec]||{rows:[]}).rows[rcur]||{}).id!==SVARM.row))SVARM=null;return SVARM&&SVARM.row===row?SVARM.what:"";};
+function svDo(cmd,extra){if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"svRun");}if(SVBUSY||EST)return SND.no();
+  SVBUSY=cmd;SVARM=null;setStatus(/port$/.test(cmd)?"svPick":"svWork");post(cmd,extra);draw();}
+// A restore or a removal is asked at its second choice; an export at once.
+function svPick(b,row,what){if(what==="export")return svDo("save_export",{id:b.id});if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"svRun");}
+  if(svArmed(row)!==what){SVARM={row,what};STK=null;$("status").textContent=what==="restore"?T("svArmRestore",svWhen(SAVES.current.modified)):T("svArmDelete",fsize(b.size));return draw();}
+  svDo(what==="restore"?"save_restore":"save_delete",{id:b.id});}
+function svRows(){if(!SAVES){if(!SVASK&&ROOT){SVASK=true;post("saves");}return [{id:"sv_wait",info:true,label:T("svScan"),about:T("svScanAbout"),val:()=>"…"}];}
+  const c=SAVES.current,list=SAVES.backups||[];
+  return [{id:"sv_all",grp:"svNow",info:true,label:T("svAll"),about:c.size?T("svAllAbout"):T("svNoneAbout"),val:()=>c.size?svWhen(c.modified)+" · "+fsize(c.size):T("svNone")},
+    ...c.containers.filter(x=>x.name).map(x=>({id:"sv:"+x.name,info:true,label:svName(x.name),about:T("svCont",x.name),val:()=>svWhen(x.modified)+" · "+fsize(x.size)})),
+    {id:"sv_backup",label:T("svBackup"),about:T("svBackupAbout"),val:()=>SVBUSY==="save_backup"?T("svBusy"):list.length?T("svBackupVal",svWhen(list[0].made)):T("svBackupNo"),
+      opts:()=>[["",T("svLblNone"),""]].concat(["mission","update","mods","keep"].map(k=>[k,T("svL_"+k),""])),get:()=>null,set:v=>svDo("save_backup",{label:v})},
+    {id:"sv_auto",label:T("svAuto"),about:T("svAutoAbout"),val:()=>T(S.display.save_auto==="0"?"svAutoOff":"svAutoOn"),isSet:()=>S.display.save_auto==="0",
+      opts:()=>[["",T("svAutoOn"),""],["0",T("svAutoOff"),""]],get:()=>S.display.save_auto==="0"?"0":"",set:v=>{S.display.save_auto=v;post("save");}},
+    {id:"sv_keep",label:T("svKeep"),about:T("svKeepAbout"),val:()=>T("svKeepN",svKeep()),isSet:()=>svKeep()!=="5",
+      opts:()=>["3","5","10"].map(n=>[n,T("svKeepN",n),""]),get:svKeep,set:v=>{S.display.save_keep=v;post("save");}},
+    ...(list.length?list.map(b=>{const row="svb:"+b.id,m=b;return {id:row,grp:b===list[0]?"svCopies":"",label:()=>svWhen(m.made)+(svLabel(m.label)?" · "+svLabel(m.label):""),
+      about:()=>T("svCopyAbout",T("svK_"+m.kind))+"\n\nlarp\\save-backups\\"+b.id,val:()=>fsize(b.size)+" · "+T("svK_"+m.kind),isSet:()=>!!svArmed(row),
+      opts:()=>{const a=svArmed(row);return [["restore",a==="restore"?T("svRestoreArm",svWhen(SAVES.current.modified)):T("svRestore"),T("svRestoreSub")],["export",T("svExport"),T("svExportSub")],
+        ["delete",a==="delete"?T("svDeleteArm",fsize(b.size)):T("svDelete"),fsize(b.size)]];},get:()=>svArmed(row)||null,set:v=>svPick(b,row,v)};})
+      :[{id:"sv_nocopy",grp:"svCopies",info:true,label:T("svNoCopy"),about:T("svNoCopyAbout"),val:()=>""}]),
+    {id:"sv_import",label:T("svImport"),about:T("svImportAbout"),val:()=>SVBUSY==="save_import"?T("svBusy"):"",act:()=>{SND.pick();svDo("save_import");}},
+    {id:"sv_opensaves",label:T("svOpenSaves"),about:T("svOpenSavesAbout"),val:()=>T("open"),act:()=>{SND.pick();post("save_open",{what:"saves"});}},
+    {id:"sv_opencopies",label:T("svOpenCopies"),about:T("svOpenCopiesAbout"),val:()=>T("open"),act:()=>{SND.pick();post("save_open",{what:"backups"});}}];}
+const svSec=()=>ENG.installed?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[];
+// The host's answers; the list asked again at the start, when an engine appears and after a run (the game saved).
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="saves"){SAVES=m;rebuild();}
+  if(m.type==="saves_done"&&m.did!=="save_auto"){SVBUSY="";STK=null;const at=b=>svWhen(((SAVES&&SAVES.backups||[]).find(x=>x.id===b)||{}).made);
+    if(m.cancelled)$("status").textContent="";else if(m.error){$("status").textContent=said(m.error);SND.no();}
+    else{$("status").textContent={save_backup:()=>T("svMade"),save_restore:()=>T("svRestored",at(m.id))+(m.undo?T("svUndo"):""),save_delete:()=>T("svFreed",fsize(m.freed)),save_export:()=>T("svExported",m.to),save_import:()=>T("svImported")}[m.did]();SND.pick();}draw();}
+  if(m.type==="saves_done"&&m.did==="save_auto"){STK=null;$("status").textContent=m.error?T("svAutoFail",said(m.error)):T("svAutoMade");}
+  if(m.type==="finished")post("saves");};}
 
 // --- Motion: the focus moves on the press (draw() puts it there at once); what shows it follows: the highlight glides to it,
 // a section slides in from the side it comes from, a line's values open from its side, the description cross-fades, what is
