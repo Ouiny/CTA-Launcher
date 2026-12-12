@@ -90,6 +90,13 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
     use std::io::{Read, Seek, SeekFrom};
     let reply = |status: u16| wry::http::Response::builder().status(status).header("Accept-Ranges", "bytes").header("Cache-Control", "no-store");
     let none = |status: u16| reply(status).body(std::borrow::Cow::Borrowed(&[][..])).unwrap();
+    // An achievement's picture from the player's folder (`/ach/7.png`), whole.
+    if let Some(name) = path.strip_prefix("/ach/") {
+        return match achievements::picture(root, name) {
+            Some((bytes, kind)) => reply(200).header("Content-Type", kind).body(std::borrow::Cow::Owned(bytes)).unwrap(),
+            None => none(404),
+        };
+    }
     let Some((file, kind, total)) = backend::video_file(root).filter(|(p, _, _)| p.file_name().and_then(|n| n.to_str()) == Some(path.trim_start_matches('/'))) else {
         return none(404);
     };
@@ -614,7 +621,14 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // change holds `RUNNING`, so none is made while the game, a warm-up or an update runs, and none starts meanwhile.
         // The achievements our engine has kept, read off the interface's thread.
         "achievements" => {
-            std::thread::spawn(move || send(&proxy, json!({"type": "achievements", "items": achievements::list(&root)})));
+            std::thread::spawn(move || send(&proxy, json!({"type": "achievements", "items": achievements::list(&root), "pictures": achievements::pictures(&root),
+                "base": format!("http://{VIDEO_SCHEME}.localhost/ach/"), "folder": achievements::pictures_dir(&root)})));
+        }
+        // The folder for the achievements' pictures, made if need be and opened.
+        "achievements_folder" => {
+            let dir = achievements::pictures_dir(&root);
+            let _ = fs::create_dir_all(&dir);
+            let _ = std::process::Command::new("explorer").arg(&dir).spawn();
         }
         "saves" => {
             std::thread::spawn(move || send(&proxy, saves_info(&root)));
