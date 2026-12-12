@@ -172,6 +172,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .opt.cur .dot{border-color:var(--lagoon);background:var(--lagoon)}
 .opt.on{background:rgba(255,255,255,.1);border-color:var(--flamingo)}
 .opt.off{opacity:.5}
+.opt .tag{font:600 .72rem var(--display);font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:var(--lagoon);border:1.5px solid var(--lagoon);border-radius:1rem;padding:.08rem .5rem;margin-left:.6rem;vertical-align:.12em;white-space:nowrap}
 
 .hints{display:flex;gap:1.7rem;align-items:center;color:var(--dim);font-size:.95rem;flex:none;margin-top:2.4vh}
 .hints span{display:flex;gap:.55rem;align-items:center}
@@ -562,7 +563,7 @@ const gb=mb=>(mb/1024).toFixed(1).replace(".",lang()==="en"?".":","),
 function lrow(s){const t=LTXT[lang()][s.key];if(!s.values.length)return{id:s.key,label:t?t[0]:(s.label||s.key),about:T("noValues"),info:true,val:()=>lshow(s.key,(lget(s.key)||s).value)};
   return{id:s.key,label:t?t[0]:(s.label||s.key),about:t?t[1]:(s.about||T("untested")),closed:()=>RUN,
   val:()=>lshow(s.key,(lget(s.key)||s).value),isSet:()=>(lget(s.key)||s).value!=="default",
-  opts:()=>s.values.map(v=>[v,lshow(s.key,v),v==="default"?T("gameDefault"):""]),get:()=>(lget(s.key)||s).value,
+  opts:()=>s.values.map(v=>[v,lshow(s.key,v),v==="default"?T("gameDefault"):"",false,recOf(s.key)===v]),get:()=>(lget(s.key)||s).value,
   set:v=>{const c=lget(s.key);if(c)c.value=v;post("larp_set",{key:s.key,value:v});}};}
 const PERF=["frame_rate","frame_generation","frame_generator","reflex","antilag2","texture_detail","sync_interval"],INGAME=["language","first_person","darner_mouse"];
 function play(){if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}SND.launch();
@@ -624,6 +625,8 @@ function homeRows(){const r=[];
       head:()=>[T("selfHead",SELF.tag),T("selfHeadSub",SELF.version)]});
   if(PROPOSE&&!LATER&&!WARMING&&!RUN)r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:warmGo,head:()=>[T("wPropose",num(PROPOSE[0])),T("wProposeSub")]},
     {id:"wlater",icon:"later",label:()=>T("wLater"),sub:()=>T("wLaterSub"),act:()=>{SND.back();LATER=true;rebuild();}});
+  if(RECASK&&!RUN&&!WARMING&&recTodo().length)r.push({id:"recnow",icon:"sliders",label:()=>T("recNow"),sub:()=>T("recNowSub"),act:recApply,head:()=>[T("recPropose"),recList()]},
+    {id:"reclater",icon:"later",label:()=>T("recLater"),sub:()=>T("recLaterSub"),act:()=>{SND.back();RECASK=false;rebuild();}});
   if(!RUN)r.push({id:"news",icon:"trophy",label:()=>T("news"),sub:()=>T("verLine",SELF.version||VERSION),act:()=>{SND.open();newsOpen();}});
   // Over a running game the last line closes the game (asked twice), not the launcher, which stays while it runs.
   r.push({id:"quit",icon:"power",label:()=>T(RUN?(QARM?"gArmed":"gClose"):"quit"),sub:()=>T(RUN?"gCloseSub":"subQuit"),
@@ -901,14 +904,57 @@ function kbDraw(){const ch=kbChips(),d=lget("darner_mouse");if(KCH>=ch.length)KC
   const r=a?a.getBoundingClientRect():pr,w=pop.offsetWidth,h=pop.offsetHeight;let top=r.bottom-pr.top+8;if(top+h>pr.height)top=r.top-pr.top-h-8;if(top<0)top=Math.max(0,pr.height-h);
   pop.style.left=Math.min(Math.max(0,r.left+r.width/2-pr.left-w/2),Math.max(0,pr.width-w))+"px";pop.style.top=top+"px";
   const on=pop.querySelector(".kp-o.on");if(on)on.scrollIntoView({block:"nearest"});}
+// --- What the engine recommends for this PC (`larp recommend`), and its performance panel from the start ---
+// Their texts, apart from the three dictionaries above.
+Object.assign(I18N.fr,{recTag:"recommandé",recLine:"Recommandé par Larp pour ce PC : {0}.",recPropose:"Appliquer les réglages que Larp recommande pour ton PC ?",
+  recNow:"Appliquer",recNowSub:"Tu pourras les changer ensuite dans les réglages",recLater:"Pas maintenant",recLaterSub:"À retrouver dans Performance, « Réglages recommandés »",
+  recRow:"Réglages recommandés",recRowAbout:"Applique les réglages que le moteur Larp recommande pour ce PC ({0}), d'après les retours des joueurs. Dans les listes, la valeur recommandée porte la pastille « recommandé ». Seuls les réglages nommés ici changent.",
+  recWill:"Ce qui changerait : {0}",recN:"{0} à changer",recSame:"Déjà appliqués",recDone:"Réglages recommandés appliqués ({0}).",recNone:"Tes réglages suivent déjà la recommandation.",
+  ovl:"Panneau de performances",ovlAbout:"Affiche le panneau de performances du moteur dès le lancement du jeu. En jeu, F9 l'affiche ou le masque. Tant que cette option est activée, il revient à chaque lancement.",
+  ovlOff:"Désactivé",ovlMini:"FPS seulement",ovlMiniSub:"Une ligne : images par seconde, temps d'image et 1 % bas",ovlFull:"Complet",ovlFullSub:"Le panneau entier : graphique, carte graphique, mémoire, shaders"});
+Object.assign(I18N.en,{recTag:"recommended",recLine:"Recommended by Larp for this PC: {0}.",recPropose:"Apply the settings Larp recommends for your PC?",
+  recNow:"Apply",recNowSub:"You can change them afterwards in the settings",recLater:"Not now",recLaterSub:"Find it later in Performance, “Recommended settings”",
+  recRow:"Recommended settings",recRowAbout:"Applies the settings the Larp engine recommends for this PC ({0}), from players' reports. In the lists, the recommended value carries the “recommended” badge. Only the settings named here change.",
+  recWill:"What would change: {0}",recN:"{0} to change",recSame:"Already applied",recDone:"Recommended settings applied ({0}).",recNone:"Your settings already follow the recommendation.",
+  ovl:"Performance panel",ovlAbout:"Shows the engine's performance panel as soon as the game starts. In game, F9 shows or hides it. While this option is on, it comes back at every launch.",
+  ovlOff:"Off",ovlMini:"FPS only",ovlMiniSub:"One line: frames per second, frame time and 1% low",ovlFull:"Full",ovlFullSub:"The whole panel: graph, graphics card, memory, shaders"});
+Object.assign(I18N.es,{recTag:"recomendado",recLine:"Recomendado por Larp para este PC: {0}.",recPropose:"¿Aplicar los ajustes que Larp recomienda para tu PC?",
+  recNow:"Aplicar",recNowSub:"Podrás cambiarlos después en los ajustes",recLater:"Ahora no",recLaterSub:"Lo encontrarás en Rendimiento, “Ajustes recomendados”",
+  recRow:"Ajustes recomendados",recRowAbout:"Aplica los ajustes que el motor Larp recomienda para este PC ({0}), según los informes de los jugadores. En las listas, el valor recomendado lleva la etiqueta “recomendado”. Solo cambian los ajustes nombrados aquí.",
+  recWill:"Lo que cambiaría: {0}",recN:"{0} por cambiar",recSame:"Ya aplicados",recDone:"Ajustes recomendados aplicados ({0}).",recNone:"Tus ajustes ya siguen la recomendación.",
+  ovl:"Panel de rendimiento",ovlAbout:"Muestra el panel de rendimiento del motor desde que se inicia el juego. En el juego, F9 lo muestra o lo oculta. Mientras esta opción esté activada, vuelve en cada inicio.",
+  ovlOff:"Desactivado",ovlMini:"Solo FPS",ovlMiniSub:"Una línea: imágenes por segundo, tiempo de imagen y 1 % bajo",ovlFull:"Completo",ovlFullSub:"El panel entero: gráfico, tarjeta gráfica, memoria, shaders"});
+// REC: what the host read ({pc, changes: [[key, value]] against the files as they are, values: {key: value} those and a new install's),
+// null while unknown and with an engine that has no such command: nothing of it is then shown. RECASK: the proposal is on the home screen.
+let REC=null,RECASK=false;
+const recOf=k=>REC&&REC.values[k]||"",recShow=(k,v)=>k==="console"?(v==="series-x"?"Series X":"Series S"):lv(v),
+  recName=k=>k==="console"?T("console"):(LTXT[lang()][k]||[(lget(k)||{}).label||k])[0],
+  // What applying changes, among what the launcher writes: its own console (it names it at each start, so the engine's file is not the one to compare),
+  // and the engine's options it lists as to change, where the file takes that value.
+  recTodo=()=>!REC?[]:(recOf("console")&&recOf("console")!==S.console?[["console",recOf("console")]]:[])
+    .concat(REC.changes.filter(([k,v])=>k!=="console"&&lget(k)&&lget(k).values.includes(v)&&lget(k).value!==v)),
+  recList=()=>recTodo().map(([k,v])=>recName(k)+" : "+recShow(k,v)).join(" · "),
+  recLine=r=>{const v=r.opts&&recOf(r.id);return v?"\n\n"+T("recLine",recShow(r.id,v)):"";};
+// Applies them through the launcher's own writes (its settings, and one `larp_set` an option); never while the game or a warm-up runs.
+function recApply(){if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"larpRun");}const todo=recTodo();if(!todo.length){SND.no();return setStatus("recNone");}
+  todo.forEach(([k,v])=>{if(k==="console"){S.console=v;post("save");}else{lget(k).value=v;post("larp_set",{key:k,value:v});}});
+  SND.pick();RECASK=false;STK=null;$("status").textContent=T("recDone",todo.length);post("larp_recommend");rebuild();}
+// Proposed once, on the home screen, the first time there is something to apply: noted in the launcher's settings as soon as it shows.
+function recOffer(){if(!REC||RECASK||RUN||S.display.larp_rec_offered==="1"||!recTodo().length)return;RECASK=true;S.display.larp_rec_offered="1";post("save");}
+const recRows=()=>REC?[{id:"recapply",label:T("recRow"),about:()=>T("recRowAbout",REC.pc)+(recTodo().length?"\n\n"+T("recWill",recList()):""),
+    val:()=>recTodo().length?T("recN",recTodo().length):T("recSame"),isSet:()=>recTodo().length>0,act:recApply}]:[],
+  // The performance panel from the start of the game (LARP_PERF_OVERLAY): the one line or the whole panel. An engine other than LarpCity has one panel only.
+  ovlGet=()=>{const v=S.display.larp_overlay;return v==="full"||(v==="mini"&&!ENG.city)?"full":v==="mini"?"mini":"";},
+  ovlRow=()=>[{id:"ovl",label:T("ovl"),about:T("ovlAbout"),val:()=>T({mini:"ovlMini",full:"ovlFull"}[ovlGet()]||"ovlOff"),isSet:()=>!!ovlGet(),
+    opts:()=>[["",T("ovlOff"),""]].concat(ENG.city?[["mini",T("ovlMini"),T("ovlMiniSub")]]:[],[["full",T("ovlFull"),T("ovlFullSub")]]),get:ovlGet,set:v=>{S.display.larp_overlay=v;post("save");}}];
 function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>keys.map(lget).filter(Boolean).map(lrow);
   return [
    {id:"home",name:T("secHome"),rows:homeRows()},
    {id:"image",name:T("secImage"),rows:memHead(pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)).map(lrow))},
-   {id:"perf",name:T("secPerf"),rows:[
+   {id:"perf",name:T("secPerf"),rows:recRows().concat([
      {id:"console",label:T("console"),about:T("consoleAbout"),
-       val:()=>S.console==="series-x"?"Series X":"Series S",isSet:()=>true,opts:()=>[["series-s","Series S",T("consoleS")],["series-x","Series X",T("consoleX")]],
-       get:()=>S.console,set:v=>{S.console=v;post("save");}}].concat(by(PERF))},
+       val:()=>S.console==="series-x"?"Series X":"Series S",isSet:()=>true,opts:()=>[["series-s","Series S",T("consoleS"),false,recOf("console")==="series-s"],["series-x","Series X",T("consoleX"),false,recOf("console")==="series-x"]],
+       get:()=>S.console,set:v=>{S.console=v;post("save");}}],by(PERF),ovlRow())},
    {id:"rt",name:T("secRt"),rows:[{id:"rton",info:true,label:T("rt"),about:T("rtAbout"),val:()=>T("rtVal")}].concat(lget("rt_directional_shadows")?[
      {id:"rts",label:T("rts"),about:T("rtsAbout"),val:()=>({default:lv("default"),low:T("rtsLow"),high:T("rtsHigh"),ultra:T("rtsUltra")})[rtGet()]||T("rtsOwn"),isSet:()=>rtGet()!=="default",
        opts:()=>[["default",lv("default"),T("gameDefault")],["low",T("rtsLow"),T("rtsLowSub")],["high",T("rtsHigh"),T("rtsHighSub")],["ultra",T("rtsUltra"),T("rtsUltraSub")]],get:rtGet,set:rtSet}]:[]).concat(by(RTALL).map(r=>Object.assign(r,{about:r.about+" "+T("rtTest")})))},
@@ -1000,8 +1046,8 @@ function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard();shown=sid();pg.
     d.onmouseenter=()=>{if(!CAP&&zone!=="opts"&&(rcur!==i||zone!=="list")){zone="list";rcur=i;SND.move();draw();}};
     d.onclick=()=>{if(zone==="opts")back(true);zone="list";rcur=i;draw();enter();};box.appendChild(d);});}
 function vals(){const r=SECS[sec].rows[rcur],box=$("vals");if(!box)return;box.innerHTML="";if(zone!=="opts"||!r.opts)return;const now=r.get();
-  r.opts().forEach(([v,l,sub,off],i)=>{const d=document.createElement("div");d.className="opt"+(v===now?" cur":"")+(off?" off":"");d.innerHTML=`<i class="dot"></i><div><b></b>${sub?"<small></small>":""}</div>`;
-    d.querySelector("b").textContent=l;if(sub)d.querySelector("small").textContent=sub;
+  r.opts().forEach(([v,l,sub,off,rec],i)=>{const d=document.createElement("div");d.className="opt"+(v===now?" cur":"")+(off?" off":"");d.innerHTML=`<i class="dot"></i><div><b></b>${rec?'<em class="tag"></em>':""}${sub?"<small></small>":""}</div>`;
+    d.querySelector("b").textContent=l;if(rec)d.querySelector(".tag").textContent=T("recTag");if(sub)d.querySelector("small").textContent=sub;
     d.onmouseenter=()=>{if(ocur!==i){ocur=i;SND.move();draw();}};d.onclick=()=>{ocur=i;choose();};box.appendChild(d);});}
 function draw(){if(!S||!SECS.length)return;const s=SECS[sec];if(EARM&&(zone!=="list"||(s.rows[rcur]||{}).id!=="engup"))EARM=false;if(QARM&&(!RUN||zone!=="list"||(s.rows[rcur]||{}).id!=="quit"))QARM=false;if(shown!==sid())page();
   [...$("tabs").querySelectorAll(".tab")].forEach((d,i)=>d.classList.toggle("cur",i===sec));$("tabs").classList.toggle("focus",zone==="tabs");
@@ -1013,7 +1059,7 @@ function draw(){if(!S||!SECS.length)return;const s=SECS[sec];if(EARM&&(zone!=="l
     else{const v=d.querySelector(".v"),c=d.querySelector(".c");if(c){c.textContent=costTag(r);c.className="c"+(costOf(r)&&costOf(r)[1]?" l"+costOf(r)[1]:"");}v.textContent=r.val?r.val():"";v.classList.toggle("set",!!(r.isSet&&r.isSet()&&!r.info));d.classList.toggle("wait",!!CAP&&r.id==="kb_"+CAP.c);}
     if(on)d.scrollIntoView({block:"nearest"});});
   if(s.id==="home"){$("ver").textContent=T("verLine",SELF.version||VERSION)+(PLAYED>=60?" · "+T("playedLine",playTxt()):"");const m=summary();$("sum").innerHTML="";m.forEach((x,i)=>{const b=document.createElement(i?"span":"b");b.textContent=(i?", ":"")+x;$("sum").appendChild(b);});}
-  else{const r=s.rows[rcur];$("rows").classList.toggle("dim",zone==="opts");$("p-title").textContent=txt(r.label);$("p-text").textContent=(txt(r.about)||"")+costLine(r)+(RUN&&!r.info&&!["home","sys"].includes(s.id)?"\n\n"+T(r.closed?"larpRun":"nextStart"):"");
+  else{const r=s.rows[rcur];$("rows").classList.toggle("dim",zone==="opts");$("p-title").textContent=txt(r.label);$("p-text").textContent=(txt(r.about)||"")+costLine(r)+recLine(r)+(RUN&&!r.info&&!["home","sys"].includes(s.id)?"\n\n"+T(r.closed?"larpRun":"nextStart"):"");
     $("p-cur").textContent=CAP?T(CAP.msg,...CAP.args):r.opts&&r.val?T("now",r.val()):r.now?T("now",r.now()):"";$("panel").classList.toggle("open",zone==="opts");$("panel").classList.toggle("cap",!!CAP);
     if(zone==="opts"){let o=[...$("vals").children];if(!o.length){vals();o=[...$("vals").children];if(!o.length){zone="list";return draw();}}o.forEach((d,i)=>{d.classList.toggle("on",i===ocur);if(i===ocur)d.scrollIntoView({block:"nearest"});});}
     else $("vals").innerHTML="";}}
@@ -1111,10 +1157,11 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
-    RUN=!!m.running;PLAYED=m.played||0;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
+    RUN=!!m.running;PLAYED=m.played||0;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "sysinfo":SYSINFO=m.info;draw();break;
-  case "larp_settings":{const first=!LSET.length;LSET=m.items||[];if(first)rebuild();else draw();break;}
+  case "larp_settings":{const first=!LSET.length,ask=RECASK;LSET=m.items||[];recOffer();if(first||ask!==RECASK)rebuild();else draw();break;}
+  case "larp_recommend":REC=m.can?m.rec:null;recOffer();rebuild();break;
   // The keys as the file now has them, after a change or a restore when one was asked (the host's refusal said here).
   case "larp_bindings":BIND=m.data;if(m.error){STK=null;$("status").textContent=said(m.error);SND.no();}else if(m.done)setStatus(kbCity()?m.reset?"kcResetDone":"kcSaved":m.reset?"kbResetDone":"kbSaved");rebuild();break;
   case "game":GAME=m;if(STK==="gdirPicking")setStatus(null);rebuild();break;
@@ -1123,7 +1170,7 @@ window.host=m=>{switch(m.type){
   case "larp_warm_done":WARMING=false;PROPOSE=null;if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();if(m.error){STK="";$("status").textContent=said(m.error);SND.no();}else{STK="";$("status").textContent=m.stopped?T("warmStopped",num(m.made),num(m.of)):T("warmDone",num(m.made));SND.pick();}if(!m.stopped)post("notice",{text:$("status").textContent});draw();break;
   case "self":SELF=m;rebuild();break;
   case "self_done":SELF.busy=false;STK="";if(m.error){$("status").textContent=said(m.error);SND.no();}else{SELF.done=m.tag;$("status").textContent=T("selfDone",m.tag);SND.pick();}rebuild();break;
-  case "engine":{const was=ENG.installed?ENG.source:null;ENG=m;if(m.installed&&was!==m.source){post("mods");post("larp_settings");post("larp_bindings");}rebuild();break;}
+  case "engine":{const was=ENG.installed?ENG.source:null;ENG=m;if(m.installed&&was!==m.source){post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");}rebuild();break;}
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
   case "engine_done":EST="";STK="";$("status").textContent=m.error?said(m.error):T("engDone",m.tag);m.error?SND.no():SND.pick();echeck();break;
@@ -1133,7 +1180,7 @@ window.host=m=>{switch(m.type){
   case "overlay":overlay(m.mode);break;
   case "status":STK=null;$("status").textContent=m.text||"";if(RUN&&m.text){STG=null;$("st-text").textContent=m.text;}break;
   case "running":RUN=true;setStatus("inGame");stage("inGame");draw();break;
-  case "finished":RUN=false;if(m.played!=null)PLAYED=m.played;OVER="none";document.body.classList.remove("quick");setStatus(null);if(m.code&&!m.asked){STK=null;$("status").textContent=m.code===78?T("endNoRt",m.log||""):T("endCode",m.code,m.seconds<90?m.seconds+" s":Math.round(m.seconds/60)+" min",m.log||"");}stage(null);SND.back();post("larp_settings");post("engine_info");draw();break;
+  case "finished":RUN=false;if(m.played!=null)PLAYED=m.played;OVER="none";document.body.classList.remove("quick");setStatus(null);if(m.code&&!m.asked){STK=null;$("status").textContent=m.code===78?T("endNoRt",m.log||""):T("endCode",m.code,m.seconds<90?m.seconds+" s":Math.round(m.seconds/60)+" min",m.log||"");}stage(null);SND.back();post("larp_settings");post("engine_info");post("larp_recommend");draw();break;
   case "idle":if(RUN){RUN=false;stage(null);draw();}break;
     case "error":if(!RUN)stage(null);STK=null;$("status").textContent=said(m.message);SND.no();draw();break;
 }};

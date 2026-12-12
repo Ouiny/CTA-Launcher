@@ -608,6 +608,12 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     if get("larp_mods", "") == "off" {
         cmd.env("LARP_NO_MODS", "1");
     }
+    // The performance panel from the start, when the player asked for it: the one
+    // line (`mini`) or the whole panel. Off, nothing is passed and the engine's own
+    // menu keeps its say. F9 in game still shows and hides it.
+    if let Some(size) = perf_overlay(&get("larp_overlay", "")) {
+        cmd.env("LARP_PERF_OVERLAY", size);
+    }
     // The variables the settings name themselves (`LARP_*` overrides).
     for (k, v) in &s.overrides {
         if let (true, Some(v)) = (k.starts_with("LARP_"), v) {
@@ -621,6 +627,17 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     cmd.stdout(out).stderr(err);
     cmd.creation_flags(ABOVE_NORMAL_PRIORITY_CLASS);
     cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
+}
+
+/// `LARP_PERF_OVERLAY` for the launcher's choice (`larp_overlay`): `mini` is the
+/// engine's small panel (one line: the frame rate, then the frame time and the
+/// 1 % low), `full` its medium one; anything else passes nothing.
+fn perf_overlay(choice: &str) -> Option<&'static str> {
+    match choice {
+        "mini" => Some("mini"),
+        "full" => Some("medium"),
+        _ => None,
+    }
 }
 
 /// Whether LarpCity's own file holds a choice of window (`display_mode` in
@@ -782,6 +799,81 @@ pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), Strin
         lines.insert(at, format!("{key} = {value}"));
     }
     fs::write(&path, lines.join(nl) + nl).map_err(|e| e.to_string())
+}
+
+/// What `larp recommend` says for this PC, as `(key, value)` lines.
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct Recommended {
+    /// The PC as the engine names it (card, memory, threads, display).
+    pub pc: String,
+    /// What it would change now, against the title's own files.
+    pub changes: Vec<(String, String)>,
+    /// Those and what it recommends on a new install: the values to mark, an
+    /// option already on its recommended value included.
+    pub values: BTreeMap<String, String>,
+}
+
+/// The lines of `larp recommend`'s output: the PC (`this PC        <line>`),
+/// then under `Recommended (now -> recommended):` each `  <key> : <now> -> <value>`
+/// at two spaces (its reason and its source, further in, and the advice
+/// after are left). `None` for anything else, an engine without the command.
+fn parse_recommend(out: &str) -> Option<(String, Vec<(String, String)>)> {
+    let pc = out.lines().find_map(|l| l.strip_prefix("this PC"))?.trim().to_string();
+    let mut lines = Vec::new();
+    for l in out.lines().skip_while(|l| !l.starts_with("Recommended (")).skip(1) {
+        let Some(l) = l.strip_prefix("  ").filter(|l| !l.starts_with(' ')) else { continue };
+        let Some((key, rest)) = l.split_once(" : ") else { continue };
+        let Some((_, value)) = rest.rsplit_once(" -> ") else { continue };
+        let (key, value) = (key.trim(), value.trim());
+        if !key.is_empty() && !value.is_empty() && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+            lines.push((key.to_string(), value.to_string()));
+        }
+    }
+    Some((pc, lines))
+}
+
+/// `larp recommend` (never `--apply`: it only prints), no window, in a run's
+/// folders or, `blank`, with a data folder that does not exist so that it
+/// answers for a new install. `None` when the engine has no such command
+/// (an error from its command line) or says nothing within 20 s.
+fn larp_recommend_out(root: &Path, blank: bool) -> Option<String> {
+    use std::io::Read;
+    use std::time::Duration;
+    let dir = larp_dir(root)?;
+    let mut cmd = Command::new(dir.join("bin").join("larp.exe"));
+    cmd.arg("recommend").current_dir(&dir);
+    for (k, _) in std::env::vars() {
+        if k.starts_with("LARP_") || k.starts_with("VICTORY_") {
+            cmd.env_remove(k);
+        }
+    }
+    let data = if blank { store_dir(root).join("recommend-new-install") } else { dir.join("data") };
+    cmd.env("LARP_CACHE_DIR", dir.join("cache")).env("LARP_DATA_DIR", data);
+    cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let mut child = cmd.spawn().ok()?;
+    let mut out = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = out.read_to_end(&mut bytes);
+        let _ = tx.send(bytes);
+    });
+    let bytes = rx.recv_timeout(Duration::from_secs(20)).ok();
+    if bytes.is_none() {
+        let _ = child.kill();
+    }
+    let ok = child.wait().is_ok_and(|s| s.success());
+    bytes.filter(|_| ok).map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
+/// What the engine recommends for this PC; `None` when it cannot say (no
+/// engine, or one without `recommend`: older builds).
+pub fn larp_recommended(root: &Path) -> Option<Recommended> {
+    let (pc, changes) = parse_recommend(&larp_recommend_out(root, false)?)?;
+    let new = larp_recommend_out(root, true).and_then(|o| parse_recommend(&o)).map(|(_, l)| l).unwrap_or_default();
+    let values = new.into_iter().chain(changes.iter().cloned()).collect();
+    Some(Recommended { pc, changes, values })
 }
 
 /// Empties the Larp engine's shader caches (translations and pipelines); the
@@ -2003,6 +2095,46 @@ mod tests {
         assert!(!out.contains("Y =") && out.contains("X = F\n"));
         assert_eq!(parse_larp_bindings(&out).1, None);
         assert_eq!(out.lines().count(), LARP_BINDINGS_DEFAULT.lines().count() - 1);
+    }
+
+    /// `larp recommend` as LarpCity 1.3.1 prints it: the changes at two spaces are
+    /// read, their reasons, their sources and the advice are not.
+    #[test]
+    fn the_engines_recommendation_is_read_from_its_output() {
+        let out = [
+            "this PC        AMD Radeon RX 7800 XT, 16 GB \u{b7} 32 GB RAM \u{b7} 16 threads \u{b7} Windows 11 \u{b7} 3440x1440 100 Hz",
+            "class          Rdna3, Gb16",
+            "settings       D:\\larp\\data\\7952987A\\settings.ini",
+            "",
+            "Recommended (now -> recommended):",
+            "  upscaler_mode : balanced -> quality",
+            "      The mode barely changes the frame rate : a -> b",
+            "      [settings-by-spec: 8 reports]",
+            "  texture_detail : default -> 2 levels down",
+            "      Why.",
+            "  console : series-x -> series-s",
+            "      (the series-s.cmd and series-x.cmd launchers name the console themselves: start series-s.cmd)",
+            "",
+            "Conseils (larp ne modifie pas ceci) :",
+            "  - If the menu closes : set the VRAM limit -> default.",
+            "",
+            "Nothing was changed. `larp recommend --apply` writes these lines.",
+        ]
+        .join("\r\n");
+        let (pc, lines) = parse_recommend(&out).unwrap();
+        assert!(pc.starts_with("AMD Radeon RX 7800 XT, 16 GB") && pc.ends_with("100 Hz"), "{pc}");
+        let want = [("upscaler_mode", "quality"), ("texture_detail", "2 levels down"), ("console", "series-s")];
+        assert_eq!(lines, want.map(|(k, v)| (k.to_string(), v.to_string())));
+        // Nothing to change is an answer too; another command's output, or an error's, is none.
+        let same = "this PC        a card\nclass          Rdna3, Gb16\n\nNothing to change: the settings match the recommendation for this PC.\n";
+        assert_eq!(parse_recommend(same), Some(("a card".to_string(), vec![])));
+        assert_eq!(parse_recommend("error: unrecognized subcommand 'recommend'\n\nUsage: larp.exe <COMMAND>\n"), None);
+        assert_eq!(parse_recommend(""), None);
+    }
+
+    #[test]
+    fn the_performance_panel_asked_at_launch() {
+        assert_eq!([perf_overlay(""), perf_overlay("mini"), perf_overlay("full"), perf_overlay("1")], [None, Some("mini"), Some("medium"), None]);
     }
 
     #[test]
