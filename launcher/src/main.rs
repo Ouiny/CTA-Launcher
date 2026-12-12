@@ -455,6 +455,20 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 Err(e) => error(&proxy, e),
             }
         }
+        // What the engine recommends for this PC (`larp recommend`, which only prints), asked off the
+        // interface's thread and one at a time; not while the game or a warm-up runs. An engine
+        // without the command answers `can: false`, and the page then shows nothing of it.
+        "larp_recommend" => {
+            static ASKING: AtomicBool = AtomicBool::new(false);
+            if RUNNING.load(Ordering::SeqCst) || ASKING.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            std::thread::spawn(move || {
+                let rec = backend::larp_recommended(&root);
+                ASKING.store(false, Ordering::SeqCst);
+                send(&proxy, json!({"type": "larp_recommend", "can": rec.is_some(), "rec": rec.unwrap_or_default()}));
+            });
+        }
         "larp_settings" => {
             send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
         }
