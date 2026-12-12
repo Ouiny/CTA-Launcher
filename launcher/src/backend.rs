@@ -799,9 +799,9 @@ pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
 
 /// What LarpCity 1.3.0 takes and a settings file written by an older engine
 /// does not list (the engine writes the comments once, and only its own menu
-/// writes them again): the two ultrawide output sizes, and the two keys of the
+/// writes them again): the ultrawide output sizes (3840x1200 since 1.3.1), and the two keys of the
 /// radar on an ultrawide output, `(key, label, about, values)`.
-const CITY_WIDE: [&str; 2] = ["3440x1440", "5120x1440"];
+const CITY_WIDE: [&str; 3] = ["3840x1200", "3440x1440", "5120x1440"];
 const CITY_KEYS: [(&str, &str, &str, &[&str]); 2] = [
     ("hud_placement", "HUD placement", "Experimental radar placement on native ultrawide output.", &["default", "centered", "screen edges"]),
     ("hud_scale", "HUD scale", "Experimental radar size, anchored at the bottom left.", &["default", "50%", "75%", "100%", "125%", "150%"]),
@@ -2540,9 +2540,9 @@ fn city_settings_gain_ultrawide() {
     let text = "[picture]\n; Resolution. Output size.\n; Values: default, 3840x2160, 2560x1440, 1280x720. Takes effect at the next start.\nresolution = 2560x1440\n\n[layer]\n; Log. What.\n; Values: default, on.\nlog = default\n";
     let mut s = parse_larp_settings(text);
     city_more(&mut s);
-    assert_eq!(s[0].values, ["default", "3840x2160", "5120x1440", "3440x1440", "2560x1440", "1280x720"]);
+    assert_eq!(s[0].values, ["default", "3840x2160", "5120x1440", "3440x1440", "3840x1200", "2560x1440", "1280x720"]);
     assert_eq!(s.iter().map(|s| (s.key.as_str(), s.section.as_str())).collect::<Vec<_>>(), [("resolution", "picture"), ("hud_placement", "picture"), ("hud_scale", "picture"), ("log", "layer")]);
     let n = s.len();
     city_more(&mut s);
-    assert_eq!((s.len(), s[0].values.len()), (n, 6));
+    assert_eq!((s.len(), s[0].values.len()), (n, 7));
 }
