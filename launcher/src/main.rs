@@ -700,7 +700,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // at once what it can change while the title runs.
         "larp_set" if GAME_PID.load(Ordering::SeqCst) != 0 => {
             let (key, value) = (v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or(""));
-            let done = if quick::at_once(&root, key, LIVE_SET.load(Ordering::SeqCst)) { backend::set_larp_setting(&root, key, value) } else { quick::queue(&root, key, value) };
+            let done = if quick::at_once(&root, key, value, LIVE_SET.load(Ordering::SeqCst)) { backend::set_larp_setting(&root, key, value) } else { quick::queue(&root, key, value) };
             if let Err(e) = done {
                 error(&proxy, e);
             }

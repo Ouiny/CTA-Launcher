@@ -737,7 +737,7 @@ const LTXT={
  exposure:["Exposition","Éclaircit ou assombrit l'image finie, de -2 à +2."],
  borderless:["Plein écran sans bordure","La fenêtre du jeu sur tout l'écran, sans cadre. Alt+Entrée bascule aussi."],
  frame_generation:["Frame generation","Des images calculées entre celles du jeu. Demande FSR ou DLSS comme upscaler ; FSR en fait une (2x). Dans LarpCity d'origine elle est cassée quand la carte est à 100 % : une image sur deux n'arrive pas à l'écran. Elle fonctionne dans CTA Larp fork (cartes AMD pour l'instant)."],
- frame_generator:["Générateur d'images","Ce qui calcule les images intermédiaires : celui de FSR (2x au plus), celui de DLSS (carte NVIDIA) ou MVFG, celui du moteur, sur toute carte et jusqu'à 4x ici."],
+ frame_generator:["Générateur d'images","Ce qui calcule les images intermédiaires : celui de FSR (2x au plus), celui de DLSS (carte NVIDIA) ou MVFG, celui du moteur, sur toute carte et jusqu'à 4x ici ; ses changements comptent au prochain lancement du jeu."],
  reflex:["NVIDIA Reflex","Réduit le délai entre la manette et l'image, sur une carte NVIDIA."],
  antilag2:["AMD Anti-Lag 2","Réduit le délai entre la manette et l'image, sur une carte AMD."],
  texture_detail:["Détail des textures","Des textures un ou deux niveaux plus grossières, à toute distance : chaque niveau libère beaucoup de mémoire de la carte graphique."],
@@ -766,7 +766,7 @@ const LTXT={
  exposure:["Exposure","Makes the finished picture brighter or darker, from -2 to +2."],
  borderless:["Borderless fullscreen","The game window fills the whole screen, with no frame. Alt+Enter switches it too."],
  frame_generation:["Frame generation","Extra frames computed between the game's own. Needs FSR or DLSS as the upscaler; FSR adds one (2x). In the original LarpCity it is broken when the card is at 100%: one frame in two never reaches the screen. It works in CTA Larp fork (AMD cards for now)."],
- frame_generator:["Frame generator","What computes the in-between frames: FSR's (2x at most), DLSS's (NVIDIA card) or MVFG, the engine's own, on any card and up to 4x here."],
+ frame_generator:["Frame generator","What computes the in-between frames: FSR's (2x at most), DLSS's (NVIDIA card) or MVFG, the engine's own, on any card and up to 4x here; its changes count the next time the game starts."],
  reflex:["NVIDIA Reflex","Cuts the delay between the controller and the picture, on an NVIDIA card."],
  antilag2:["AMD Anti-Lag 2","Cuts the delay between the controller and the picture, on an AMD card."],
  texture_detail:["Texture detail","Textures one or two levels coarser, at every distance: each level frees up a lot of graphics card memory."],
@@ -795,7 +795,7 @@ const LTXT={
  exposure:["Exposición","Aclara u oscurece la imagen final, de -2 a +2."],
  borderless:["Pantalla completa sin bordes","La ventana del juego ocupa toda la pantalla, sin marco. Alt+Intro también la cambia."],
  frame_generation:["Frame generation","Imágenes extra calculadas entre las del juego. Necesita FSR o DLSS como upscaler; FSR añade una (2x). En el LarpCity original está rota cuando la tarjeta va al 100 %: una imagen de cada dos no llega a la pantalla. Funciona en CTA Larp fork (tarjetas AMD por ahora)."],
- frame_generator:["Generador de imágenes","Lo que calcula las imágenes intermedias: el de FSR (2x como máximo), el de DLSS (tarjeta NVIDIA) o MVFG, el del motor, en cualquier tarjeta y hasta 4x aquí."],
+ frame_generator:["Generador de imágenes","Lo que calcula las imágenes intermedias: el de FSR (2x como máximo), el de DLSS (tarjeta NVIDIA) o MVFG, el del motor, en cualquier tarjeta y hasta 4x aquí; sus cambios cuentan en el próximo inicio del juego."],
  reflex:["NVIDIA Reflex","Reduce el retraso entre el mando y la imagen, en una tarjeta NVIDIA."],
  antilag2:["AMD Anti-Lag 2","Reduce el retraso entre el mando y la imagen, en una tarjeta AMD."],
  texture_detail:["Detalle de texturas","Texturas uno o dos niveles más bajas, a cualquier distancia: cada nivel libera mucha memoria de la tarjeta gráfica."],
@@ -855,12 +855,14 @@ const gb=mb=>(mb/1024).toFixed(1).replace(".",lang()==="en"?".":","),
 // the line says it, and choosing such a value moves the generator to it.
 const fgPast=v=>v==="3x"||v==="4x",fgGen=()=>(lget("frame_generator")||{value:"",values:[]}),
   fgNeeds=v=>{const g=fgGen();return fgPast(v)&&g.values.includes("mvfg")&&(g.value==="fsr"||(g.value==="default"&&ENG.suggest!=="city-nv"));},
-  fgFix=(k,v)=>{if(k!=="frame_generation"||!fgNeeds(v))return;fgGen().value="mvfg";post("larp_set",{key:"frame_generator",value:"mvfg"});};
+  // With the engine's own generator chosen, its two options wait for the next start even on an engine that reads its file
+  // again: changing its count during play lost the card (the host holds them back the same way).
+  fgHeld=k=>(k==="frame_generation"||k==="frame_generator")&&fgGen().value==="mvfg";
 function lrow(s){const t=LTXT[lang()][s.key];if(!s.values.length)return{id:s.key,label:t?t[0]:(s.label||s.key),about:T("noValues"),info:true,val:()=>lshow(s.key,(lget(s.key)||s).value)};
   return{id:s.key,label:t?t[0]:(s.label||s.key),about:t?t[1]:(s.about||T("untested")),closed:()=>RUN,
   val:()=>lshow(s.key,(lget(s.key)||s).value),isSet:()=>(lget(s.key)||s).value!=="default",
-  opts:()=>s.values.map(v=>[v,lshow(s.key,v),v==="default"?T("gameDefault"):s.key==="frame_generation"&&fgNeeds(v)?T("fgMvfg"):"",false,recOf(s.key)===v]),get:()=>(lget(s.key)||s).value,
-  set:v=>{const c=lget(s.key);fgFix(s.key,v);if(c)c.value=v;post("larp_set",{key:s.key,value:v});}};}
+  opts:()=>s.values.map(v=>[v,lshow(s.key,v),v==="default"?T("gameDefault"):s.key==="frame_generation"&&fgNeeds(v)?T("fgMvfg"):"",s.key==="frame_generation"&&fgNeeds(v),recOf(s.key)===v]),get:()=>(lget(s.key)||s).value,
+  set:v=>{const c=lget(s.key);if(s.key==="frame_generation"&&fgNeeds(v))return;if(c)c.value=v;post("larp_set",{key:s.key,value:v});}};}
 const PERF=["frame_rate","frame_generation","frame_generator","reflex","antilag2","texture_detail","sync_interval"],INGAME=["language","first_person","darner_mouse"];
 function play(){if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}SND.launch();
   $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");post("launch");draw();}
@@ -1371,7 +1373,7 @@ Object.assign(I18N.fr,{gSet:"Réglages",gSetSub:"Ceux que Larp peut changer en c
   gRestartSubQ:"Le relance avec les {0} changements en attente. La progression non sauvegardée est perdue",
   gPaused:"En pause",gBehind:"Tourne derrière",gThisRun:"Cette partie",gTotal:"Au total",gLive:"{0} fps · {1} ms par image",gCard:"Carte graphique : {0} sur {1}",
   gLiveAgo:"Lu dans le journal de Larp il y a {0} s",gLiveHeld:"Lu dans le journal de Larp juste avant la pause",
-  askYes:"Confirmer",askNo:"Annuler",askDelete:"Supprimer",askStDel:"Supprimé du disque pour de bon : {0} libérés.",askStAll:"{0} éléments anciens supprimés du disque pour de bon : {1} libérés.",askSvRestore:"Les sauvegardes actuelles ({0}) sont remplacées par cette copie.",askSvDelete:"Cette copie est supprimée pour de bon : {0} libérés.",askEng:"Installe la version {0} du moteur à la place de celle en place.",fgMvfg:"Passe le générateur sur MVFG : FSR s'arrête à 2x",qAdv:"Options avancées",qAdvSub:"Les réglages du jeu que le moteur n'a pas vérifiés : leur effet n'est pas garanti",qNowHead:"Tout de suite",qLiveNote:"Appliqués dans le jeu dès qu'il reprend.",qLiveSet:"Les réglages du haut s'appliquent dans le jeu dès qu'il reprend, sans le relancer.",qReset:"L'image se refait un court instant",qNextHead:"Au prochain lancement",qNextNote:"Gardés pendant la partie et écrits quand le jeu se ferme.",
+  askYes:"Confirmer",askNo:"Annuler",askDelete:"Supprimer",askStDel:"Supprimé du disque pour de bon : {0} libérés.",askStAll:"{0} éléments anciens supprimés du disque pour de bon : {1} libérés.",askSvRestore:"Les sauvegardes actuelles ({0}) sont remplacées par cette copie.",askSvDelete:"Cette copie est supprimée pour de bon : {0} libérés.",askEng:"Installe la version {0} du moteur à la place de celle en place.",fgMvfg:"FSR s'arrête à 2x : choisis d'abord le générateur MVFG",qAdv:"Options avancées",qAdvSub:"Les réglages du jeu que le moteur n'a pas vérifiés : leur effet n'est pas garanti",qNowHead:"Tout de suite",qLiveNote:"Appliqués dans le jeu dès qu'il reprend.",qLiveSet:"Les réglages du haut s'appliquent dans le jeu dès qu'il reprend, sans le relancer.",qReset:"L'image se refait un court instant",qNextHead:"Au prochain lancement",qNextNote:"Gardés pendant la partie et écrits quand le jeu se ferme.",
   qF10:"En jeu, F10 ouvre le menu de Larp : il applique la plupart de ces réglages tout de suite.",qNow:"Prochain lancement · maintenant : {0}",
   qF7:"F7 en jeu : tout de suite",qF9:"F9 en jeu : affiché ou masqué tout de suite",qRestart:"Redémarrer pour appliquer",
   qDone:"Réglages du menu rapide écrits pour le prochain lancement : {0}.",qKept:"Laissés comme le menu de Larp (F10) les a mis ensuite : {0}.",hChange:"Changer",hValue:"Valeur"});
@@ -1382,7 +1384,7 @@ Object.assign(I18N.en,{gSet:"Settings",gSetSub:"The ones Larp can change during 
   gRestartSubQ:"Starts it again with the {0} changes waiting. Unsaved progress will be lost",
   gPaused:"Paused",gBehind:"Running behind",gThisRun:"This session",gTotal:"In all",gLive:"{0} fps · {1} ms per frame",gCard:"Graphics card: {0} of {1}",
   gLiveAgo:"Read in Larp's log {0} s ago",gLiveHeld:"Read in Larp's log just before the pause",
-  askYes:"Confirm",askNo:"Cancel",askDelete:"Delete",askStDel:"Deleted from the disk for good: {0} freed.",askStAll:"{0} old items deleted from the disk for good: {1} freed.",askSvRestore:"The current saves ({0}) are replaced by this copy.",askSvDelete:"This copy is deleted for good: {0} freed.",askEng:"Installs version {0} of the engine in place of the current one.",fgMvfg:"Switches the generator to MVFG: FSR stops at 2x",qAdv:"Advanced options",qAdvSub:"The game settings the engine has not checked: their effect is not guaranteed",qNowHead:"Right away",qLiveNote:"Applied in the game as soon as it resumes.",qLiveSet:"The settings at the top apply in the game as soon as it resumes, without restarting it.",qReset:"The picture is made again for a moment",qNextHead:"At the next start",qNextNote:"Kept during play and written when the game closes.",
+  askYes:"Confirm",askNo:"Cancel",askDelete:"Delete",askStDel:"Deleted from the disk for good: {0} freed.",askStAll:"{0} old items deleted from the disk for good: {1} freed.",askSvRestore:"The current saves ({0}) are replaced by this copy.",askSvDelete:"This copy is deleted for good: {0} freed.",askEng:"Installs version {0} of the engine in place of the current one.",fgMvfg:"FSR stops at 2x: choose the MVFG generator first",qAdv:"Advanced options",qAdvSub:"The game settings the engine has not checked: their effect is not guaranteed",qNowHead:"Right away",qLiveNote:"Applied in the game as soon as it resumes.",qLiveSet:"The settings at the top apply in the game as soon as it resumes, without restarting it.",qReset:"The picture is made again for a moment",qNextHead:"At the next start",qNextNote:"Kept during play and written when the game closes.",
   qF10:"In game, F10 opens Larp's own menu: it applies most of these settings right away.",qNow:"Next start · now: {0}",
   qF7:"F7 in game: right away",qF9:"F9 in game: shown or hidden right away",qRestart:"Restart to apply",
   qDone:"Quick menu settings written for the next start: {0}.",qKept:"Left as Larp's menu (F10) set them afterwards: {0}.",hChange:"Change",hValue:"Value"});
@@ -1393,7 +1395,7 @@ Object.assign(I18N.es,{gSet:"Ajustes",gSetSub:"Los que Larp puede cambiar durant
   gRestartSubQ:"Lo vuelve a iniciar con los {0} cambios en espera. Se perderá el progreso no guardado",
   gPaused:"En pausa",gBehind:"Sigue detrás",gThisRun:"Esta sesión",gTotal:"En total",gLive:"{0} fps · {1} ms por imagen",gCard:"Tarjeta gráfica: {0} de {1}",
   gLiveAgo:"Leído en el registro de Larp hace {0} s",gLiveHeld:"Leído en el registro de Larp justo antes de la pausa",
-  askYes:"Confirmar",askNo:"Cancelar",askDelete:"Eliminar",askStDel:"Eliminado del disco para siempre: {0} liberados.",askStAll:"{0} elementos antiguos eliminados del disco para siempre: {1} liberados.",askSvRestore:"Las partidas actuales ({0}) se reemplazan por esta copia.",askSvDelete:"Esta copia se elimina para siempre: {0} liberados.",askEng:"Instala la versión {0} del motor en lugar de la actual.",fgMvfg:"Cambia el generador a MVFG: FSR se queda en 2x",qAdv:"Opciones avanzadas",qAdvSub:"Los ajustes del juego que el motor no ha comprobado: su efecto no está garantizado",qNowHead:"Al instante",qLiveNote:"Se aplican en el juego en cuanto se reanuda.",qLiveSet:"Los ajustes de arriba se aplican en el juego en cuanto se reanuda, sin reiniciarlo.",qReset:"La imagen se rehace un instante",qNextHead:"En el próximo inicio",qNextNote:"Se guardan durante la partida y se escriben al cerrar el juego.",
+  askYes:"Confirmar",askNo:"Cancelar",askDelete:"Eliminar",askStDel:"Eliminado del disco para siempre: {0} liberados.",askStAll:"{0} elementos antiguos eliminados del disco para siempre: {1} liberados.",askSvRestore:"Las partidas actuales ({0}) se reemplazan por esta copia.",askSvDelete:"Esta copia se elimina para siempre: {0} liberados.",askEng:"Instala la versión {0} del motor en lugar de la actual.",fgMvfg:"FSR se queda en 2x: elige primero el generador MVFG",qAdv:"Opciones avanzadas",qAdvSub:"Los ajustes del juego que el motor no ha comprobado: su efecto no está garantizado",qNowHead:"Al instante",qLiveNote:"Se aplican en el juego en cuanto se reanuda.",qLiveSet:"Los ajustes de arriba se aplican en el juego en cuanto se reanuda, sin reiniciarlo.",qReset:"La imagen se rehace un instante",qNextHead:"En el próximo inicio",qNextNote:"Se guardan durante la partida y se escriben al cerrar el juego.",
   qF10:"En el juego, F10 abre el menú de Larp: aplica la mayoría de estos ajustes al instante.",qNow:"Próximo inicio · ahora: {0}",
   qF7:"F7 en el juego: al instante",qF9:"F9 en el juego: se muestra u oculta al instante",qRestart:"Reiniciar para aplicar",
   qDone:"Ajustes del menú rápido escritos para el próximo inicio: {0}.",qKept:"Dejados como los puso después el menú de Larp (F10): {0}.",hChange:"Cambiar",hValue:"Valor"});
@@ -1406,12 +1408,12 @@ const QPERF=["frame_rate","frame_generation","frame_generator","upscaler","upsca
   gesc=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]),
   qN=()=>Object.keys(QQ).length+QCH.size,gMain=()=>GUIDE.filter(g=>!g.when||g.when());
 // One of the engine's options, as the quick menu shows it: the value of the next start (the one waiting, else the file's).
-const qlive=s=>QLIVE&&(s.when==="now"||s.when==="reset");
+const qlive=s=>QLIVE&&(s.when==="now"||s.when==="reset")&&!fgHeld(s.key);
 function qrow(s){const r=lrow(s),file=()=>(lget(s.key)||s).value,get=()=>QQ[s.key]!=null?QQ[s.key]:file(),live=qlive(s);
   return {id:s.key,label:r.label,about:r.about,opts:r.opts,get,val:()=>lshow(s.key,get()),q:()=>QQ[s.key]!=null,live,
     sub:()=>QQ[s.key]!=null?T("qNow",lshow(s.key,file())):s.key==="first_person"?T("qF7"):live&&s.when==="reset"?T("qReset"):"",
     // Written at once for the engine to read: shown as the file's value from then on (the host's answer confirms it).
-    set:v=>{if(v===get())return;fgFix(s.key,v);if(live){const f=lget(s.key);if(f)f.value=v;}else if(v===file())delete QQ[s.key];else QQ[s.key]=v;post("larp_set",{key:s.key,value:v});}};}
+    set:v=>{if(v===get())return;if(live&&!(s.key==="frame_generator"&&v==="mvfg")){const f=lget(s.key);if(f)f.value=v;}else if(v===file())delete QQ[s.key];else QQ[s.key]=v;post("larp_set",{key:s.key,value:v});}};}
 // One of the launcher's own lines (Système, Performance), its texts and values as there.
 function qown(id,from,o){const r=(from().find(x=>x.id===id)||null);if(!r)return null;
   return Object.assign({id,label:txt(r.label),about:txt(r.about),opts:r.opts,get:r.get,val:r.val,q:()=>QCH.has(id),sub:()=>"",

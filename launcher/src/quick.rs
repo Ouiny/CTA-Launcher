@@ -42,8 +42,18 @@ fn queue_lock() -> std::sync::MutexGuard<'static, Vec<Pending>> {
 /// Whether a change of `key` asked during the game is written at once: the
 /// engine reads the file again (`live`) and says the option takes effect
 /// while the title runs.
-pub fn at_once(root: &Path, key: &str, live: bool) -> bool {
-    live && backend::larp_settings(root).iter().any(|s| s.key == key && matches!(s.when.as_str(), "now" | "reset"))
+///
+/// Not the frame generation's two options while the engine's own generator
+/// (MVFG) is the one chosen or asked for: changing how many pictures it makes
+/// during the game lost the card twice in four tries (device removed a moment
+/// after the change), so those wait for the next start.
+pub fn at_once(root: &Path, key: &str, value: &str, live: bool) -> bool {
+    let known = backend::larp_settings(root);
+    let mvfg = known.iter().any(|s| s.key == "frame_generator" && s.value == "mvfg") || (key == "frame_generator" && value == "mvfg");
+    if mvfg && matches!(key, "frame_generation" | "frame_generator") {
+        return false;
+    }
+    live && known.iter().any(|s| s.key == key && matches!(s.when.as_str(), "now" | "reset"))
 }
 
 /// Keeps `key = value` for the end of the run: only a value the file lists
@@ -218,10 +228,10 @@ mod tests {
         let ini = data.join("settings.ini");
         std::fs::write(&ini, "[picture]\n; Resolution. Size.\n; Values: default, 1920x1080. Takes effect at the next start (once).\nresolution = default\n; Frame rate. The cap.\n; Values: default, 30, 60. Takes effect at once. LARP_FRAME_RATE wins over it.\nframe_rate = 30\n; Upscaler. Which.\n; Values: default, fsr. Takes effect at once: the title makes its renderer's resources again.\nupscaler = default\n").unwrap();
         assert!(backend::engine_rereads(&root));
-        assert!(at_once(&root, "frame_rate", true));
-        assert!(at_once(&root, "upscaler", true));
-        assert!(!at_once(&root, "resolution", true));
-        assert!(!at_once(&root, "frame_rate", false));
+        assert!(at_once(&root, "frame_rate", "60", true));
+        assert!(at_once(&root, "upscaler", "fsr", true));
+        assert!(!at_once(&root, "resolution", "1920x1080", true));
+        assert!(!at_once(&root, "frame_rate", "60", false));
         backend::set_larp_setting(&root, "frame_rate", "60").unwrap();
         assert!(std::fs::read_to_string(&ini).unwrap().contains("frame_rate = 60"));
         assert!(!data.join("settings.ini.cta").exists());
@@ -233,6 +243,11 @@ mod tests {
         let now = backend::larp_settings(&root);
         assert_eq!(now.iter().find(|s| s.key == "frame_generator").unwrap().values, ["default", "dlss", "fsr", "mvfg"]);
         assert_eq!(now.iter().find(|s| s.key == "first_person").unwrap().when, "now");
+        // The engine's own generator asked for, or in use: its options wait for the next start.
+        assert!(at_once(&root, "frame_generator", "dlss", true));
+        assert!(!at_once(&root, "frame_generator", "mvfg", true));
+        backend::set_larp_setting(&root, "frame_generator", "mvfg").unwrap();
+        assert!(!at_once(&root, "frame_generator", "fsr", true));
         let _ = std::fs::remove_dir_all(&root);
     }
 
