@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="__THEME__" data-intro="__INTRO__">
 <head>
 <meta charset="utf-8">
 <title>Claude Theft Auto</title>
@@ -13,19 +13,43 @@
   --display:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;
   --body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
+  /* What a colour theme changes besides the colours above (their names are the first theme's): the two accents and the
+     night as numbers for glows and veils, the panels' and the windows' tints, the top of the sky, the top of the sun. */
+  --glow:255,79,139;--warm:255,162,74;--shade:12,9,32;--deep:16,10,34;--lift:22,14,44;--sky:#0a0719;--sun:#ffd27a;
 }
+/* The colour themes (Système, Apparence): each its night, its two accents and its signal colour. Accents stay light
+   enough for the dark text of a main button, nights dark enough for the pale text over a bright cover's veil. */
+html[data-theme="neon"]{--night:#070b1c;--dusk:#101a45;--flamingo:#2fd4ff;--mango:#a99bff;--lagoon:#ff7ad9;
+  --glow:47,212,255;--warm:169,155,255;--shade:7,11,28;--deep:9,14,36;--lift:13,20,48;--sky:#050814;--sun:#d8f6ff}
+html[data-theme="palm"]{--night:#06140f;--dusk:#0d2b22;--flamingo:#3ddc84;--mango:#d4f04a;--lagoon:#ffb84a;
+  --glow:61,220,132;--warm:212,240,74;--shade:6,20,15;--deep:8,24,18;--lift:12,32,25;--sky:#040d0a;--sun:#f4ffc2}
+html[data-theme="gold"]{--night:#120c05;--dusk:#2c1a08;--flamingo:#ffb02e;--mango:#ffe27a;--lagoon:#5ad1ff;
+  --glow:255,176,46;--warm:255,226,122;--shade:18,12,5;--deep:24,16,7;--lift:33,22,10;--sky:#0b0703;--sun:#fff3c4}
+html[data-theme="heat"]{--night:#120608;--dusk:#33090f;--flamingo:#ff4545;--mango:#ff9a5c;--lagoon:#ffd24a;
+  --glow:255,69,69;--warm:255,154,92;--shade:18,6,8;--deep:26,8,11;--lift:36,11,15;--sky:#0b0405;--sun:#ffd9a8}
+html[data-theme="chrome"]{--night:#0a0c11;--dusk:#1a1f2b;--flamingo:#b9c6dd;--mango:#f4f7ff;--lagoon:#7fd0ff;
+  --glow:185,198,221;--warm:244,247,255;--shade:10,12,17;--deep:14,17,24;--lift:20,24,33;--sky:#06070b;--sun:#ffffff}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:var(--night);color:var(--foam);font-family:var(--body);font-size:15px;
   user-select:none;-webkit-user-select:none;cursor:default}
 .sky{position:fixed;inset:0;background:
-  radial-gradient(120% 70% at 50% 118%,rgba(255,162,74,.34),rgba(255,79,139,.20) 34%,transparent 62%),
-  linear-gradient(180deg,#0a0719 0%,var(--night) 38%,var(--dusk) 100%)}
+  radial-gradient(120% 70% at 50% 118%,rgba(var(--warm),.34),rgba(var(--glow),.20) 34%,transparent 62%),
+  linear-gradient(180deg,var(--sky) 0%,var(--night) 38%,var(--dusk) 100%)}
 .sun{position:fixed;left:62%;bottom:-34vh;width:62vh;height:62vh;border-radius:50%;
-  background:linear-gradient(180deg,#ffd27a,var(--mango) 38%,var(--flamingo) 78%);filter:blur(1px);opacity:.5;
+  background:linear-gradient(180deg,var(--sun),var(--mango) 38%,var(--flamingo) 78%);filter:blur(1px);opacity:.5;
   -webkit-mask:repeating-linear-gradient(180deg,#000 0 3.2vh,transparent 3.2vh 4vh);mask:repeating-linear-gradient(180deg,#000 0 3.2vh,transparent 3.2vh 4vh);
   animation:rise 90s ease-in-out infinite alternate}
 @keyframes rise{from{transform:translateY(5vh)}to{transform:translateY(-4vh)}}
-.haze{position:fixed;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(12,9,32,.55) 100%);pointer-events:none}
+.haze{position:fixed;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(var(--shade),.55) 100%);pointer-events:none}
+/* The player's own video behind everything, in place of the cover on the home screen: filling the window, under a veil
+   of the theme's night (heavier where the texts are: the top, the bottom, the right) so that they read over a bright one. */
+.vid,.vdim{position:fixed;inset:0;display:none;pointer-events:none}
+.vid{width:100%;height:100%;object-fit:cover;background:var(--night)}
+.vdim{background:linear-gradient(90deg,transparent 35%,rgba(var(--shade),.4)),linear-gradient(180deg,rgba(var(--shade),.84),rgba(var(--shade),.55) 26%,rgba(var(--shade),.55) 55%,rgba(var(--shade),.94))}
+body.hasvid .vid,body.hasvid .vdim{display:block}
+body.hasvid .sun{display:none}
+body.hasvid .page.home .art{visibility:hidden}
+body.hasvid .list,body.hasvid .panel,body.hasvid .kboard,body.hasvid .kchip,body.hasvid .note{background:rgba(var(--deep),.8)}
 
 
 /* One frame for every screen: as wide as the screen up to two to one, centred, its sizes from the
@@ -38,7 +62,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .top .sp{flex:1}
 .pad{display:flex;align-items:center;gap:.6rem;padding:.4rem .9rem;border-radius:2rem;background:var(--glass);border:1px solid var(--edge)}
 .pad svg{width:1.6rem;height:1.6rem;fill:none;stroke:var(--faint);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.pad.on svg.dev{stroke:var(--lagoon);filter:drop-shadow(0 0 6px rgba(53,224,208,.6))}
+.pad.on svg.dev{stroke:var(--lagoon);filter:drop-shadow(0 0 6px var(--lagoon))}
 .batt{display:none;align-items:center;gap:.4rem;padding-left:.6rem;border-left:1px solid var(--edge);color:var(--foam);font:600 .9rem var(--display);font-variant-numeric:tabular-nums}
 .batt.on{display:flex}
 .batt .cell{width:26px;height:13px;border-radius:4px;border:1.6px solid var(--dim);padding:1.5px;position:relative}
@@ -64,14 +88,14 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 
 /* Home: the game's cover, and what starts it. */
 .page.home{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center}
-.art{aspect-ratio:16/9;max-height:100%;border-radius:1.6rem;background:var(--cover) center/cover,var(--grad);border:1px solid var(--edge);box-shadow:0 3vh 8vh -3vh rgba(255,79,139,.45);justify-self:end;width:100%}
+.art{aspect-ratio:16/9;max-height:100%;border-radius:1.6rem;background:var(--cover) center/cover,var(--grad);border:1px solid var(--edge);box-shadow:0 3vh 8vh -3vh rgba(var(--glow),.45);justify-self:end;width:100%}
 .side h1{font:700 3.9rem/1 var(--display);font-stretch:88%;letter-spacing:-.01em}
 .side .sum{margin:1rem 0 2rem;color:var(--dim);font-size:1.1rem;line-height:1.5}
 .side .sum b{color:var(--mango);font-weight:600}
 .side .ver{margin-top:.6rem;color:var(--mango);font:600 1.4rem var(--display);font-variant-numeric:tabular-nums}
 .news{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,5,20,.72);backdrop-filter:blur(14px)}
 .news.show{display:flex}
-.news .box{width:min(62rem,88vw);max-height:86vh;overflow:auto;padding:2.6rem 3rem 2.2rem;border-radius:1.6rem;background:rgba(22,14,44,.94);border:1px solid var(--edge);box-shadow:0 2rem 6rem rgba(0,0,0,.55)}
+.news .box{width:min(62rem,88vw);max-height:86vh;overflow:auto;padding:2.6rem 3rem 2.2rem;border-radius:1.6rem;background:rgba(var(--lift),.94);border:1px solid var(--edge);box-shadow:0 2rem 6rem rgba(0,0,0,.55)}
 .news h2{font:700 2.9rem/1.05 var(--display);font-stretch:88%;letter-spacing:-.01em}
 .news .v{margin:.5rem 0 1.6rem;color:var(--mango);font:600 1.3rem var(--display);font-variant-numeric:tabular-nums}
 .news ul{list-style:none;display:grid;gap:.95rem}
@@ -83,12 +107,12 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .btn small{display:block;font:400 .85rem var(--body);color:var(--dim);margin-top:.15rem}
 .btn.main{background:var(--grad);color:#1a0b22;border-color:transparent;font-size:1.55rem;padding:1.25rem 1.5rem}
 .btn.main small{color:rgba(26,11,34,.72)}
-.btn.on{transform:translateX(.5rem);box-shadow:0 0 0 3px var(--foam),0 1.6vh 4vh -1vh rgba(255,79,139,.7)}
+.btn.on{transform:translateX(.5rem);box-shadow:0 0 0 3px var(--foam),0 1.6vh 4vh -1vh rgba(var(--glow),.7)}
 .btn:not(.main).on{background:rgba(255,255,255,.12);box-shadow:0 0 0 2px var(--flamingo)}
 /* What can't be done now (play during a warm-up): there, faded, its gradient gone. */
 .btn.off{opacity:.5}.btn.main.off{background:var(--glass);color:var(--foam);border-color:var(--edge)}.btn.main.off small{color:var(--dim)}
 /* A note above a home action: a warm-up and its bar, one proposed, the game not found. */
-.note{max-width:26rem;margin:.3rem 0 .8rem;padding:1rem 1.2rem;border-radius:1rem;background:rgba(16,10,34,.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
+.note{max-width:26rem;margin:.3rem 0 .8rem;padding:1rem 1.2rem;border-radius:1rem;background:rgba(var(--deep),.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
 .note b{display:block;font:600 1.15rem var(--display)}
 .note span{display:block;color:var(--dim);margin-top:.3rem;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .note .meter{height:.5rem;border-radius:1rem;background:rgba(255,255,255,.14);margin-top:.85rem;overflow:hidden}
@@ -96,7 +120,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 
 /* A settings screen: the list on the left, what the chosen line means and its values on the right. */
 .page.set{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
-.list,.panel{min-height:0;border-radius:1.4rem;background:rgba(16,10,34,.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
+.list,.panel{min-height:0;border-radius:1.4rem;background:rgba(var(--deep),.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
 .list{overflow:hidden auto;padding:.7rem;scrollbar-width:none}
 .list::-webkit-scrollbar,.vals::-webkit-scrollbar{display:none}
 .row{display:flex;align-items:center;gap:1rem;padding:.95rem 1.15rem;border-radius:.9rem;border:2px solid transparent;transition:background .15s}
@@ -118,11 +142,11 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
    the cursor does under it, the choice of what a key does over it. The drawing keeps its proportions and fills what is left. */
 .page.kbp{grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vh;position:relative}
 .kbar{display:flex;gap:.6rem;flex-wrap:wrap}
-.kchip{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:2rem;background:rgba(16,10,34,.55);border:2px solid var(--edge);font:600 1rem var(--display);white-space:nowrap;transition:background .15s}
+.kchip{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:2rem;background:rgba(var(--deep),.55);border:2px solid var(--edge);font:600 1rem var(--display);white-space:nowrap;transition:background .15s}
 .kchip .v{color:var(--dim);font-weight:500}.kchip .v.set{color:var(--mango)}
 .kchip.on{background:rgba(255,255,255,.1);border-color:var(--flamingo)}
 .kchip.bad{border-color:#ff6b6b}.kchip.bad.on{border-color:var(--flamingo)}.kchip.bad .v{color:#ff9b9b}
-.kboard{min-height:0;display:flex;padding:1.1rem 1.4rem;border-radius:1.4rem;background:rgba(16,10,34,.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
+.kboard{min-height:0;display:flex;padding:1.1rem 1.4rem;border-radius:1.4rem;background:rgba(var(--deep),.55);border:1px solid var(--edge);backdrop-filter:blur(18px)}
 .kboard svg{flex:1;min-width:0;width:100%;height:100%;display:block;font-family:var(--body)}
 .kboard.off svg{opacity:.45}
 .kb-k{cursor:pointer}.kb-k text{pointer-events:none}
@@ -135,7 +159,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .kb-lk{fill:none;stroke:var(--faint);stroke-width:1.3;pointer-events:none}
 .kb-k.kb-dim{opacity:.28}
 .kb-k.kb-hl .kb-b{stroke:#fff;stroke-width:2}
-.kb-k.kb-cur .kb-b,.kb-k.kb-cur:hover .kb-b{stroke:var(--flamingo);stroke-width:2.5;filter:drop-shadow(0 0 4px rgba(255,79,139,.8))}
+.kb-k.kb-cur .kb-b,.kb-k.kb-cur:hover .kb-b{stroke:var(--flamingo);stroke-width:2.5;filter:drop-shadow(0 0 4px rgba(var(--glow),.8))}
 .kb-k.kb-lock,.kb-k.kb-fix{cursor:help}
 .kb-k.kb-lock .kb-b{stroke-dasharray:3 3;fill:rgba(0,0,0,.22)}
 .kb-k.kb-off{cursor:default;opacity:.35}
@@ -148,7 +172,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .kinfo{margin-top:.7rem;height:6.3rem;overflow:hidden;line-height:1.45;color:var(--dim);font-size:.95rem}
 .kinfo b{display:block;color:var(--foam);font:600 1.1rem var(--display);margin-bottom:.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kinfo span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.kpop{position:absolute;z-index:3;width:min(84rem,100%);max-height:100%;overflow:hidden auto;scrollbar-width:none;padding:1.1rem 1.3rem;border-radius:1.2rem;background:rgba(22,13,44,.97);border:1px solid var(--edge);box-shadow:0 2vh 6vh -1vh rgba(0,0,0,.85);display:none}
+.kpop{position:absolute;z-index:3;width:min(84rem,100%);max-height:100%;overflow:hidden auto;scrollbar-width:none;padding:1.1rem 1.3rem;border-radius:1.2rem;background:rgba(var(--lift),.97);border:1px solid var(--edge);box-shadow:0 2vh 6vh -1vh rgba(0,0,0,.85);display:none}
 .kpop.on{display:block}
 .kp-h{display:flex;align-items:baseline;gap:.9rem;margin-bottom:.5rem}.kp-h b{font:700 1.4rem var(--display);white-space:nowrap}.kp-h span{color:var(--dim);font-size:.9rem;line-height:1.4}
 .kp-r{display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:.8rem;align-items:start;margin-top:.45rem}.kp-r.nh{grid-template-columns:minmax(0,1fr)}
@@ -157,7 +181,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .kp-o{padding:.4rem .75rem;border-radius:.7rem;background:rgba(255,255,255,.07);border:2px solid transparent;line-height:1.25;cursor:pointer}
 .kp-o b{display:block;font:600 .98rem var(--display)}.kp-o small{display:block;color:var(--dim);font-size:.8rem}
 .kp-o.cur{background:var(--c,rgba(255,255,255,.3));color:#150a1f}.kp-o.cur small{color:rgba(21,10,31,.72)}
-.kp-o.on{border-color:var(--flamingo);box-shadow:0 0 0 2px rgba(255,79,139,.35)}
+.kp-o.on{border-color:var(--flamingo);box-shadow:0 0 0 2px rgba(var(--glow),.35)}
 .kp-o.off{opacity:.5}
 .panel{padding:2rem 2.1rem;display:flex;flex-direction:column}
 .panel h2{font:700 2.1rem/1.1 var(--display);font-stretch:90%}
@@ -185,10 +209,40 @@ kbd.a{background:#7be07b}kbd.b{background:#ff6b6b}kbd.x{background:#6bb6ff}kbd.y
 .hints .sp{flex:1}
 #status{color:var(--foam);font-weight:600}
 
-.boot{position:fixed;inset:0;background:var(--night);display:grid;place-items:center;z-index:9;animation:bootout .7s 1.5s var(--ease) forwards}
-.boot div{width:92px;height:92px;border-radius:26px;background:var(--grad);display:grid;place-items:center;font:700 44px var(--display);color:#1a0b22;animation:bootin 1.1s var(--ease)}
-@keyframes bootin{from{transform:scale(.6);opacity:0}60%{transform:scale(1.06);opacity:1}to{transform:none}}
-@keyframes bootout{to{opacity:0;visibility:hidden}}
+/* The opening, over the page while it starts underneath: the launcher's own night and striped sun in the theme's colours.
+   A horizon is drawn, the sun's cap comes up behind it, the name rises word by word, who made it is set under the line on
+   the water; then the two halves part along the horizon and the page is there. Any key, button or click parts them at once. */
+.intro{position:fixed;inset:0;z-index:90;overflow:hidden}
+.intro.gone,html[data-intro="0"] .intro{display:none}
+.intro .up,.intro .dn{position:absolute;left:0;right:0;overflow:hidden;transition:transform .7s cubic-bezier(.7,0,.2,1)}
+.intro .up{top:0;height:58%;background:radial-gradient(90% 80% at 50% 100%,rgba(var(--glow),.26),transparent 70%),linear-gradient(180deg,var(--sky),var(--night) 60%,var(--dusk))}
+.intro .dn{top:58%;bottom:0;background:linear-gradient(180deg,rgba(var(--glow),.22),transparent 45%),var(--night)}
+.intro .isun{position:absolute;left:50%;bottom:0;width:92vh;height:92vh;margin-left:-46vh;border-radius:50%;
+  background:linear-gradient(180deg,var(--sun),var(--mango) 14%,var(--flamingo) 34%);transform:translateY(100%);animation:isun 2.4s .2s cubic-bezier(.16,.8,.3,1) forwards;
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.3vh);mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.3vh)}
+@keyframes isun{to{transform:translateY(83%)}}
+.intro h1{position:absolute;left:0;right:0;bottom:19vh;text-align:center;white-space:nowrap;font:700 min(13vh,8.4vw)/1 var(--display);font-stretch:80%;text-transform:uppercase;
+  letter-spacing:.01em;animation:iwide 3.4s linear forwards}
+@keyframes iwide{to{letter-spacing:.05em}}
+.intro h1 span{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 .14em}
+.intro h1 i{display:inline-block;font-style:normal;transform:translateY(108%);animation:irise .9s var(--ease) forwards}
+.intro h1 span:nth-child(1) i{animation-delay:.45s}.intro h1 span:nth-child(2) i{animation-delay:.62s;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}.intro h1 span:nth-child(3) i{animation-delay:.79s}
+@keyframes irise{to{transform:none}}
+.intro .hz{position:absolute;left:50%;top:58%;height:.45vh;margin-top:-.22vh;width:min(150vh,90vw);border-radius:1vh;background:var(--grad);box-shadow:0 0 3vh rgba(var(--glow),.8);
+  transform:translateX(-50%) scaleX(0);animation:ihz .8s cubic-bezier(.7,0,.2,1) forwards;transition:opacity .5s}
+@keyframes ihz{to{transform:translateX(-50%) scaleX(1)}}
+.intro .dn::before{content:"";position:absolute;left:50%;top:0;width:70vh;height:6.5vh;margin-left:-35vh;background:linear-gradient(180deg,var(--mango),var(--flamingo));opacity:0;
+  clip-path:polygon(0 0,100% 0,72% 100%,28% 100%);-webkit-mask:repeating-linear-gradient(180deg,#000 0 .5vh,transparent .5vh 1.5vh);mask:repeating-linear-gradient(180deg,#000 0 .5vh,transparent .5vh 1.5vh);
+  animation:iglint 1.6s 1s ease-out forwards}
+@keyframes iglint{to{opacity:.5}}
+.intro p{position:absolute;left:0;right:0;top:10.5vh;text-align:center;font:600 min(2.5vh,2.1vw) var(--display);text-transform:uppercase;letter-spacing:.9em;text-indent:.9em;color:var(--dim);opacity:0;
+  animation:iby 1.3s 1.35s var(--ease) forwards}
+.intro p b{color:var(--foam);font-weight:700}
+@keyframes iby{to{opacity:1;letter-spacing:.38em;text-indent:.38em}}
+.intro.out{pointer-events:none}
+.intro.out .up{transform:translateY(-101%)}.intro.out .dn{transform:translateY(101%)}.intro.out .hz{opacity:0}
+.intro.fast .up,.intro.fast .dn,.intro.fast .hz{transition-duration:.25s}
+@media (prefers-reduced-motion:reduce){.intro{display:none}}
 /* The game's own screen: our cover over everything while the game starts and runs.
    The game's window (no frame, the whole screen) comes up over it, and it is what
    is there again when the game closes: one screen from the tile to the game and back. */
@@ -197,7 +251,7 @@ body{--cover:url(__COVER__)}
 .stage.on{opacity:1;visibility:visible;transition:opacity .5s var(--ease)}
 .stage .bg{position:absolute;inset:0;background:var(--cover) center/cover,var(--grad);transform:scale(1.08);transition:transform 6s var(--ease)}
 .stage.on .bg{transform:none}
-.stage .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,9,32,.15) 45%,rgba(12,9,32,.92))}
+.stage .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(var(--shade),.15) 45%,rgba(var(--shade),.92))}
 .stage .box{position:absolute;left:50%;transform:translateX(-50%);width:min(100vw,200vh);padding:0 4vh;bottom:7vh}
 .stage .art{display:none}
 .stage h2{font:700 clamp(30px,5vh,56px) var(--display);font-stretch:88%}
@@ -206,7 +260,7 @@ body{--cover:url(__COVER__)}
 .stage .bar::after{content:"";display:block;width:40%;height:100%;border-radius:3px;background:var(--grad);animation:slide 1.4s ease-in-out infinite}
 @keyframes slide{from{transform:translateX(-110%)}to{transform:translateX(280%)}}
 /* The quick menu: the window itself is then a strip down the left of the screen, over the game. */
-.guide{position:fixed;inset:0;z-index:10;background:linear-gradient(180deg,#140d28,#1d1036);border-right:1px solid var(--edge);padding:7vh 30px 30px;display:none;flex-direction:column}
+.guide{position:fixed;inset:0;z-index:10;background:linear-gradient(180deg,rgb(var(--lift)),var(--dusk));border-right:1px solid var(--edge);padding:7vh 30px 30px;display:none;flex-direction:column}
 body.quick .guide{display:flex;animation:guidein .3s var(--ease)}
 @keyframes guidein{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
 .guide .who{display:flex;align-items:center;gap:12px;color:var(--dim);font-size:14px}
@@ -230,6 +284,7 @@ body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
 </head>
 <body>
 <div class="sky"></div><div class="sun"></div><div class="haze"></div>
+<video class="vid" id="vid" muted loop playsinline disablepictureinpicture></video><div class="vdim"></div>
 <div class="frame">
 <div class="top"><div class="mark">C</div><b>Claude Theft Auto</b><div class="sp"></div>
   <div class="pad" id="pad"><svg class="dev"><use id="padicon" href="#i-keys"/></svg><span id="padname">Clavier</span>
@@ -245,7 +300,8 @@ body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div id="g-opts"></div>
   <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span></div></div>
 <div class="flash" id="flash"></div>
-<div class="boot"><div>C</div></div>
+<div class="intro" id="intro" aria-hidden="true"><div class="up"><div class="isun"></div><h1><span><i>Claude</i></span><span><i>Theft</i></span><span><i>Auto</i></span></h1></div>
+  <div class="dn"><p>Made by <b>UniqueDreamers</b></p></div><div class="hz"></div></div>
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></symbol>
   <symbol id="i-pad-xbox" viewBox="0 0 24 24"><path d="M7.5 6.5h9c2.2 0 3.6 1.3 4.2 3.6l1 5.200c.5 2.300-.6 3.700-2.200 3.700-1.300 0-2.100-.800-2.900-2.000l-.9-1.300H8.300l-.9 1.300c-.8 1.200-1.600 2.000-2.900 2.000-1.600 0-2.700-1.400-2.200-3.700l1-5.200C3.900 7.800 5.300 6.500 7.500 6.500z"/><circle cx="8" cy="10.600" r="1.300"/><circle cx="14.300" cy="13.200" r="1.300"/><path d="M16.800 9.400h.01M18.300 10.900h.01"/></symbol>
@@ -424,6 +480,49 @@ const I18N={
   kbLauncher:"{0} abre los menús del launcher durante el juego (F1 y F2). Elige otra tecla.",kLkMenu:"Launcher",kLkQuick:"Rápido",
   hChoose:"Elegir",hBack:"Atrás",hSections:"Secciones",hResume:"Continuar",hMute:"Silenciar",hUnmute:"Activar sonido",kEnter:"Intro",kEsc:"Esc",
   padXbox:"Mando de Xbox",padKey:"Teclado",pct:"{0} %",battLow:"menos del 10 %",battChargingPct:"{0}, cargando",battCharging:"Cargando",battFull:"Cargado, conectado",battWiredPct:"{0}, conectado",battWired:"Conectado"}};
+// The appearance texts (Système: the colour themes, the opening, the background video), added here per language.
+Object.assign(I18N.fr,{vid:"Vidéo d'arrière-plan",vidNone:"Aucune",vidOwn:"La tienne",vidBad:"Illisible : l'image reste",vidDrop:"Retirer la vidéo",vidReset:"Revenir à l'image",
+  vidAbout:"Une vidéo à toi (mp4 ou webm) jouée en boucle et sans son derrière les menus, à la place de l'image d'accueil, assombrie pour que les textes restent lisibles. Elle est copiée dans les données du launcher. Elle s'arrête pendant que le jeu tourne et quand le launcher est réduit. Si elle manque ou ne peut pas être lue, l'image d'accueil reste.",
+  vidResetAbout:"Retire la vidéo d'arrière-plan : l'image d'accueil revient. Ton fichier d'origine n'est pas touché.",vidWait:"Choisis la vidéo dans la fenêtre. Une grosse vidéo met un moment à être copiée.",
+  anim:"Animation de démarrage",animOn:"Jouée",animOff:"Passée",
+  animAbout:"La courte animation à l'ouverture du launcher : son nom, puis l'accueil. Une touche, un bouton de la manette ou un clic la passe. Le launcher se prépare pendant qu'elle joue : elle ne retarde rien. Elle ne joue pas quand Windows est réglé sur moins d'animations. Prend effet au prochain démarrage du launcher.",
+  grpLook:"Apparence",grpGame:"Jeu et moteur",theme:"Thème de couleurs",
+  themeAbout:"Les couleurs du launcher : l'accent des boutons et de la ligne choisie, la teinte de la nuit derrière. Le thème change tout de suite et reste aux prochains démarrages.",
+  th_bay:"Baie au couchant",ths_bay:"Rose et orange sur nuit indigo, celui d'origine",th_neon:"Néon de minuit",ths_neon:"Cyan et violet sur nuit bleue",th_palm:"Palmeraie",ths_palm:"Vert et citron sur nuit de jungle",
+  th_gold:"Lingot",ths_gold:"Or sur nuit brune",th_heat:"Alerte rouge",ths_heat:"Rouge et orange sur nuit bordeaux",th_chrome:"Chrome",ths_chrome:"Acier clair sur nuit grise"});
+Object.assign(I18N.en,{vid:"Background video",vidNone:"None",vidOwn:"Your own",vidBad:"Can't be played: the picture stays",vidDrop:"Remove the video",vidReset:"Back to the picture",
+  vidAbout:"A video of your own (mp4 or webm) played in a loop, without sound, behind the menus in place of the home picture, darkened so that the texts stay readable. It is copied into the launcher's data. It stops while the game runs and when the launcher is minimised. If it is missing or can't be played, the home picture stays.",
+  vidResetAbout:"Removes the background video: the home picture is back. Your original file is not touched.",vidWait:"Choose the video in the window. A large video takes a moment to be copied.",
+  anim:"Startup animation",animOn:"Played",animOff:"Skipped",
+  animAbout:"The short animation when the launcher opens: its name, then the home screen. Any key, pad button or click skips it. The launcher gets ready while it plays: it delays nothing. It does not play when Windows is set to show fewer animations. Takes effect the next time the launcher starts.",
+  grpLook:"Appearance",grpGame:"Game and engine",theme:"Colour theme",
+  themeAbout:"The launcher's colours: the accent of the buttons and of the chosen line, the tint of the night behind. The theme changes right away and stays for the next starts.",
+  th_bay:"Sunset bay",ths_bay:"Pink and orange on an indigo night, the original",th_neon:"Midnight neon",ths_neon:"Cyan and violet on a blue night",th_palm:"Palm grove",ths_palm:"Green and lime on a jungle night",
+  th_gold:"Gold bar",ths_gold:"Gold on a brown night",th_heat:"Red alert",ths_heat:"Red and orange on a burgundy night",th_chrome:"Chrome",ths_chrome:"Pale steel on a grey night"});
+Object.assign(I18N.es,{vid:"Vídeo de fondo",vidNone:"Ninguno",vidOwn:"El tuyo",vidBad:"No se puede reproducir: se queda la imagen",vidDrop:"Quitar el vídeo",vidReset:"Volver a la imagen",
+  vidAbout:"Un vídeo tuyo (mp4 o webm) reproducido en bucle y sin sonido detrás de los menús, en lugar de la imagen de inicio, oscurecido para que los textos se lean bien. Se copia en los datos del launcher. Se detiene mientras el juego está en marcha y cuando el launcher está minimizado. Si falta o no se puede reproducir, se queda la imagen de inicio.",
+  vidResetAbout:"Quita el vídeo de fondo: vuelve la imagen de inicio. Tu archivo original no se toca.",vidWait:"Elige el vídeo en la ventana. Un vídeo grande tarda un momento en copiarse.",
+  anim:"Animación de inicio",animOn:"Se reproduce",animOff:"Se salta",
+  animAbout:"La breve animación al abrir el launcher: su nombre y luego el inicio. Cualquier tecla, botón del mando o clic la salta. El launcher se prepara mientras se reproduce: no retrasa nada. No se reproduce cuando Windows está configurado con menos animaciones. Se aplica la próxima vez que inicies el launcher.",
+  grpLook:"Apariencia",grpGame:"Juego y motor",theme:"Tema de colores",
+  themeAbout:"Los colores del launcher: el acento de los botones y de la línea elegida, el tono de la noche de fondo. El tema cambia al instante y se mantiene en los próximos inicios.",
+  th_bay:"Bahía al atardecer",ths_bay:"Rosa y naranja sobre noche índigo, el original",th_neon:"Neón de medianoche",ths_neon:"Cian y violeta sobre noche azul",th_palm:"Palmeral",ths_palm:"Verde y lima sobre noche de selva",
+  th_gold:"Lingote",ths_gold:"Oro sobre noche parda",th_heat:"Alerta roja",ths_heat:"Rojo y naranja sobre noche burdeos",th_chrome:"Cromo",ths_chrome:"Acero claro sobre noche gris"});
+// The colour theme: the chosen one (`display.dash_theme`), the first when none is; written on the page's root, where the styles read it.
+// The host writes it there too before the page starts, so that the first picture already has its colours.
+const THEMES=["bay","neon","palm","gold","heat","chrome"],themeOf=()=>{const t=S&&S.display&&S.display.dash_theme;return THEMES.includes(t)?t:"bay";};
+function theme(){const h=document.documentElement;if(h.setAttribute)h.setAttribute("data-theme",themeOf());}
+// --- The background video: the player's own, at the address the host serves its copy from ("" without one) ---
+// Loaded and played only where it is seen: not while the game runs (then unloaded: it costs nothing during play), paused
+// while the window is down in the taskbar (the host tells) or the page hidden. Shown once its first picture is there; one
+// that is missing or cannot be played is given up without a word and the cover stays.
+let VID="",VBAD=false,VON=false,VRDY=false,SHOWN=true;
+function vidOff(){if(!VON)return;const v=$("vid");VON=VRDY=false;v.onerror=v.onloadeddata=null;v.pause();v.removeAttribute("src");v.load();}
+function vidSync(){const v=$("vid"),on=!!VID&&!VBAD&&!RUN;if(!on)vidOff();document.body.classList.toggle("hasvid",on&&VRDY);if(!on)return;
+  if(!VON){VON=true;v.muted=true;v.loop=true;v.onerror=()=>{VBAD=true;vidSync();draw();};v.onloadeddata=()=>{VRDY=true;vidSync();};v.src=VID;}
+  if(!SHOWN||document.hidden)v.pause();else if(v.paused!==false){const p=v.play();if(p&&p.catch)p.catch(()=>{});}}
+function vidSet(url){url=url||"";if(url!==VID){vidOff();VID=url;VBAD=false;}vidSync();}
+if(document.addEventListener)document.addEventListener("visibilitychange",vidSync);
 // The language: the one chosen in the launcher, else the system's (French, Spanish, or English for any other).
 function lang(){const l=S&&S.display&&S.display.lang;if(l==="fr"||l==="en"||l==="es")return l;
   const n=(navigator.language||"").toLowerCase();return n.startsWith("fr")?"fr":n.startsWith("es")?"es":"en";}
@@ -605,6 +704,7 @@ const ERRS=[["Ferme le jeu avant de changer les mods.","Close the game before ch
 const ERRBASE=[/^Cette version \((.*)\) se pose sur le moteur (.*), qui n'est plus publié : rien n'a été changé\. Prends le moteur officiel en attendant\.$/,
   "This version ($1) goes over engine $2, which is no longer published: nothing was changed. Take the original engine meanwhile.",
   "Esta versión ($1) se instala sobre el motor $2, que ya no está publicado: no se cambió nada. Elige el motor original mientras tanto."];
+ERRS.push(["Vidéo refusée : mp4 ou webm.","Video refused: mp4 or webm.","Vídeo rechazado: mp4 o webm."],["Vidéo non copiée : ","Video not copied: ","Vídeo no copiado: "]);
 function said(m){m=String(m==null?"":m);const l=lang()==="en"?1:lang()==="es"?2:0;if(!l)return m;if(ERRBASE[0].test(m))return m.replace(ERRBASE[0],ERRBASE[l]);
   const e=ERRS.find(e=>m.startsWith(e[0]));return e?e[l]+m.slice(e[0].length).replace(/^ :/,":"):m;}
 let SELF={},NEWS=false;
@@ -1009,11 +1109,18 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        opts:()=>[["0",T("sndOn"),""],["1",T("sndOff"),""]],get:()=>MUTE?"1":"0",set:v=>{if((v==="1")!==MUTE)nav("mute");}},
      {id:"padinfo",info:true,label:T("pad"),about:T("padAbout"),
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
+     // Apparence: the colour theme, the opening, the cover, then a video in its place.
+     {id:"theme",grp:"grpLook",label:T("theme"),about:T("themeAbout"),val:()=>T("th_"+themeOf()),isSet:()=>themeOf()!=="bay",
+       opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;post("save");theme();}},
+     {id:"anim",label:T("anim"),about:T("animAbout"),val:()=>T(S.display.dash_intro==="0"?"animOff":"animOn"),isSet:()=>S.display.dash_intro==="0",
+       opts:()=>[["",T("animOn"),""],["0",T("animOff"),""]],get:()=>S.display.dash_intro==="0"?"0":"",set:v=>{S.display.dash_intro=v;post("save");}},
      {id:"played",info:true,label:T("played"),about:T("playedAbout"),val:playTxt},
      {id:"sysinfo",info:true,label:T("sysInfo"),about:sysTxt,val:()=>SYSINFO?((SYSINFO.gpus||[])[0]||{}).name||SYSINFO.cpu||"":"…"},
      {id:"cov",label:T("cov"),about:T("covAbout"),val:()=>T(COVOWN?"covOwn":"covDef"),isSet:()=>COVOWN,act:()=>{SND.pick();post("pick_cover");}},
 {id:"covr",label:T("covReset"),about:T("covResetAbout"),val:()=>"",act:()=>{if(!COVOWN)return SND.no();SND.pick();post("reset_cover");}},
-{id:"gdir",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
+     {id:"vid",label:T("vid"),about:T("vidAbout"),val:()=>T(!VID?"vidNone":VBAD?"vidBad":"vidOwn"),isSet:()=>!!VID,act:()=>{SND.pick();setStatus("vidWait");post("pick_video");}},
+     {id:"vidr",label:T("vidReset"),about:T("vidResetAbout"),val:()=>T(VID?"vidDrop":"vidNone"),act:()=>{if(!VID)return SND.no();SND.pick();post("reset_video");}},
+{id:"gdir",grp:"grpGame",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
        now:()=>GAME&&GAME.exe||T("gdirNone"),act:pickGame},
      // Which engine runs the game: our fork in the build for this PC's card (it goes over the LarpCity it starts from, installed first), that LarpCity as it is published, and the one installed if it is neither.
      {id:"engine",label:T("eng"),about:()=>T("engAbout")+(eCard()==="city-arc"?"\n\n"+T("engArcWarn"):""),val:()=>eName(esrc()),
@@ -1052,7 +1159,7 @@ function overlay(mode){OVER=mode;ARMED=false;CAP=null;POP=null;document.body.cla
   if(mode==="guide"){gcur=0;drawGuide();SND.open();}
   if(mode==="home"){sec=0;zone="list";rcur=0;shown="";SND.open();}
   $("stage").classList.toggle("on",RUN&&mode!=="home");draw();}
-function stage(k){$("stage").classList.toggle("on",k!=null&&OVER!=="home");if(k!=null){STG=k;$("st-text").textContent=T(k);}}
+function stage(k){$("stage").classList.toggle("on",k!=null&&OVER!=="home");if(k!=null){STG=k;$("st-text").textContent=T(k);}vidSync();}
 
 // --- Storage: what the engine, its caches and what updates and backups left take on disk (the host's list), and the removal of what is old ---
 let STORE=null,STASK=false,STARM="",STBUSY=false;
@@ -1145,6 +1252,18 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
   if(k==="b"&&s.id==="kb"&&KBVIEW==="list"){KBVIEW="board";SND.back();return draw();}
   if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;rcur=0;SND.back();return draw();}}
 }
+// --- The opening: played once when the page starts, over it, while the page asks the host for everything underneath ---
+// Not played when turned off (the host writes `display.dash_intro` on the page's root before it starts), when the system
+// asks for less motion, or where that cannot be asked. It ends by itself; any key, pad button or click ends it at once
+// and is taken by it alone, so that what is under it is not acted on by a press meant to skip.
+let INTRO=false,INTROT=0;
+function introEnd(fast){if(!INTRO)return;INTRO=false;clearTimeout(INTROT);const b=$("intro");b.classList.add("out");if(fast===true)b.classList.add("fast");
+  setTimeout(()=>b.classList.add("gone"),fast===true?280:750);}
+function introStart(){const h=document.documentElement,off=h.getAttribute&&h.getAttribute("data-intro")==="0";
+  if(off||typeof matchMedia!=="function"||matchMedia("(prefers-reduced-motion:reduce)").matches)return $("intro").classList.add("gone");
+  INTRO=true;INTROT=setTimeout(introEnd,2750);}
+["keydown","mousedown","click","wheel"].forEach(t=>addEventListener(t,e=>{if(!INTRO)return;e.preventDefault();e.stopImmediatePropagation();introEnd(true);},{capture:true,passive:false}));
+introStart();
 addEventListener("mousemove",()=>{USED="key";});addEventListener("mousedown",()=>{USED="key";});
 // While a key is awaited the mouse chooses nothing (the engine gives its buttons fixed roles) and its clicks reach no line.
 ["mousedown","wheel"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();capSay("kbMouse");}},{capture:true,passive:false}));
@@ -1192,6 +1311,8 @@ function pads(){
   if(act)USED=kindOf(act);
   const there=k=>all.some(g=>kindOf(g)===k)||NATS.some(n=>n.kind===(k==="ps4"?"ps":k));
   if(USED!=="key"&&USED&&!there(USED))USED="";
+  // A button during the opening ends it and does nothing else: each is taken as held until it is let go.
+  if(INTRO&&all.some(g=>g.buttons.some(b=>b.pressed))){introEnd(true);["left","right","up","down","a","b","mute","min","lb","rb"].forEach(k=>{held[k]={next:Infinity};});}
   const kind=USED||(all[0]?kindOf(all[0]):(NATS[0]?NATS[0].kind:"key"));
   if(kind!==padKind){padKind=kind;hints(kind);battery();}
   if(all.length!==padCount){padCount=all.length;post("pads");}
@@ -1207,6 +1328,7 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
+    theme();vidSet(m.video);
     RUN=!!m.running;PLAYED=m.played||0;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "sysinfo":SYSINFO=m.info;draw();break;
@@ -1224,6 +1346,9 @@ window.host=m=>{switch(m.type){
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
   case "engine_done":EST="";STK="";$("status").textContent=m.error?said(m.error):T("engDone",m.tag);m.error?SND.no():SND.pick();echeck();break;
+  // The background video as it now is (picked, removed, or the dialog closed); the window down in the taskbar or back.
+  case "video":vidSet(m.url);if(STK==="vidWait")setStatus(null);draw();break;
+  case "shown":SHOWN=!!m.on;vidSync();break;
   case "cover":COVOWN=m.own;document.body.style.setProperty("--cover","url("+m.url+")");draw();break;
   case "storage":STORE=m;STBUSY=false;rebuild();break;
   case "storage_deleted":STK="";$("status").textContent=m.error?stErr(m.error):T("stDone",fsize(m.freed));m.error?SND.no():SND.pick();break;

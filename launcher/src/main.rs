@@ -57,6 +57,54 @@ fn cover(root: &Path) -> String {
     cover_plain()
 }
 
+/// A choice of the interface written into the page itself (its colour
+/// theme, its opening turned off): the settings' word when it is a plain one, else nothing, which
+/// the page takes as its default.
+fn page_word(root: &Path, key: &str) -> String {
+    backend::display_setting(root, key).filter(|w| w.len() <= 16 && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).unwrap_or_default()
+}
+
+/// The scheme the page asks the background video through: too large for the
+/// page's own text, the file is served from the launcher's data, a piece per
+/// request. The web view reaches it as `http://<scheme>.localhost/<name>`.
+const VIDEO_SCHEME: &str = "ctavideo";
+/// The most bytes one answer carries; the player asks for what follows.
+const VIDEO_PIECE: u64 = 4 << 20;
+
+/// The address of the background video for the page (it changes with the
+/// file, so that a new one is not taken for the old), or none.
+fn video_url(root: &Path) -> Option<String> {
+    let (path, _, len) = backend::video_file(root)?;
+    let stamp = fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+    Some(format!("http://{VIDEO_SCHEME}.localhost/{}?v={stamp}-{len}", path.file_name()?.to_str()?))
+}
+
+/// The answer to a request for the background video: the piece of the file
+/// its `Range` asks for (206), a refusal for a range the file does not have
+/// (416), nothing for any other name or without a video (404).
+fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Response<std::borrow::Cow<'static, [u8]>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let reply = |status: u16| wry::http::Response::builder().status(status).header("Accept-Ranges", "bytes").header("Cache-Control", "no-store");
+    let none = |status: u16| reply(status).body(std::borrow::Cow::Borrowed(&[][..])).unwrap();
+    let Some((file, kind, total)) = backend::video_file(root).filter(|(p, _, _)| p.file_name().and_then(|n| n.to_str()) == Some(path.trim_start_matches('/'))) else {
+        return none(404);
+    };
+    let Some((first, last)) = backend::video_range(range, total, VIDEO_PIECE) else {
+        return reply(416).header("Content-Range", format!("bytes */{total}")).body(std::borrow::Cow::Borrowed(&[][..])).unwrap();
+    };
+    let mut bytes = vec![0u8; (last - first + 1) as usize];
+    let read = fs::File::open(&file).and_then(|mut f| f.seek(SeekFrom::Start(first)).and_then(|_| f.read_exact(&mut bytes)));
+    if read.is_err() {
+        return none(404);
+    }
+    reply(if range.is_none() && last + 1 == total { 200 } else { 206 })
+        .header("Content-Type", kind)
+        .header("Content-Range", format!("bytes {first}-{last}/{total}"))
+        .header("Content-Length", bytes.len())
+        .body(std::borrow::Cow::Owned(bytes))
+        .unwrap()
+}
+
 fn base64(bytes: &[u8]) -> String {
     const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -327,6 +375,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     "type": "init",
                     "version": env!("CARGO_PKG_VERSION"),
                     "cover_own": backend::COVERS.iter().any(|(n, _)| root.join(n).exists()),
+                    "video": video_url(&root),
                     "root": root.display().to_string(),
                     "profiles": profiles,
                     "settings": settings,
@@ -405,6 +454,20 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     }
                 }
                 send(&proxy, json!({"type": "cover", "url": cover(&root), "own": backend::COVERS.iter().any(|(n, _)| root.join(n).exists())}));
+            });
+        }
+        // The player's own background video: picked and copied into the
+        // launcher's data, or removed; the page is told the address it has now.
+        "pick_video" | "reset_video" => {
+            let reset = cmd == "reset_video";
+            std::thread::spawn(move || {
+                let picked = if reset { None } else { backend::pick_video() };
+                if reset || picked.is_some() {
+                    if let Err(e) = backend::set_video(&root, picked.as_deref()) {
+                        error(&proxy, e);
+                    }
+                }
+                send(&proxy, json!({"type": "video", "url": video_url(&root)}));
             });
         }
         "window_mode" => {
@@ -1019,11 +1082,16 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     }
     let ipc_root = root.clone();
     let ipc_proxy = proxy.clone();
+    let video_root = root.clone();
+    let mut shown = true;
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")).replace("__INTRO__", &page_word(&root, "dash_intro")))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))
+        .with_custom_protocol(VIDEO_SCHEME.into(), move |_, req| {
+            video_reply(&video_root, req.uri().path(), req.headers().get("Range").and_then(|r| r.to_str().ok()))
+        })
         .build(&window)?;
     let mut overlay = String::from("none");
     let overlay_proxy = proxy.clone();
@@ -1130,6 +1198,16 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
             // screen itself; tao is told it is minimized no more, or its later
             // changes (the quick menu's strip) would not apply.
             Event::WindowEvent { event: WindowEvent::Focused(true), .. } => window.set_minimized(false),
+            // The page is told when the window goes down to the taskbar and when
+            // it is back (the web view does not tell it): its background video
+            // stops meanwhile.
+            Event::MainEventsCleared => {
+                let now = !window.is_minimized() && window.is_visible();
+                if now != shown {
+                    shown = now;
+                    let _ = webview.evaluate_script(&format!("window.host({})", json!({"type": "shown", "on": now})));
+                }
+            }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 ingame::resume();
                 *control_flow = ControlFlow::Exit;
@@ -1148,6 +1226,60 @@ mod tests {
         assert_eq!(super::base64(b"f"), "Zg==");
         assert_eq!(super::base64(b"fo"), "Zm8=");
         assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn the_page_gets_a_plain_word_of_the_settings_or_nothing() {
+        let root = std::env::temp_dir().join(format!("cta-word-{}", std::process::id()));
+        let file = super::backend::store_dir(&root).join("settings.json");
+        assert_eq!(super::page_word(&root, "dash_theme"), "");
+        std::fs::write(&file, r#"{"display":{"dash_theme":"neon","bad":"a\"><b"}}"#).unwrap();
+        assert_eq!(super::page_word(&root, "dash_theme"), "neon");
+        assert_eq!(super::page_word(&root, "bad"), "");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_background_video_is_copied_served_by_pieces_and_removed() {
+        use super::backend::{set_video, video_file, video_range};
+        let root = std::env::temp_dir().join(format!("cta-video-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(super::video_url(&root).is_none());
+        assert_eq!(super::video_reply(&root, "/background.mp4", Some("bytes=0-")).status(), 404);
+        let picked = root.join("mine.MP4");
+        std::fs::write(&picked, b"0123456789").unwrap();
+        assert!(set_video(&root, Some(&root.join("x.avi"))).is_err());
+        set_video(&root, Some(&picked)).unwrap();
+        let (file, kind, len) = video_file(&root).unwrap();
+        assert!(file.ends_with("logs/launcher/background.mp4") && kind == "video/mp4" && len == 10 && picked.exists());
+        let url = super::video_url(&root).unwrap();
+        assert!(url.starts_with("http://ctavideo.localhost/background.mp4?v=") && !url.contains("cta-video"), "{url}");
+        let r = super::video_reply(&root, "/background.mp4", Some("bytes=2-5"));
+        assert_eq!((r.status().as_u16(), &r.body()[..], r.headers()["Content-Range"].to_str().unwrap()), (206, &b"2345"[..], "bytes 2-5/10"));
+        assert_eq!(r.headers()["Content-Type"], "video/mp4");
+        let r = super::video_reply(&root, "/background.mp4", Some("bytes=7-"));
+        assert_eq!((r.status().as_u16(), &r.body()[..]), (206, &b"789"[..]));
+        assert_eq!(super::video_reply(&root, "/background.mp4", None).status(), 200);
+        assert_eq!(super::video_reply(&root, "/background.mp4", Some("bytes=10-")).status(), 416);
+        assert_eq!(super::video_reply(&root, "/settings.json", None).status(), 404);
+        assert_eq!(super::video_reply(&root, "/../../mine.MP4", None).status(), 404);
+        // An answer carries at most a piece; the last bytes, a range past the end, a range that is none.
+        assert_eq!(video_range(Some("bytes=0-"), 100, 16), Some((0, 15)));
+        assert_eq!(video_range(Some("bytes=90-200"), 100, 16), Some((90, 99)));
+        assert_eq!(video_range(Some("bytes=-4"), 100, 16), Some((96, 99)));
+        assert_eq!(video_range(None, 100, 16), Some((0, 15)));
+        assert_eq!(video_range(Some("bytes=100-"), 100, 16), None);
+        assert_eq!(video_range(Some("bytes=5-2"), 100, 16), None);
+        assert_eq!(video_range(Some("lines=1-2"), 100, 16), None);
+        assert_eq!(video_range(Some("bytes=0-"), 0, 16), None);
+        // A webm picked takes the mp4's place; removing leaves the player's files alone.
+        let other = root.join("other.webm");
+        std::fs::write(&other, b"w").unwrap();
+        set_video(&root, Some(&other)).unwrap();
+        assert!(video_file(&root).unwrap().0.ends_with("background.webm") && !file.exists());
+        set_video(&root, None).unwrap();
+        assert!(video_file(&root).is_none() && other.exists() && picked.exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
