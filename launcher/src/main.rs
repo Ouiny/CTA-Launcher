@@ -168,8 +168,13 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
             if at_ask && len > read {
                 let mut new = Vec::new();
                 let ok = fs::File::open(&log).and_then(|mut f| f.seek(SeekFrom::Start(read)).and_then(|_| f.read_to_end(&mut new))).is_ok();
-                if ok && String::from_utf8_lossy(&new).contains(capture::ASKED) {
-                    shot(&root, &proxy, "game");
+                if ok && String::from_utf8_lossy(&new).contains(capture::SAVED) {
+                    for kept in capture::keep_photos(&root) {
+                        match kept {
+                            Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": "game"})),
+                            Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": "game"})),
+                        }
+                    }
                 }
             }
             read = len;

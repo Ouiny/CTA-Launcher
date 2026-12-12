@@ -717,6 +717,10 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     if get("larp_achievements", "") == "1" {
         cmd.env("LARP_ACHIEVEMENTS", "1");
     }
+    // The game's own photos (its photo mode), kept by the engine where the launcher's pictures are.
+    if get("shot_game", "1") != "0" {
+        cmd.env("LARP_PHOTO_DIR", crate::capture::dir(root));
+    }
     // The performance panel from the start, when the player asked for it: the one
     // line (`mini`) or the whole panel. Off, nothing is passed and the engine's own
     // menu keeps its say. F9 in game still shows and hides it.

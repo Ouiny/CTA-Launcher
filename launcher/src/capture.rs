@@ -138,13 +138,32 @@ pub fn take(root: &Path, why: &str) -> Result<String, String> {
     let (bytes, ..) = screen().map_err(|e| format!("Capture non faite : {e}"))?;
     let to = dir(root);
     fs::create_dir_all(&to).map_err(|e| format!("Capture non faite : {e}"))?;
-    let why: String = why.chars().filter(char::is_ascii_lowercase).take(8).collect();
-    let base = format!("{}_{why}", chrono::Local::now().format("%Y-%m-%d_%H-%M-%S"));
-    let name = (1..).map(|n| if n == 1 { format!("{base}.jpg") } else { format!("{base}_{n}.jpg") }).find(|n| !to.join(n).exists()).unwrap_or_default();
+    let name = free_name(&to, why);
     let bmp = to.join(format!(".{name}.bmp"));
     fs::write(&bmp, bytes).map_err(|e| format!("Capture non faite : {e}"))?;
     to_jpeg(&bmp, &to.join(&name)).map_err(|e| format!("Capture non faite : {e}"))?;
     Ok(name)
+}
+
+/// A name no picture of `to` has: the time now, then `why`.
+fn free_name(to: &Path, why: &str) -> String {
+    let why: String = why.chars().filter(char::is_ascii_lowercase).take(8).collect();
+    let base = format!("{}_{why}", chrono::Local::now().format("%Y-%m-%d_%H-%M-%S"));
+    (1..).map(|n| if n == 1 { format!("{base}.jpg") } else { format!("{base}_{n}.jpg") }).find(|n| !to.join(n).exists()).unwrap_or_default()
+}
+
+/// The photos the engine left in the pictures' folder (`.photo_<n>.png`, the
+/// game's own picture without the engine's panel), each made a JPEG named as
+/// the launcher's own (`…_game.jpg`). The names made, and what went wrong.
+pub fn keep_photos(root: &Path) -> Vec<Result<String, String>> {
+    let to = dir(root);
+    let mut found: Vec<PathBuf> = fs::read_dir(&to).into_iter().flatten().flatten().map(|e| e.path())
+        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(".photo_") && n.ends_with(".png"))).collect();
+    found.sort();
+    found.iter().map(|png| {
+        let name = free_name(&to, "game");
+        to_jpeg(png, &to.join(&name)).map(|()| name).map_err(|e| format!("Capture non faite : {e}"))
+    }).collect()
 }
 
 /// One kept picture.
@@ -190,9 +209,9 @@ pub fn delete(root: &Path, name: &str) -> Result<(), String> {
     fs::remove_file(dir(root).join(name)).map_err(|e| format!("Suppression non faite : {e}"))
 }
 
-/// What the engine writes in its log when the game asks the console for a
-/// screenshot (its photo mode, maybe): the launcher takes the picture then.
-pub const ASKED: &str = "screenshot: asked by the title";
+/// What the engine writes in its log once it has kept the photo the game
+/// asked for (its photo mode), in the folder `LARP_PHOTO_DIR` names.
+pub const SAVED: &str = "photo: saved ";
 
 #[cfg(test)]
 mod tests {
