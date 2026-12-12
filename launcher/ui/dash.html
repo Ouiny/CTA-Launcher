@@ -93,6 +93,9 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .side .sum{margin:1rem 0 2rem;color:var(--dim);font-size:1.1rem;line-height:1.5}
 .side .sum b{color:var(--mango);font-weight:600}
 .side .ver{margin-top:.6rem;color:var(--mango);font:600 1.4rem var(--display);font-variant-numeric:tabular-nums}
+/* The time played and the PC in short, under the version: each on its own line. */
+.side .played{display:none;margin-top:.7rem;color:var(--foam);font:600 1.25rem var(--display);font-variant-numeric:tabular-nums}.side .played.on{display:block}
+.side .pc{display:flex;flex-wrap:wrap;gap:.3rem 1.3rem;margin-top:.7rem;color:var(--dim);font-size:1rem}.side .pc b{color:var(--foam);font-weight:600}
 .news{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,5,20,.72);backdrop-filter:blur(14px)}
 .news.show{display:flex}
 .news .box{width:min(62rem,88vw);max-height:86vh;overflow:auto;padding:2.6rem 3rem 2.2rem;border-radius:1.6rem;background:rgba(var(--lift),.94);border:1px solid var(--edge);box-shadow:0 2rem 6rem rgba(0,0,0,.55)}
@@ -558,6 +561,26 @@ function memTxt(mb){return mb>=1000?T("gb",Math.round(mb/1024)):T("mb",mb);}
 function sysTxt(){const i=SYSINFO;if(!i)return T("sysWait");
   return [i.cpu&&T("sysCpu",i.cpu)+(i.cores?T("sysCores",i.cores,i.threads):""),...(i.gpus||[]).map(g=>T("sysGpu",g.name+(g.vram_mb?", "+memTxt(g.vram_mb):""))),i.ram_mb&&T("sysRam",memTxt(i.ram_mb)),
     i.os&&i.os+(i.build?" ("+i.build+")":""),i.screen&&T("sysScreen",i.screen.w,i.screen.h,i.screen.hz)].filter(Boolean).join("\n");}
+// The PC in short on the Play screen, and the card the game draws on (its name and its whole memory) above the Image settings.
+Object.assign(I18N.fr,{pcCpu:"Processeur",pcRam:"RAM",pcGpu:"Carte graphique",playedHome:"Temps de jeu : {0}",
+  vramCard:"{0} : {1} de mémoire vidéo",vramUsed:"Ta dernière partie en a pris {0} Go sur {1} (le moteur s'en accordait {2} Go).",vramNoRun:"Ce que le jeu en prend s'affiche ici après une partie."});
+Object.assign(I18N.en,{pcCpu:"Processor",pcRam:"RAM",pcGpu:"Graphics card",playedHome:"Time played: {0}",
+  vramCard:"{0}: {1} of video memory",vramUsed:"Your last run took {0} GB of the {1} (the engine allowed itself {2} GB).",vramNoRun:"What the game takes of it shows here after a run."});
+Object.assign(I18N.es,{pcCpu:"Procesador",pcRam:"RAM",pcGpu:"Tarjeta gráfica",playedHome:"Tiempo de juego: {0}",
+  vramCard:"{0}: {1} de memoria de vídeo",vramUsed:"Tu última partida usó {0} GB de {1} (el motor se permitía {2} GB).",vramNoRun:"Lo que el juego usa de ella aparece aquí después de una partida."});
+// The card the engine draws on: the one `larp recommend` names (the engine's own pick, Windows' high-performance card), with
+// its memory as the driver tells it; else the card with the most memory (the host lists that one first). Null until known.
+function gameCard(){const g=(SYSINFO&&SYSINFO.gpus)||[],pc=REC&&REC.pc||"",m=/^([^·]+?),\s*(\d+)\s*GB\b/.exec(pc);
+  if(m){const n=m[1].trim(),own=g.find(x=>x.name&&x.name.trim().toLowerCase()===n.toLowerCase());return {name:n,vram_mb:own&&own.vram_mb||+m[2]*1024};}
+  return g[0]&&g[0].name?g[0]:null;}
+// Names as a player says them: without the maker's legal marks, the clock, the core count or "Processor".
+const cpuShort=n=>String(n||"").replace(/\((R|TM|C)\)/gi,"").replace(/\bCPU\b|@.*$|\b\d+-Core\b|\bProcessor\b|\bwith Radeon.*$/gi,"").replace(/^\s*\d+(st|nd|rd|th) Gen\s+/i,"").replace(/^\s*(AMD|Intel)\s+(Core\s+)?/i,(_,v,c)=>c?"Core ":"").replace(/\s+/g," ").trim(),
+  gpuShort=n=>String(n||"").replace(/\((R|TM)\)/gi,"").replace(/^\s*(AMD|NVIDIA|Intel)\s+/i,"").replace(/\s+/g," ").trim();
+// The Play screen's PC line (processor, RAM, the game's card with its memory) and the time played, each its own element.
+function homeInfo(){const pc=$("pcline"),pl=$("played");if(pl){pl.textContent=PLAYED>=60?T("playedHome",playTxt()):"";pl.classList.toggle("on",PLAYED>=60);}
+  if(!pc)return;const i=SYSINFO,c=gameCard();pc.innerHTML="";if(!i)return;
+  [[T("pcCpu"),cpuShort(i.cpu)],[T("pcRam"),i.ram_mb?memTxt(i.ram_mb):""],[T("pcGpu"),c?gpuShort(c.name)+(c.vram_mb?" · "+memTxt(c.vram_mb):""):""]].filter(x=>x[1]).forEach(([k,v])=>{
+    const s=document.createElement("span"),b=document.createElement("b");s.textContent=k+" ";b.textContent=v;s.appendChild(b);pc.appendChild(s);});}
 // Label and description of each of the engine's options, per language.
 const LTXT={
  fr:{language:["Langue","La langue du menu du jeu (F10) et du panneau de performances."],
@@ -679,7 +702,12 @@ const costOf=r=>COST[r.id],costTag=r=>{const c=costOf(r);return c?T(c[0]==="vram
   costLine=r=>{const c=costOf(r);return c?"\n\n"+T("costLine",T(c[0]==="vram"?"costVram":"costGpu"),c[1]?T("costL"+c[1]):T("costL0"),c[2]==="city"?T("costCity"):c[2]==="eng"?T("costEng"):T("costOn",c[2]))+measLine(r):measLine(r);};
 // What the last run took of the card's memory and of the PC's, above the picture settings: the figures of this PC.
 const gb=mb=>(mb/1024).toFixed(1).replace(".",lang()==="en"?".":","),
-  memHead=rows=>{const m=ENG.mem;if(m&&rows[0])Object.assign(rows[0],{head:()=>[T("memCard",gb(m[0]),gb(m[1])),T("memPc",gb(m[2]),gb(m[3]))+" "+T("memFrom")],bar:()=>Math.min(1,m[0]/m[1])});return rows;};
+  // The card the game draws on named with its whole memory, the reference the last run's figure is read against (the
+  // engine's own budget beside it); before the PC is read, the budget as before.
+  memHead=rows=>{const m=ENG.mem;const card=()=>{const c=gameCard();return c&&c.vram_mb?c:null;};if(!rows[0]||(!m&&!card()))return rows;
+    Object.assign(rows[0],{head:()=>{const c=card();if(!c)return [T("memCard",gb(m[0]),gb(m[1])),T("memPc",gb(m[2]),gb(m[3]))+" "+T("memFrom")];
+      return [T("vramCard",gpuShort(c.name),memTxt(c.vram_mb)),m?T("vramUsed",gb(m[0]),memTxt(c.vram_mb),gb(m[1]))+" "+T("memPc",gb(m[2]),gb(m[3]))+" "+T("memFrom"):T("vramNoRun")];}});
+    if(m)rows[0].bar=()=>{const c=card();return Math.min(1,m[0]/(c?c.vram_mb:m[1]));};return rows;};
 function lrow(s){const t=LTXT[lang()][s.key];if(!s.values.length)return{id:s.key,label:t?t[0]:(s.label||s.key),about:T("noValues"),info:true,val:()=>lshow(s.key,(lget(s.key)||s).value)};
   return{id:s.key,label:t?t[0]:(s.label||s.key),about:t?t[1]:(s.about||T("untested")),closed:()=>RUN,
   val:()=>lshow(s.key,(lget(s.key)||s).value),isSet:()=>(lget(s.key)||s).value!=="default",
@@ -1114,7 +1142,6 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;post("save");theme();}},
      {id:"anim",label:T("anim"),about:T("animAbout"),val:()=>T(S.display.dash_intro==="0"?"animOff":"animOn"),isSet:()=>S.display.dash_intro==="0",
        opts:()=>[["",T("animOn"),""],["0",T("animOff"),""]],get:()=>S.display.dash_intro==="0"?"0":"",set:v=>{S.display.dash_intro=v;post("save");}},
-     {id:"played",info:true,label:T("played"),about:T("playedAbout"),val:playTxt},
      {id:"sysinfo",info:true,label:T("sysInfo"),about:sysTxt,val:()=>SYSINFO?((SYSINFO.gpus||[])[0]||{}).name||SYSINFO.cpu||"":"…"},
      {id:"cov",label:T("cov"),about:T("covAbout"),val:()=>T(COVOWN?"covOwn":"covDef"),isSet:()=>COVOWN,act:()=>{SND.pick();post("pick_cover");}},
 {id:"covr",label:T("covReset"),about:T("covResetAbout"),val:()=>"",act:()=>{if(!COVOWN)return SND.no();SND.pick();post("reset_cover");}},
@@ -1192,7 +1219,7 @@ function build(){SECS=sections();if(sec>=SECS.length)sec=0;shown="";
 const sid=()=>SECS[sec].id+(kbBoard()?"+":"");
 function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard();shown=sid();pg.className="page "+(s.id==="home"?"home":kb?"kbp":"set");pg.onmousedown=null;if(!still){void pg.offsetWidth;pg.classList.add("swap");}
   if(kb)return kbPage(pg);
-  if(s.id==="home"){pg.innerHTML='<div class="art"></div><div class="side"><h1>Claude Theft Auto</h1><div class="ver" id="ver"></div><div class="sum" id="sum"></div><div id="rows"></div></div>';}
+  if(s.id==="home"){pg.innerHTML='<div class="art"></div><div class="side"><h1>Claude Theft Auto</h1><div class="ver" id="ver"></div><div class="played" id="played"></div><div class="pc" id="pcline"></div><div class="sum" id="sum"></div><div id="rows"></div></div>';}
   else pg.innerHTML='<div class="list" id="rows"></div><div class="panel" id="panel"><h2 id="p-title"></h2><p id="p-text"></p><div class="now" id="p-cur"></div><div class="vals" id="vals"></div></div>';
   const box=$("rows");ROWEL=[];
   s.rows.forEach((r,i)=>{const d=document.createElement("div");ROWEL.push(d);
@@ -1215,7 +1242,7 @@ function draw(){fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(EARM&&(z
     if(s.id==="home"){d.querySelector("small").textContent=txt(r.sub)||"";d.classList.toggle("off",!!(r.off&&r.off()));}
     else{const v=d.querySelector(".v"),c=d.querySelector(".c");if(c){c.textContent=costTag(r);c.className="c"+(costOf(r)&&costOf(r)[1]?" l"+costOf(r)[1]:"");}v.textContent=r.val?r.val():"";v.classList.toggle("set",!!(r.isSet&&r.isSet()&&!r.info));d.classList.toggle("wait",!!CAP&&r.id==="kb_"+CAP.c);}
     if(on)d.scrollIntoView({block:"nearest"});});
-  if(s.id==="home"){$("ver").textContent=T("verLine",SELF.version||VERSION)+(PLAYED>=60?" · "+T("playedLine",playTxt()):"");const m=summary();$("sum").innerHTML="";m.forEach((x,i)=>{const b=document.createElement(i?"span":"b");b.textContent=(i?", ":"")+x;$("sum").appendChild(b);});}
+  if(s.id==="home"){$("ver").textContent=T("verLine",SELF.version||VERSION);homeInfo();const m=summary();$("sum").innerHTML="";m.forEach((x,i)=>{const b=document.createElement(i?"span":"b");b.textContent=(i?", ":"")+x;$("sum").appendChild(b);});}
   else{const r=s.rows[rcur];$("rows").classList.toggle("dim",zone==="opts");$("p-title").textContent=txt(r.label);$("p-text").textContent=(txt(r.about)||"")+costLine(r)+recLine(r)+(RUN&&!r.info&&!["home","sys"].includes(s.id)?"\n\n"+T(r.closed?"larpRun":"nextStart"):"");
     $("p-cur").textContent=CAP?T(CAP.msg,...CAP.args):r.opts&&r.val?T("now",r.val()):r.now?T("now",r.now()):"";$("panel").classList.toggle("open",zone==="opts");$("panel").classList.toggle("cap",!!CAP);
     if(zone==="opts"){let o=[...$("vals").children];if(!o.length){vals();o=[...$("vals").children];if(!o.length){zone="list";return draw();}}o.forEach((d,i)=>{d.classList.toggle("on",i===ocur);if(i===ocur)d.scrollIntoView({block:"nearest"});});}
@@ -1331,7 +1358,7 @@ window.host=m=>{switch(m.type){
     theme();vidSet(m.video);
     RUN=!!m.running;PLAYED=m.played||0;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
-  case "sysinfo":SYSINFO=m.info;draw();break;
+  case "sysinfo":SYSINFO=m.info;rebuild();break;
   case "larp_settings":{const first=!LSET.length,ask=RECASK;LSET=m.items||[];recOffer();if(first||ask!==RECASK)rebuild();else draw();break;}
   case "larp_recommend":REC=m.can?m.rec:null;recOffer();rebuild();break;
   // The keys as the file now has them, after a change or a restore when one was asked (the host's refusal said here).
