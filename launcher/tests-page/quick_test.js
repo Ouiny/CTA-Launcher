@@ -106,4 +106,20 @@ for(const L of ["fr","en","es"]){
 {const css=html.slice(html.indexOf("/* The quick menu's levels"),html.indexOf("</style>"));
   ok(css.length>200&&!/#[0-9a-f]{3,6}\b|rgb\(/i.test(css.slice(0,css.indexOf("/* Motion:")>0?css.indexOf("/* Motion:"):css.length)),"quick menu styles use the theme's colours");
   ok(/id="guide"[\s\S]*id="g-live"[\s\S]*id="g-opts"[\s\S]*id="g-note"[\s\S]*class="foot"[^\n]*id="g-lr"[^\n]*<span class="sig gsig">/.test(html),"the strip's parts");}
+// An engine that reads its settings file again during play: what it can change then moves up under "right away", is asked of
+// the host without being kept as waiting, and shows its new value at once; what needs a start still waits.
+{const p=page({display:{lang:"fr"}}),T=k=>p.R(`T(${JSON.stringify(k)})`),when={resolution:"start",frame_rate:"now",exposure:"now",first_person:"now",taa:"reset"};
+  const items=()=>p.R("LSET").map(s=>Object.assign({},s,{when:when[s.key]}));
+  p.host({type:"overlay",mode:"guide"});ok(p.sent.some(m=>m.cmd==="larp_settings"),"live: settings asked again when the menu opens");
+  p.host({type:"larp_settings",items:items(),queued:{},live:true});
+  p.R(`gcur=gItems().findIndex(x=>x.id==="set");drawGuide();`);p.R("nav('a')");
+  ok(ids(p)==="#,snd,theme,frame_rate,exposure,taa,first_person,#,console,ovl","live: order "+ids(p));
+  ok(p.ids["g-note"].textContent===T("qLiveSet"),"live: note of the settings");
+  p.R(`gcur=gItems().findIndex(x=>x.id==="frame_rate");drawGuide();`);p.sent.length=0;p.R("nav('right')");
+  ok(p.sent.some(m=>m.cmd==="larp_set"&&m.key==="frame_rate"&&m.value==="60")&&!p.R("QQ.frame_rate"),"live: asked, nothing waits");
+  const b=p.ids["g-opts"],row=b.children[p.R("gcur")];ok(row.innerHTML.includes(">60<")&&!/\bq\b/.test(row.className),"live: new value shown: "+row.className+" "+row.innerHTML);
+  ok(!ids(p).endsWith("qrestart"),"live: no restart offered: "+ids(p));
+  const taa=b.children[p.R(`gItems().findIndex(x=>x.id==="taa")`)];ok(taa.innerHTML.includes(T("qReset")),"live: the picture made again is said: "+taa.innerHTML);
+  // A new run starts as not live until the host says so.
+  p.host({type:"running"});ok(p.R("QLIVE")===false,"live: forgotten at the next run");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

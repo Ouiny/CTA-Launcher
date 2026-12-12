@@ -1331,7 +1331,7 @@ function drawGuide(){const box=$("g-opts"),it=gItems(),key=GLV+":"+(GLV==="vals"
   $("g-clock").textContent=$("clock").textContent;$("g-sub").textContent=T(heldStill()?"inGamePaused":"inGame");["a","b"].forEach(k=>{$("g-"+k).textContent=$("k-"+k).textContent;});
   guideFoot();guideHead();}
 function overlay(mode){OVER=mode;ARMED=false;RARM=false;CAP=null;POP=null;document.body.classList.toggle("quick",mode==="guide");
-  if(mode==="guide"){GLV="main";GVAL=null;gcur=0;drawGuide();SND.open();post("run_now");}
+  if(mode==="guide"){GLV="main";GVAL=null;gcur=0;drawGuide();SND.open();post("run_now");post("larp_settings");}
   // Opened from the quick menu's "keys" line: at that section.
   if(mode==="home"){sec=JUMP&&SECS.findIndex(s=>s.id===JUMP)>0?SECS.findIndex(s=>s.id===JUMP):0;JUMP=null;zone="list";rcur=0;shown="";SND.open();}
   $("stage").classList.toggle("on",RUN&&mode!=="home");draw();}
@@ -1352,7 +1352,7 @@ Object.assign(I18N.fr,{gSet:"Réglages",gSetSub:"Ceux que Larp peut changer en c
   gRestartSubQ:"Le relance avec les {0} changements en attente. La progression non sauvegardée est perdue",
   gPaused:"En pause",gBehind:"Tourne derrière",gThisRun:"Cette partie",gTotal:"Au total",gLive:"{0} fps · {1} ms par image",gCard:"Carte graphique : {0} sur {1}",
   gLiveAgo:"Lu dans le journal de Larp il y a {0} s",gLiveHeld:"Lu dans le journal de Larp juste avant la pause",
-  qNowHead:"Tout de suite",qNextHead:"Au prochain lancement",qNextNote:"Gardés pendant la partie et écrits quand le jeu se ferme.",
+  qNowHead:"Tout de suite",qLiveNote:"Appliqués dans le jeu dès qu'il reprend.",qLiveSet:"Les réglages du haut s'appliquent dans le jeu dès qu'il reprend, sans le relancer.",qReset:"L'image se refait un court instant",qNextHead:"Au prochain lancement",qNextNote:"Gardés pendant la partie et écrits quand le jeu se ferme.",
   qF10:"En jeu, F10 ouvre le menu de Larp : il applique la plupart de ces réglages tout de suite.",qNow:"Prochain lancement · maintenant : {0}",
   qF7:"F7 en jeu : tout de suite",qF9:"F9 en jeu : affiché ou masqué tout de suite",qRestart:"Redémarrer pour appliquer",
   qDone:"Réglages du menu rapide écrits pour le prochain lancement : {0}.",qKept:"Laissés comme le menu de Larp (F10) les a mis ensuite : {0}.",hChange:"Changer",hValue:"Valeur"});
@@ -1363,7 +1363,7 @@ Object.assign(I18N.en,{gSet:"Settings",gSetSub:"The ones Larp can change during 
   gRestartSubQ:"Starts it again with the {0} changes waiting. Unsaved progress will be lost",
   gPaused:"Paused",gBehind:"Running behind",gThisRun:"This session",gTotal:"In all",gLive:"{0} fps · {1} ms per frame",gCard:"Graphics card: {0} of {1}",
   gLiveAgo:"Read in Larp's log {0} s ago",gLiveHeld:"Read in Larp's log just before the pause",
-  qNowHead:"Right away",qNextHead:"At the next start",qNextNote:"Kept during play and written when the game closes.",
+  qNowHead:"Right away",qLiveNote:"Applied in the game as soon as it resumes.",qLiveSet:"The settings at the top apply in the game as soon as it resumes, without restarting it.",qReset:"The picture is made again for a moment",qNextHead:"At the next start",qNextNote:"Kept during play and written when the game closes.",
   qF10:"In game, F10 opens Larp's own menu: it applies most of these settings right away.",qNow:"Next start · now: {0}",
   qF7:"F7 in game: right away",qF9:"F9 in game: shown or hidden right away",qRestart:"Restart to apply",
   qDone:"Quick menu settings written for the next start: {0}.",qKept:"Left as Larp's menu (F10) set them afterwards: {0}.",hChange:"Change",hValue:"Value"});
@@ -1374,22 +1374,25 @@ Object.assign(I18N.es,{gSet:"Ajustes",gSetSub:"Los que Larp puede cambiar durant
   gRestartSubQ:"Lo vuelve a iniciar con los {0} cambios en espera. Se perderá el progreso no guardado",
   gPaused:"En pausa",gBehind:"Sigue detrás",gThisRun:"Esta sesión",gTotal:"En total",gLive:"{0} fps · {1} ms por imagen",gCard:"Tarjeta gráfica: {0} de {1}",
   gLiveAgo:"Leído en el registro de Larp hace {0} s",gLiveHeld:"Leído en el registro de Larp justo antes de la pausa",
-  qNowHead:"Al instante",qNextHead:"En el próximo inicio",qNextNote:"Se guardan durante la partida y se escriben al cerrar el juego.",
+  qNowHead:"Al instante",qLiveNote:"Se aplican en el juego en cuanto se reanuda.",qLiveSet:"Los ajustes de arriba se aplican en el juego en cuanto se reanuda, sin reiniciarlo.",qReset:"La imagen se rehace un instante",qNextHead:"En el próximo inicio",qNextNote:"Se guardan durante la partida y se escriben al cerrar el juego.",
   qF10:"En el juego, F10 abre el menú de Larp: aplica la mayoría de estos ajustes al instante.",qNow:"Próximo inicio · ahora: {0}",
   qF7:"F7 en el juego: al instante",qF9:"F9 en el juego: se muestra u oculta al instante",qRestart:"Reiniciar para aplicar",
   qDone:"Ajustes del menú rápido escritos para el próximo inicio: {0}.",qKept:"Dejados como los puso después el menú de Larp (F10): {0}.",hChange:"Cambiar",hValue:"Valor"});
 // GLV: the level shown ("main", "set", "vals"); GVAL: the setting whose values are shown; QQ: the engine's changes the host keeps
 // for the end of the run, by key; QCH: the launcher's start options changed during this run (their value before); LIVE: the host's last figures.
-let GLV="main",GVAL=null,QQ={},QCH=new Map(),LIVE=null,RUNAT=0,RARM=false,JUMP=null,RESTART=false,QDONE="";
+// QLIVE: the running engine reads its settings file again, so an option it can change during play is written at once.
+let QLIVE=false,GLV="main",GVAL=null,QQ={},QCH=new Map(),LIVE=null,RUNAT=0,RARM=false,JUMP=null,RESTART=false,QDONE="";
 const QPERF=["frame_rate","frame_generation","frame_generator","upscaler","upscaler_mode","upscaler_sharpening","texture_detail","reflex","antilag2"],
   QPIC=["exposure","gamma","motion_blur","taa","hud_placement","hud_scale"],QGAME=["first_person","language"],
   gesc=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]),
   qN=()=>Object.keys(QQ).length+QCH.size,gMain=()=>GUIDE.filter(g=>!g.when||g.when());
 // One of the engine's options, as the quick menu shows it: the value of the next start (the one waiting, else the file's).
-function qrow(s){const r=lrow(s),file=()=>(lget(s.key)||s).value,get=()=>QQ[s.key]!=null?QQ[s.key]:file();
-  return {id:s.key,label:r.label,about:r.about,opts:r.opts,get,val:()=>lshow(s.key,get()),q:()=>QQ[s.key]!=null,
-    sub:()=>QQ[s.key]!=null?T("qNow",lshow(s.key,file())):s.key==="first_person"?T("qF7"):"",
-    set:v=>{if(v===get())return;if(v===file())delete QQ[s.key];else QQ[s.key]=v;post("larp_set",{key:s.key,value:v});}};}
+const qlive=s=>QLIVE&&(s.when==="now"||s.when==="reset");
+function qrow(s){const r=lrow(s),file=()=>(lget(s.key)||s).value,get=()=>QQ[s.key]!=null?QQ[s.key]:file(),live=qlive(s);
+  return {id:s.key,label:r.label,about:r.about,opts:r.opts,get,val:()=>lshow(s.key,get()),q:()=>QQ[s.key]!=null,live,
+    sub:()=>QQ[s.key]!=null?T("qNow",lshow(s.key,file())):s.key==="first_person"?T("qF7"):live&&s.when==="reset"?T("qReset"):"",
+    // Written at once for the engine to read: shown as the file's value from then on (the host's answer confirms it).
+    set:v=>{if(v===get())return;if(live){const f=lget(s.key);if(f)f.value=v;}else if(v===file())delete QQ[s.key];else QQ[s.key]=v;post("larp_set",{key:s.key,value:v});}};}
 // One of the launcher's own lines (Système, Performance), its texts and values as there.
 function qown(id,from,o){const r=(from().find(x=>x.id===id)||null);if(!r)return null;
   return Object.assign({id,label:txt(r.label),about:txt(r.about),opts:r.opts,get:r.get,val:r.val,q:()=>QCH.has(id),sub:()=>"",
@@ -1397,8 +1400,9 @@ function qown(id,from,o){const r=(from().find(x=>x.id===id)||null);if(!r)return 
 const qsec=id=>()=>(sections().find(x=>x.id===id)||{rows:[]}).rows;
 function qItems(){const eng=k=>{const s=lget(k);return s&&s.values.length?qrow(s):null;},
     now=[qown("snd",qsec("sys"),{now:true,set:v=>{if((v==="1")!==MUTE)gMute();}}),qown("theme",qsec("sys"),{now:true})],
-    next=[...QPERF.map(eng),qown("console",qsec("perf")),qown("ovl",ovlRow,{sub:()=>T("qF9")}),...QPIC.map(eng),...QGAME.map(eng)];
-  return [{head:T("qNowHead")},...now.filter(Boolean),{head:T("qNextHead"),note:T("qNextNote")},...next.filter(Boolean),
+    all=[...QPERF.map(eng),qown("console",qsec("perf")),qown("ovl",ovlRow,{sub:()=>T("qF9")}),...QPIC.map(eng),...QGAME.map(eng)].filter(Boolean),
+    next=all.filter(x=>!x.live);now.push(...all.filter(x=>x.live));
+  return [{head:T("qNowHead"),note:QLIVE?T("qLiveNote"):""},...now.filter(Boolean),...(next.length?[{head:T("qNextHead"),note:T("qNextNote")}]:[]),...next,
     {id:"qrestart",icon:"restart",name:()=>T(RARM?"gRestartArmed":"qRestart"),sub:()=>T("gRestartSubQ",qN()),act:gRestart,when:()=>qN()>0}].filter(x=>!x.when||x.when());}
 function vItems(){if(!GVAL)return [];const now=GVAL.get();return GVAL.opts().map(([v,l,sub,off,rec])=>({id:"v:"+v,v,label:l,sub,off,rec,cur:v===now}));}
 function gItems(){return GLV==="main"?gMain():GLV==="set"?qItems():vItems();}
@@ -1440,7 +1444,7 @@ function guideHead(){const b=$("g-live");if(!b)return;const run=RUNAT?Math.max(0
 // Under the lines and in the foot: what this level is about, and what A and B do here.
 function guideFoot(){const g=$("guide"),cl=g&&g.classList;if(cl){cl.toggle("lv",GLV!=="main");cl.toggle("lv-set",GLV==="set");}
   $("g-crumb").textContent=GLV==="set"?T("gSet"):GLV==="vals"&&GVAL?txt(GVAL.label):"";
-  $("g-note").textContent=GLV==="set"?T("qF10"):GLV==="vals"&&GVAL?(txt(GVAL.about)||"")+"\n\n"+T(QPERF.concat(QPIC,QGAME).includes(GVAL.id)?"qF10":"qNextNote"):"";
+  $("g-note").textContent=GLV==="set"?T(QLIVE?"qLiveSet":"qF10"):GLV==="vals"&&GVAL?(txt(GVAL.about)||"")+"\n\n"+T(GVAL.live?"qLiveNote":QPERF.concat(QPIC,QGAME).includes(GVAL.id)?"qF10":"qNextNote"):"";
   const say=(id,k)=>{const e=$(id);if(e&&e.nextSibling)e.nextSibling.nodeValue=T(k);};
   say("g-a",GLV==="set"?"hChange":"hChoose");say("g-b",GLV==="main"?"hResume":"hBack");say("g-lr","hValue");}
 // The foot's A and B for the mouse too.
@@ -1760,9 +1764,9 @@ const svSec=()=>ENG.installed?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[]
 // The quick menu's part of the host's messages (its code above, with the guide's): what waits for the next start, the run's
 // figures, a new run, the end of one (what was written, a restart asked).
 {const h=window.host;window.host=m=>{h(m);
-  if(m.type==="larp_settings"){QQ=Object.assign({},m.queued||{});if(OVER==="guide")drawGuide();}
+  if(m.type==="larp_settings"){QQ=Object.assign({},m.queued||{});QLIVE=!!m.live;if(OVER==="guide")drawGuide();}
   if(m.type==="run_now"){LIVE=m.fps!=null?Object.assign({t:Date.now()},m):null;if(OVER==="guide")guideHead();}
-  if(m.type==="running"){RUNAT=Date.now();BEHIND=false;RARM=false;QQ={};QCH.clear();LIVE=null;}
+  if(m.type==="running"){RUNAT=Date.now();BEHIND=false;RARM=false;QLIVE=false;QQ={};QCH.clear();LIVE=null;}
   if(m.type==="init"&&m.running)RUNAT=0;
   if(m.type==="finished"){LIVE=null;RARM=false;GLV="main";GVAL=null;}
   // Said once the run's end is (the end clears the status line), after what it says itself.

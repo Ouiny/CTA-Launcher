@@ -229,6 +229,9 @@ static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::ne
 /// The game is held still while the launcher or the quick menu is shown over
 /// it (`display.menu_pause`, on unless "0").
 static MENU_PAUSE: AtomicBool = AtomicBool::new(true);
+/// The running game's engine reads its settings file again during the game
+/// (`backend::engine_rereads`, looked at when the game starts).
+static LIVE_SET: AtomicBool = AtomicBool::new(false);
 /// For this run only, the quick menu let the game run behind the menus
 /// (`menu_hold` off): it is not held, whatever `MENU_PAUSE` says.
 static RUN_BEHIND: AtomicBool = AtomicBool::new(false);
@@ -688,16 +691,20 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             }
         }
         "larp_settings" => {
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued()}));
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)}));
         }
         // Not written while the game runs: its own menu (F10) then saves the whole
         // file from what it read at the start, and the change would be lost. Kept
         // instead and written when the game ends (`quick`), for the next start.
+        // An engine that reads the file again during the game (our fork) gets
+        // at once what it can change while the title runs.
         "larp_set" if GAME_PID.load(Ordering::SeqCst) != 0 => {
-            if let Err(e) = quick::queue(&root, v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {
+            let (key, value) = (v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or(""));
+            let done = if quick::at_once(&root, key, LIVE_SET.load(Ordering::SeqCst)) { backend::set_larp_setting(&root, key, value) } else { quick::queue(&root, key, value) };
+            if let Err(e) = done {
                 error(&proxy, e);
             }
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued()}));
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)}));
         }
         // The last frame rate and card memory the running game's log gives.
         "run_now" => send(&proxy, quick::figures()),
@@ -722,7 +729,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             if let Err(e) = backend::set_larp_setting(&root, v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {
                 error(&proxy, e);
             }
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued()}));
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)}));
         }
         // The engine's mouse and keyboard keys (larp-amd's `bindings.ini`, LarpCity's `controls.ini`). The
         // engine reads the file once a run (LarpCity's menu then writes back what it read), so a change is
@@ -995,6 +1002,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
             "started": chrono::Local::now().to_rfc3339(),
         }));
         quick::set_log(Some(log.clone()));
+        LIVE_SET.store(backend::engine_rereads(root), Ordering::SeqCst);
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
         STOP_ASKED.store(false, Ordering::SeqCst);

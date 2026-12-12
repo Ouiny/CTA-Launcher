@@ -39,6 +39,13 @@ fn queue_lock() -> std::sync::MutexGuard<'static, Vec<Pending>> {
     QUEUE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Whether a change of `key` asked during the game is written at once: the
+/// engine reads the file again (`live`) and says the option takes effect
+/// while the title runs.
+pub fn at_once(root: &Path, key: &str, live: bool) -> bool {
+    live && backend::larp_settings(root).iter().any(|s| s.key == key && matches!(s.when.as_str(), "now" | "reset"))
+}
+
 /// Keeps `key = value` for the end of the run: only a value the file lists
 /// for that key. Asking for the file's own value again takes the change back.
 pub fn queue(root: &Path, key: &str, value: &str) -> Result<(), String> {
@@ -183,7 +190,7 @@ mod tests {
     }
 
     fn setting(key: &str, value: &str) -> backend::LarpSetting {
-        backend::LarpSetting { key: key.into(), section: "picture".into(), label: String::new(), about: String::new(), values: vec![], value: value.into() }
+        backend::LarpSetting { key: key.into(), section: "picture".into(), label: String::new(), about: String::new(), values: vec![], value: value.into(), when: String::new() }
     }
 
     #[test]
@@ -199,6 +206,28 @@ mod tests {
         let (write, kept) = sort_out(&pending, &now);
         assert_eq!(write, [("frame_rate".to_string(), "60".to_string()), ("gamma".to_string(), "20".to_string())]);
         assert_eq!(kept, ["exposure"]);
+    }
+
+    #[test]
+    fn only_an_option_the_engine_changes_during_the_game_is_written_at_once() {
+        let root = std::env::temp_dir().join(format!("cta-quick-live-{}", std::process::id()));
+        let data = root.join("larp").join("data").join("7952987A");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::create_dir_all(root.join("larp").join("bin")).unwrap();
+        std::fs::write(root.join("larp").join("bin").join("larp.exe"), b"..LARP_SETTINGS_WATCH..").unwrap();
+        let ini = data.join("settings.ini");
+        std::fs::write(&ini, "[picture]\n; Resolution. Size.\n; Values: default, 1920x1080. Takes effect at the next start (once).\nresolution = default\n; Frame rate. The cap.\n; Values: default, 30, 60. Takes effect at once. LARP_FRAME_RATE wins over it.\nframe_rate = 30\n; Upscaler. Which.\n; Values: default, fsr. Takes effect at once: the title makes its renderer's resources again.\nupscaler = default\n").unwrap();
+        assert!(backend::engine_rereads(&root));
+        assert!(at_once(&root, "frame_rate", true));
+        assert!(at_once(&root, "upscaler", true));
+        assert!(!at_once(&root, "resolution", true));
+        assert!(!at_once(&root, "frame_rate", false));
+        backend::set_larp_setting(&root, "frame_rate", "60").unwrap();
+        assert!(std::fs::read_to_string(&ini).unwrap().contains("frame_rate = 60"));
+        assert!(!data.join("settings.ini.cta").exists());
+        std::fs::write(root.join("larp").join("bin").join("larp.exe"), b"other").unwrap();
+        assert!(!backend::engine_rereads(&root));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

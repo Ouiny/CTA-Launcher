@@ -786,6 +786,34 @@ pub struct LarpSetting {
     pub about: String,
     pub values: Vec<String>,
     pub value: String,
+    /// When the engine says a change takes effect, from the option's comment:
+    /// `now`, `reset` (at once, the picture made again) or `start`; empty when
+    /// the comment does not say.
+    #[serde(default)]
+    pub when: String,
+}
+
+/// When a change takes effect, as the comment above a key says it.
+fn setting_when(comment: &str) -> &'static str {
+    if comment.contains("Takes effect at the next start") {
+        "start"
+    } else if comment.contains("Takes effect at once: the title makes") {
+        "reset"
+    } else if comment.contains("Takes effect at once") {
+        "now"
+    } else {
+        ""
+    }
+}
+
+/// Whether the installed engine reads its settings file again while the game
+/// runs (our fork since city-1.3.1-2): its exe names the switch that turns
+/// that off. Read from the exe, not from `engine.txt`, so that an exe put
+/// there by hand counts too.
+pub fn engine_rereads(root: &Path) -> bool {
+    let Some(exe) = larp_dir(root).map(|d| d.join("bin").join("larp.exe")) else { return false };
+    let word = b"LARP_SETTINGS_WATCH";
+    fs::read(exe).is_ok_and(|b| b.windows(word.len()).any(|w| w == word))
 }
 
 fn larp_settings_file(root: &Path) -> Option<PathBuf> {
@@ -824,7 +852,7 @@ fn city_more(out: &mut Vec<LarpSetting>) {
     let section = out[at].section.clone();
     for (i, (key, label, about, values)) in CITY_KEYS.iter().enumerate() {
         if !out.iter().any(|s| s.key == *key) {
-            let s = LarpSetting { key: key.to_string(), section: section.clone(), label: label.to_string(), about: about.to_string(), values: values.iter().map(|v| v.to_string()).collect(), value: "default".into() };
+            let s = LarpSetting { key: key.to_string(), section: section.clone(), label: label.to_string(), about: about.to_string(), values: values.iter().map(|v| v.to_string()).collect(), value: "default".into(), when: "start".into() };
             out.insert((at + 1 + i).min(out.len()), s);
         }
     }
@@ -865,7 +893,8 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
             let first = notes[..at].join(" ");
             let (label, about) = first.split_once(". ").map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((first.clone(), String::new()));
             let values = notes.get(at).map(|_| setting_values(notes[at..].join(" ").trim_start_matches("Values:"))).unwrap_or_default();
-            out.push(LarpSetting { key: k.trim().to_string(), section: section.clone(), label, about, values, value: v.trim().to_string() });
+            let when = setting_when(&notes.join(" ")).to_string();
+            out.push(LarpSetting { key: k.trim().to_string(), section: section.clone(), label, about, values, value: v.trim().to_string(), when });
             notes.clear();
         } else {
             notes.clear();
@@ -892,7 +921,11 @@ pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), Strin
         let at = lines.iter().position(|l| is(l, "resolution")).map_or(lines.len(), |i| i + 1);
         lines.insert(at, format!("{key} = {value}"));
     }
-    fs::write(&path, lines.join(nl) + nl).map_err(|e| e.to_string())
+    // Through a new file put in its place: an engine that reads the file again
+    // during the game never sees half of it.
+    let new = path.with_extension("ini.cta");
+    fs::write(&new, lines.join(nl) + nl).map_err(|e| e.to_string())?;
+    fs::rename(&new, &path).map_err(|e| e.to_string())
 }
 
 /// What `larp recommend` says for this PC, as `(key, value)` lines.
