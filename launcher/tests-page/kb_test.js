@@ -28,7 +28,7 @@ ok(!R("SECS.some(s=>s.id==='kb')"),"kb section before the keys came");
 // An AZERTY keyboard: the places of W, A, Q and Z print Z, Q, A and W.
 layout=new Map([["KeyW","z"],["KeyA","q"],["KeyQ","a"],["KeyZ","w"],["KeyS","s"],["KeyD","d"],["KeyR","r"],["KeyF","f"]]);
 host({type:"larp_bindings",data:REAL});R("kmap()");R('KBVIEW="list"');
-const secs=R("SECS.map(s=>s.id).join()");ok(secs==="home,perf,rt,game,kb,mods,sys","sections: "+secs);
+const secs=R("SECS.map(s=>s.id).join()");ok(secs==="home,perf,rt,game,kb,mods,saves,sys","sections: "+secs);
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";rcur=0;draw();`);
 console.log("rows:",rows());
 const heads=ids.rows.children.filter(c=>c.className==="grp").map(c=>c.textContent);
