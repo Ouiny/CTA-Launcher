@@ -389,6 +389,22 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
 .hsig{margin-left:.5rem;padding-left:.9rem;border-left:1px solid var(--edge);opacity:0;transition:opacity var(--t-med) linear}body.onhome .hsig{opacity:1}
 .guide .foot .gsig{flex-basis:100%;font-size:12px;margin-top:6px}
 .news .nsig{margin-top:1.6rem;font-size:.95rem}
+/* The quick menu's levels: this run's figures under the title, the level's name, its lines (scrolled when there are many),
+   a note under them. Every colour is the theme's; the strip's background stays opaque over the game's picture. */
+#g-opts{min-height:0;overflow:hidden auto;scrollbar-width:none;margin:0 -8px;padding:0 8px 2px}
+.guide .sub{margin-bottom:12px}
+.glive{display:grid;gap:4px;margin-bottom:18px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.glive:empty{display:none}.glive b{color:var(--foam);font-weight:600}.glive .gl3{font:600 17px var(--display);color:var(--foam)}.glive small{color:var(--faint);font-size:12px}
+.gbadge{font:600 11px var(--display);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--mango);border:1.5px solid currentColor;border-radius:1rem;padding:1px 8px;margin-left:8px;white-space:nowrap}
+.gbadge.run{color:var(--lagoon)}
+.gcrumb{display:none;font:700 21px var(--display);font-stretch:92%;margin:0 0 8px}.guide.lv .gcrumb{display:block}
+.ghd{font:700 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--mango);padding:14px 4px 6px}
+.ghd small{display:block;font:400 12px/1.4 var(--body);letter-spacing:0;text-transform:none;color:var(--faint);margin-top:4px}
+.guide .opt.qr{justify-content:space-between;padding:.62rem .95rem}.guide .opt.qr>div{min-width:0}
+.guide .opt .qv{font:600 15px var(--display);color:var(--foam);white-space:nowrap;text-align:right}
+.guide .opt.q .qv,.guide .opt.q small{color:var(--mango)}
+.gnote{color:var(--dim);font-size:13px;line-height:1.45;margin:12px 0 16px;white-space:pre-line}.gnote:empty{display:none}
+.guide .foot .glr{display:none}.guide.lv-set .foot .glr{display:flex}.guide .foot span.click{cursor:pointer}
 </style>
 </head>
 <body>
@@ -406,8 +422,8 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
 <div class="stage" id="stage"><div class="bg"></div><div class="box"><div class="art"></div><h2>Claude Theft Auto</h2><p id="st-text"></p><div class="bar"></div></div></div>
 <div class="news" id="news"><div class="box"><h2 id="n-title"></h2><div class="v" id="n-ver"></div><ul id="n-list"></ul><div class="ok" id="n-ok"></div><div class="sig nsig">Made by UniqueDreamers</div></div></div>
 <div class="guide" id="guide"><div class="who"><div class="mark">C</div><span id="g-pad"></span><div class="sp" style="flex:1"></div><b id="g-clock" style="font:500 17px var(--display);color:var(--foam)"></b></div>
-  <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div id="g-opts"></div>
-  <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span><span class="sig gsig">Made by UniqueDreamers</span></div></div>
+  <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div class="glive" id="g-live"></div><div class="gcrumb" id="g-crumb"></div><div id="g-opts"></div><div class="gnote" id="g-note"></div>
+  <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="glr"><kbd class="lr" id="g-lr">◀ ▶</kbd>Valeur</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span><span class="sig gsig">Made by UniqueDreamers</span></div></div>
 <div class="flash" id="flash"></div>
 <div class="intro" id="intro" aria-hidden="true"><div class="up"><div class="isun"></div><h1><span><i>Claude</i></span><span><i>Theft</i></span><span><i>Auto</i></span></h1></div>
   <div class="dn"><p>Made by <b>UniqueDreamers</b></p></div><div class="hz"></div></div>
@@ -434,6 +450,7 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-later" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/></symbol>
 </defs></svg>
 <script>
@@ -853,7 +870,7 @@ function newsClose(){if(!NEWS)return;NEWS=false;$("news").classList.remove("show
 const winMode=()=>S.display.launcher_window==="windowed";
 // The game held still while the launcher or the quick menu is shown over it: the player's choice (on unless "0"), and
 // whether it holds (PFAIL: the host could not), F1 and F2 that another program holds (TAKEN), both told at each run.
-let TAKEN=[],PFAIL=false;const menuPause=()=>!!S&&S.display.menu_pause!=="0",heldStill=()=>menuPause()&&!PFAIL;
+let TAKEN=[],PFAIL=false,BEHIND=false;const menuPause=()=>!!S&&S.display.menu_pause!=="0",heldStill=()=>menuPause()&&!PFAIL&&!BEHIND;
 function fkeys(){const b=document.body.classList;b.toggle("ingame",RUN);b.toggle("nof1",TAKEN.includes("F1"));b.toggle("nof2",TAKEN.includes("F2"));}
 // The launcher's own update: check again, install the newer one, then restart.
 function selfAct(){if(SELF.busy)return SND.no();if(SELF.done){if(RUN)return SND.no();SND.pick();return post("restart");}
@@ -1280,26 +1297,144 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      {id:"root",label:T("root"),about:T("rootAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"root"});}},
      {id:"quit2",label:T("quit2"),about:T("quit2About"),val:()=>"",act:()=>{SND.back();post("quit");}}]},
   ].filter(s=>s.rows.length);}
+// The quick menu's first level. Each line's `when` keeps it out while it does not apply.
 const GUIDE=[
- {icon:"resume",name:()=>T("gResume"),act:()=>{SND.back();post("overlay",{mode:"none"});}},
- {icon:"home",name:()=>T("gHome"),sub:()=>T(heldStill()?"gHomeSubPause":"gHomeSub"),act:()=>{SND.open();post("overlay",{mode:"home"});}},
- {icon:"sound",name:()=>T(MUTE?"gUnmute":"gMute"),act:()=>{nav("mute");drawGuide();}},
- {icon:"power",name:()=>T(ARMED?"gArmed":"gClose"),sub:()=>T("gCloseSub"),
+ {id:"resume",icon:"resume",name:()=>T("gResume"),act:()=>{SND.back();post("overlay",{mode:"none"});}},
+ {id:"home",icon:"home",name:()=>T("gHome"),sub:()=>T(heldStill()?"gHomeSubPause":"gHomeSub"),act:()=>{SND.open();post("overlay",{mode:"home"});}},
+ {id:"set",icon:"sliders",name:()=>T("gSet"),sub:()=>qN()?T("gSetQ",qN()):T("gSetSub"),act:()=>gLevel("set")},
+ {id:"keys",icon:"keys",when:()=>SECS.some(s=>s.id==="kb"),name:()=>T("gKeys"),sub:()=>T("gKeysSub",T("secKb")),act:()=>{SND.open();JUMP="kb";post("overlay",{mode:"home"});}},
+ {id:"hold",icon:"stop",when:()=>menuPause()&&!PFAIL,name:()=>T(BEHIND?"gHoldOn":"gHoldOff"),sub:()=>T(BEHIND?"gHoldOnSub":"gHoldOffSub"),act:gHold},
+ {id:"restart",icon:"restart",name:()=>T(RARM?"gRestartArmed":"gRestart"),sub:()=>qN()?T("gRestartSubQ",qN()):T("gRestartSub"),act:gRestart},
+ {id:"close",icon:"power",name:()=>T(ARMED?"gArmed":"gClose"),sub:()=>T("gCloseSub"),
    act:()=>{if(!ARMED){ARMED=true;SND.no();return drawGuide();}SND.back();post("stop_game");}},
 ];
-// Its lines made once and kept: a move changes which one has the focus (and the texts that changed), so the highlight can glide.
-function drawGuide(){const box=$("g-opts");let ds=box._ds;
-  if(!ds||ds.length!==GUIDE.length||ds[0].parentNode!==box){box.innerHTML="";box._fx=null;ds=box._ds=GUIDE.map((g,i)=>{const d=document.createElement("div");
-    d.onmouseenter=()=>{if(gcur!==i){gcur=i;ARMED=false;SND.move();drawGuide();}};d.onclick=()=>{gcur=i;g.act();};box.appendChild(d);return d;});}
-  GUIDE.forEach((g,i)=>{const d=ds[i],n=txt(g.name),sub=txt(g.sub),h=`<svg><use href="#i-${g.icon}"/></svg><div><b>${n}</b>${sub?`<small>${sub}</small>`:""}</div>`;
-    d.className="opt"+(i===gcur?" on":"");if(d._h!==h){d.innerHTML=h;d._h=h;}});glide(box,ds[gcur]);
+// Its lines made once for a level and kept: a move changes which one has the focus (and the texts that changed), so the
+// highlight can glide. Another level (or other lines in it) makes them anew.
+function drawGuide(){const box=$("g-opts"),it=gItems(),key=GLV+":"+(GLV==="vals"&&GVAL?GVAL.id:"")+":"+it.map(x=>x.head?"h":x.id).join(",");let ds=box._ds;
+  if(!ds||box._key!==key||!ds.length||ds[0].parentNode!==box){box.innerHTML="";box._fx=null;box._key=key;ds=box._ds=it.map((g,i)=>{const d=document.createElement("div");
+    d.onmouseenter=()=>{const x=gItems()[i];if(gcur!==i&&x&&!x.head){gcur=i;ARMED=RARM=false;SND.move();drawGuide();}};
+    d.onclick=()=>{const x=gItems()[i];if(!x||x.head)return;gcur=i;gAct(x);};box.appendChild(d);return d;});}
+  if(!it[gcur]||it[gcur].head)gcur=Math.max(0,it.findIndex(x=>!x.head));
+  it.forEach((g,i)=>{const d=ds[i],h=gHtml(g,i===gcur),c=gClass(g,i===gcur);d.className=c;if(d._h!==h){d.innerHTML=h;d._h=h;}});glide(box,ds[gcur]);
+  if(ds[gcur]&&ds[gcur].scrollIntoView)ds[gcur].scrollIntoView({block:"nearest"});
   $("g-pad").textContent=$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?" · "+$("batttext").textContent:"");
-  $("g-clock").textContent=$("clock").textContent;$("g-sub").textContent=T(heldStill()?"inGamePaused":"inGame");["a","b"].forEach(k=>{$("g-"+k).textContent=$("k-"+k).textContent;});}
-function overlay(mode){OVER=mode;ARMED=false;CAP=null;POP=null;document.body.classList.toggle("quick",mode==="guide");
-  if(mode==="guide"){gcur=0;drawGuide();SND.open();}
-  if(mode==="home"){sec=0;zone="list";rcur=0;shown="";SND.open();}
+  $("g-clock").textContent=$("clock").textContent;$("g-sub").textContent=T(heldStill()?"inGamePaused":"inGame");["a","b"].forEach(k=>{$("g-"+k).textContent=$("k-"+k).textContent;});
+  guideFoot();guideHead();}
+function overlay(mode){OVER=mode;ARMED=false;RARM=false;CAP=null;POP=null;document.body.classList.toggle("quick",mode==="guide");
+  if(mode==="guide"){GLV="main";GVAL=null;gcur=0;drawGuide();SND.open();post("run_now");}
+  // Opened from the quick menu's "keys" line: at that section.
+  if(mode==="home"){sec=JUMP&&SECS.findIndex(s=>s.id===JUMP)>0?SECS.findIndex(s=>s.id===JUMP):0;JUMP=null;zone="list";rcur=0;shown="";SND.open();}
   $("stage").classList.toggle("on",RUN&&mode!=="home");draw();}
 function stage(k){$("stage").classList.toggle("on",k!=null&&OVER!=="home");if(k!=null){STG=k;$("st-text").textContent=T(k);}vidSync();}
+
+// --- The quick menu over the running game: three levels in the strip. The first: resume, the launcher, the settings, the keys,
+// the game held or not behind the menus, restart, close. The settings: what the launcher changes at once (its sounds, its
+// colours), then the engine's options that Larp's own menu (F10) changes during play (larp-game settings.rs: `When::Now` or
+// `When::Reset`) and the launcher's start options. The engine reads its file once, at its start, and F10 writes all of it at
+// each change there, so a change made here is kept by the host and written when the game ends (`quick.rs`): it counts at the
+// next start, which "restart" brings at once. The third level: one setting's values. A opens, B goes back, left and right
+// change a setting's value in place. Above the lines: this run's time, the total, the engine, and the last frame rate and card
+// memory the engine's log gave (asked of the host when the menu opens; nothing when the log has none from the last seconds).
+Object.assign(I18N.fr,{gSet:"Réglages",gSetSub:"Ceux que Larp peut changer en cours de partie",gSetQ:"{0} en attente du prochain lancement",
+  gKeys:"Voir les touches",gKeysSub:"La section {0} du launcher",
+  gHoldOff:"Laisser le jeu tourner derrière",gHoldOffSub:"Pour cette partie : il continue pendant les menus",gHoldOn:"Remettre le jeu en pause",gHoldOnSub:"Il tourne derrière ce menu, pour cette partie",
+  gRestart:"Redémarrer le jeu",gRestartArmed:"Appuie encore pour redémarrer",gRestartSub:"Le ferme puis le relance. La progression non sauvegardée est perdue",
+  gRestartSubQ:"Le relance avec les {0} changements en attente. La progression non sauvegardée est perdue",
+  gPaused:"En pause",gBehind:"Tourne derrière",gThisRun:"Cette partie",gTotal:"Au total",gLive:"{0} fps · {1} ms par image",gCard:"Carte graphique : {0} sur {1}",
+  gLiveAgo:"Lu dans le journal de Larp il y a {0} s",gLiveHeld:"Lu dans le journal de Larp juste avant la pause",
+  qNowHead:"Tout de suite",qNextHead:"Au prochain lancement",qNextNote:"Gardés pendant la partie et écrits quand le jeu se ferme.",
+  qF10:"En jeu, F10 ouvre le menu de Larp : il applique la plupart de ces réglages tout de suite.",qNow:"Prochain lancement · maintenant : {0}",
+  qF7:"F7 en jeu : tout de suite",qF9:"F9 en jeu : affiché ou masqué tout de suite",qRestart:"Redémarrer pour appliquer",
+  qDone:"Réglages du menu rapide écrits pour le prochain lancement : {0}.",qKept:"Laissés comme le menu de Larp (F10) les a mis ensuite : {0}.",hChange:"Changer",hValue:"Valeur"});
+Object.assign(I18N.en,{gSet:"Settings",gSetSub:"The ones Larp can change during play",gSetQ:"{0} waiting for the next start",
+  gKeys:"See the keys",gKeysSub:"The launcher's {0} section",
+  gHoldOff:"Let the game run behind",gHoldOffSub:"For this session: it keeps going while menus are open",gHoldOn:"Pause the game again",gHoldOnSub:"It is running behind this menu, for this session",
+  gRestart:"Restart the game",gRestartArmed:"Press again to restart",gRestartSub:"Closes it and starts it again. Unsaved progress will be lost",
+  gRestartSubQ:"Starts it again with the {0} changes waiting. Unsaved progress will be lost",
+  gPaused:"Paused",gBehind:"Running behind",gThisRun:"This session",gTotal:"In all",gLive:"{0} fps · {1} ms per frame",gCard:"Graphics card: {0} of {1}",
+  gLiveAgo:"Read in Larp's log {0} s ago",gLiveHeld:"Read in Larp's log just before the pause",
+  qNowHead:"Right away",qNextHead:"At the next start",qNextNote:"Kept during play and written when the game closes.",
+  qF10:"In game, F10 opens Larp's own menu: it applies most of these settings right away.",qNow:"Next start · now: {0}",
+  qF7:"F7 in game: right away",qF9:"F9 in game: shown or hidden right away",qRestart:"Restart to apply",
+  qDone:"Quick menu settings written for the next start: {0}.",qKept:"Left as Larp's menu (F10) set them afterwards: {0}.",hChange:"Change",hValue:"Value"});
+Object.assign(I18N.es,{gSet:"Ajustes",gSetSub:"Los que Larp puede cambiar durante la partida",gSetQ:"{0} en espera del próximo inicio",
+  gKeys:"Ver las teclas",gKeysSub:"La sección {0} del launcher",
+  gHoldOff:"Dejar el juego en marcha detrás",gHoldOffSub:"En esta sesión: sigue mientras los menús están abiertos",gHoldOn:"Volver a pausar el juego",gHoldOnSub:"Sigue en marcha detrás de este menú, en esta sesión",
+  gRestart:"Reiniciar el juego",gRestartArmed:"Pulsa otra vez para reiniciar",gRestartSub:"Lo cierra y lo vuelve a iniciar. Se perderá el progreso no guardado",
+  gRestartSubQ:"Lo vuelve a iniciar con los {0} cambios en espera. Se perderá el progreso no guardado",
+  gPaused:"En pausa",gBehind:"Sigue detrás",gThisRun:"Esta sesión",gTotal:"En total",gLive:"{0} fps · {1} ms por imagen",gCard:"Tarjeta gráfica: {0} de {1}",
+  gLiveAgo:"Leído en el registro de Larp hace {0} s",gLiveHeld:"Leído en el registro de Larp justo antes de la pausa",
+  qNowHead:"Al instante",qNextHead:"En el próximo inicio",qNextNote:"Se guardan durante la partida y se escriben al cerrar el juego.",
+  qF10:"En el juego, F10 abre el menú de Larp: aplica la mayoría de estos ajustes al instante.",qNow:"Próximo inicio · ahora: {0}",
+  qF7:"F7 en el juego: al instante",qF9:"F9 en el juego: se muestra u oculta al instante",qRestart:"Reiniciar para aplicar",
+  qDone:"Ajustes del menú rápido escritos para el próximo inicio: {0}.",qKept:"Dejados como los puso después el menú de Larp (F10): {0}.",hChange:"Cambiar",hValue:"Valor"});
+// GLV: the level shown ("main", "set", "vals"); GVAL: the setting whose values are shown; QQ: the engine's changes the host keeps
+// for the end of the run, by key; QCH: the launcher's start options changed during this run (their value before); LIVE: the host's last figures.
+let GLV="main",GVAL=null,QQ={},QCH=new Map(),LIVE=null,RUNAT=0,RARM=false,JUMP=null,RESTART=false,QDONE="";
+const QPERF=["frame_rate","frame_generation","frame_generator","upscaler","upscaler_mode","upscaler_sharpening","texture_detail","reflex","antilag2"],
+  QPIC=["exposure","gamma","motion_blur","taa","hud_placement","hud_scale"],QGAME=["first_person","language"],
+  gesc=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]),
+  qN=()=>Object.keys(QQ).length+QCH.size,gMain=()=>GUIDE.filter(g=>!g.when||g.when());
+// One of the engine's options, as the quick menu shows it: the value of the next start (the one waiting, else the file's).
+function qrow(s){const r=lrow(s),file=()=>(lget(s.key)||s).value,get=()=>QQ[s.key]!=null?QQ[s.key]:file();
+  return {id:s.key,label:r.label,about:r.about,opts:r.opts,get,val:()=>lshow(s.key,get()),q:()=>QQ[s.key]!=null,
+    sub:()=>QQ[s.key]!=null?T("qNow",lshow(s.key,file())):s.key==="first_person"?T("qF7"):"",
+    set:v=>{if(v===get())return;if(v===file())delete QQ[s.key];else QQ[s.key]=v;post("larp_set",{key:s.key,value:v});}};}
+// One of the launcher's own lines (Système, Performance), its texts and values as there.
+function qown(id,from,o){const r=(from().find(x=>x.id===id)||null);if(!r)return null;
+  return Object.assign({id,label:txt(r.label),about:txt(r.about),opts:r.opts,get:r.get,val:r.val,q:()=>QCH.has(id),sub:()=>"",
+    set:v=>{const was=r.get();if(v===was)return;if(!o||!o.now){if(!QCH.has(id))QCH.set(id,was);else if(QCH.get(id)===v)QCH.delete(id);}r.set(v);}},o||{});}
+const qsec=id=>()=>(sections().find(x=>x.id===id)||{rows:[]}).rows;
+function qItems(){const eng=k=>{const s=lget(k);return s&&s.values.length?qrow(s):null;},
+    now=[qown("snd",qsec("sys"),{now:true,set:v=>{if((v==="1")!==MUTE)gMute();}}),qown("theme",qsec("sys"),{now:true})],
+    next=[...QPERF.map(eng),qown("console",qsec("perf")),qown("ovl",ovlRow,{sub:()=>T("qF9")}),...QPIC.map(eng),...QGAME.map(eng)];
+  return [{head:T("qNowHead")},...now.filter(Boolean),{head:T("qNextHead"),note:T("qNextNote")},...next.filter(Boolean),
+    {id:"qrestart",icon:"restart",name:()=>T(RARM?"gRestartArmed":"qRestart"),sub:()=>T("gRestartSubQ",qN()),act:gRestart,when:()=>qN()>0}].filter(x=>!x.when||x.when());}
+function vItems(){if(!GVAL)return [];const now=GVAL.get();return GVAL.opts().map(([v,l,sub,off,rec])=>({id:"v:"+v,v,label:l,sub,off,rec,cur:v===now}));}
+function gItems(){return GLV==="main"?gMain():GLV==="set"?qItems():vItems();}
+function gClass(g,on){if(g.head)return "ghd";return "opt"+(g.opts?" qr"+(g.q&&g.q()?" q":""):"")+(g.cur?" cur":"")+(g.off?" off":"")+(on?" on":"");}
+function gHtml(g){if(g.head)return gesc(g.head)+(g.note?"<small>"+gesc(g.note)+"</small>":"");
+  if(GLV==="vals")return `<i class="dot"></i><div><b>${gesc(g.label)}</b>${g.rec?`<i class="tag">${gesc(T("recTag"))}</i>`:""}${g.sub?`<small>${gesc(g.sub)}</small>`:""}</div>`;
+  if(g.opts){const sub=txt(g.sub);return `<div><b>${gesc(txt(g.label))}</b>${sub?`<small>${gesc(sub)}</small>`:""}</div><span class="qv">${gesc(g.val())}</span>`;}
+  const n=txt(g.name),sub=txt(g.sub);return `<svg><use href="#i-${g.icon}"/></svg><div><b>${n}</b>${sub?`<small>${sub}</small>`:""}</div>`;}
+// To another level: the focus on the line it comes back to (or the value in use), the lines entering from their side.
+function gLevel(lv,focus){const deeper=(lv==="set"&&GLV==="main")||lv==="vals";GLV=lv;ARMED=RARM=false;if(lv!=="vals"&&lv!=="set")GVAL=null;
+  const it=gItems();gcur=it.findIndex(x=>focus?x.id===focus:x.cur);if(gcur<0||it[gcur].head)gcur=Math.max(0,it.findIndex(x=>!x.head));
+  deeper?SND.open():SND.back();drawGuide();const b=$("g-opts");if(b&&b.style)b.scrollTop=0;if(it[gcur]&&b._ds&&b._ds[gcur]&&b._ds[gcur].scrollIntoView)b._ds[gcur].scrollIntoView({block:"nearest"});
+  fade(b,[{opacity:0,transform:"translateX("+(deeper?"1.4rem":"-1.4rem")+")"},{opacity:1,transform:"none"}],"med");}
+function gAct(x){if(GLV==="vals"){if(x.off)return SND.no();const r=GVAL;r.set(x.v);SND.pick();return gLevel("set",r.id);}
+  if(GLV==="set"&&x.opts){GVAL=x;return gLevel("vals");}return x.act();}
+function guideNav(k){const it=gItems();
+  if(k==="up"||k==="down"){const d=k==="down"?1:-1;let g=gcur+d;while(g>=0&&g<it.length&&it[g].head)g+=d;if(g<0||g>=it.length)return SND.no();gcur=g;ARMED=RARM=false;SND.move();return drawGuide();}
+  if(k==="a"){const x=it[gcur];return x&&!x.head?gAct(x):SND.no();}
+  if(k==="b"){if(GLV==="vals")return gLevel("set",GVAL&&GVAL.id);if(GLV==="set")return gLevel("main","set");return GUIDE[0].act();}
+  if((k==="left"||k==="right")&&GLV==="set"){const x=it[gcur];if(!x||!x.opts)return SND.no();const o=x.opts().filter(v=>!v[3]),i=o.findIndex(v=>v[0]===x.get()),n=i+(k==="right"?1:-1);
+    if(n<0||n>=o.length)return SND.no();SND.move();x.set(o[n][0]);return drawGuide();}
+  if(k==="mute"){gMute();return drawGuide();}
+  return SND.no();}
+// The launcher's sounds on or off, as the pad's X does on its pages.
+function gMute(){MUTE=!MUTE;$("h-snd").textContent=T(MUTE?"hUnmute":"hMute");if(S){S.display.dash_mute=MUTE?"1":"0";post("save");}if(!MUTE)SND.pick();}
+function gHold(){BEHIND=!BEHIND;SND.pick();post("menu_hold",{on:!BEHIND});if(BEHIND)post("run_now");drawGuide();}
+// Asked twice; the game closed, the host writes the changes waiting, then the run's end ("idle") starts it again.
+function gRestart(){if(!RUN)return SND.no();if(!RARM){RARM=true;SND.no();return drawGuide();}RARM=false;RESTART=true;SND.back();post("stop_game");drawGuide();}
+const gdur=s=>{const m=Math.floor(s/60),h=Math.floor(m/60);return h?T("playH",h,m%60):T("playM",m);};
+// Above the lines: this run's time and the total, the engine and the console, the last figures of the log.
+function guideHead(){const b=$("g-live");if(!b)return;const run=RUNAT?Math.max(0,Math.floor((Date.now()-RUNAT)/1000)):0,l=[];
+  l.push(`<div>${RUNAT?`${gesc(T("gThisRun"))} <b>${gesc(gdur(run))}</b> · `:""}${gesc(T("gTotal"))} <b>${gesc(gdur(PLAYED+run))}</b></div>`);
+  l.push(`<div>${gesc(ENG.source?eName(ENG.source):T("engBy"))} · ${S&&S.console==="series-x"?"Series X":"Series S"}${heldStill()?`<em class="gbadge">${gesc(T("gPaused"))}</em>`:BEHIND?`<em class="gbadge run">${gesc(T("gBehind"))}</em>`:""}</div>`);
+  if(LIVE){const age=Math.round(LIVE.age+(Date.now()-LIVE.t)/1000),f=n=>Number(n).toLocaleString(LOC[lang()],{maximumFractionDigits:1});
+    l.push(`<div class="gl3">${gesc(T("gLive",Math.round(LIVE.fps),f(LIVE.ms)))}</div>`);
+    if(LIVE.card&&LIVE.budget)l.push(`<div>${gesc(T("gCard",T("gb",gb(LIVE.card)),T("gb",gb(LIVE.budget))))}</div>`);
+    l.push(`<small>${gesc(heldStill()?T("gLiveHeld"):T("gLiveAgo",age))}</small>`);}
+  const h=l.join("");if(b._h!==h){b.innerHTML=h;b._h=h;}}
+// Under the lines and in the foot: what this level is about, and what A and B do here.
+function guideFoot(){const g=$("guide"),cl=g&&g.classList;if(cl){cl.toggle("lv",GLV!=="main");cl.toggle("lv-set",GLV==="set");}
+  $("g-crumb").textContent=GLV==="set"?T("gSet"):GLV==="vals"&&GVAL?txt(GVAL.label):"";
+  $("g-note").textContent=GLV==="set"?T("qF10"):GLV==="vals"&&GVAL?(txt(GVAL.about)||"")+"\n\n"+T(QPERF.concat(QPIC,QGAME).includes(GVAL.id)?"qF10":"qNextNote"):"";
+  const say=(id,k)=>{const e=$(id);if(e&&e.nextSibling)e.nextSibling.nodeValue=T(k);};
+  say("g-a",GLV==="set"?"hChange":"hChoose");say("g-b",GLV==="main"?"hResume":"hBack");say("g-lr","hValue");}
+// The foot's A and B for the mouse too.
+[["g-a","a"],["g-b","b"]].forEach(([id,k])=>{const e=$(id),p=e&&e.parentNode;if(p&&p.classList){p.classList.add("click");p.onclick=()=>{if(OVER==="guide")nav(k);};}});
 
 // --- Storage: what the engine, its caches and what updates and backups left take on disk (the host's list), and the removal of what is old ---
 let STORE=null,STASK=false,STARM="",STBUSY=false;
@@ -1371,9 +1506,7 @@ function back(quiet){zone="list";if(!quiet)SND.back();draw();}
 function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="a"){CCARM=false;draw();}if(KBARM&&k!=="a"){KBARM=false;draw();}
   // While a key is awaited only a pad reaches here (the keyboard's keys are the capture's): B cancels, A is told to use the keyboard.
   if(CAP){if(k==="b")capCancel();else if(k==="a")capSay("kbUseKeys");return;}
-  if(OVER==="guide"){
-    if(k==="up"||k==="down"){const g=Math.min(GUIDE.length-1,Math.max(0,gcur+(k==="down"?1:-1)));if(g===gcur)return SND.no();gcur=g;ARMED=false;SND.move();return drawGuide();}
-    if(k==="a")return GUIDE[gcur].act();if(k==="b")return GUIDE[0].act();return;}
+  if(OVER==="guide")return guideNav(k);
   if($("stage").classList.contains("on")||!SECS.length)return;
   if(k==="mute"){MUTE=!MUTE;$("h-snd").textContent=T(MUTE?"hUnmute":"hMute");if(S){S.display.dash_mute=MUTE?"1":"0";post("save");}if(!MUTE)SND.pick();return draw();}
   if(k==="min")return mini();
@@ -1614,6 +1747,24 @@ const svSec=()=>ENG.installed?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[]
   if(m.type==="saves_done"&&m.did==="save_auto"){STK=null;$("status").textContent=m.error?T("svAutoFail",said(m.error)):T("svAutoMade");}
   if(m.type==="finished")post("saves");};}
 
+// The quick menu's part of the host's messages (its code above, with the guide's): what waits for the next start, the run's
+// figures, a new run, the end of one (what was written, a restart asked).
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="larp_settings"){QQ=Object.assign({},m.queued||{});if(OVER==="guide")drawGuide();}
+  if(m.type==="run_now"){LIVE=m.fps!=null?Object.assign({t:Date.now()},m):null;if(OVER==="guide")guideHead();}
+  if(m.type==="running"){RUNAT=Date.now();BEHIND=false;RARM=false;QQ={};QCH.clear();LIVE=null;}
+  if(m.type==="init"&&m.running)RUNAT=0;
+  if(m.type==="finished"){LIVE=null;RARM=false;GLV="main";GVAL=null;}
+  // Said once the run's end is (the end clears the status line), after what it says itself.
+  if(m.type==="larp_queue_done"){const name=k=>{const s=lget(k);return s?lrow(s).label:k;},w=(m.written||[]).map(name),kept=(m.kept||[]).map(name);
+    QDONE=[w.length?T("qDone",w.join(", ")):"",kept.length?T("qKept",kept.join(", ")):""].filter(Boolean).join(" ");}
+  if(m.type==="finished"&&QDONE){STK=null;const t=$("status").textContent;$("status").textContent=(t?t+" ":"")+QDONE;QDONE="";}
+  if(m.type==="idle"&&RESTART){RESTART=false;play();}};}
+// The host makes the window a strip as it opens the quick menu, and the page may get the message before the new size: the
+// highlight put again under its line at each new size.
+addEventListener("resize",()=>{if(OVER==="guide")drawGuide();});
+// While the quick menu is open: its times again, and the figures again when the game runs behind it (the log has new ones).
+setInterval(()=>{if(OVER!=="guide"||!RUN)return;if(!heldStill())post("run_now");guideHead();},5000);
 // --- Motion: the focus moves on the press (draw() puts it there at once); what shows it follows: the highlight glides to it,
 // a section slides in from the side it comes from, a line's values open from its side, the description cross-fades, what is
 // pressed gives a little. The player's choice (`display.dash_motion`): "" all of it, "reduced" fades without movement (also
