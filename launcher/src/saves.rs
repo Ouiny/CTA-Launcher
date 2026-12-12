@@ -342,6 +342,11 @@ fn store(root: &Path, from: &Path, kind: &str, label: &str) -> Result<String, St
     let (_, saved, print) = measure(from);
     let made = (|| -> std::io::Result<()> {
         copy_tree(from, &tmp.join("saves"))?;
+        // The achievements the engine keeps beside the saves go with them.
+        let reached = title_dir(root).join(crate::achievements::FILE);
+        if reached.metadata().is_ok_and(|m| m.is_file() && !link(&m)) {
+            fs::copy(&reached, tmp.join(crate::achievements::FILE))?;
+        }
         let meta = Meta { made: ms(SystemTime::now()), kind: kind.into(), label: label.chars().take(60).collect(), title: TITLE.into(), print, saved };
         fs::write(tmp.join(META), serde_json::to_string_pretty(&meta).unwrap_or_default())?;
         fs::rename(&tmp, dir.join(&id))
@@ -440,6 +445,13 @@ pub fn restore(root: &Path, id: &str, keep: usize) -> Result<Option<String>, Str
     }
     if had {
         let _ = fs::remove_dir_all(&old);
+    }
+    // The copy's achievements: what it holds further than now comes back,
+    // nothing reached since is lost.
+    if let Ok(kept) = backup_path(root, id).map(|p| p.join(crate::achievements::FILE)) {
+        if kept.is_file() {
+            let _ = crate::achievements::merge(root, &kept);
+        }
     }
     rotate(root, keep.max(1), Some(id));
     Ok(undo)
@@ -578,7 +590,12 @@ mod tests {
     #[test]
     fn backup_change_restore() {
         let root = tree("round");
+        let reached = title_dir(&root).join(crate::achievements::FILE);
+        fs::write(&reached, "1\t100\t5\n2\t30\t6\n").unwrap();
         let id = backup(&root, "before the mission").unwrap();
+        assert!(backups_dir(&root).join(&id).join(crate::achievements::FILE).is_file());
+        // One lost and one gone further since the copy: the restore below brings the lost one back only.
+        fs::write(&reached, "2\t80\t9\n").unwrap();
         let b = backups(&root)[0].clone();
         assert_eq!((b.id.as_str(), b.meta.kind.as_str(), b.meta.label.as_str()), (id.as_str(), "manual", "before the mission"));
         // The saves and the description beside them.

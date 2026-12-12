@@ -5,6 +5,7 @@
 mod achievements;
 mod analyze;
 mod backend;
+mod capture;
 
 mod ingame;
 mod notice;
@@ -12,6 +13,7 @@ mod pad;
 mod quick;
 mod stats;
 mod saves;
+mod session;
 mod storage;
 mod toast;
 use analyze::RunResult;
@@ -91,6 +93,13 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
     let reply = |status: u16| wry::http::Response::builder().status(status).header("Accept-Ranges", "bytes").header("Cache-Control", "no-store");
     let none = |status: u16| reply(status).body(std::borrow::Cow::Borrowed(&[][..])).unwrap();
     // An achievement's picture from the player's folder (`/ach/7.png`), whole.
+    // A picture of the game the launcher took (`/shot/<name>.jpg`), whole.
+    if let Some(name) = path.strip_prefix("/shot/") {
+        return match capture::picture(root, name) {
+            Some(bytes) => reply(200).header("Content-Type", "image/jpeg").body(std::borrow::Cow::Owned(bytes)).unwrap(),
+            None => none(404),
+        };
+    }
     if let Some(name) = path.strip_prefix("/ach/") {
         return match achievements::picture(root, name) {
             Some((bytes, kind)) => reply(200).header("Content-Type", kind).body(std::borrow::Cow::Owned(bytes)).unwrap(),
@@ -114,6 +123,58 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
         .header("Content-Length", bytes.len())
         .body(std::borrow::Cow::Owned(bytes))
         .unwrap()
+}
+
+/// Takes a picture of the game and tells the page (its name, or why not).
+fn shot(root: &Path, proxy: &EventLoopProxy<UserEvent>, why: &'static str) {
+    let (root, proxy) = (root.to_path_buf(), proxy.clone());
+    std::thread::spawn(move || match capture::take(&root, why) {
+        Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": why})),
+        Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": why})),
+    });
+}
+
+/// The kept pictures and where the page reads them.
+fn shots_info(root: &Path) -> Value {
+    json!({"type": "shots", "items": capture::list(root), "base": format!("http://{VIDEO_SCHEME}.localhost/shot/")})
+}
+
+/// While the game runs: a picture at each achievement it unlocks (`at_ach`),
+/// and one each time it asks the console for a screenshot, which the engine
+/// writes in its log (`at_ask`). Looked at four times a second, by the
+/// achievements file's time and the log's size.
+fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_ach: bool, at_ask: bool) {
+    use std::io::{Read, Seek, SeekFrom};
+    if !at_ach && !at_ask {
+        return;
+    }
+    let (root, proxy) = (root.to_path_buf(), proxy.clone());
+    std::thread::spawn(move || {
+        let file = saves::title_dir(&root).join(achievements::FILE);
+        let got = |root: &Path| achievements::list(root).iter().filter(|a| a.percent >= 100).count();
+        let stamp = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
+        let (mut seen, mut had, mut read) = (stamp(&file), got(&root), log.metadata().map(|m| m.len()).unwrap_or(0));
+        while GAME_PID.load(Ordering::SeqCst) != 0 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if at_ach && stamp(&file) != seen {
+                seen = stamp(&file);
+                let now = got(&root);
+                if now > had {
+                    shot(&root, &proxy, "ach");
+                }
+                had = now;
+            }
+            let len = log.metadata().map(|m| m.len()).unwrap_or(read);
+            if at_ask && len > read {
+                let mut new = Vec::new();
+                let ok = fs::File::open(&log).and_then(|mut f| f.seek(SeekFrom::Start(read)).and_then(|_| f.read_to_end(&mut new))).is_ok();
+                if ok && String::from_utf8_lossy(&new).contains(capture::ASKED) {
+                    shot(&root, &proxy, "game");
+                }
+            }
+            read = len;
+        }
+    });
 }
 
 /// The achievements the engine has kept and the pictures there are for them.
@@ -157,7 +218,7 @@ fn whole_or_window(window: &tao::window::Window) {
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
-    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu()})
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -468,6 +529,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
+                // The saves as they are before another engine reads them.
+                saves_before_start(&root, &proxy, &backend::load_settings(&root, &backend::profiles(&root)));
                 let res = backend::engine_update(&root, &source, |step| send(&proxy, json!({"type": "engine_step", "step": step})));
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
@@ -475,6 +538,54 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     Err(e) => send(&proxy, json!({"type": "engine_done", "error": e})),
                 }
                 send(&proxy, engine_info(&root));
+            });
+        }
+        // The engine the last update kept, put back.
+        "engine_back" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = backend::engine_rollback(&root);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(tag) => send(&proxy, json!({"type": "engine_done", "tag": tag, "back": true})),
+                    Err(e) => send(&proxy, json!({"type": "engine_done", "error": e, "back": true})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // The pictures of the game: listed, one removed, one shown in its folder.
+        "shots" => {
+            std::thread::spawn(move || send(&proxy, shots_info(&root)));
+        }
+        "shot_delete" => {
+            let name = v["name"].as_str().unwrap_or("").to_string();
+            std::thread::spawn(move || {
+                if let Err(e) = capture::delete(&root, &name) {
+                    error(&proxy, e);
+                }
+                send(&proxy, shots_info(&root));
+            });
+        }
+        "shot_open" => {
+            let name = v["name"].as_str().unwrap_or("");
+            let dir = capture::dir(&root);
+            let _ = fs::create_dir_all(&dir);
+            backend::open_in_explorer(&if capture::sound(name) { dir.join(name) } else { dir });
+        }
+        // An archive of the logs and settings for whoever helps, shown in its folder.
+        "report" => {
+            std::thread::spawn(move || {
+                let (source, tag) = backend::engine_installed(&root);
+                let about = json!({"launcher": env!("CARGO_PKG_VERSION"), "engine": format!("{source} {tag}").trim(), "pc": stats::machine()});
+                match session::report(&root, &about) {
+                    Ok(zip) => {
+                        backend::open_in_explorer(&zip);
+                        send(&proxy, json!({"type": "report", "path": zip.display().to_string()}));
+                    }
+                    Err(e) => send(&proxy, json!({"type": "report", "error": e})),
+                }
             });
         }
         "pick_cover" | "reset_cover" => {
@@ -1005,6 +1116,8 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
         LIVE_SET.store(backend::engine_rereads(root), Ordering::SeqCst);
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
+        let wants = |key: &str, default: bool| s.display.get(key).map_or(default, |v| v == "1");
+        watch_shots(root, proxy, log.clone(), wants("shot_ach", false), wants("shot_game", true));
         STOP_ASKED.store(false, Ordering::SeqCst);
         let began = std::time::Instant::now();
         let code = child.wait().ok().and_then(|s| s.code());
@@ -1015,7 +1128,10 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
         // the engine's exit code (0 after a normal end), and where its log is.
         let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
         let seconds = began.elapsed().as_secs();
-        return send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string()}));
+        // The run's figures, and why it stopped when it stopped by itself.
+        let text = fs::read(&log).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        return send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string(),
+            "summary": session::summary(&text), "why": session::diagnosis(&text, code, stopped)}));
     }
     send(proxy, json!({"type": "status", "text": "Préparation du profil…"}));
     let cap = match backend::capture(root, &s) {
@@ -1244,9 +1360,14 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
         });
         // F1 and F2 while a game runs, and the ones another program holds told to the page.
         let (key, taken) = (proxy.clone(), proxy.clone());
+        let shot_root = root.clone();
         ingame::watch_keys(
             || GAME_PID.load(Ordering::SeqCst) != 0,
             move |k| {
+                if k == ingame::Key::Shot {
+                    // F4: a picture of the game, taken at once.
+                    return shot(&shot_root, &key, "key");
+                }
                 let _ = key.send_event(UserEvent::Key(k));
             },
             move |keys| send(&taken, json!({"type": "ingame", "taken": keys})),

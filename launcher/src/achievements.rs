@@ -30,9 +30,54 @@ fn parse(text: &str) -> Vec<Achievement> {
     all
 }
 
+/// The engine's file of them, beside the saves.
+pub const FILE: &str = "achievements.txt";
+
 /// What the engine has kept, the last reached first; none without the file.
 pub fn list(root: &Path) -> Vec<Achievement> {
-    std::fs::read_to_string(crate::saves::title_dir(root).join("achievements.txt")).map(|t| parse(&t)).unwrap_or_default()
+    std::fs::read_to_string(crate::saves::title_dir(root).join(FILE)).map(|t| parse(&t)).unwrap_or_default()
+}
+
+/// Brings into the engine's file what the file `from` (a copy's) holds
+/// further: for each achievement the higher percentage stays, with its time.
+/// Nothing reached is ever taken back, so putting older saves back does not
+/// lose an achievement. How many lines changed; the file is written through
+/// a new one put in its place, and only when something changed.
+pub fn merge(root: &Path, from: &Path) -> std::io::Result<usize> {
+    let path = crate::saves::title_dir(root).join(FILE);
+    let theirs = parse(&std::fs::read_to_string(from)?);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut ours = parse(&text);
+    let mut changed = 0;
+    for t in theirs {
+        match ours.iter_mut().find(|o| o.id == t.id) {
+            Some(o) if o.percent >= t.percent => {}
+            Some(o) => {
+                *o = t;
+                changed += 1;
+            }
+            None => {
+                ours.push(t);
+                changed += 1;
+            }
+        }
+    }
+    if changed == 0 {
+        return Ok(0);
+    }
+    ours.sort_by(|a, b| a.id.parse::<u32>().unwrap_or(u32::MAX).cmp(&b.id.parse::<u32>().unwrap_or(u32::MAX)).then(a.id.cmp(&b.id)));
+    // The engine's own first lines (its comment) stay.
+    let mut out: String = text.lines().take_while(|l| l.starts_with('#')).map(|l| format!("{l}\n")).collect();
+    for a in &ours {
+        out.push_str(&format!("{}\t{}\t{}\n", a.id, a.percent, a.at / 1000));
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let new = path.with_extension("txt.cta");
+    std::fs::write(&new, out)?;
+    std::fs::rename(&new, &path)?;
+    Ok(changed)
 }
 
 /// Where the achievements' pictures are kept, beside the engine: `1.png` for
@@ -119,6 +164,24 @@ pub fn picture(root: &Path, name: &str) -> Option<(Vec<u8>, &'static str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copy_brings_back_only_what_is_further() {
+        let root = std::env::temp_dir().join(format!("cta-ach-merge-{}", std::process::id()));
+        let dir = crate::saves::title_dir(&root);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(FILE), "# id\tpercent\twhen\n1\t100\t50\n13\t40\t60\n").unwrap();
+        let from = root.join("copy.txt");
+        std::fs::write(&from, "# x\n1\t20\t10\n13\t90\t70\n7\t100\t80\n").unwrap();
+        assert_eq!(merge(&root, &from).unwrap(), 2);
+        assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), "# id\tpercent\twhen\n1\t100\t50\n7\t100\t80\n13\t90\t70\n");
+        assert_eq!(merge(&root, &from).unwrap(), 0);
+        // Without a file of the engine's, the copy's lines make one.
+        std::fs::remove_file(dir.join(FILE)).unwrap();
+        assert_eq!(merge(&root, &from).unwrap(), 3);
+        assert_eq!(list(&root).len(), 3);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// Windows draws a wide picture's middle and a square one whole, each to
     /// the kept size; what is not a numbered picture is left.

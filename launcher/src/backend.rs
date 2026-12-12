@@ -2142,12 +2142,13 @@ pub fn engine_update(root: &Path, source: &str, mut said: impl FnMut(&str)) -> R
     let new = engine_release(source, None)?;
     let dir = root.join("larp");
     let Some(base) = engine_base(source) else {
-        engine_put(root, source, &new, "", &mut said)?;
+        engine_put(root, source, &new, "", true, &mut said)?;
         return Ok(new.tag);
     };
     let version = base_version(&new.tag);
     let noted = fs::read_to_string(dir.join("engine.txt")).unwrap_or_default();
     let has: Vec<&str> = noted.split_whitespace().collect();
+    let mut keep = true;
     let mut under = match has[..] {
         [s, tag, ..] if s == base => tag.to_string(),
         [_, _, under] => under.to_string(),
@@ -2157,16 +2158,76 @@ pub fn engine_update(root: &Path, source: &str, mut said: impl FnMut(&str)) -> R
         let below = engine_release(base, Some(version)).map_err(|_| {
             format!("Cette version ({}) se pose sur le moteur {version}, qui n'est plus publié : rien n'a été changé. Prends le moteur officiel en attendant.", new.tag)
         })?;
-        engine_put(root, base, &below, "", &mut said)?;
+        engine_put(root, base, &below, "", true, &mut said)?;
         under = below.tag;
+        // The engine before the update is kept already: not the one just put under ours.
+        keep = false;
     }
-    engine_put(root, source, &new, &under, &mut said)?;
+    engine_put(root, source, &new, &under, keep, &mut said)?;
     Ok(new.tag)
+}
+
+/// The engine the last update kept (`larp\bin_avant_maj`): whether one is
+/// there, and its release tag when the update noted it.
+pub fn engine_before(root: &Path) -> (bool, String) {
+    let before = root.join("larp").join("bin_avant_maj");
+    let tag = fs::read_to_string(before.join("engine.txt")).unwrap_or_default().split_whitespace().nth(1).unwrap_or("").to_string();
+    (before.join("larp.exe").is_file(), tag)
+}
+
+/// Puts the kept engine back in place of the installed one, which is kept in
+/// its turn: asked again, the newer one comes back. `cache` and `data` are
+/// not touched. The tag of the engine now in place, empty when not noted.
+pub fn engine_rollback(root: &Path) -> Result<String, String> {
+    let dir = root.join("larp");
+    let (bin, before, held) = (dir.join("bin"), dir.join("bin_avant_maj"), dir.join("bin_echange"));
+    if !before.join("larp.exe").is_file() {
+        return Err("Aucun moteur précédent n'est gardé.".into());
+    }
+    let _ = fs::remove_dir_all(&held);
+    let note = dir.join("engine.txt");
+    let now = fs::read_to_string(&note).ok();
+    fs::rename(&bin, &held).map_err(|e| format!("Moteur en cours d'utilisation : {e}"))?;
+    if let Err(e) = fs::rename(&before, &bin) {
+        let _ = fs::rename(&held, &bin);
+        return Err(format!("Moteur précédent non remis : {e}"));
+    }
+    let _ = fs::rename(&held, &before);
+    // Each folder's note of what it is goes with it.
+    let theirs = fs::read_to_string(bin.join("engine.txt")).ok();
+    let _ = fs::remove_file(bin.join("engine.txt"));
+    match &theirs {
+        Some(t) => fs::write(&note, t).map_err(|e| e.to_string())?,
+        None => {
+            let _ = fs::remove_file(&note);
+        }
+    }
+    if let Some(n) = now {
+        let _ = fs::write(before.join("engine.txt"), n);
+    }
+    Ok(theirs.unwrap_or_default().split_whitespace().nth(1).unwrap_or("").to_string())
+}
+
+/// A copy of the engine's folder without the single files kept by hand or by
+/// an earlier update (`*.bak_*`).
+fn copy_engine(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for e in fs::read_dir(from)?.flatten() {
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if src.is_dir() {
+            copy_dir(&src, &dst)?;
+        } else if !e.file_name().to_string_lossy().contains(".bak_") {
+            fs::copy(&src, &dst)?;
+        }
+    }
+    Ok(())
 }
 
 /// Puts one release in place: over the installed engine for one of ours
 /// (`under` is that engine's tag), in place of the whole `bin` otherwise.
-fn engine_put(root: &Path, source: &str, new: &EngineRelease, under: &str, said: &mut dyn FnMut(&str)) -> Result<(), String> {
+/// The engine there before stays whole as `bin_avant_maj` with its note
+/// (`keep`: unless this update kept it already), for [`engine_rollback`].
+fn engine_put(root: &Path, source: &str, new: &EngineRelease, under: &str, keep: bool, said: &mut dyn FnMut(&str)) -> Result<(), String> {
     let dir = root.join("larp");
     let bin = dir.join("bin");
     let over = engine_base(source).is_some();
@@ -2185,14 +2246,25 @@ fn engine_put(root: &Path, source: &str, new: &EngineRelease, under: &str, said:
         }
         let fresh = unpacked_root(&tmp.join("x")).ok_or("L'archive ne contient pas bin\\larp.exe.")?.join("bin");
         said("install");
+        let before = dir.join("bin_avant_maj");
+        let note = |before: &Path| {
+            if before.is_dir() {
+                let _ = fs::copy(dir.join("engine.txt"), before.join("engine.txt"));
+            }
+        };
         if over {
+            if keep {
+                let _ = fs::remove_dir_all(&before);
+                copy_engine(&bin, &before).map_err(|e| format!("Moteur d'avant non gardé, rien n'a été changé : {e}"))?;
+                note(&before);
+            }
             fs::copy(bin.join("larp.exe"), bin.join("larp.exe.bak_avant_maj")).map_err(|e| e.to_string())?;
             copy_dir(&fresh, &bin).map_err(|e| format!("Moteur non installé : {e}"))?;
         } else {
-            let before = dir.join("bin_avant_maj");
             let _ = fs::remove_dir_all(&before);
             if bin.exists() {
                 fs::rename(&bin, &before).map_err(|e| format!("Moteur en cours d'utilisation : {e}"))?;
+                note(&before);
             }
             if let Err(e) = fs::rename(&fresh, &bin).or_else(|_| copy_dir(&fresh, &bin)) {
                 let _ = fs::remove_dir_all(&bin);
@@ -2209,6 +2281,44 @@ fn engine_put(root: &Path, source: &str, new: &EngineRelease, under: &str, said:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_engine_before_comes_back_and_the_newer_one_is_kept_in_its_turn() {
+        let root = std::env::temp_dir().join(format!("cta-engine-back-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let dir = root.join("larp");
+        assert_eq!(engine_before(&root), (false, String::new()));
+        assert!(engine_rollback(&root).is_err());
+        // As an update leaves things: the new engine in `bin`, the one before whole beside it with its note.
+        fs::create_dir_all(dir.join("bin").join("shader-replace")).unwrap();
+        fs::write(dir.join("bin").join("larp.exe"), "old").unwrap();
+        fs::write(dir.join("bin").join("larp.exe.bak_avant_essai"), "by hand").unwrap();
+        fs::write(dir.join("bin").join("shader-replace").join("a"), "old shader").unwrap();
+        fs::write(dir.join("engine.txt"), "city-amd-cta city-1.3.1-1 v1.3.1").unwrap();
+        copy_engine(&dir.join("bin"), &dir.join("bin_avant_maj")).unwrap();
+        fs::copy(dir.join("engine.txt"), dir.join("bin_avant_maj").join("engine.txt")).unwrap();
+        assert!(!dir.join("bin_avant_maj").join("larp.exe.bak_avant_essai").exists(), "single kept files are not carried");
+        fs::write(dir.join("bin").join("larp.exe"), "new").unwrap();
+        fs::write(dir.join("bin").join("shader-replace").join("a"), "new shader").unwrap();
+        fs::write(dir.join("engine.txt"), "city-amd-cta city-1.3.1-2 v1.3.1").unwrap();
+        assert_eq!(engine_before(&root), (true, "city-1.3.1-1".to_string()));
+        // Back.
+        assert_eq!(engine_rollback(&root).as_deref(), Ok("city-1.3.1-1"));
+        assert_eq!(fs::read_to_string(dir.join("bin").join("larp.exe")).unwrap(), "old");
+        assert_eq!(fs::read_to_string(dir.join("bin").join("shader-replace").join("a")).unwrap(), "old shader");
+        assert_eq!(engine_installed(&root), ("city-amd-cta".to_string(), "city-1.3.1-1".to_string()));
+        assert!(!dir.join("bin").join("engine.txt").exists() && !dir.join("bin_echange").exists());
+        assert_eq!(engine_before(&root), (true, "city-1.3.1-2".to_string()));
+        // And forth again.
+        assert_eq!(engine_rollback(&root).as_deref(), Ok("city-1.3.1-2"));
+        assert_eq!(fs::read_to_string(dir.join("bin").join("larp.exe")).unwrap(), "new");
+        assert_eq!(engine_before(&root), (true, "city-1.3.1-1".to_string()));
+        // One kept by an earlier launcher has no note: it comes back as an engine put by hand.
+        fs::remove_file(dir.join("bin_avant_maj").join("engine.txt")).unwrap();
+        assert_eq!(engine_rollback(&root).as_deref(), Ok(""));
+        assert_eq!(engine_installed(&root), (String::new(), String::new()));
+        let _ = fs::remove_dir_all(&root);
+    }
 
     fn keys(items: &[LarpBinding], c: &str) -> Vec<String> {
         items.iter().find(|b| b.control == c).unwrap().keys.clone()

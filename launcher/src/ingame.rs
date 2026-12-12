@@ -61,10 +61,12 @@ pub enum Key {
     Menu,
     /// F2: the quick menu.
     Quick,
+    /// F4: a picture of the game.
+    Shot,
 }
 
 /// The keys: which, its virtual key, its name on the keyboard.
-const KEYS: [(Key, u32, &str); 2] = [(Key::Menu, 0x70, "F1"), (Key::Quick, 0x71, "F2")];
+const KEYS: [(Key, u32, &str); 3] = [(Key::Menu, 0x70, "F1"), (Key::Quick, 0x71, "F2"), (Key::Shot, 0x73, "F4")];
 
 /// Held down, a hot key is told once.
 const MOD_NOREPEAT: u32 = 0x4000;
@@ -77,6 +79,10 @@ pub fn next_overlay(key: Key, now: &str) -> &'static str {
         (Key::Menu, "home") | (Key::Quick, "guide") => "none",
         (Key::Menu, _) => "home",
         (Key::Quick, _) => "guide",
+        // A picture changes nothing of what is shown.
+        (Key::Shot, "home") => "home",
+        (Key::Shot, "guide") => "guide",
+        (Key::Shot, _) => "none",
     }
 }
 
