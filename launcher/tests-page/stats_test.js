@@ -1,4 +1,5 @@
-// The time played and the PC in the System section: what the host sends is said in the three languages, on the Play screen too.
+// The PC in the System section, and on the Play screen in short (processor, RAM, the game's card with its memory) with the
+// time played as its own line (no longer a row of Système); the card and its memory above the Image settings.
 const vm=require("vm"),fs=require("fs");
 const code=fs.readFileSync(__dirname+"/dash_script.js","utf8");
 const REAL=JSON.parse(fs.readFileSync(__dirname+"/kb_real.json","utf8")).bindings;
@@ -19,9 +20,8 @@ for(const lang of ["fr","en","es"]){
   sent.length=0;R("SYSINFO=null");
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false,played:45240});
   ok(sent.some(m=>m.cmd==="sysinfo"||m.type==="sysinfo"),lang+" asks for the PC at the start: "+JSON.stringify(sent.slice(0,4)));
-  ok(V(row("played")+".val")==="12 h 34 min",lang+" hours: "+V(row("played")+".val"));
-  ok(R(row("played")+".info")&&R(row("sysinfo")+".info"),lang+" rows only tell");
-  for(const k of ["played","sysinfo"])ok(V(row(k)+".label").length>3&&!/^(played|sysInfo)$/.test(V(row(k)+".label"))&&V(row(k)+".about").length>5,lang+" texts of "+k);
+  ok(!R(row("played"))&&R(row("sysinfo")+".info"),lang+" no time played in Système, the PC row only tells");
+  for(const k of ["sysinfo"])ok(V(row(k)+".label").length>3&&!/^(played|sysInfo)$/.test(V(row(k)+".label"))&&V(row(k)+".about").length>5,lang+" texts of "+k);
   ok(V(row("sysinfo")+".val")==="…"&&!/sysWait/.test(V(row("sysinfo")+".about")),lang+" waits for the host");
   host({type:"sysinfo",info:INFO});
   const lines=V(row("sysinfo")+".about").split("\n");if(lang==="fr")console.log(lines.join("\n"));
@@ -30,13 +30,31 @@ for(const lang of ["fr","en","es"]){
   ok(/7800 XT, 16 (Go|GB)$/.test(lines[1])&&/1050 Ti, 4 (Go|GB)$/.test(lines[2])&&/Adapter$/.test(lines[3]),lang+" cards "+lines.slice(1,4).join(" | "));
   ok(/32 (Go|GB)$/.test(lines[4]),lang+" memory "+lines[4]);
   ok(V(row("sysinfo")+".val")==="AMD Radeon RX 7800 XT",lang+" value");
-  // The Play screen: the time beside the version, once there is a minute of it.
-  R(`sec=0;zone="list";rcur=0;page(true);draw();`);ok(/0\.6\.0 · 12 h 34 min/.test(ids["ver"].textContent),lang+" home: "+ids["ver"].textContent);
-  host({type:"running"});host({type:"finished",code:0,seconds:1500,played:46740});
-  ok(V(row("played")+".val")==="12 h 59 min"&&/12 h 59 min/.test(ids["ver"].textContent),lang+" after a run: "+V(row("played")+".val")+" / "+ids["ver"].textContent);
-  host({type:"finished",entry:null});ok(V(row("played")+".val")==="12 h 59 min",lang+" kept when the host tells none");
-  R("PLAYED=2040");ok(V(row("played")+".val")==="34 min",lang+" under an hour: "+V(row("played")+".val"));
-  R("PLAYED=30;draw()");ok(V(row("played")+".val")==="0 min"&&!/min/.test(ids["ver"].textContent),lang+" nothing on the Play screen before a minute: "+ids["ver"].textContent);
+  // The Play screen: the time played on its own line, from the first minute; the version alone on its own.
+  const pl=()=>ids["played"].textContent,pcs=()=>ids["pcline"].children.map(c=>c.textContent+c.children.map(b=>b.textContent).join("")).join(" | ");
+  R(`sec=0;zone="list";rcur=0;page(true);draw();`);
+  ok(/12 h 34 min$/.test(pl())&&pl().length>14&&ids["played"].classList.contains("on")&&!/min/.test(ids["ver"].textContent)&&/0\.\d+\.\d+/.test(ids["ver"].textContent),lang+" home: "+pl()+" / "+ids["ver"].textContent);
+  host({type:"running"});host({type:"finished",code:0,seconds:1500,played:46740});R("draw()");
+  ok(/12 h 59 min$/.test(pl()),lang+" after a run: "+pl());
+  host({type:"finished",entry:null});R("draw()");ok(/12 h 59 min$/.test(pl()),lang+" kept when the host tells none");
+  R("PLAYED=2040;draw()");ok(/ 34 min$/.test(pl()),lang+" under an hour: "+pl());
+  R("PLAYED=60;draw()");ok(/ 1 min$/.test(pl())&&ids["played"].classList.contains("on"),lang+" from the first minute: "+pl());
+  R("PLAYED=30;draw()");ok(pl()===""&&!ids["played"].classList.contains("on"),lang+" nothing before a minute: "+pl());
+  // The PC in short: the processor as a player says it, the RAM, and the card with the most memory with that memory.
+  ok(/Ryzen 7 7700X$/.test(ids["pcline"].children[0].children[0].textContent)&&!/AMD|Core|Processor/.test(ids["pcline"].children[0].children[0].textContent)&&/32 (Go|GB)/.test(pcs())&&/Radeon RX 7800 XT · 16 (Go|GB)$/.test(pcs())&&!/1050/.test(pcs())&&ids["pcline"].children.length===3,lang+" PC on Play: "+pcs());
+  // The card the engine names (`larp recommend`, its own pick) when there is one, with the memory the driver tells.
+  host({type:"larp_recommend",can:true,rec:{pc:"NVIDIA GeForce GTX 1050 Ti, 4 GB · 32 GB RAM · 16 threads · Windows 11",changes:[],values:{}}});R(`sec=0;page(true);draw();`);
+  ok(/GeForce GTX 1050 Ti · 4 (Go|GB)$/.test(pcs()),lang+" the engine's card: "+pcs());
+  // Above the Image settings: that card named with its whole memory, the last run read against it.
+  host({type:"larp_recommend",can:false});
+  const img=()=>R(`(()=>{const r=sections().find(s=>s.id==="image");return r&&r.rows[0]&&r.rows[0].head?r.rows[0].head():null;})()`);
+  R(`LSET=[{key:"exposure",section:"picture",label:"t",about:"a",values:["default","0.0"],value:"default"}];ENG.mem=null;rebuild();`);
+  let h=img();ok(h&&/RX 7800 XT/.test(h[0])&&/16 (Go|GB)/.test(h[0])&&!/AMD/.test(h[0])&&h[1].length>10,lang+" Image without a run: "+JSON.stringify(h));
+  R(`ENG.mem=[9830,13926,12000,32768];rebuild();`);h=img();
+  ok(h&&/RX 7800 XT/.test(h[0])&&/9[,.]6/.test(h[1])&&/16 (Go|GB)/.test(h[1])&&/13[,.]6/.test(h[1]),lang+" Image after a run: "+JSON.stringify(h));
+  ok(Math.abs(R(`sections().find(s=>s.id==="image").rows[0].bar()`)-9830/16368)<1e-6,lang+" the meter against the card's memory");
+  R(`SYSINFO=null;rebuild();`);h=img();ok(h&&/13[,.]6/.test(h[0]),lang+" before the PC is read, the engine's budget: "+JSON.stringify(h));
+  R(`ENG.mem=null;LSET=[];`);host({type:"sysinfo",info:INFO});
   // No screen read, a small card.
   host({type:"sysinfo",info:{cpu:"X",cores:0,threads:0,gpus:[{name:"G",vram_mb:512}],ram_mb:16384,os:"Windows 10 Home",build:"",screen:null}});
   const few=V(row("sysinfo")+".about").split("\n");ok(few.length===4&&/512 (Mo|MB)$/.test(few[1])&&few[3]==="Windows 10 Home"&&/X$/.test(few[0]),lang+" short "+JSON.stringify(few));}

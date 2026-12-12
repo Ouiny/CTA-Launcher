@@ -38,6 +38,8 @@ extern "system" {
     fn PeekMessageW(msg: *mut Msg, window: HANDLE, min: u32, max: u32, remove: u32) -> i32;
     fn MsgWaitForMultipleObjects(count: u32, handles: *const HANDLE, all: i32, ms: u32, wake: u32) -> u32;
     fn GetAsyncKeyState(key: i32) -> i16;
+    fn ClipCursor(rect: *const c_void) -> i32;
+    fn ShowCursor(show: i32) -> i32;
 }
 
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -146,6 +148,35 @@ pub fn keys_up() {
     }
 }
 
+/// The mouse let go anywhere on the screen. The game keeps the pointer inside
+/// its window while it has the keyboard (`ClipCursor`, one rectangle for the
+/// whole system, not undone when its window loses the front), and the menus
+/// shown over it would be hard to reach with it there: asked when one opens,
+/// and again once the game is held still, in case it clipped it meanwhile.
+pub fn free_cursor() {
+    // SAFETY: plain call; a null rectangle lets the pointer go anywhere.
+    unsafe { ClipCursor(std::ptr::null()) };
+}
+
+/// The pointer shown again for the calling thread (the window's): `ShowCursor`
+/// counts per thread and the pointer is hidden while that count is negative.
+/// Brought back to 0 exactly, never left above it.
+pub fn show_cursor() {
+    // SAFETY: plain calls, each returning the new count.
+    unsafe {
+        let mut n = ShowCursor(1);
+        for _ in 0..64 {
+            if n >= 0 {
+                break;
+            }
+            n = ShowCursor(1);
+        }
+        if n > 0 {
+            ShowCursor(0);
+        }
+    }
+}
+
 /// The process held still (every thread of it suspended, once however many
 /// times a pause is asked): its id and the handle it is resumed through.
 struct Held {
@@ -208,9 +239,14 @@ pub fn pause_soon(pid: u32, still: impl Fn() -> bool + Send + 'static, failed: i
     std::thread::spawn(move || {
         std::thread::sleep(SETTLE);
         let mut held = held();
-        if ASKED.load(Ordering::SeqCst) == turn && still() && !pause_in(&mut held, pid) {
-            drop(held);
-            failed();
+        if ASKED.load(Ordering::SeqCst) == turn && still() {
+            if pause_in(&mut held, pid) {
+                // Held as it was: a clip it made in the moment it was left is undone.
+                free_cursor();
+            } else {
+                drop(held);
+                failed();
+            }
         }
     });
 }
