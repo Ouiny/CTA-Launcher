@@ -327,13 +327,18 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
 .stage:not(.on) .bar::after{animation-play-state:paused}html[data-motion="none"] .sun{animation:none}
 /* What only our fork of the engine offers, with another engine: there, faded, its arrow gone; the panel says where to change. */
 .row.xfork .l,.row.xfork .v,.row.xfork .c{opacity:.42}.row.xfork .go{visibility:hidden}.btn.xfork{opacity:.5}
+/* Who made it: quiet, in the faint text colour, under what it signs. On the home screen beside the name in the top line. */
+.sig{font:500 .8rem var(--display);letter-spacing:.06em;color:var(--faint);white-space:nowrap}
+.hsig{margin-left:.5rem;padding-left:.9rem;border-left:1px solid var(--edge);opacity:0;transition:opacity var(--t-med) linear}body.onhome .hsig{opacity:1}
+.guide .foot .gsig{flex-basis:100%;font-size:12px;margin-top:6px}
+.news .nsig{margin-top:1.6rem;font-size:.95rem}
 </style>
 </head>
 <body>
 <div class="sky"></div><div class="sun"></div><div class="haze"></div>
 <video class="vid" id="vid" muted loop playsinline disablepictureinpicture></video><div class="vdim"></div>
 <div class="frame">
-<div class="top"><div class="mark">C</div><b>Claude Theft Auto</b><div class="sp"></div>
+<div class="top"><div class="mark">C</div><b>Claude Theft Auto</b><span class="sig hsig">Made by UniqueDreamers</span><div class="sp"></div>
   <div class="pad" id="pad"><svg class="dev"><use id="padicon" href="#i-keys"/></svg><span id="padname">Clavier</span>
     <div class="batt" id="batt"><div class="cell"><b id="battfill"></b></div><svg class="bolt" viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg><svg class="plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4"/></svg><span id="batttext"></span></div></div><div id="clock"></div></div>
 <div class="tabs" id="tabs"></div>
@@ -342,10 +347,10 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
   <div class="sp"></div><span id="status"></span></div>
 </div>
 <div class="stage" id="stage"><div class="bg"></div><div class="box"><div class="art"></div><h2>Claude Theft Auto</h2><p id="st-text"></p><div class="bar"></div></div></div>
-<div class="news" id="news"><div class="box"><h2 id="n-title"></h2><div class="v" id="n-ver"></div><ul id="n-list"></ul><div class="ok" id="n-ok"></div></div></div>
+<div class="news" id="news"><div class="box"><h2 id="n-title"></h2><div class="v" id="n-ver"></div><ul id="n-list"></ul><div class="ok" id="n-ok"></div><div class="sig nsig">Made by UniqueDreamers</div></div></div>
 <div class="guide" id="guide"><div class="who"><div class="mark">C</div><span id="g-pad"></span><div class="sp" style="flex:1"></div><b id="g-clock" style="font:500 17px var(--display);color:var(--foam)"></b></div>
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div id="g-opts"></div>
-  <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span></div></div>
+  <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span><span class="sig gsig">Made by UniqueDreamers</span></div></div>
 <div class="flash" id="flash"></div>
 <div class="intro" id="intro" aria-hidden="true"><div class="up"><div class="isun"></div><h1><span><i>Claude</i></span><span><i>Theft</i></span><span><i>Auto</i></span></h1></div>
   <div class="dn"><p>Made by <b>UniqueDreamers</b></p></div><div class="hz"></div></div>
@@ -1512,6 +1517,19 @@ const FORKONLY={warm:()=>!ENG.warm&&!WARMING,wnow:()=>!ENG.warm&&!WARMING},forkO
   const n=!home&&forkNote(s.rows[rcur]||{}),p=$("p-text");if(n&&p)p.textContent+="\n\n"+n;};}
 {const enter0=enter;enter=function(){const r=SECS[sec]&&SECS[sec].rows[rcur];if(zone==="list"&&forkOff(r)){SND.no();return setStatus("forkShort");}return enter0.apply(this,arguments);};}
 
+// --- Who made it: beside the name on the home screen, at the foot of the quick menu and of the "what's new" window, and in
+// Système's "About" line, the same words in every language.
+const SIGN="Made by UniqueDreamers";
+Object.assign(I18N.fr,{aboutRow:"À propos",aboutText:"Le launcher de Claude Theft Auto, version {0}."});
+Object.assign(I18N.en,{aboutRow:"About",aboutText:"The Claude Theft Auto launcher, version {0}."});
+Object.assign(I18N.es,{aboutRow:"Acerca de",aboutText:"El launcher de Claude Theft Auto, versión {0}."});
+// The top line's signature shown on the home screen only.
+{const draw2=draw;draw=function(){draw2.apply(this,arguments);if(S&&SECS.length)document.body.classList.toggle("onhome",SECS[sec].id==="home");};}
+// "About", after the launcher's update in Système: its version and who made it.
+{const sections1=sections;sections=function(){const all=sections1(),sys=all.find(s=>s.id==="sys");
+  if(sys){const i=sys.rows.findIndex(r=>r.id==="self");sys.rows.splice(i<0?sys.rows.length:i+1,0,{id:"about",info:true,label:T("aboutRow"),
+    about:()=>T("aboutText",SELF.version||VERSION)+"\n"+SIGN,val:()=>"Launcher "+(SELF.version||VERSION)+" · "+SIGN});}
+  return all;};}
 relang();setInterval(clock,10000);requestAnimationFrame(pads);
 post("init");
 </script>

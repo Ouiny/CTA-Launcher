@@ -71,4 +71,14 @@ for(const L of ["fr","en","es"]){
   p.R("nav('down')");ok(p.R("gcur")===1&&b.children.slice(0,4).every((d,i)=>d===first[i]),"same lines after a move");
   ok(first[1].className==="opt on"&&first[0].className==="opt","the focus moved: "+first.map(d=>d.className));}
 
+// --- Who made it ---
+ok(/<div class="top">.*<span class="sig hsig">Made by UniqueDreamers<\/span>/.test(html),"home screen's top line");
+ok(/id="guide"[\s\S]*class="foot"[^\n]*<span class="sig gsig">Made by UniqueDreamers<\/span>/.test(html),"quick menu's foot");
+ok(/id="news"[^\n]*<div class="sig nsig">Made by UniqueDreamers<\/div>/.test(html),"what's new window");
+ok(/body\.onhome \.hsig\{opacity:1\}/.test(html),"shown on the home screen");
+for(const L of ["fr","en","es"]){const p=page({display:{lang:L}});p.host({type:"self",version:"0.7.0",tag:"v0.7.0"});
+  const r=p.R(`(r=>({info:r.info,label:r.label,about:r.about(),val:r.val()}))(${sys("about")})`);
+  ok(r.info&&r.val==="Launcher 0.7.0 · Made by UniqueDreamers"&&r.about.includes("0.7.0")&&r.about.endsWith("Made by UniqueDreamers")&&r.label===p.R(`T("aboutRow")`),L+" About: "+JSON.stringify(r));
+  ok(p.R(`SECS.find(s=>s.id==="sys").rows.map(r=>r.id).join()`).includes("self,about"),L+" About after the launcher's update");
+  p.R(`sec=0;draw()`);ok(p.document.body.classList.contains("onhome"),L+" home");p.R(`sec=1;draw()`);ok(!p.document.body.classList.contains("onhome"),L+" not home");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
