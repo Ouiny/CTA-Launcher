@@ -116,6 +116,12 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
         .unwrap()
 }
 
+/// The achievements the engine has kept and the pictures there are for them.
+fn achievements_info(root: &Path) -> Value {
+    json!({"type": "achievements", "items": achievements::list(root), "pictures": achievements::pictures(root),
+        "base": format!("http://{VIDEO_SCHEME}.localhost/ach/")})
+}
+
 fn base64(bytes: &[u8]) -> String {
     const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -519,7 +525,13 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             std::process::exit(0);
         }
         "toast" => {
-            let _ = proxy.send_event(UserEvent::Toast(v["card"].clone()));
+            // The achievement's picture goes with the card as its own bytes: the
+            // card's page has no way to ask the launcher for a file.
+            let mut card = v["card"].clone();
+            if let Some((bytes, kind)) = card["picture"].as_str().and_then(|name| achievements::picture(&root, name)) {
+                card["pic"] = json!(format!("data:{kind};base64,{}", base64(&bytes)));
+            }
+            let _ = proxy.send_event(UserEvent::Toast(card));
         }
         "notice" => {
             let _ = proxy.send_event(UserEvent::Notice(v["text"].as_str().unwrap_or_default().to_string()));
@@ -621,14 +633,19 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // change holds `RUNNING`, so none is made while the game, a warm-up or an update runs, and none starts meanwhile.
         // The achievements our engine has kept, read off the interface's thread.
         "achievements" => {
-            std::thread::spawn(move || send(&proxy, json!({"type": "achievements", "items": achievements::list(&root), "pictures": achievements::pictures(&root),
-                "base": format!("http://{VIDEO_SCHEME}.localhost/ach/"), "folder": achievements::pictures_dir(&root)})));
+            std::thread::spawn(move || send(&proxy, achievements_info(&root)));
         }
-        // The folder for the achievements' pictures, made if need be and opened.
-        "achievements_folder" => {
-            let dir = achievements::pictures_dir(&root);
-            let _ = fs::create_dir_all(&dir);
-            let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+        // The achievements' pictures brought in from a folder the player names:
+        // cut square, made small and kept beside the engine.
+        "achievements_import" => {
+            std::thread::spawn(move || {
+                let Some(from) = saves::pick_folder(v["title"].as_str().unwrap_or("")) else {
+                    return send(&proxy, json!({"type": "achievements_imported", "cancelled": true}));
+                };
+                let done = achievements::import(&root, &from);
+                send(&proxy, json!({"type": "achievements_imported", "count": done.as_ref().ok(), "error": done.as_ref().err()}));
+                send(&proxy, achievements_info(&root));
+            });
         }
         "saves" => {
             std::thread::spawn(move || send(&proxy, saves_info(&root)));

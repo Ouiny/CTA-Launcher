@@ -52,10 +52,11 @@ pub struct Storage {
 /// What is never removed, nor anything holding it: the saves and the
 /// launcher's copies of them, the mods, the logs of the engine and of the
 /// launcher (its settings are among them), the engine itself and its settings.
-const KEPT: [&str; 11] = [
+const KEPT: [&str; 12] = [
     "larp\\data",
     "larp\\save-backups",
     "larp\\mods",
+    "larp\\achievements",
     "larp\\logs",
     "larp\\bin\\larp.exe",
     "larp\\engine.txt",

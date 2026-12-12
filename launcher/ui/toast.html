@@ -27,6 +27,7 @@ body{display:flex;justify-content:center;align-items:flex-start;padding:14px 18p
 .ring{fill:none;stroke:url(#g);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:158;stroke-dashoffset:158;transform:rotate(-90deg);transform-origin:50% 50%;
   transition:stroke-dashoffset 700ms var(--ease) 180ms}
 .on .ring{stroke-dashoffset:0}
+.pic{opacity:0;transition:opacity 320ms linear 320ms}.on .pic{opacity:1}
 .star{fill:url(#g);transform-origin:50% 50%;transform:scale(0) rotate(-70deg);transition:transform 520ms var(--spring) 320ms}
 .on .star{transform:scale(1)}
 .sw .star{transform:scale(1.12) rotate(72deg);transition:transform 620ms var(--spring)}
@@ -55,7 +56,8 @@ body{display:flex;justify-content:center;align-items:flex-start;padding:14px 18p
   <svg class="medal" viewBox="0 0 56 56" aria-hidden="true">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop id="g0" offset="0" stop-color="#ff4f8b"/><stop id="g1" offset="1" stop-color="#ffa24a"/></linearGradient></defs>
     <circle class="ring" cx="28" cy="28" r="25"/>
-    <path class="star" d="M28 13.5l4.3 9.3 10.2 1.2-7.6 6.9 2.1 10-9-5.1-9 5.1 2.1-10-7.6-6.9 10.2-1.2z"/>
+    <image class="pic" id="pic" x="6" y="6" width="44" height="44" clip-path="circle(22px at 22px 22px)" preserveAspectRatio="xMidYMid slice"/>
+    <path class="star" id="star" d="M28 13.5l4.3 9.3 10.2 1.2-7.6 6.9 2.1 10-9-5.1-9 5.1 2.1-10-7.6-6.9 10.2-1.2z"/>
   </svg>
   <div class="text">
     <div class="line new" id="head"></div>
@@ -79,6 +81,7 @@ function next(){const t=waiting.shift(),b=document.body;
   if(t.a){root.setProperty("--a",t.a);$("g0").setAttribute("stop-color",t.a);}
   if(t.b){root.setProperty("--b",t.b);$("g1").setAttribute("stop-color",t.b);}
   b.classList.toggle("calm",!!t.calm||matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if(t.pic)$("pic").setAttribute("href",t.pic);else $("pic").removeAttribute("href");$("star").style.display=t.pic?"none":"";
   $("head").textContent=t.head||"";$("name").textContent=t.name||"";$("left").textContent=t.left||"";
   const part=n=>t.total>0?Math.max(0,Math.min(1,n/t.total)):0;
   $("fill").style.setProperty("--from",part((t.count||0)-1));$("fill").style.setProperty("--to",part(t.count||0));
