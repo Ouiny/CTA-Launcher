@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-theme="__THEME__">
+<html lang="fr" data-theme="__THEME__" data-intro="__INTRO__">
 <head>
 <meta charset="utf-8">
 <title>Claude Theft Auto</title>
@@ -199,10 +199,40 @@ kbd.a{background:#7be07b}kbd.b{background:#ff6b6b}kbd.x{background:#6bb6ff}kbd.y
 .hints .sp{flex:1}
 #status{color:var(--foam);font-weight:600}
 
-.boot{position:fixed;inset:0;background:var(--night);display:grid;place-items:center;z-index:9;animation:bootout .7s 1.5s var(--ease) forwards}
-.boot div{width:92px;height:92px;border-radius:26px;background:var(--grad);display:grid;place-items:center;font:700 44px var(--display);color:#1a0b22;animation:bootin 1.1s var(--ease)}
-@keyframes bootin{from{transform:scale(.6);opacity:0}60%{transform:scale(1.06);opacity:1}to{transform:none}}
-@keyframes bootout{to{opacity:0;visibility:hidden}}
+/* The opening, over the page while it starts underneath: the launcher's own night and striped sun in the theme's colours.
+   A horizon is drawn, the sun's cap comes up behind it, the name rises word by word, who made it is set under the line on
+   the water; then the two halves part along the horizon and the page is there. Any key, button or click parts them at once. */
+.intro{position:fixed;inset:0;z-index:90;overflow:hidden}
+.intro.gone,html[data-intro="0"] .intro{display:none}
+.intro .up,.intro .dn{position:absolute;left:0;right:0;overflow:hidden;transition:transform .7s cubic-bezier(.7,0,.2,1)}
+.intro .up{top:0;height:58%;background:radial-gradient(90% 80% at 50% 100%,rgba(var(--glow),.26),transparent 70%),linear-gradient(180deg,var(--sky),var(--night) 60%,var(--dusk))}
+.intro .dn{top:58%;bottom:0;background:linear-gradient(180deg,rgba(var(--glow),.22),transparent 45%),var(--night)}
+.intro .isun{position:absolute;left:50%;bottom:0;width:92vh;height:92vh;margin-left:-46vh;border-radius:50%;
+  background:linear-gradient(180deg,var(--sun),var(--mango) 14%,var(--flamingo) 34%);transform:translateY(100%);animation:isun 2.4s .2s cubic-bezier(.16,.8,.3,1) forwards;
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.3vh);mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.3vh)}
+@keyframes isun{to{transform:translateY(83%)}}
+.intro h1{position:absolute;left:0;right:0;bottom:19vh;text-align:center;white-space:nowrap;font:700 min(13vh,8.4vw)/1 var(--display);font-stretch:80%;text-transform:uppercase;
+  letter-spacing:.01em;animation:iwide 3.4s linear forwards}
+@keyframes iwide{to{letter-spacing:.05em}}
+.intro h1 span{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 .14em}
+.intro h1 i{display:inline-block;font-style:normal;transform:translateY(108%);animation:irise .9s var(--ease) forwards}
+.intro h1 span:nth-child(1) i{animation-delay:.45s}.intro h1 span:nth-child(2) i{animation-delay:.62s;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}.intro h1 span:nth-child(3) i{animation-delay:.79s}
+@keyframes irise{to{transform:none}}
+.intro .hz{position:absolute;left:50%;top:58%;height:.45vh;margin-top:-.22vh;width:min(150vh,90vw);border-radius:1vh;background:var(--grad);box-shadow:0 0 3vh rgba(var(--glow),.8);
+  transform:translateX(-50%) scaleX(0);animation:ihz .8s cubic-bezier(.7,0,.2,1) forwards;transition:opacity .5s}
+@keyframes ihz{to{transform:translateX(-50%) scaleX(1)}}
+.intro .dn::before{content:"";position:absolute;left:50%;top:0;width:70vh;height:6.5vh;margin-left:-35vh;background:linear-gradient(180deg,var(--mango),var(--flamingo));opacity:0;
+  clip-path:polygon(0 0,100% 0,72% 100%,28% 100%);-webkit-mask:repeating-linear-gradient(180deg,#000 0 .5vh,transparent .5vh 1.5vh);mask:repeating-linear-gradient(180deg,#000 0 .5vh,transparent .5vh 1.5vh);
+  animation:iglint 1.6s 1s ease-out forwards}
+@keyframes iglint{to{opacity:.5}}
+.intro p{position:absolute;left:0;right:0;top:10.5vh;text-align:center;font:600 min(2.5vh,2.1vw) var(--display);text-transform:uppercase;letter-spacing:.9em;text-indent:.9em;color:var(--dim);opacity:0;
+  animation:iby 1.3s 1.35s var(--ease) forwards}
+.intro p b{color:var(--foam);font-weight:700}
+@keyframes iby{to{opacity:1;letter-spacing:.38em;text-indent:.38em}}
+.intro.out{pointer-events:none}
+.intro.out .up{transform:translateY(-101%)}.intro.out .dn{transform:translateY(101%)}.intro.out .hz{opacity:0}
+.intro.fast .up,.intro.fast .dn,.intro.fast .hz{transition-duration:.25s}
+@media (prefers-reduced-motion:reduce){.intro{display:none}}
 /* The game's own screen: our cover over everything while the game starts and runs.
    The game's window (no frame, the whole screen) comes up over it, and it is what
    is there again when the game closes: one screen from the tile to the game and back. */
@@ -256,7 +286,8 @@ body.quick .guide{display:flex;animation:guidein .3s var(--ease)}
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div id="g-opts"></div>
   <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span></div></div>
 <div class="flash" id="flash"></div>
-<div class="boot"><div>C</div></div>
+<div class="intro" id="intro" aria-hidden="true"><div class="up"><div class="isun"></div><h1><span><i>Claude</i></span><span><i>Theft</i></span><span><i>Auto</i></span></h1></div>
+  <div class="dn"><p>Made by <b>UniqueDreamers</b></p></div><div class="hz"></div></div>
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></symbol>
   <symbol id="i-pad-xbox" viewBox="0 0 24 24"><path d="M7.5 6.5h9c2.2 0 3.6 1.3 4.2 3.6l1 5.200c.5 2.300-.6 3.700-2.200 3.700-1.300 0-2.100-.800-2.900-2.000l-.9-1.300H8.300l-.9 1.300c-.8 1.200-1.600 2.000-2.900 2.000-1.600 0-2.700-1.400-2.200-3.700l1-5.200C3.900 7.800 5.300 6.500 7.500 6.500z"/><circle cx="8" cy="10.600" r="1.300"/><circle cx="14.300" cy="13.200" r="1.300"/><path d="M16.800 9.400h.01M18.300 10.900h.01"/></symbol>
@@ -414,16 +445,22 @@ const I18N={
   now:"Ahora: {0}",
   hChoose:"Elegir",hBack:"Atrás",hSections:"Secciones",hResume:"Continuar",hMute:"Silenciar",hUnmute:"Activar sonido",kEnter:"Intro",kEsc:"Esc",
   padXbox:"Mando de Xbox",padKey:"Teclado",pct:"{0} %",battLow:"menos del 10 %",battChargingPct:"{0}, cargando",battCharging:"Cargando",battFull:"Cargado, conectado",battWiredPct:"{0}, conectado",battWired:"Conectado"}};
-// The appearance texts (Système: the colour themes), added here per language.
-Object.assign(I18N.fr,{grpLook:"Apparence",grpGame:"Jeu et moteur",theme:"Thème de couleurs",
+// The appearance texts (Système: the colour themes, the opening), added here per language.
+Object.assign(I18N.fr,{anim:"Animation de démarrage",animOn:"Jouée",animOff:"Passée",
+  animAbout:"La courte animation à l'ouverture du launcher : son nom, puis l'accueil. Une touche, un bouton de la manette ou un clic la passe. Le launcher se prépare pendant qu'elle joue : elle ne retarde rien. Elle ne joue pas quand Windows est réglé sur moins d'animations. Prend effet au prochain démarrage du launcher.",
+  grpLook:"Apparence",grpGame:"Jeu et moteur",theme:"Thème de couleurs",
   themeAbout:"Les couleurs du launcher : l'accent des boutons et de la ligne choisie, la teinte de la nuit derrière. Le thème change tout de suite et reste aux prochains démarrages.",
   th_bay:"Baie au couchant",ths_bay:"Rose et orange sur nuit indigo, celui d'origine",th_neon:"Néon de minuit",ths_neon:"Cyan et violet sur nuit bleue",th_palm:"Palmeraie",ths_palm:"Vert et citron sur nuit de jungle",
   th_gold:"Lingot",ths_gold:"Or sur nuit brune",th_heat:"Alerte rouge",ths_heat:"Rouge et orange sur nuit bordeaux",th_chrome:"Chrome",ths_chrome:"Acier clair sur nuit grise"});
-Object.assign(I18N.en,{grpLook:"Appearance",grpGame:"Game and engine",theme:"Colour theme",
+Object.assign(I18N.en,{anim:"Startup animation",animOn:"Played",animOff:"Skipped",
+  animAbout:"The short animation when the launcher opens: its name, then the home screen. Any key, pad button or click skips it. The launcher gets ready while it plays: it delays nothing. It does not play when Windows is set to show fewer animations. Takes effect the next time the launcher starts.",
+  grpLook:"Appearance",grpGame:"Game and engine",theme:"Colour theme",
   themeAbout:"The launcher's colours: the accent of the buttons and of the chosen line, the tint of the night behind. The theme changes right away and stays for the next starts.",
   th_bay:"Sunset bay",ths_bay:"Pink and orange on an indigo night, the original",th_neon:"Midnight neon",ths_neon:"Cyan and violet on a blue night",th_palm:"Palm grove",ths_palm:"Green and lime on a jungle night",
   th_gold:"Gold bar",ths_gold:"Gold on a brown night",th_heat:"Red alert",ths_heat:"Red and orange on a burgundy night",th_chrome:"Chrome",ths_chrome:"Pale steel on a grey night"});
-Object.assign(I18N.es,{grpLook:"Apariencia",grpGame:"Juego y motor",theme:"Tema de colores",
+Object.assign(I18N.es,{anim:"Animación de inicio",animOn:"Se reproduce",animOff:"Se salta",
+  animAbout:"La breve animación al abrir el launcher: su nombre y luego el inicio. Cualquier tecla, botón del mando o clic la salta. El launcher se prepara mientras se reproduce: no retrasa nada. No se reproduce cuando Windows está configurado con menos animaciones. Se aplica la próxima vez que inicies el launcher.",
+  grpLook:"Apariencia",grpGame:"Juego y motor",theme:"Tema de colores",
   themeAbout:"Los colores del launcher: el acento de los botones y de la línea elegida, el tono de la noche de fondo. El tema cambia al instante y se mantiene en los próximos inicios.",
   th_bay:"Bahía al atardecer",ths_bay:"Rosa y naranja sobre noche índigo, el original",th_neon:"Neón de medianoche",ths_neon:"Cian y violeta sobre noche azul",th_palm:"Palmeral",ths_palm:"Verde y lima sobre noche de selva",
   th_gold:"Lingote",ths_gold:"Oro sobre noche parda",th_heat:"Alerta roja",ths_heat:"Rojo y naranja sobre noche burdeos",th_chrome:"Cromo",ths_chrome:"Acero claro sobre noche gris"});
@@ -956,9 +993,11 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        opts:()=>[["0",T("sndOn"),""],["1",T("sndOff"),""]],get:()=>MUTE?"1":"0",set:v=>{if((v==="1")!==MUTE)nav("mute");}},
      {id:"padinfo",info:true,label:T("pad"),about:T("padAbout"),
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
-     // Apparence: the colour theme, then the cover.
+     // Apparence: the colour theme, the opening, then the cover.
      {id:"theme",grp:"grpLook",label:T("theme"),about:T("themeAbout"),val:()=>T("th_"+themeOf()),isSet:()=>themeOf()!=="bay",
        opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;post("save");theme();}},
+     {id:"anim",label:T("anim"),about:T("animAbout"),val:()=>T(S.display.dash_intro==="0"?"animOff":"animOn"),isSet:()=>S.display.dash_intro==="0",
+       opts:()=>[["",T("animOn"),""],["0",T("animOff"),""]],get:()=>S.display.dash_intro==="0"?"0":"",set:v=>{S.display.dash_intro=v;post("save");}},
      {id:"cov",label:T("cov"),about:T("covAbout"),val:()=>T(COVOWN?"covOwn":"covDef"),isSet:()=>COVOWN,act:()=>{SND.pick();post("pick_cover");}},
 {id:"covr",label:T("covReset"),about:T("covResetAbout"),val:()=>"",act:()=>{if(!COVOWN)return SND.no();SND.pick();post("reset_cover");}},
 {id:"gdir",grp:"grpGame",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
@@ -1072,6 +1111,18 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
   if(k==="b"&&s.id==="kb"&&KBVIEW==="list"){KBVIEW="board";SND.back();return draw();}
   if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;rcur=0;SND.back();return draw();}}
 }
+// --- The opening: played once when the page starts, over it, while the page asks the host for everything underneath ---
+// Not played when turned off (the host writes `display.dash_intro` on the page's root before it starts), when the system
+// asks for less motion, or where that cannot be asked. It ends by itself; any key, pad button or click ends it at once
+// and is taken by it alone, so that what is under it is not acted on by a press meant to skip.
+let INTRO=false,INTROT=0;
+function introEnd(fast){if(!INTRO)return;INTRO=false;clearTimeout(INTROT);const b=$("intro");b.classList.add("out");if(fast===true)b.classList.add("fast");
+  setTimeout(()=>b.classList.add("gone"),fast===true?280:750);}
+function introStart(){const h=document.documentElement,off=h.getAttribute&&h.getAttribute("data-intro")==="0";
+  if(off||typeof matchMedia!=="function"||matchMedia("(prefers-reduced-motion:reduce)").matches)return $("intro").classList.add("gone");
+  INTRO=true;INTROT=setTimeout(introEnd,2750);}
+["keydown","mousedown","click","wheel"].forEach(t=>addEventListener(t,e=>{if(!INTRO)return;e.preventDefault();e.stopImmediatePropagation();introEnd(true);},{capture:true,passive:false}));
+introStart();
 addEventListener("mousemove",()=>{USED="key";});addEventListener("mousedown",()=>{USED="key";});
 // While a key is awaited the mouse chooses nothing (the engine gives its buttons fixed roles) and its clicks reach no line.
 ["mousedown","wheel"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();capSay("kbMouse");}},{capture:true,passive:false}));
@@ -1119,6 +1170,8 @@ function pads(){
   if(act)USED=kindOf(act);
   const there=k=>all.some(g=>kindOf(g)===k)||NATS.some(n=>n.kind===(k==="ps4"?"ps":k));
   if(USED!=="key"&&USED&&!there(USED))USED="";
+  // A button during the opening ends it and does nothing else: each is taken as held until it is let go.
+  if(INTRO&&all.some(g=>g.buttons.some(b=>b.pressed))){introEnd(true);["left","right","up","down","a","b","mute","min","lb","rb"].forEach(k=>{held[k]={next:Infinity};});}
   const kind=USED||(all[0]?kindOf(all[0]):(NATS[0]?NATS[0].kind:"key"));
   if(kind!==padKind){padKind=kind;hints(kind);battery();}
   if(all.length!==padCount){padCount=all.length;post("pads");}

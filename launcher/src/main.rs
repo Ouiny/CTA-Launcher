@@ -55,7 +55,7 @@ fn cover(root: &Path) -> String {
 }
 
 /// A choice of the interface written into the page itself (its colour
-/// theme): the settings' word when it is a plain one, else nothing, which
+/// theme, its opening turned off): the settings' word when it is a plain one, else nothing, which
 /// the page takes as its default.
 fn page_word(root: &Path, key: &str) -> String {
     backend::display_setting(root, key).filter(|w| w.len() <= 16 && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).unwrap_or_default()
@@ -923,7 +923,7 @@ fn main() -> wry::Result<()> {
     let ipc_root = root.clone();
     let ipc_proxy = proxy.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")).replace("__INTRO__", &page_word(&root, "dash_intro")))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))

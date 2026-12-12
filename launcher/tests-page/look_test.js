@@ -1,4 +1,6 @@
-// Apparence (in Système): the colour theme is put on the page's root when chosen and when the settings arrive, and saved.
+// Apparence (in Système): the colour theme is put on the page's root when chosen and when the settings arrive, and saved;
+// the opening plays over the page while it asks the host for everything, ends by itself or at any key, click or pad button
+// (taken by it alone), and does not play turned off or with less motion asked.
 const vm=require("vm"),fs=require("fs");
 const code=fs.readFileSync(__dirname+"/dash_script.js","utf8"),html=fs.readFileSync(__dirname+"/../ui/dash.html","utf8");
 function el(id){const e={id,_t:"",className:"",children:[],_q:{},_a:{},dataset:{},classList:{_s:new Set(),toggle(c,v){if(v===undefined)v=!this._s.has(c);v?this._s.add(c):this._s.delete(c);},add(c){this._s.add(c)},remove(c){this._s.delete(c)},contains(c){return this._s.has(c)}},
@@ -41,4 +43,32 @@ const row=id=>`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="${id}")`;
     ok(o.every(x=>x[1]&&x[2]&&!/^ths?_/.test(x[1]+x[2])),l+" theme names "+JSON.stringify(o));}}
 {const p=page({root:{"data-theme":"neon"}});p.init({dash_theme:"neon"});ok(p.root._a["data-theme"]==="neon","stored theme restored");
   const q=page();q.init({dash_theme:"<x>"});ok(q.root._a["data-theme"]==="bay","an unknown theme is the first one");}
+// --- The opening ---
+const gone=p=>p.document.getElementById("intro").classList.contains("gone"),out=p=>p.document.getElementById("intro").classList.contains("out"),run=p=>{for(let i=0;i<p.timers.length;i++){const t=p.timers[i];if(t.f){const f=t.f;t.f=null;f();}}};
+ok(/<html[^>]* data-intro="__INTRO__"/.test(html)&&/id="intro"/.test(html)&&/Made by <b>UniqueDreamers<\/b>/.test(html)&&/Claude<\/i>.*Theft<\/i>.*Auto<\/i>/.test(html),"the opening's block, its two lines, the host's place for turning it off");
+ok(/prefers-reduced-motion:reduce\)\{\.intro\{display:none\}/.test(html)&&/html\[data-intro="0"\] \.intro\{display:none\}/.test(html),"styles hide the opening turned off and with less motion");
+{const p=page({motion:true});
+  ok(p.R("INTRO")===true&&!gone(p)&&!out(p),"plays at the start");
+  ok(p.sent.some(m=>m.cmd==="init"),"the page asks the host while it plays: "+JSON.stringify(p.sent.map(m=>m.cmd)));
+  const t=p.timers.find(t=>t.f&&t.ms>=2000&&t.ms<=3000);ok(!!t,"ends by itself after about three seconds: "+p.timers.map(t=>t.ms));
+  p.init({});ok(p.R("SECS.length")>0&&p.R("INTRO")===true,"the page is built under it");
+  run(p);ok(p.R("INTRO")===false&&out(p)&&gone(p)&&!p.document.getElementById("intro").classList.contains("fast"),"ended by itself, then removed");}
+{const p=page({motion:true});p.init({});p.R(`sec=0;rcur=0;zone="list";draw()`);p.sent.length=0;
+  const e=p.fire("keydown",{key:"Enter",keyCode:13});
+  ok(e.stopped&&p.R("INTRO")===false&&out(p)&&p.document.getElementById("intro").classList.contains("fast"),"a key skips it");
+  ok(!p.sent.some(m=>m.cmd==="launch")&&p.R("RUN")===false,"the key that skips does nothing else: "+JSON.stringify(p.sent.map(m=>m.cmd)));
+  run(p);ok(gone(p),"removed after the skip");
+  p.fire("keydown",{key:"ArrowDown",keyCode:40});ok(p.R("rcur")===1,"keys reach the page afterwards");}
+{const p=page({motion:true});p.init({});const e=p.fire("mousedown",{});ok(e.stopped&&p.R("INTRO")===false,"a click skips it");}
+{const pad={id:"xbox",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))},p=page({motion:true,pads:[pad]});p.init({});p.R(`sec=0;rcur=0;zone="list";draw()`);p.sent.length=0;
+  p.R("pads()");ok(p.R("INTRO")===true,"a pad at rest leaves it");
+  pad.buttons[0].pressed=true;p.R("pads()");ok(p.R("INTRO")===false&&out(p),"a pad button skips it");
+  p.R("pads()");ok(!p.sent.some(m=>m.cmd==="launch"),"the button that skips does not also press Play: "+JSON.stringify(p.sent.map(m=>m.cmd)));
+  pad.buttons[0].pressed=false;p.R("pads()");pad.buttons[9].pressed=true;p.R("pads()");pad.buttons[9].pressed=false;pad.buttons[13].pressed=true;p.R("pads()");ok(p.R("rcur")===1,"the pad drives the page afterwards: "+p.R("rcur"));}
+{const p=page({motion:true,root:{"data-intro":"0"}});ok(p.R("INTRO")===false&&gone(p),"turned off: not played");
+  p.init({dash_intro:"0"});p.R(`sec=0;rcur=0;zone="list";draw()`);p.fire("keydown",{key:"ArrowDown",keyCode:40});ok(p.R("rcur")===1,"turned off: the first key is the page's");
+  ok(p.R(row("anim")+".get()")==="0"&&p.R(row("anim")+".isSet()"),"the row tells it is off");p.sent.length=0;p.R(row("anim")+`.set("")`);
+  ok(p.sent.some(m=>m.cmd==="save"&&m.settings.display.dash_intro===""),"turning it back on is saved");
+  p.R(row("anim")+`.set("0")`);ok(p.sent.some(m=>m.cmd==="save"&&m.settings.display.dash_intro==="0"),"turning it off is saved");}
+{const p=page({motion:false});ok(p.R("INTRO")===false&&gone(p),"less motion asked: not played");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

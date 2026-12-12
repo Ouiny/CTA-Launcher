@@ -234,7 +234,8 @@ pub fn load_settings(root: &Path, profiles: &[Profile]) -> Settings {
 }
 
 /// One of the interface's own choices (`display.<key>`) as the settings file
-/// has it, for what the page needs before it has started: its colour theme.
+/// has it, for what the page needs before it has started: its colour theme,
+/// whether its opening plays.
 pub fn display_setting(root: &Path, key: &str) -> Option<String> {
     let t = fs::read_to_string(store_dir(root).join("settings.json")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&t).ok()?;
