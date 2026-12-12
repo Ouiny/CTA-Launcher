@@ -5,6 +5,7 @@
 mod analyze;
 mod backend;
 
+mod notice;
 mod pad;
 use analyze::RunResult;
 use backend::Settings;
@@ -125,6 +126,8 @@ enum UserEvent {
     Minimize,
     /// A warm-up ended: the taskbar button flashes if the player is elsewhere.
     Attention,
+    /// A Windows notification with this text (a warm-up ended).
+    Notice(String),
     /// The console mode in a window (true) or over the whole screen.
     Windowed(bool),
 }
@@ -391,6 +394,9 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let _ = std::process::Command::new(exe).args(std::env::args().skip(1)).spawn();
             }
             std::process::exit(0);
+        }
+        "notice" => {
+            let _ = proxy.send_event(UserEvent::Notice(v["text"].as_str().unwrap_or_default().to_string()));
         }
         "minimize" => {
             let _ = proxy.send_event(UserEvent::Minimize);
@@ -985,6 +991,10 @@ fn main() -> wry::Result<()> {
             // Skipped by tao while the launcher is the active window, not minimized.
             Event::UserEvent(UserEvent::Attention) => {
                 window.request_user_attention(Some(tao::window::UserAttentionType::Informational));
+            }
+            Event::UserEvent(UserEvent::Notice(text)) => {
+                use tao::platform::windows::WindowExtWindows;
+                notice::show(window.hwnd(), "Claude Theft Auto", &text);
             }
             // Back from the taskbar: Windows put the window back over the whole
             // screen itself; tao is told it is minimized no more, or its later

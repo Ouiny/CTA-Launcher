@@ -1107,7 +1107,7 @@ window.host=m=>{switch(m.type){
   case "game":GAME=m;if(STK==="gdirPicking")setStatus(null);rebuild();break;
   case "larp_warm_check":PROPOSE=m.missing>=PROPOSE_MIN&&!WARMING?[m.missing,m.of]:null;rebuild();break;
   case "larp_warm":WM=[m.made,m.of];draw();break;
-  case "larp_warm_done":WARMING=false;PROPOSE=null;if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();if(m.error){STK="";$("status").textContent=said(m.error);SND.no();}else{STK="";$("status").textContent=m.stopped?T("warmStopped",num(m.made),num(m.of)):T("warmDone",num(m.made));SND.pick();}draw();break;
+  case "larp_warm_done":WARMING=false;PROPOSE=null;if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();if(m.error){STK="";$("status").textContent=said(m.error);SND.no();}else{STK="";$("status").textContent=m.stopped?T("warmStopped",num(m.made),num(m.of)):T("warmDone",num(m.made));SND.pick();}if(!m.stopped)post("notice",{text:$("status").textContent});draw();break;
   case "self":SELF=m;rebuild();break;
   case "self_done":SELF.busy=false;STK="";if(m.error){$("status").textContent=said(m.error);SND.no();}else{SELF.done=m.tag;$("status").textContent=T("selfDone",m.tag);SND.pick();}rebuild();break;
   case "engine":{const was=ENG.installed?ENG.source:null;ENG=m;if(m.installed&&was!==m.source){post("mods");post("larp_settings");post("larp_bindings");}rebuild();break;}
