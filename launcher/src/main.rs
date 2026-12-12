@@ -198,6 +198,9 @@ static STOP_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// The warm-up this launcher started (`larp warm`), 0 with none.
 /// The console mode is shown in a window, not over the whole screen.
 static WINDOWED: AtomicBool = AtomicBool::new(false);
+/// The launcher's window is the active one (told to the page at its start,
+/// which may come after the window took the front).
+static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// The game is held still while the launcher or the quick menu is shown over
@@ -383,6 +386,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     "running": RUNNING.load(Ordering::Relaxed),
                     "larp": backend::larp_dir(&root).is_some(),
                     "played": stats::played(&root),
+                    "focused": ACTIVE.load(Ordering::SeqCst),
                 }));
                 let own = cover(&root);
                 if own.len() > COVER_IN_PAGE {
@@ -1197,7 +1201,16 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
             // Back from the taskbar: Windows put the window back over the whole
             // screen itself; tao is told it is minimized no more, or its later
             // changes (the quick menu's strip) would not apply.
-            Event::WindowEvent { event: WindowEvent::Focused(true), .. } => window.set_minimized(false),
+            // The page is told whether the window is the active one, which drives
+            // its pad; the keyboard is put into the web view whenever it is.
+            Event::WindowEvent { event: WindowEvent::Focused(on), .. } => {
+                ACTIVE.store(on, Ordering::SeqCst);
+                if on {
+                    window.set_minimized(false);
+                    let _ = webview.focus();
+                }
+                let _ = webview.evaluate_script(&format!("window.host&&window.host({})", json!({"type": "focused", "on": on})));
+            }
             // The page is told when the window goes down to the taskbar and when
             // it is back (the web view does not tell it): its background video
             // stops meanwhile.

@@ -1291,7 +1291,7 @@ function introStart(){const h=document.documentElement,off=h.getAttribute&&h.get
   INTRO=true;INTROT=setTimeout(introEnd,2750);}
 ["keydown","mousedown","click","wheel"].forEach(t=>addEventListener(t,e=>{if(!INTRO)return;e.preventDefault();e.stopImmediatePropagation();introEnd(true);},{capture:true,passive:false}));
 introStart();
-addEventListener("mousemove",()=>{USED="key";});addEventListener("mousedown",()=>{USED="key";});
+let MXY="";addEventListener("mousemove",e=>{const at=e.screenX+","+e.screenY;if(at!==MXY){if(MXY)USED="key";MXY=at;}});addEventListener("mousedown",()=>{USED="key";});
 // While a key is awaited the mouse chooses nothing (the engine gives its buttons fixed roles) and its clicks reach no line.
 ["mousedown","wheel"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();capSay("kbMouse");}},{capture:true,passive:false}));
 ["click","auxclick","contextmenu"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();}},true));
@@ -1327,7 +1327,14 @@ function battery(){const m=NATS.find(n=>n.kind===(padKind==="ps4"?"ps":padKind))
   b.classList.toggle("low",m.level!=null&&m.level<20&&!m.charging);$("battfill").style.width=Math.max(8,m.level==null?100:m.level)+"%";
   const pct=m.level==null?"":(m.level<10?T("battLow"):T("pct",m.level));
   $("batttext").textContent=m.charging?(pct?T("battChargingPct",pct):T("battCharging")):full?T("battFull"):m.wired?(pct?T("battWiredPct",pct):T("battWired")):pct;}
-function pads(){
+// The next look is asked first and each look is caught: an error in what a press does (a screen drawn from the host's data)
+// cost the pad for the whole session when it stopped this loop, where the keyboard, an event per press, kept working.
+function pads(){requestAnimationFrame(pads);try{padLook();}catch(e){if(!PADERR){PADERR=true;console.error(e);}}}
+let PADERR=false,WINFOCUS=false;
+// The pad drives the page while it has the keyboard, or while the launcher's window is the active one (the host tells): at
+// the start, before a click, the web view inside the active window may not have it yet, and document.hasFocus() says no.
+const padFocus=()=>document.hasFocus()||WINFOCUS;
+function padLook(){
   const gs=[...navigator.getGamepads()].filter(g=>g&&g.connected);
   const p=gs.find(g=>kindOf(g)===padKind)||gs[0];PAD=p||null;
   // The launcher's own look at the pads tells which kind before any button is pressed.
@@ -1343,20 +1350,19 @@ function pads(){
   const kind=USED||(all[0]?kindOf(all[0]):(NATS[0]?NATS[0].kind:"key"));
   if(kind!==padKind){padKind=kind;hints(kind);battery();}
   if(all.length!==padCount){padCount=all.length;post("pads");}
-  if(p&&document.hasFocus()){const now=performance.now(),ax=p.axes,b=i=>p.buttons[i]&&p.buttons[i].pressed;
+  if(p&&padFocus()){const now=performance.now(),ax=p.axes,b=i=>p.buttons[i]&&p.buttons[i].pressed;
     const st={left:b(14)||ax[0]<-.55,right:b(15)||ax[0]>.55,up:b(12)||ax[1]<-.55,down:b(13)||ax[1]>.55,a:b(0),b:b(1),mute:b(2),min:b(3),lb:b(4),rb:b(5)};
     for(const k in st){const h=held[k];
       if(!st[k]){delete held[k];continue;}
       if(!h){held[k]={next:now+380};nav(k);}
       else if(now>=h.next&&"leftrightupdown".includes(k)){h.next=now+110;nav(k);}}}
-  requestAnimationFrame(pads);
 }
 function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(LOC[lang()],{hour:"2-digit",minute:"2-digit"});}
 
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
     theme();vidSet(m.video);
-    RUN=!!m.running;PLAYED=m.played||0;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
+    RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "sysinfo":SYSINFO=m.info;rebuild();break;
   case "larp_settings":{const first=!LSET.length,ask=RECASK;LSET=m.items||[];recOffer();if(first||ask!==RECASK)rebuild();else draw();break;}
@@ -1382,6 +1388,7 @@ window.host=m=>{switch(m.type){
   case "cache_cleared":setStatus("ccDone");SND.pick();break;
   case "pad":NATS=m.pads||[];battery();if(OVER==="guide")drawGuide();else draw();break;
   case "overlay":overlay(m.mode);break;
+  case "focused":WINFOCUS=!!m.on;break;
   case "status":STK=null;$("status").textContent=m.text||"";if(RUN&&m.text){STG=null;$("st-text").textContent=m.text;}break;
   case "ingame":if(m.taken){TAKEN=m.taken;STK=null;$("status").textContent=T("keysTaken",TAKEN.join(", "));}if(m.pause===false){PFAIL=true;STK=null;$("status").textContent=T("pauseFailed");}
     if(OVER==="guide")drawGuide();draw();break;
