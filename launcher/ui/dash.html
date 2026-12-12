@@ -1553,7 +1553,7 @@ function layersNext(){if(!S||!KNOWN.engine||!KNOWN.game||RUN||NEWS||TOUR||!SECS.
 {const c=newsClose;newsClose=function(){const was=NEWS;c();if(was)layersSoon();};}
 // The very first start: no tour seen, no version's news seen, nothing played here; "due" kept in memory rides on the next save.
 {const h=window.host;window.host=m=>{h(m);
-  if(m.type==="init"){KNOWN.engine=KNOWN.game=false;const d=S.display;if(d.tour!=="done"&&(d.tour==="due"||(!d.news_seen&&!(m.played>0))))d.tour="due";FIRSTRUN=d.tour==="due";}
+  if(m.type==="init"){KNOWN.engine=KNOWN.game=false;const d=S.display;if(d.tour!=="done")d.tour="due";FIRSTRUN=d.tour==="due";}
   if(m.type==="engine")KNOWN.engine=true;if(m.type==="game")KNOWN.game=true;
   if(TOUR&&(m.type==="running"||(m.type==="overlay"&&m.mode!=="none")))tourEnd(true);if(TOUR)tourPlace();
   if(["init","engine","game","finished"].includes(m.type))layersSoon();};}

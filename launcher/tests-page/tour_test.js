@@ -81,7 +81,8 @@ ok(/prefers-reduced-motion:reduce\)\{\.tspot,\.tcard\{transition:none\}\.tspot::
   p.host({type:"engine",installed:true,source:"city-nv-cta",tag:"t",suggest:"city-nv",city:true});p.host({type:"game",exe:"x",ok:true});p.run();
   ok(p.R("NEWS")&&!p.R("TOUR"),"waits for the news to be closed");p.R(`nav("a")`);p.run();ok(!!p.R("TOUR"),"then starts");}
 {const p=page();p.start({},null,true);p.run();ok(!p.R("TOUR"),"not over a running game");}
-{const p=page();p.start({news_seen:"0.5.0"});p.run();ok(!p.R("TOUR"),"a player who has seen a version's news: not by itself");
+{const p=page();p.start({news_seen:"0.5.0"});p.run();ok(!!p.R("TOUR")&&p.R("TOUR.first"),"a player from an earlier version: once by itself too");}
+{const p=page();p.start({tour:"done",news_seen:"0.5.0"});p.run();ok(!p.R("TOUR"),"a player who ended it: not by itself");
   const row=`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="tour")`;
   ok(p.R(row+".label")==="Revoir le tutoriel"&&p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='tour')")===p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='news')")+1,"its line in Système, after what's new");
   p.R(row+".act()");ok(!!p.R("TOUR")&&!p.R("TOUR.first"),"replayed from Système");p.R("tourEnd()");ok(!p.R("TOUR"),"ended");}

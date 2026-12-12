@@ -42,7 +42,7 @@ ok(/\.setup\{[^}]*rgba\(var\(--shade\)/.test(html)&&/\.setup \.box\{[^}]*var\(--
   p.R(`nav("a")`);ok(!open(p),"Terminer closes it");}
 
 // A start with no engine (a player who has used the launcher): by itself, once; Plus tard closes it; next start again.
-{const p=page();p.host(GPU);p.start({news_seen:"0.6.0"});p.run();ok(!p.R("TOUR")&&open(p),"no engine: opened by itself");
+{const p=page();p.host(GPU);p.start({tour:"done",news_seen:"0.6.0"});p.run();ok(!p.R("TOUR")&&open(p),"no engine: opened by itself");
   ok(steps(p)==="done,todo,pick"&&focus(p)==="install","steps "+steps(p)+", focus "+focus(p));
   const t=text(p);ok(/Carte graphique détectée : NVIDIA GeForce RTX 4070/.test(t)&&/Version préparée pour elle : LarpCity NVIDIA/.test(t),"the card with the most memory and its build: "+t.slice(0,400));
   ok(/Installer CTA Larp fork/.test(t)&&/Conseillé pour ta carte/.test(t)&&/LarpCity d'origine/.test(t)&&/game_scarlett_master/.test(t),"the install and the choice");
@@ -69,28 +69,28 @@ ok(/\.setup\{[^}]*rgba\(var\(--shade\)/.test(html)&&/\.setup \.box\{[^}]*var\(--
   p.sent.length=0;p.R(`SUI.find(x=>x.id==="switch").el.onclick()`);ok(p.sent.some(m=>m.cmd==="engine_update"&&m.source==="city-nv-cta"),"a click installs it");
   p.host({type:"engine_done",tag:"x"});p.host({type:"engine",installed:true,source:"city-nv-cta",tag:"x",city:true,suggest:"city-nv"});
   p.R(`nav("b")`);ok(!open(p),"B: later");p.host({type:"engine",installed:false,source:"",tag:"",suggest:"city-nv"});p.host({type:"game",exe:null,ok:false});p.run();ok(!open(p),"not again in the same start");
-  p.start({news_seen:"0.6.0",tour:"done"});p.run();ok(open(p),"again at the next start while something is missing");
+  p.start({tour:"done",news_seen:"0.6.0"});p.run();ok(open(p),"again at the next start while something is missing");
   p.fire("keydown",{key:"Escape",keyCode:27});ok(!open(p),"Escape: later");}
 
 // The game missing: step 1 to do, the host's file dialog, the window updated when the host tells.
-{const p=page();p.host({type:"init",settings:{console:"series-s",display:{news_seen:"0.6.0"},overrides:{}},root:"C:\\g",running:false});
+{const p=page();p.host({type:"init",settings:{console:"series-s",display:{tour:"done",news_seen:"0.6.0"},overrides:{}},root:"C:\\g",running:false});
   p.host({type:"engine",installed:true,source:"city-amd-cta",tag:"t",city:true,suggest:"city-amd"});p.host({type:"game",exe:"D:\\Old\\game_scarlett_master.exe",ok:false});p.run();
   ok(open(p)&&steps(p)==="todo,done,done"&&focus(p)==="game","game missing "+steps(p));ok(/n'existe plus : D:\\Old/.test(text(p)),"the exe that is gone");
   p.sent.length=0;p.R(`nav("a")`);ok(J(cmds(p))===J(["pick_game"])&&/Choisis l'exe du jeu dans la fenêtre/.test(text(p)),"the host's dialog "+J(cmds(p)));
   p.host({type:"game",exe:"E:\\GTA\\game_scarlett_master.exe",ok:true});ok(steps(p)==="done,done,done"&&/Dossier : E:\\GTA/.test(text(p))&&focus(p)==="game","found");}
 
 // Not when all is there (not the first start); never over a running game, closed when one starts; from Système.
-{const p=page();p.start({news_seen:"0.6.0"},{installed:true,source:"city-nv-cta",tag:"t",city:true});p.run();ok(!open(p),"all there: not by itself");
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{installed:true,source:"city-nv-cta",tag:"t",city:true});p.run();ok(!open(p),"all there: not by itself");
   const row=`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="setup")`;ok(p.R(row+".val()")==="Tout est prêt"&&p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='setup')")===p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='tour')")+1,"its line in Système");
   p.R(row+".act()");ok(open(p),"opened from Système");p.host({type:"running"});ok(!open(p),"closed when the game starts");
   p.R(row+".act()");ok(!open(p),"not over a running game");}
-{const p=page();p.start({news_seen:"0.6.0"},null,true);p.run();ok(!open(p),"not at a start with the game running");}
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},null,true);p.run();ok(!open(p),"not at a start with the game running");}
 
 // Intel Arc: the fork proposed with its warning.
-{const p=page();p.start({news_seen:"0.6.0"},{suggest:"city-arc"});p.run();const t=text(p);
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{suggest:"city-arc"});p.run();const t=text(p);
   ok(/Jamais essayé sur Intel Arc/.test(t)&&/Carte Intel Arc : cette version n'a jamais été essayée/.test(t)&&/LarpCity Intel Arc/.test(t)&&!/Conseillé pour ta carte/.test(t),"Arc warning");}
 
-for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,news_seen:"0.6.0"});p.run();const t=text(p);
+for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"done",news_seen:"0.6.0"});p.run();const t=text(p);
   ok(open(p)&&!/undefined|\{\d\}|\bsu[A-Z0-9]/.test(t+p.ids["su-title"].textContent+p.ids["su-sub"].textContent),l+" texts: "+t.slice(0,300));
   ok(p.ids["su-title"].textContent===(l==="en"?"First setup":"Primera configuración"),l+" title");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
