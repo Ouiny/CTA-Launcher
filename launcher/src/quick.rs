@@ -43,16 +43,11 @@ fn queue_lock() -> std::sync::MutexGuard<'static, Vec<Pending>> {
 /// engine reads the file again (`live`) and says the option takes effect
 /// while the title runs.
 ///
-/// Not the frame generation's two options while the engine's own generator
-/// (MVFG) is the one chosen or asked for: changing how many pictures it makes
-/// during the game lost the card twice in four tries (device removed a moment
-/// after the change), so those wait for the next start.
-pub fn at_once(root: &Path, key: &str, value: &str, live: bool) -> bool {
+/// The engine's own generator (MVFG) included: the engine that reads its file
+/// again is also the one that keeps the pictures a waiting present reads
+/// (changing its count during the game lost the card before that).
+pub fn at_once(root: &Path, key: &str, _value: &str, live: bool) -> bool {
     let known = backend::larp_settings(root);
-    let mvfg = known.iter().any(|s| s.key == "frame_generator" && s.value == "mvfg") || (key == "frame_generator" && value == "mvfg");
-    if mvfg && matches!(key, "frame_generation" | "frame_generator") {
-        return false;
-    }
     live && known.iter().any(|s| s.key == key && matches!(s.when.as_str(), "now" | "reset"))
 }
 
@@ -243,11 +238,11 @@ mod tests {
         let now = backend::larp_settings(&root);
         assert_eq!(now.iter().find(|s| s.key == "frame_generator").unwrap().values, ["default", "dlss", "fsr", "mvfg"]);
         assert_eq!(now.iter().find(|s| s.key == "first_person").unwrap().when, "now");
-        // The engine's own generator asked for, or in use: its options wait for the next start.
-        assert!(at_once(&root, "frame_generator", "dlss", true));
-        assert!(!at_once(&root, "frame_generator", "mvfg", true));
+        // The engine's own generator is changed at once like the others, by an engine that reads its file again.
+        assert!(at_once(&root, "frame_generator", "mvfg", true));
         backend::set_larp_setting(&root, "frame_generator", "mvfg").unwrap();
-        assert!(!at_once(&root, "frame_generator", "fsr", true));
+        assert!(at_once(&root, "frame_generation", "3x", true) || !backend::larp_settings(&root).iter().any(|s| s.key == "frame_generation"));
+        assert!(!at_once(&root, "frame_generator", "fsr", false));
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -7,16 +7,16 @@
 - **Settings read again during play.** `settings.ini` is watched while the game runs: an option a launcher writes there takes effect the way the F10 menu changes it (`LARP_SETTINGS_WATCH=0` turns this off).
 - **Frame generation.** Changing the number of generated pictures during play no longer loses the graphics card: the pictures a list on the present queue reads are kept until it has run.
 - **Settings file kept up to date.** A `settings.ini` written by an earlier version gets this version's options and comments at start, each value kept; the file before stays as `settings.ini.old` (`LARP_SETTINGS_REFRESH=0` leaves it alone).
-- **The game's screenshot request** is written in the log, for the launcher to take the picture.
+- **Photo mode.** With `LARP_PHOTO_DIR`, the frame after the game's screenshot request is kept as a PNG, without the engine's panel, and the game is told the screenshot was taken.
 
 ### Launcher
 
 - **Live quick menu.** With the fork, the settings the engine can change during play are written at once; "Advanced options" lists every other option.
-- **Frame generation.** 3x and 4x with the MVFG generator; greyed with FSR, which stops at 2x. MVFG's own options wait for the next start.
+- **Frame generation.** 3x and 4x with the MVFG generator; greyed with FSR, which stops at 2x.
 - **Confirmation windows** replace the double press before closing the game, deleting, restoring or updating the engine.
 - **End of game summary**: length, frames per second in the open world, the graphics card's memory at its highest, achievements earned (System turns it off).
 - **Unexpected stop.** The launcher says why in plain words and prepares an archive of the logs and settings (`logs\reports`).
-- **Captures.** F4 during the game, at each achievement (off by default), and when the game asks for one; a Captures section to see, open or delete them. Pictures are kept in `captures`, which the launcher never publishes.
+- **Captures.** F4 during the game, at each achievement (off by default), and the photos of the game's photo mode, which the engine takes; a Captures section to see, open or delete them. Pictures are kept in `captures`, which the launcher never publishes.
 - **Achievements.** The list's order, the nearest achievement on the Play screen, and the achievements file inside the save copies (a restore never takes one back).
 - **Field of view.** The engine's four settings in Game and in the quick menu.
 - **Engine.** The engine before an update is kept whole and can be put back; the saves are copied before each engine update.

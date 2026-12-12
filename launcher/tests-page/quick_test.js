@@ -140,8 +140,8 @@ for(const L of ["fr","en","es"]){
   ok(p.R("gItems().find(x=>x.v==='3x').sub")===T("fgMvfg")&&p.R("gItems().find(x=>x.v==='3x').off")===true&&!p.R("gItems().find(x=>x.v==='2x').off"),"fg: 3x greyed with FSR");
   p.sent.length=0;p.R(`gcur=gItems().findIndex(x=>x.v==="4x");drawGuide();`);p.R("nav('a')");
   ok(!p.sent.some(m=>m.cmd==="larp_set")&&p.R("GLV")==="vals","fg: 4x refused with FSR: "+JSON.stringify(p.sent));
-  // With the engine's own generator, 3x and 4x are offered, and both options wait for the next start.
+  // With the engine's own generator, 3x and 4x are offered, and both options are still changed at once.
   p.R("nav('b')");p.R("lget('frame_generator').value='mvfg';drawGuide()");
-  ok(ids(p).indexOf("frame_generation")>ids(p).lastIndexOf("#"),"fg: waits for the next start with MVFG: "+ids(p));
+  ok(ids(p).indexOf("frame_generation")<ids(p).lastIndexOf("#"),"fg: at once with MVFG too: "+ids(p));
   p.R(`gcur=gItems().findIndex(x=>x.id==="frame_generation");drawGuide();`);p.R("nav('a')");ok(!p.R("gItems().find(x=>x.v==='4x').off"),"fg: 4x offered with MVFG");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
