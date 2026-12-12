@@ -2,6 +2,7 @@
 //! Claude Theft Auto launcher: one window to pick a profile, tune explained settings,
 //! play, and read each run's results. The UI is `ui/index.html` in a WebView2.
 
+mod achievements;
 mod analyze;
 mod backend;
 
@@ -601,6 +602,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         }
         // The game's saves and the launcher's copies of them (`saves.rs`): listed off the interface's thread; each
         // change holds `RUNNING`, so none is made while the game, a warm-up or an update runs, and none starts meanwhile.
+        // The achievements our engine has kept, read off the interface's thread.
+        "achievements" => {
+            std::thread::spawn(move || send(&proxy, json!({"type": "achievements", "items": achievements::list(&root)})));
+        }
         "saves" => {
             std::thread::spawn(move || send(&proxy, saves_info(&root)));
         }

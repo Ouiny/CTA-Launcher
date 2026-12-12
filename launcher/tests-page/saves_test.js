@@ -29,7 +29,7 @@ for(const lang of ["fr","en","es"]){
   host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.0-1",city:true,warm:true});
   ok(sent.some(m=>m.cmd==="saves"),lang+" asks for the saves");
   ok(rows().length===1&&rows()[0][0]==="sv_wait",lang+" one line while reading");
-  ok(R(`SECS.map(s=>s.id).join()`).includes("mods,saves,sys"),lang+" between Mods and System: "+R(`SECS.map(s=>s.id).join()`));
+  ok(R(`SECS.map(s=>s.id).join()`).includes("mods,saves,"),lang+" after Mods: "+R(`SECS.map(s=>s.id).join()`));
   host(SAVES);
   const r=rows(),rid=r.map(x=>x[0]);
   ok(JSON.stringify(rid)===JSON.stringify(["sv_all","sv:Player","sv:SARC0015","sv:SettingsProfileSettings","sv_backup","sv_auto","sv_keep","svb:2026-12-12_18-40-05","svb:2026-12-11_10-00-00","sv_import","sv_opensaves","sv_opencopies"]),lang+" rows "+JSON.stringify(rid));

@@ -1,0 +1,44 @@
+// The Achievements section: the option that asks our engine to keep them, greyed with another engine, the list as the host reads it
+// (unlocked with their date, in progress with their percentage), and a new one told by a notification while a game runs.
+const vm=require("vm"),fs=require("fs");
+const code=fs.readFileSync(__dirname+"/dash_script.js","utf8");
+const REAL=JSON.parse(fs.readFileSync(__dirname+"/kb_real.json","utf8")).bindings;
+function el(id){const e={id,_t:"",className:"",children:[],_q:{},dataset:{},classList:{_s:new Set(),toggle(c,v){if(v===undefined)v=!this._s.has(c);v?this._s.add(c):this._s.delete(c);},add(c){this._s.add(c)},remove(c){this._s.delete(c)},contains(c){return this._s.has(c)}},
+  style:{},offsetWidth:0,offsetHeight:0,set textContent(v){this._t=String(v)},get textContent(){return this._t},set innerHTML(v){this._h=v;this.children=[];String(v).replace(/id="([^"]+)"/g,(_,x)=>{delete ids[x];});},get innerHTML(){return this._h||""},
+  appendChild(c){this.children.push(c);return c},getBoundingClientRect(){return {left:0,top:0,right:100,bottom:100,width:100,height:100}},querySelector(s){return this._q[s]||(this._q[s]=el(s))},querySelectorAll(){return this.children},insertAdjacentHTML(){},setAttribute(){},scrollIntoView(){},
+  nextSibling:{nodeValue:"?"}};return e;}
+const ids={};const document={getElementById:id=>ids[id]||(ids[id]=el(id)),createElement:()=>el(""),body:el("body"),documentElement:{lang:""},hasFocus:()=>true};
+const sent=[],L={};let layout=null;const nav={language:"fr-FR",getGamepads:()=>[],keyboard:{getLayoutMap:()=>({then(f){if(layout)f(layout);}})}};
+const ctx={document,navigator:nav,window:{ipc:{postMessage:m=>sent.push(JSON.parse(m))}},
+  addEventListener(t,f,o){(L[t]=L[t]||[]).push({f,cap:o===true||!!(o&&o.capture)});},requestAnimationFrame(){},setInterval(){},setTimeout(){},performance:{now:()=>0},AudioContext:function(){throw 0},console};
+ctx.window.document=document;vm.createContext(ctx);ctx.globalThis=ctx;vm.runInContext(code,ctx);
+const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
+const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
+const NOW=Date.UTC(2026,11,12,17,19,42);
+const rows=()=>R(`sections().find(s=>s.id==="ach").rows.map(r=>[r.id,r.label,r.val(),r.about])`);
+for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievements","Unlocked on"],["es","Logros","Desbloqueado el"]]){
+  sent.length=0;R("ACH=null;ACHASK=false;");
+  host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
+  host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-1",city:true,warm:true});
+  ok(R(`SECS.map(s=>s.id).join()`).includes("saves,ach,sys"),lang+" after the saves: "+R(`SECS.map(s=>s.id).join()`));
+  ok(R(`SECS.find(s=>s.id==="ach").name`)===word,lang+" its name");
+  ok(sent.some(m=>m.cmd==="achievements"),lang+" asks for the list");
+  ok(rows().length===2&&rows()[0][0]==="ach_on"&&rows()[1][0]==="ach_count",lang+" two lines before any: "+JSON.stringify(rows().map(r=>r[0])));
+  // Off at first; turned on, saved for the host to pass to the engine.
+  ok(R(`S.display.larp_achievements`)===undefined&&!R(`forkOff(SECS.find(s=>s.id==="ach").rows[0])`),lang+" off, not greyed with our engine");
+  sent.length=0;R(`SECS.find(s=>s.id==="ach").rows[0].set("1")`);
+  ok(R(`S.display.larp_achievements`)==="1"&&sent.some(m=>m.cmd==="save"&&m.settings.display.larp_achievements==="1"),lang+" turned on and saved");
+  // The list: unlocked with its date, in progress with its percentage; the count is of the unlocked.
+  sent.length=0;host({type:"achievements",items:[{id:"12",percent:50,at:NOW},{id:"7",percent:100,at:NOW-60000}]});
+  const r=rows();ok(r.length===4&&r[1][2]==="1"&&r[2][1].includes("12")&&r[2][2].includes("50")&&r[3][1].includes("7")&&r[3][2].startsWith(got),lang+" the list: "+JSON.stringify(r.map(x=>x.slice(0,3))));
+  ok(!sent.some(m=>m.cmd==="notice"),lang+" nothing told for what was there at the first reading");
+  // A new one while playing: told once.
+  host({type:"achievements",items:[{id:"12",percent:100,at:NOW+5000},{id:"7",percent:100,at:NOW-60000}]});
+  const told=sent.filter(m=>m.cmd==="notice");ok(told.length===1&&told[0].text.includes("12"),lang+" the new one told: "+JSON.stringify(told.map(m=>m.text)));
+  sent.length=0;host({type:"achievements",items:[{id:"12",percent:100,at:NOW+5000},{id:"7",percent:100,at:NOW-60000}]});
+  ok(!sent.some(m=>m.cmd==="notice"),lang+" not told twice");
+  // Another engine: the option greyed, the section still there.
+  host({type:"engine",installed:true,source:"city-amd",tag:"v1.3.1",city:true,warm:false});
+  ok(R(`forkOff(SECS.find(s=>s.id==="ach").rows[0])`),lang+" greyed with the original engine");
+}
+if(bad.length){console.log("FAILED:\n"+bad.join("\n"));process.exit(1);}console.log("NO PROBLEMS");

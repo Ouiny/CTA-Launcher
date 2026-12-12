@@ -697,6 +697,11 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     if get("larp_mods", "") == "off" {
         cmd.env("LARP_NO_MODS", "1");
     }
+    // The achievements kept on this PC by our engine, when the player asked for them:
+    // the title is then told it is online, and still reaches nothing.
+    if get("larp_achievements", "") == "1" {
+        cmd.env("LARP_ACHIEVEMENTS", "1");
+    }
     // The performance panel from the start, when the player asked for it: the one
     // line (`mini`) or the whole panel. Off, nothing is passed and the engine's own
     // menu keeps its say. F9 in game still shows and hides it.

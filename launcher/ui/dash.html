@@ -1251,7 +1251,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      ...MODS.map(m=>({id:"mod:"+m[0],label:m[0],about:T("modAbout"),val:()=>T(m[1]?"modOn":"modOff"),isSet:()=>!m[1],
        act:()=>{if(RUN){SND.no();return setStatus("modsRun");}SND.pick();post("mod_toggle",{name:m[0]});}})),
      {id:"modsdir",label:T("modsDir"),about:T("modsDirAbout"),val:()=>MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone"),act:()=>{SND.pick();post("open",{what:"mods"});}}]}]:[]),
-   ...svSec(),
+   ...svSec(),...achSec(),
    {id:"sys",name:T("secSys"),rows:[
      {id:"win",label:T("win"),about:T("winAbout"),val:()=>T(winMode()?"winWin":"winFull"),opts:()=>[["",T("winFull"),""],["windowed",T("winWin"),""]],get:()=>winMode()?"windowed":"",
        set:v=>{S.display.launcher_window=v;post("save");post("window_mode",{windowed:!!v});}},
@@ -2112,6 +2112,31 @@ afterTour=first=>{if(SETUP||RUN||NEWS||TOUR||(!first&&SUAUTO))return;SUAUTO=true
 {const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="sys"),left=()=>[suGame(),ENG.installed].filter(x=>!x).length;
   if(s)s.rows.splice(s.rows.findIndex(r=>r.id==="tour")+1,0,{id:"setup",label:T("suRow"),about:T("suRowAbout"),val:()=>left()?T("suLeft",left()):T("suAll"),isSet:()=>!!left(),
     act:()=>{if(RUN)return SND.no();setupOpen();}});return a;};}
+// --- Achievements: what the game unlocks, kept on this PC by our engine (LARP_ACHIEVEMENTS=1, asked for by `display.larp_achievements`).
+// The game only reports them when told it is online, which the engine then says while still reaching nothing. The service's names
+// are not on the PC: an achievement is shown by its number. The list is asked again while a game runs, and a new one is told.
+Object.assign(I18N.fr,{secAch:"Succès",achOn:"Succès du jeu",achOnAbout:"Notre moteur garde sur ce PC les succès que le jeu débloque. Pour qu'il les signale, le moteur lui dit que la console est en ligne ; rien ne sort du PC et le jeu ne joint aucun service. En essai : coupe l'option si le jeu se comporte autrement. Demande le moteur CTA Larp fork 1.3.1 ou plus récent. Prend effet au prochain lancement du jeu.",
+  achOff:"Désactivés",achOnV:"Activés",achCount:"Débloqués",achCountAbout:"Les succès que le jeu a débloqués depuis que l'option est active. Les noms des succès sont sur le service Xbox, pas sur le PC : chacun est montré par son numéro.",achNone:"Aucun pour l'instant",
+  achOne:"Succès n° {0}",achDone:"Débloqué le {0}",achPart:"En cours : {0} %",achOneAbout:"Le numéro est celui que le jeu donne au succès.",achToast:"Succès débloqué : n° {0}"});
+Object.assign(I18N.en,{secAch:"Achievements",achOn:"The game's achievements",achOnAbout:"Our engine keeps on this PC the achievements the game unlocks. For the game to report them, the engine tells it the console is online; nothing leaves the PC and the game reaches no service. A trial: turn the option off if the game behaves differently. Needs the CTA Larp fork engine 1.3.1 or later. Takes effect the next time the game starts.",
+  achOff:"Off",achOnV:"On",achCount:"Unlocked",achCountAbout:"The achievements the game has unlocked since the option was turned on. The achievements' names are on the Xbox service, not on the PC: each is shown by its number.",achNone:"None yet",
+  achOne:"Achievement no. {0}",achDone:"Unlocked on {0}",achPart:"In progress: {0}%",achOneAbout:"The number is the one the game gives the achievement.",achToast:"Achievement unlocked: no. {0}"});
+Object.assign(I18N.es,{secAch:"Logros",achOn:"Logros del juego",achOnAbout:"Nuestro motor guarda en este PC los logros que el juego desbloquea. Para que los comunique, el motor le dice que la consola está en línea; nada sale del PC y el juego no alcanza ningún servicio. En prueba: desactiva la opción si el juego se comporta de otro modo. Requiere el motor CTA Larp fork 1.3.1 o posterior. Se aplica la próxima vez que se inicie el juego.",
+  achOff:"Desactivados",achOnV:"Activados",achCount:"Desbloqueados",achCountAbout:"Los logros que el juego ha desbloqueado desde que la opción está activa. Los nombres de los logros están en el servicio Xbox, no en el PC: cada uno se muestra por su número.",achNone:"Ninguno por ahora",
+  achOne:"Logro n.º {0}",achDone:"Desbloqueado el {0}",achPart:"En curso: {0} %",achOneAbout:"El número es el que el juego da al logro.",achToast:"Logro desbloqueado: n.º {0}"});
+let ACH=null,ACHASK=false;
+const achIsOn=()=>S.display.larp_achievements==="1",achGot=()=>(ACH||[]).filter(a=>a.percent>=100);
+function achRows(){if(!ACH&&!ACHASK&&ROOT){ACHASK=true;post("achievements");}
+  return [{id:"ach_on",label:T("achOn"),about:T("achOnAbout"),val:()=>T(achIsOn()?"achOnV":"achOff"),isSet:achIsOn,opts:()=>[["",T("achOff"),""],["1",T("achOnV"),""]],get:()=>achIsOn()?"1":"",set:v=>{S.display.larp_achievements=v;post("save");}},
+    {id:"ach_count",info:true,label:T("achCount"),about:T("achCountAbout"),val:()=>achGot().length?String(achGot().length):T("achNone")}]
+    .concat((ACH||[]).map(a=>({id:"ach_"+a.id,info:true,label:T("achOne",a.id),about:T("achOneAbout"),val:()=>a.percent>=100?T("achDone",a.at?svWhen(a.at):"—"):T("achPart",a.percent)})));}
+const achSec=()=>ENG.installed&&ENG.city?[{id:"ach",name:T("secAch"),rows:achRows()}]:[];
+FORKONLY.ach_on=()=>!eIsFork();
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="achievements"){const had=ACH&&new Set(achGot().map(a=>a.id));ACH=m.items||[];
+    if(had)achGot().filter(a=>!had.has(a.id)).forEach(a=>{post("notice",{text:T("achToast",a.id)});SND.pick();});rebuild();}
+  if(m.type==="finished")post("achievements");};}
+setInterval(()=>{if(RUN&&S&&achIsOn())post("achievements");},10000);
 relang();setInterval(clock,10000);requestAnimationFrame(pads);
 post("init");
 </script>
