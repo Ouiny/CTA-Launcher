@@ -305,6 +305,35 @@ body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
 .tcard kbd,.setup kbd{font:700 .8rem var(--display);min-width:1.75rem;height:1.75rem;padding:0 .45rem;border-radius:1rem;display:inline-grid;place-items:center;color:#150a1f;vertical-align:middle}
 .key .tcard kbd,.key .setup kbd{background:rgba(255,255,255,.12);color:var(--foam);border-radius:.45rem;font-size:.75rem}
 @media (prefers-reduced-motion:reduce){.tspot,.tcard{transition:none}.tspot::after,.tc-do,.tc-body.swap{animation:none}}
+/* The first configuration: a window over the page with each step it takes to play, where it stands, and what does it. */
+.setup{position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;background:rgba(var(--shade),.78);backdrop-filter:blur(14px)}
+.setup.show{display:flex}.setup.show .box{animation:swap .35s var(--ease)}
+.setup .box{width:min(66rem,92vw);max-height:94vh;overflow:hidden auto;scrollbar-width:none;padding:2.1rem 2.6rem 1.7rem;border-radius:1.6rem;background:rgba(var(--lift),.96);border:1px solid var(--edge);box-shadow:0 2rem 6rem rgba(0,0,0,.55)}
+.setup h2{font:700 2.6rem/1.05 var(--display);font-stretch:88%}
+.su-sub{color:var(--dim);margin:.5rem 0 1.2rem;font-size:1.05rem;line-height:1.45;max-width:62ch}
+.su-step{display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:1.1rem;padding:1rem 0;border-top:1px solid var(--edge)}
+.su-n{width:2.6rem;height:2.6rem;border-radius:50%;display:grid;place-items:center;font:700 1.15rem var(--display);border:2px solid var(--faint);color:var(--dim)}
+.su-step.done .su-n{background:var(--lagoon);border-color:var(--lagoon);color:#0c1a1a}.su-step.todo .su-n,.su-step.busy .su-n{border-color:var(--mango);color:var(--mango)}
+.su-h{display:flex;align-items:center;gap:.8rem}.su-h b{font:600 1.35rem var(--display)}
+.su-st{font:600 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;padding:.12rem .55rem;border-radius:1rem;border:1.5px solid currentColor;color:var(--dim)}
+.su-st.done{color:var(--lagoon)}.su-st.todo,.su-st.busy{color:var(--mango)}
+.su-p{color:var(--dim);margin-top:.3rem;line-height:1.45;max-width:70ch}
+.su-v{margin-top:.45rem;font:500 1.02rem var(--display);color:var(--foam);overflow-wrap:anywhere}.su-v.warn{color:var(--mango)}
+.su-acts{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.7rem}
+.su-b{display:inline-flex;align-items:center;gap:.6rem;padding:.6rem 1.15rem;border-radius:.9rem;border:2px solid var(--edge);background:var(--glass);font:600 1.05rem var(--display);cursor:pointer;transition:background .2s,transform .2s var(--ease)}
+.su-b.main{background:var(--grad);color:#1a0b22;border-color:transparent}.su-b.off{opacity:.5}
+.su-b.on{border-color:var(--flamingo);background-color:rgba(255,255,255,.1);transform:translateY(-1px)}.su-b.main.on{box-shadow:0 0 0 3px var(--foam)}
+.su-o{flex:1 1 20rem;display:block;padding:.8rem 1rem}.su-o b{display:flex;align-items:center;gap:.55rem;font:600 1.1rem var(--display)}
+.su-o small{display:block;color:var(--dim);font:400 .92rem/1.4 var(--body);margin-top:.3rem}
+.su-o i{width:.7rem;height:.7rem;border-radius:50%;border:2px solid var(--faint);flex:none}.su-o.cur i{border-color:var(--lagoon);background:var(--lagoon)}
+.su-o em{font:600 .7rem var(--display);font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:var(--lagoon);border:1.5px solid var(--lagoon);border-radius:1rem;padding:.06rem .5rem;white-space:nowrap}
+.su-o em.warn{color:var(--mango);border-color:var(--mango)}
+.su-prog{display:flex;gap:1.1rem;margin-top:.55rem;font:600 .92rem var(--display);color:var(--faint)}.su-prog .on{color:var(--mango)}
+.su-bar{height:.45rem;border-radius:1rem;background:rgba(255,255,255,.14);margin-top:.6rem;overflow:hidden;max-width:28rem}
+.su-bar i{display:block;width:35%;height:100%;border-radius:1rem;background:var(--grad);animation:slide 1.4s ease-in-out infinite}
+.su-foot{display:flex;align-items:center;gap:.9rem;margin-top:.4rem;padding-top:1.1rem;border-top:1px solid var(--edge)}.su-foot .sp{flex:1}
+.su-need{color:var(--dim);font-size:.98rem}.su-need.err{color:#ff9b9b}
+@media (prefers-reduced-motion:reduce){.setup.show .box,.su-bar i{animation:none}}
 </style>
 </head>
 <body>
@@ -330,6 +359,7 @@ body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
 <div class="tour" id="tour"><div class="tspot none" id="t-spot"></div><div class="tcard" id="t-card"><div class="tc-top"><span id="t-n"></span><span class="sp"></span><span class="tc-skip" id="t-skip"></span></div>
   <div class="tc-body" id="t-body"><h3 id="t-title"></h3><p id="t-text"></p><div class="tc-do" id="t-do"></div></div><div class="tc-dots" id="t-dots"></div>
   <div class="tc-foot"><span class="tc-btn" id="t-back"></span><span class="sp"></span><span class="tc-btn main" id="t-next"></span></div></div></div>
+<div class="setup" id="setup"><div class="box"><h2 id="su-title"></h2><p class="su-sub" id="su-sub"></p><div id="su-list"></div><div class="su-foot" id="su-foot"></div></div></div>
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></symbol>
   <symbol id="i-pad-xbox" viewBox="0 0 24 24"><path d="M7.5 6.5h9c2.2 0 3.6 1.3 4.2 3.6l1 5.200c.5 2.300-.6 3.700-2.200 3.700-1.300 0-2.100-.800-2.900-2.000l-.9-1.300H8.300l-.9 1.300c-.8 1.200-1.600 2.000-2.900 2.000-1.600 0-2.700-1.400-2.200-3.700l1-5.200C3.900 7.800 5.300 6.500 7.500 6.500z"/><circle cx="8" cy="10.600" r="1.300"/><circle cx="14.300" cy="13.200" r="1.300"/><path d="M16.800 9.400h.01M18.300 10.900h.01"/></symbol>
@@ -1530,6 +1560,107 @@ function layersNext(){if(!S||!KNOWN.engine||!KNOWN.game||RUN||NEWS||TOUR||!SECS.
 // Its line in Système, after the one of what's new.
 {const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="sys");
   if(s)s.rows.splice(s.rows.findIndex(r=>r.id==="news")+1,0,{id:"tour",label:T("trRow"),about:T("trRowAbout"),val:()=>T("trRowGo"),act:()=>{if(RUN)return SND.no();tourStart(false);}});return a;};}
+
+// --- The first configuration: a window with what it takes to play and where each step stands. Opened after the tour of the very
+// first start, at any start while the game or the engine is missing, and from Système. 1: the game's exe (the host's file dialog,
+// `pick_game`). 2: the engine for this PC's card (`engine_update`, followed by its `engine_step` / `engine_done`). 3: LarpCity as
+// published or our fork over it (`display.larp_source`, the choice the engine line of Système makes). Terminer once 1 and 2 are
+// done; Plus tard (B, Escape) closes it anyway, until the next start. The launcher checks nothing else a game needs, so no more steps.
+Object.assign(I18N.fr,{suTitle:"Première configuration",suSub:"Ce qu'il faut pour jouer, étape par étape. Tu peux finir plus tard : cette fenêtre revient au démarrage tant qu'il manque quelque chose, et elle reste dans Système.",
+  suDone:"Fait",suTodo:"À faire",suBusy:"En cours",suChoice:"Au choix",suChange:"Changer",suFolder:"Dossier : {0}",
+  su1T:"Où est le jeu",su1X:"Choisis le fichier game_scarlett_master.exe, dans le dossier où le jeu est installé : c'est lui que le moteur lance.",
+  su2T:"Installer le moteur",suCard:"Carte graphique détectée : {0}",suBuild:"Version préparée pour elle : {0}",suInstall:"Installer {0}",suHas:"Installé : {0}",
+  su3T:"Le choix du moteur",su3X:"Les deux font tourner le jeu. En gros, la différence : CTA Larp fork sert à avoir nos fonctions maison en plus.",
+  suOrigX:"Le moteur tel que son projet le publie, une version par marque de carte (NVIDIA, AMD, Intel Arc). Sans nos ajouts ; utile en secours.",
+  suForkX:"Notre fork, posé sur le LarpCity de ta carte : la préchauffe des shaders hors du jeu, une frame generation qui fonctionne avec la carte à 100 % (cartes AMD pour l'instant) et nos autres fonctions.",
+  suNeed:"Pour terminer : le jeu trouvé et le moteur installé.",suReady:"Tout est prêt pour jouer.",suEnd:"Terminer",suLater:"Plus tard",
+  suRow:"Première configuration",suRowAbout:"La fenêtre des premières étapes : où est le jeu, l'installation du moteur pour ta carte graphique et le choix entre LarpCity d'origine et CTA Larp fork. Elle s'ouvre d'elle-même au démarrage tant qu'il manque le jeu ou le moteur.",
+  suAll:"Tout est prêt",suLeft:"{0} à faire"});
+Object.assign(I18N.en,{suTitle:"First setup",suSub:"What it takes to play, step by step. You can finish later: this window comes back at start while something is missing, and it stays in System.",
+  suDone:"Done",suTodo:"To do",suBusy:"Under way",suChoice:"Your pick",suChange:"Change",suFolder:"Folder: {0}",
+  su1T:"Where the game is",su1X:"Choose the file game_scarlett_master.exe, in the folder where the game is installed: it is the one the engine starts.",
+  su2T:"Install the engine",suCard:"Graphics card found: {0}",suBuild:"Build made for it: {0}",suInstall:"Install {0}",suHas:"Installed: {0}",
+  su3T:"The choice of engine",su3X:"Both run the game. Basically, the difference: CTA Larp fork is there to give you our own features on top.",
+  suOrigX:"The engine as its project publishes it, one build per card maker (NVIDIA, AMD, Intel Arc). Without our additions; useful as a fallback.",
+  suForkX:"Our fork, laid over the LarpCity for your card: the shader warm-up outside the game, a frame generation that works with the card at 100% (AMD cards for now) and our other features.",
+  suNeed:"To finish: the game found and the engine installed.",suReady:"Everything is ready to play.",suEnd:"Finish",suLater:"Later",
+  suRow:"First setup",suRowAbout:"The window of the first steps: where the game is, installing the engine for your graphics card and the choice between the original LarpCity and CTA Larp fork. It opens by itself at start while the game or the engine is missing.",
+  suAll:"All ready",suLeft:"{0} to do"});
+Object.assign(I18N.es,{suTitle:"Primera configuración",suSub:"Lo necesario para jugar, paso a paso. Puedes terminar más tarde: esta ventana vuelve al iniciar mientras falte algo, y sigue en Sistema.",
+  suDone:"Hecho",suTodo:"Pendiente",suBusy:"En curso",suChoice:"A elegir",suChange:"Cambiar",suFolder:"Carpeta: {0}",
+  su1T:"Dónde está el juego",su1X:"Elige el archivo game_scarlett_master.exe, en la carpeta donde está instalado el juego: es el que inicia el motor.",
+  su2T:"Instalar el motor",suCard:"Tarjeta gráfica detectada: {0}",suBuild:"Versión preparada para ella: {0}",suInstall:"Instalar {0}",suHas:"Instalado: {0}",
+  su3T:"La elección del motor",su3X:"Los dos hacen funcionar el juego. En resumen, la diferencia: CTA Larp fork sirve para tener nuestras funciones propias además.",
+  suOrigX:"El motor tal como lo publica su proyecto, una versión por marca de tarjeta (NVIDIA, AMD, Intel Arc). Sin nuestros añadidos; útil como alternativa.",
+  suForkX:"Nuestro fork, instalado sobre el LarpCity de tu tarjeta: el precalentamiento de shaders fuera del juego, una frame generation que funciona con la tarjeta al 100 % (tarjetas AMD por ahora) y nuestras otras funciones.",
+  suNeed:"Para terminar: el juego encontrado y el motor instalado.",suReady:"Todo está listo para jugar.",suEnd:"Terminar",suLater:"Más tarde",
+  suRow:"Primera configuración",suRowAbout:"La ventana de los primeros pasos: dónde está el juego, la instalación del motor para tu tarjeta gráfica y la elección entre el LarpCity original y CTA Larp fork. Se abre sola al iniciar mientras falte el juego o el motor.",
+  suAll:"Todo listo",suLeft:"{0} pendientes"});
+// SETUP: the window is open; SUI: what can be pressed in it, in order (SUF the one with the focus, SUFID its name across redraws);
+// SUAUTO: it was considered for this start; SUERR: the host's last refusal, said in the window; HWGPU: the host's first look at the card.
+let SETUP=false,SUI=[],SUF=0,SUFID="",SUAUTO=false,SUERR="",HWGPU="";
+const suGame=()=>!!GAME&&!!GAME.ok,suReady=()=>suGame()&&ENG.installed,
+  // The engine chosen is the one installed (or one installed by hand, nothing chosen).
+  suSame=()=>ENG.installed&&(ENG.source===esrc()||(!ENG.source&&!S.display.larp_source)),
+  // The card the engine is picked for: the one with the most memory, as the host's own choice of build does.
+  suCard=()=>{const g=((SYSINFO&&SYSINFO.gpus)||[]).slice().sort((a,b)=>(b.vram_mb||0)-(a.vram_mb||0))[0];return g?g.name:HWGPU||"…";},
+  suEl=(tag,cls,txt)=>{const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=null)d.textContent=txt;return d;},
+  suKey=k=>k==="b"&&(padKind||"key")==="key"?`<kbd class="b">${T("kEsc")}</kbd>`:tk(k);
+function setupOpen(){if(!S||RUN||TOUR)return SND.no();if(NEWS)newsClose();SETUP=true;SUFID="";SUERR="";$("setup").classList.add("show");SND.open();setupDraw();}
+function setupClose(){if(!SETUP)return;SETUP=false;$("setup").classList.remove("show");SND.back();draw();}
+function suFocus(){SUI.forEach((x,i)=>x.el.classList.toggle("on",i===SUF));const x=SUI[SUF];if(x&&x.el.scrollIntoView)x.el.scrollIntoView({block:"nearest"});}
+function suItem(box,id,act,cls,fill){const d=suEl("span","su-b"+(cls?" "+cls:"")),i=SUI.length;fill(d);SUI.push({id,act,el:d});
+  d.onmouseenter=()=>{if(SUF!==i){SUF=i;SUFID=id;SND.move();suFocus();}};d.onclick=()=>{SUF=i;SUFID=id;suFocus();act();};box.appendChild(d);}
+function suStep(n,state,title,text){const s=suEl("div","su-step "+state),b=suEl("div"),h=suEl("div","su-h");
+  s.appendChild(suEl("div","su-n",state==="done"?"✓":String(n)));h.appendChild(suEl("b","",title));
+  h.appendChild(suEl("span","su-st "+state,T({done:"suDone",todo:"suTodo",busy:"suBusy"}[state]||"suChoice")));b.appendChild(h);b.appendChild(suEl("div","su-p",text));
+  s.appendChild(b);$("su-list").appendChild(s);return b;}
+const suActs=b=>{const a=suEl("div","su-acts");b.appendChild(a);return a;},suText=(b,t,cls)=>b.appendChild(suEl("div","su-v"+(cls?" "+cls:""),t));
+// Drawn again at each change the host tells (the game found, each step of an install, the engine in place); the focus stays on its item.
+function setupDraw(){if(!SETUP)return;$("su-title").textContent=T("suTitle");$("su-sub").textContent=T("suSub");$("su-list").innerHTML="";SUI=[];
+  // 1. The game's exe: its folder once found, the file dialog to find it.
+  let b=suStep(1,suGame()?"done":"todo",T("su1T"),T("su1X"));
+  suText(b,STK==="gdirPicking"?T("gdirPicking"):suGame()?T("suFolder",GAME.exe.replace(/[\\/][^\\/]*$/,"")):GAME&&GAME.exe?T("gdirGone",GAME.exe):T("gdirNone"),suGame()?"":"warn");
+  suItem(suActs(b),"game",()=>{if(STK==="gdirPicking")return SND.no();pickGame();setupDraw();},suGame()?"":"main",d=>{d.textContent=T(suGame()?"suChange":"gdirPick");});
+  // 2. The engine: the card found and the build made for its maker; the steps of the install as the host tells them.
+  b=suStep(2,ENG.installed?"done":EST?"busy":"todo",T("su2T"),T("engMissingSub"));
+  suText(b,T("suCard",suCard()));suText(b,ENG.installed?T("suHas",ENG.source?eName(ENG.source)+" "+ENG.tag:T("engBy")):T("suBuild",T(ENGN[eCard()]||"engLarp")));
+  if(EST){const p=suEl("div","su-prog"),steps=["engDl","engUnpack","engInst"];steps.forEach(k=>p.appendChild(suEl("span",k===EST?"on":"",T(k))));b.appendChild(p);
+    const bar=suEl("div","su-bar");bar.appendChild(suEl("i"));b.appendChild(bar);}
+  else if(!ENG.installed)suItem(suActs(b),"install",()=>suInstall(esrc()),"main",d=>{d.textContent=T("suInstall",eName(esrc()));});
+  // 3. Which engine: LarpCity for the card as published, or our fork over it (the one proposed, with the Intel Arc warning).
+  const arc=eCard()==="city-arc";b=suStep(3,EST?"busy":!ENG.installed?"pick":suSame()?"done":"todo",T("su3T"),T("su3X"));const a=suActs(b);
+  [[eCard(),T("engOfficial"),T("suOrigX"),""],[eFork(),T("engFork"),T("suForkX"),arc?T("engArcShort"):T("engSuggest")]].forEach(([k,name,sub,tag])=>
+    suItem(a,"src:"+k,()=>suChoose(k),"su-o"+(esrc()===k?" cur":""),d=>{const h=suEl("b");h.appendChild(suEl("i"));h.appendChild(suEl("span","",name));
+      if(tag)h.appendChild(suEl("em",arc?"warn":"",tag));d.appendChild(h);d.appendChild(suEl("small","",sub));}));
+  if(arc)suText(b,T("engArcWarn"),"warn");
+  if(ENG.installed&&!EST&&!suSame())suItem(suActs(b),"switch",()=>suInstall(esrc()),"main",d=>{d.textContent=T("suInstall",eName(esrc()));});
+  // The end: what is missing (or the host's refusal), Plus tard, Terminer.
+  const f=$("su-foot");f.innerHTML="";f.appendChild(suEl("span","su-need"+(SUERR?" err":""),SUERR||T(suReady()?"suReady":"suNeed")));f.appendChild(suEl("span","sp"));
+  suItem(f,"later",setupClose,"",d=>{d.innerHTML=suKey("b")+" ";d.appendChild(suEl("span","",T("suLater")));});
+  suItem(f,"end",suEnd,suReady()?"main":"off",d=>{d.textContent=T("suEnd");});
+  // The focus: where it was, else on what is to do first, else Terminer.
+  SUF=SUI.findIndex(x=>x.id===SUFID);if(SUF<0)SUF=Math.max(0,SUI.findIndex(x=>x.id===(!suGame()?"game":!ENG.installed&&!EST?"install":ENG.installed&&!suSame()&&!EST?"switch":"end")));
+  SUFID=SUI[SUF].id;suFocus();}
+function suEnd(){if(!suReady()){SND.no();SUFID=!suGame()?"game":"install";return setupDraw();}SND.pick();SETUP=false;$("setup").classList.remove("show");draw();}
+// The same install as the home screen's and Système's: the host does it all, the window follows its steps.
+function suInstall(src){if(EST)return SND.no();if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}
+  SND.pick();SUERR="";EST="engDl";S.display.larp_source=src;post("save");post("engine_update",{source:src});rebuild();setupDraw();}
+function suChoose(k){if(EST)return SND.no();SND.pick();if(esrc()!==k){S.display.larp_source=k;post("save");echeck();}setupDraw();}
+// Its keys: up and down (left and right too) move the focus, A presses, B and Escape close it for later; the sound's key still works.
+function setupNav(k,page){if(k==="mute")return page(k);if(k==="b")return setupClose();if(k==="a"){const x=SUI[SUF];if(!x)return SND.no();SUFID=x.id;return x.act();}
+  if(["up","down","left","right"].includes(k)){const n=SUF+(k==="up"||k==="left"?-1:1);if(n<0||n>=SUI.length)return SND.no();SUF=n;SUFID=SUI[n].id;SND.move();return suFocus();}SND.no();}
+{const n=nav;nav=function(k){return SETUP&&!NEWS&&!TOUR?setupNav(k,n):n(k);};}
+// After the tour of the very first start, always; else once a start, when the game or the engine is missing.
+afterTour=first=>{if(SETUP||RUN||NEWS||TOUR||(!first&&SUAUTO))return;SUAUTO=true;if(first||!suReady())setupOpen();};
+{const h=window.host;window.host=m=>{h(m);if(m.type==="init")SUAUTO=false;if(m.type==="hardware"&&m.hw)HWGPU=m.hw.gpu||"";
+  if(m.type==="engine_done")SUERR=m.error?said(m.error):"";if(m.type==="error"&&SETUP)SUERR=said(m.message);
+  if(SETUP&&(m.type==="running"||(m.type==="overlay"&&m.mode!=="none")))setupClose();
+  if(SETUP&&["engine","engine_step","engine_done","engine_latest","game","sysinfo","hardware","error"].includes(m.type))setupDraw();};}
+// Its line in Système, after the tour's.
+{const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="sys"),left=()=>[suGame(),ENG.installed].filter(x=>!x).length;
+  if(s)s.rows.splice(s.rows.findIndex(r=>r.id==="tour")+1,0,{id:"setup",label:T("suRow"),about:T("suRowAbout"),val:()=>left()?T("suLeft",left()):T("suAll"),isSet:()=>!!left(),
+    act:()=>{if(RUN)return SND.no();setupOpen();}});return a;};}
 relang();setInterval(clock,10000);requestAnimationFrame(pads);
 post("init");
 </script>
