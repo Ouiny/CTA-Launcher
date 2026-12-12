@@ -214,10 +214,13 @@ body.quick .guide{display:flex;animation:guidein .3s var(--ease)}
 .guide .sub{color:var(--dim);margin-bottom:26px}
 .guide .opt svg{width:24px;height:24px;stroke:var(--foam);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .guide .opt.on{transform:translateX(6px)}
-.guide .foot{margin-top:auto;display:flex;gap:20px;color:var(--dim);font-size:13px}
+.guide .foot{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px 20px;color:var(--dim);font-size:13px}
 .guide .foot span{display:flex;gap:8px;align-items:center}
 .key .guide .foot kbd{color:var(--foam);background:rgba(255,255,255,.1);border-radius:7px;font-size:11px}
 .ps .guide .foot kbd{background:rgba(255,255,255,.08);font-size:15px}.ps .guide .foot kbd.a{color:#8fb4ff}.ps .guide .foot kbd.b{color:#ff7a7a}
+/* The launcher's keys over the game (F1, F2): keyboard keys whatever the pad, shown while a game runs, not the ones another program holds. */
+.hints kbd.fk,.guide .foot kbd.fk{background:rgba(255,255,255,.1);color:var(--foam);border:0;border-radius:.45rem;font-size:.72rem}
+body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
 .flash{position:fixed;inset:0;background:var(--grad);opacity:0;pointer-events:none;z-index:8}
 .flash.go{animation:flash .9s var(--ease)}
 @keyframes flash{20%{opacity:.85}to{opacity:0}}
@@ -233,14 +236,14 @@ body.quick .guide{display:flex;animation:guidein .3s var(--ease)}
     <div class="batt" id="batt"><div class="cell"><b id="battfill"></b></div><svg class="bolt" viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg><svg class="plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4"/></svg><span id="batttext"></span></div></div><div id="clock"></div></div>
 <div class="tabs" id="tabs"></div>
 <div class="page" id="page"></div>
-<div class="hints"><span><kbd class="a" id="k-a">A</kbd>Choisir</span><span><kbd class="b" id="k-b">B</kbd>Retour</span><span><kbd class="lr" id="k-l">LB</kbd><kbd class="lr" id="k-r">RB</kbd>Sections</span><span><kbd class="x" id="k-x">X</kbd><span id="h-snd">Couper le son</span></span><span id="h-min"><kbd class="y" id="k-y">Y</kbd>Réduire</span>
+<div class="hints"><span><kbd class="a" id="k-a">A</kbd>Choisir</span><span><kbd class="b" id="k-b">B</kbd>Retour</span><span><kbd class="lr" id="k-l">LB</kbd><kbd class="lr" id="k-r">RB</kbd>Sections</span><span><kbd class="x" id="k-x">X</kbd><span id="h-snd">Couper le son</span></span><span id="h-min"><kbd class="y" id="k-y">Y</kbd>Réduire</span><span class="fkh fk1"><kbd class="fk" id="h-f1">F1</kbd>Retour au jeu</span><span class="fkh fk2"><kbd class="fk" id="h-f2">F2</kbd>Menu rapide</span>
   <div class="sp"></div><span id="status"></span></div>
 </div>
 <div class="stage" id="stage"><div class="bg"></div><div class="box"><div class="art"></div><h2>Claude Theft Auto</h2><p id="st-text"></p><div class="bar"></div></div></div>
 <div class="news" id="news"><div class="box"><h2 id="n-title"></h2><div class="v" id="n-ver"></div><ul id="n-list"></ul><div class="ok" id="n-ok"></div></div></div>
 <div class="guide" id="guide"><div class="who"><div class="mark">C</div><span id="g-pad"></span><div class="sp" style="flex:1"></div><b id="g-clock" style="font:500 17px var(--display);color:var(--foam)"></b></div>
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div id="g-opts"></div>
-  <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span></div></div>
+  <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span></div></div>
 <div class="flash" id="flash"></div>
 <div class="boot"><div>C</div></div>
 <svg width="0" height="0" style="position:absolute"><defs>
@@ -314,6 +317,11 @@ const I18N={
   gClose:"Fermer le jeu",gArmed:"Appuie encore pour fermer le jeu",gCloseSub:"La progression non sauvegardée est perdue",
   stHead:"Stockage",stScan:"Mesure de la place prise…",stAbout:"Le launcher mesure la place que prennent le moteur, ses caches et ce que les mises à jour ont laissé.",stEngine:"Moteur installé",stEngineAbout:"Le moteur que le launcher lance, sa version et la place qu'il prend (dossier larp\\bin). Il ne se supprime pas ici.",stCurrent:"actuel",stOld:"ancien",stOther:"autre fichier",stK_shaders:"Cache : shaders traduits",stK_pipelines:"Cache : pipelines compilés",stK_images:"Cache : images du jeu",stK_dstorage:"Cache : données du jeu",stK_cache:"Cache : {0}",stK_blobs:"Pipelines d'un autre pilote ou moteur",stK_family:"Cache de l'ancien moteur",stK_engine:"Moteur d'avant la mise à jour",stK_exe:"larp.exe d'avant la mise à jour",stK_update:"Reste d'une mise à jour interrompue",stCurAbout:"Le moteur installé lit ce cache : il n'est pas proposé à la suppression ici. Pour repartir de zéro, « Vider le cache de shaders », plus haut, efface les shaders et les pipelines ; tous les shaders seront alors retraduits au prochain lancement (20 à 30 minutes).",stA_blobs:"Pipelines compilés pour un autre pilote graphique, une autre carte ou un moteur d'avant : le moteur installé range les siens dans un autre dossier et ne lit plus celui-ci. Si tu reviens à l'ancien pilote ou à l'ancien moteur, ils seront simplement recompilés.",stA_family:"Cache du moteur utilisé avant Larp. Le moteur installé ne le lit pas.",stA_engine:"Le moteur que la dernière mise à jour a remplacé, gardé à côté. Inutile si le moteur actuel fonctionne.",stA_exe:"Le larp.exe que la dernière mise à jour a remplacé, gardé à côté. Inutile si le moteur actuel fonctionne.",stA_update:"Fichiers d'une mise à jour du moteur qui ne s'est pas terminée.",stA_launcher:"Un launcher d'une version d'avant, gardé à côté du launcher actuel.",stA_other:"Ce fichier ou ce dossier n'a pas été créé par le launcher : c'est une copie faite à la main, qui peut contenir des sauvegardes de partie. Il n'est jamais compris dans « Supprimer tout l'ancien » ; tu peux le supprimer ici, seul, si tu es sûr de ne plus en avoir besoin.",stPress:"Appuie pour le supprimer ; une deuxième pression confirme.",stArm:"Appuie encore pour supprimer : {0} libérés",stAll:"Supprimer tout l'ancien",stAllAbout:"Supprime d'un coup tout ce qui est marqué « ancien » : les caches que le moteur installé ne lit plus, les moteurs et les launchers d'avant. Tes sauvegardes, tes réglages, tes mods, les journaux, les caches actuels et les copies faites à la main ne sont pas touchés.",stAllArm:"Appuie encore : {0} éléments supprimés, {1} libérés",stNone:"Rien d'ancien",stBusy:"Suppression…",stDone:"Supprimé : {0} libérés.",stRun:"Ferme le jeu avant de supprimer.",stRefused:"Suppression refusée :",stFailed:"Non supprimé :",uGb:"{0} Go",uMb:"{0} Mo",uKb:"{0} Ko",
   now:"Actuellement : {0}",
+  hKeyGame:"Retour au jeu",hKeyQuick:"Menu rapide",hKeyMenu:"Launcher",hKeyClose:"Fermer",mPause:"Mettre le jeu en pause dans les menus",
+  mPauseAbout:"Quand le launcher ou le menu rapide s'ouvre par-dessus le jeu (F1, F2, ou le bouton Home de la manette), le jeu est figé sur place, son compris, et repart à la fermeture du menu. Désactive ce réglage si le jeu se bloque, plante ou perd le son après une pause : il continue alors de tourner derrière le menu.",
+  mPauseOn:"Oui",mPauseOff:"Non, le jeu continue derrière",gHomeSubPause:"Le jeu reste en pause derrière",inGamePaused:"En jeu · en pause",
+  keysTaken:"{0} : touche déjà prise par un autre programme, elle n'ouvre pas le menu pendant le jeu.",pauseFailed:"Le jeu n'a pas pu être mis en pause : il continue derrière le menu.",
+  kbLauncher:"{0} ouvre les menus du launcher pendant le jeu (F1 et F2). Choisis une autre touche.",kLkMenu:"Launcher",kLkQuick:"Rapide",
   hChoose:"Choisir",hBack:"Retour",hSections:"Sections",hResume:"Reprendre",hMute:"Couper le son",hUnmute:"Remettre le son",kEnter:"Entrée",kEsc:"Échap",
   padXbox:"Manette Xbox",padKey:"Clavier",pct:"{0} %",battLow:"moins de 10 %",battChargingPct:"{0}, en charge",battCharging:"En charge",battFull:"Chargée, branchée",battWiredPct:"{0}, branchée",battWired:"Branchée"},
  en:{secKb:"Keyboard",kbDarner:"Mouse and keyboard",kbDarnerAbout:"The keys in this section only count while “Mouse and keyboard” is on, here or in the game's menu (F10). Off, the game keeps its own mouse and its basic keys.", 
@@ -359,6 +367,11 @@ const I18N={
   gClose:"Close the game",gArmed:"Press again to close the game",gCloseSub:"Unsaved progress will be lost",
   stHead:"Storage",stScan:"Measuring disk space…",stAbout:"The launcher measures the space taken by the engine, its caches and what updates left behind.",stEngine:"Installed engine",stEngineAbout:"The engine the launcher starts, its version and the space it takes (folder larp\\bin). It cannot be deleted here.",stCurrent:"current",stOld:"old",stOther:"other file",stK_shaders:"Cache: translated shaders",stK_pipelines:"Cache: compiled pipelines",stK_images:"Cache: game images",stK_dstorage:"Cache: game data",stK_cache:"Cache: {0}",stK_blobs:"Pipelines of another driver or engine",stK_family:"Cache of the former engine",stK_engine:"Engine from before the update",stK_exe:"larp.exe from before the update",stK_update:"Leftover of an interrupted update",stCurAbout:"The installed engine reads this cache: it is not offered for deletion here. To start from scratch, “Clear the shader cache”, above, erases the shaders and the pipelines; every shader is then translated again the next time the game starts (20 to 30 minutes).",stA_blobs:"Pipelines compiled for another graphics driver, another card or an earlier engine: the installed engine keeps its own in another folder and no longer reads this one. If you go back to the old driver or engine, they are simply compiled again.",stA_family:"Cache of the engine used before Larp. The installed engine does not read it.",stA_engine:"The engine the last update replaced, kept beside the new one. Not needed if the current engine works.",stA_exe:"The larp.exe the last update replaced, kept beside the new one. Not needed if the current engine works.",stA_update:"Files of an engine update that did not finish.",stA_launcher:"A launcher of an earlier version, kept beside the current one.",stA_other:"The launcher did not create this file or folder: it is a copy made by hand, which may hold saved games. It is never part of “Delete everything old”; you can delete it here, on its own, if you are sure you no longer need it.",stPress:"Press to delete it; a second press confirms.",stArm:"Press again to delete: {0} freed",stAll:"Delete everything old",stAllAbout:"Deletes in one go everything marked “old”: the caches the installed engine no longer reads, earlier engines and launchers. Your saves, settings, mods, logs, the current caches and the copies made by hand are not touched.",stAllArm:"Press again: {0} items deleted, {1} freed",stNone:"Nothing old",stBusy:"Deleting…",stDone:"Deleted: {0} freed.",stRun:"Close the game before deleting.",stRefused:"Deletion refused:",stFailed:"Not deleted:",uGb:"{0} GB",uMb:"{0} MB",uKb:"{0} KB",
   now:"Currently: {0}",
+  hKeyGame:"Back to the game",hKeyQuick:"Quick menu",hKeyMenu:"Launcher",hKeyClose:"Close",mPause:"Pause the game while a menu is open",
+  mPauseAbout:"When the launcher or the quick menu opens over the game (F1, F2, or the pad's Home button), the game is frozen where it is, sound included, and goes on when the menu closes. Turn this off if the game hangs, crashes or loses its sound after a pause: it then keeps running behind the menu.",
+  mPauseOn:"Yes",mPauseOff:"No, the game keeps running",gHomeSubPause:"The game stays paused in the background",inGamePaused:"In game · paused",
+  keysTaken:"{0}: key already taken by another program, it does not open the menu during the game.",pauseFailed:"The game could not be paused: it keeps running behind the menu.",
+  kbLauncher:"{0} opens the launcher's menus during the game (F1 and F2). Pick another key.",kLkMenu:"Launcher",kLkQuick:"Quick",
   hChoose:"Select",hBack:"Back",hSections:"Sections",hResume:"Resume",hMute:"Mute",hUnmute:"Sound on",kEnter:"Enter",kEsc:"Esc",
   padXbox:"Xbox controller",padKey:"Keyboard",pct:"{0}%",battLow:"under 10%",battChargingPct:"{0}, charging",battCharging:"Charging",battFull:"Charged, plugged in",battWiredPct:"{0}, plugged in",battWired:"Plugged in"},
  es:{secKb:"Teclado",kbDarner:"Ratón y teclado",kbDarnerAbout:"Las teclas de esta sección solo cuentan si «Ratón y teclado» está activado, aquí o en el menú del juego (F10). Desactivado, el juego mantiene su propio ratón y sus teclas básicas.", 
@@ -404,6 +417,11 @@ const I18N={
   gClose:"Cerrar el juego",gArmed:"Pulsa otra vez para cerrar el juego",gCloseSub:"Se perderá el progreso no guardado",
   stHead:"Almacenamiento",stScan:"Midiendo el espacio ocupado…",stAbout:"El launcher mide el espacio que ocupan el motor, sus cachés y lo que dejaron las actualizaciones.",stEngine:"Motor instalado",stEngineAbout:"El motor que inicia el launcher, su versión y el espacio que ocupa (carpeta larp\\bin). No se elimina aquí.",stCurrent:"actual",stOld:"antiguo",stOther:"otro archivo",stK_shaders:"Caché: shaders traducidos",stK_pipelines:"Caché: pipelines compilados",stK_images:"Caché: imágenes del juego",stK_dstorage:"Caché: datos del juego",stK_cache:"Caché: {0}",stK_blobs:"Pipelines de otro controlador o motor",stK_family:"Caché del motor anterior",stK_engine:"Motor de antes de la actualización",stK_exe:"larp.exe de antes de la actualización",stK_update:"Resto de una actualización interrumpida",stCurAbout:"El motor instalado lee esta caché: no se ofrece eliminarla aquí. Para empezar de cero, «Vaciar la caché de shaders», más arriba, borra los shaders y los pipelines; todos los shaders se traducirán de nuevo la próxima vez que inicies el juego (de 20 a 30 minutos).",stA_blobs:"Pipelines compilados para otro controlador gráfico, otra tarjeta o un motor anterior: el motor instalado guarda los suyos en otra carpeta y ya no lee esta. Si vuelves al controlador o al motor anterior, simplemente se compilarán de nuevo.",stA_family:"Caché del motor usado antes de Larp. El motor instalado no la lee.",stA_engine:"El motor que la última actualización reemplazó, guardado al lado. No hace falta si el motor actual funciona.",stA_exe:"El larp.exe que la última actualización reemplazó, guardado al lado. No hace falta si el motor actual funciona.",stA_update:"Archivos de una actualización del motor que no terminó.",stA_launcher:"Un launcher de una versión anterior, guardado junto al actual.",stA_other:"El launcher no creó este archivo o carpeta: es una copia hecha a mano, que puede contener partidas guardadas. Nunca entra en «Eliminar todo lo antiguo»; puedes eliminarlo aquí, por separado, si estás seguro de que ya no lo necesitas.",stPress:"Pulsa para eliminarlo; una segunda pulsación confirma.",stArm:"Pulsa otra vez para eliminar: {0} liberados",stAll:"Eliminar todo lo antiguo",stAllAbout:"Elimina de una vez todo lo marcado como «antiguo»: las cachés que el motor instalado ya no lee, los motores y launchers anteriores. Tus partidas guardadas, tus ajustes, tus mods, los registros, las cachés actuales y las copias hechas a mano no se tocan.",stAllArm:"Pulsa otra vez: {0} elementos eliminados, {1} liberados",stNone:"Nada antiguo",stBusy:"Eliminando…",stDone:"Eliminado: {0} liberados.",stRun:"Cierra el juego antes de eliminar.",stRefused:"Eliminación rechazada:",stFailed:"No eliminado:",uGb:"{0} GB",uMb:"{0} MB",uKb:"{0} KB",
   now:"Ahora: {0}",
+  hKeyGame:"Volver al juego",hKeyQuick:"Menú rápido",hKeyMenu:"Launcher",hKeyClose:"Cerrar",mPause:"Pausar el juego en los menús",
+  mPauseAbout:"Cuando el launcher o el menú rápido se abre sobre el juego (F1, F2, o el botón Home del mando), el juego queda congelado donde está, sonido incluido, y sigue al cerrar el menú. Desactiva este ajuste si el juego se bloquea, se cierra o pierde el sonido tras una pausa: entonces sigue funcionando detrás del menú.",
+  mPauseOn:"Sí",mPauseOff:"No, el juego sigue detrás",gHomeSubPause:"El juego queda en pausa detrás",inGamePaused:"En juego · en pausa",
+  keysTaken:"{0}: tecla ya ocupada por otro programa, no abre el menú durante el juego.",pauseFailed:"No se pudo pausar el juego: sigue funcionando detrás del menú.",
+  kbLauncher:"{0} abre los menús del launcher durante el juego (F1 y F2). Elige otra tecla.",kLkMenu:"Launcher",kLkQuick:"Rápido",
   hChoose:"Elegir",hBack:"Atrás",hSections:"Secciones",hResume:"Continuar",hMute:"Silenciar",hUnmute:"Activar sonido",kEnter:"Intro",kEsc:"Esc",
   padXbox:"Mando de Xbox",padKey:"Teclado",pct:"{0} %",battLow:"menos del 10 %",battChargingPct:"{0}, cargando",battCharging:"Cargando",battFull:"Cargado, conectado",battWiredPct:"{0}, conectado",battWired:"Conectado"}};
 // The language: the one chosen in the launcher, else the system's (French, Spanish, or English for any other).
@@ -414,7 +432,7 @@ let STK=null,STG=null; // the status and stage texts the page set itself, as key
 function setStatus(k){STK=k;$("status").textContent=k?T(k):"";}
 // Everything on screen in the language in use: the fixed texts of the page, the pad, the clock, then the screens.
 function relang(){document.documentElement.lang=lang();
-  [["k-a","hChoose"],["k-b","hBack"],["k-r","hSections"],["k-y","hMin"],["g-a","hChoose"],["g-b","hResume"]].forEach(([id,k])=>{$(id).nextSibling.nodeValue=T(k);});
+  [["k-a","hChoose"],["k-b","hBack"],["k-r","hSections"],["k-y","hMin"],["g-a","hChoose"],["g-b","hResume"],["h-f1","hKeyGame"],["h-f2","hKeyQuick"],["g-f1","hKeyMenu"],["g-f2","hKeyClose"]].forEach(([id,k])=>{$(id).nextSibling.nodeValue=T(k);});
   $("h-snd").textContent=T(MUTE?"hUnmute":"hMute");$("g-sub").textContent=T("inGame");
   if(STK)$("status").textContent=T(STK);if(STG)$("st-text").textContent=T(STG);
   hints(padKind||"key");battery();clock();if(S){build();draw();}if(OVER==="guide")drawGuide();}
@@ -595,6 +613,10 @@ function newsOpen(){NEWS=true;const l=T("newsText").split("\n").filter(Boolean);
   l.slice(1).forEach(x=>{const d=document.createElement("li");d.textContent=x.replace(/^• ?/,"");u.appendChild(d);});$("n-ok").textContent=T("newsOk");$("n-ok").onclick=newsClose;$("news").classList.add("show");}
 function newsClose(){if(!NEWS)return;NEWS=false;$("news").classList.remove("show");SND.back();if(S&&S.display.news_seen!==VERSION){S.display.news_seen=VERSION;post("save");}}let VERSION="0.6.0";
 const winMode=()=>S.display.launcher_window==="windowed";
+// The game held still while the launcher or the quick menu is shown over it: the player's choice (on unless "0"), and
+// whether it holds (PFAIL: the host could not), F1 and F2 that another program holds (TAKEN), both told at each run.
+let TAKEN=[],PFAIL=false;const menuPause=()=>!!S&&S.display.menu_pause!=="0",heldStill=()=>menuPause()&&!PFAIL;
+function fkeys(){const b=document.body.classList;b.toggle("ingame",RUN);b.toggle("nof1",TAKEN.includes("F1"));b.toggle("nof2",TAKEN.includes("F2"));}
 // The launcher's own update: check again, install the newer one, then restart.
 function selfAct(){if(SELF.busy)return SND.no();if(SELF.done){if(RUN)return SND.no();SND.pick();return post("restart");}
   if(!SELF.newer){SND.pick();SELF={version:SELF.version};post("self_check");return draw();}SND.pick();SELF.busy=true;post("self_update");rebuild();}
@@ -661,8 +683,10 @@ const kitem=c=>BIND.items.find(b=>b.control===c)||{keys:[],note:""},kmouse=n=>/^
 // (always the D-pad), each with what its face says and why it is kept; and what is said when one is chosen.
 const KLOCKC={"0x74":["kcLkFoot","kcrFoot"],"0x75":["kbLockMouse","kcrMouse"],"0x76":["kcLkFirst","kcrFirst"],"0x77":["kcLkCam","kcrCam"],"0x78":["kcLkPerf","kcrPerf"],
   "0x79":["kbLockMenu","kcrMenu"],"0xDB":["kbLockSens","kcrSens"],"0xDD":["kbLockSens","kcrSens"],"1":["kcLkPad","kcrPad"],"2":["kcLkPad","kcrPad"],"3":["kcLkPad","kcrPad"],"4":["kcLkPad","kcrPad"]};
-const kresSay=n=>kbCity()?["kcReserved",kleg(n),T(KLOCKC[n][1])]:["kbReserved",kleg(n)];
-const kres=n=>kbCity()?!!KLOCKC[n]:/^0x/.test(n)&&[0x75,0x76,0x77,0x78,0x79,0xDB,0xDD].includes(parseInt(n.slice(2),16));
+// F1 and F2: the launcher's own over the game (its menu, the quick menu), for either engine.
+const KLAUNCH={"0x70":"kLkMenu","0x71":"kLkQuick"};
+const kresSay=n=>KLAUNCH[n]?["kbLauncher",kleg(n)]:kbCity()?["kcReserved",kleg(n),T(KLOCKC[n][1])]:["kbReserved",kleg(n)];
+const kres=n=>!!KLAUNCH[n]||(kbCity()?!!KLOCKC[n]:/^0x/.test(n)&&[0x75,0x76,0x77,0x78,0x79,0xDB,0xDD].includes(parseInt(n.slice(2),16)));
 // The player's layout (WebView2's keyboard map), asked again when a key is awaited: it gives a place's own legend.
 function kmap(){try{navigator.keyboard.getLayoutMap().then(m=>{LAYOUT=m;draw();},()=>{});}catch(e){}}
 // A key of the file as the player's keyboard prints it: a place letter from the layout (the US letter without it), names
@@ -787,7 +811,7 @@ function kbMiceC(mx,my,half,bh){const trig=c=>kitem(c).keys.some(kmouse);
     const k={mouse:true,leg:T(leg),full:"k"+name,name,x,y,w,h};k.acts=kacts(k);
     k.imp=name==="Mouse1"?trig("shoot_key")?"":"shoot_key":name==="Mouse2"?trig("aim_key")?"":"aim_key":k.acts.length?"":{Mouse3:"look_behind",Mouse4:"weapon_wheel",Mouse5:"cover"}[name];return k;});}
 // What a reserved key says on its face: F6 lets the mouse go, F10 opens the engine's menu, [ and ] its sensitivity.
-const klock=n=>kbCity()?(KLOCKC[n]||[])[0]:({"0x75":"kbLockMouse","0x79":"kbLockMenu","0xDB":"kbLockSens","0xDD":"kbLockSens"})[n];
+const klock=n=>KLAUNCH[n]||(kbCity()?(KLOCKC[n]||[])[0]:({"0x75":"kbLockMouse","0x79":"kbLockMenu","0xDB":"kbLockSens","0xDD":"kbLockSens"})[n]);
 // A text in the drawing, squeezed to its room when it would overflow it (the old page's estimate of its width).
 function kbTxt(x,y,s,cls,avail,style,anchor){const est=s.length*(cls==="kb-act"?6.3:7.2);
   return `<text class="${cls}" x="${x}" y="${y}"${est>avail?` textLength="${avail}" lengthAdjust="spacingAndGlyphs"`:""}${anchor?` text-anchor="${anchor}"`:""}${style?` style="${style}"`:""}>${kesc(s)}</text>`;}
@@ -867,12 +891,12 @@ function kbInfo(){const ax=c=>KBAX.includes(c)&&!kbOnly()?" "+T("kbAxisNote"):""
     if(kbCity())return o.v?[kfull(o.v),T("kcCtx_"+kctx(o.v))+(KSINGLE.includes(o.v)?" "+T("kcSingle"):"")]:[o.b,""];return o.v?[T("kb"+o.v),T("kbBoth",T("kbF"+o.v),T("kbV"+o.v))+ax(o.v)]:[o.b,""];}
   if(KCH>=0){const r=kbChips()[KCH];return [txt(r.label)+(r.val&&r.val()?" · "+r.val():""),(txt(r.about)||"")+(RUN&&!r.info?" "+T("nextStart"):"")];}
   const k=KEYS[KC];if(kbCity())return kbInfoC(k);if(k.mouse)return [T(k.full)+" · "+T(k.role),T("kbMouseAbout")];
-  if(!k.name)return [k.leg,T("kbNoKey")];if(kres(k.name))return [k.leg,T("kbReserved",k.leg)];
+  if(!k.name)return [k.leg,T("kbNoKey")];if(kres(k.name))return [k.leg,T(KLAUNCH[k.name]?"kbLauncher":"kbReserved",k.leg)];
   const run=RUN?" "+T("kbRun"):"";if(!k.acts.length)return [k.leg,T("kbFree")+run];
   return [k.leg+" · "+k.acts.map(c=>T("kb"+c)).join(" · "),k.acts.map(c=>T("kbBoth",T("kbF"+c),T("kbV"+c))+ax(c)).join(" ")+" "+T("kbChange")+run];}
 // A LarpCity key or mouse button under the cursor: what it does in each place, two actions meeting, what a mouse button does
 // left alone; why a kept key is kept.
-function kbInfoC(k){if(!k.name)return [k.leg,T("kbNoKey")];if(kres(k.name))return [k.leg,T("kcReserved",k.leg,T(KLOCKC[k.name][1]))];
+function kbInfoC(k){if(!k.name)return [k.leg,T("kbNoKey")];if(kres(k.name))return [k.leg,KLAUNCH[k.name]?T("kbLauncher",k.leg):T("kcReserved",k.leg,T(KLOCKC[k.name][1]))];
   const run=RUN?" "+T("kbRun"):"",by={};k.acts.forEach(c=>(by[kctx(c)]=by[kctx(c)]||[]).push(kfull(c)));
   const say=["foot","car","fly"].filter(x=>by[x]).map(x=>T("kcIn_"+x,by[x].join(", "))).concat(k.bad?[T("kcClash")]:[],k.imp?[T(k.acts.length?"kcImpAlso":"kcImp",kfull(k.imp))]:[],
     [T(k.acts.length?k.mouse?"kcChangeM":"kbChange":k.imp?"kcGive":k.mouse?"kcFreeM":"kbFree")+run],k.mouse?[T("kcMouseAbout")]:[]);
@@ -975,6 +999,8 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
    {id:"sys",name:T("secSys"),rows:[
      {id:"win",label:T("win"),about:T("winAbout"),val:()=>T(winMode()?"winWin":"winFull"),opts:()=>[["",T("winFull"),""],["windowed",T("winWin"),""]],get:()=>winMode()?"windowed":"",
        set:v=>{S.display.launcher_window=v;post("save");post("window_mode",{windowed:!!v});}},
+     {id:"mpause",label:T("mPause"),about:T("mPauseAbout"),val:()=>T(menuPause()?"mPauseOn":"mPauseOff"),isSet:()=>!menuPause(),opts:()=>[["",T("mPauseOn"),""],["0",T("mPauseOff"),""]],get:()=>menuPause()?"":"0",
+       set:v=>{S.display.menu_pause=v;post("save");}},
      {id:"news",label:()=>T("news"),about:()=>T("newsText"),val:()=>SELF.version||VERSION,act:()=>{SND.open();newsOpen();}},
      {id:"self",label:()=>T(SELF.done?"selfRestart":"self"),about:()=>T("selfAbout",SELF.version||"…"),val:()=>SELF.done?SELF.done:SELF.busy?T("selfDl"):SELF.error?T("selfNone"):!SELF.tag?T("engChecking"):SELF.newer?T("selfNew",SELF.tag):T("selfSame",SELF.version),isSet:()=>!!SELF.newer||!!SELF.done,act:selfAct},
      {id:"lang",label:T("lang"),about:T("langAbout"),val:()=>LNAT[lang()],isSet:()=>true,
@@ -1011,7 +1037,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
   ].filter(s=>s.rows.length);}
 const GUIDE=[
  {icon:"resume",name:()=>T("gResume"),act:()=>{SND.back();post("overlay",{mode:"none"});}},
- {icon:"home",name:()=>T("gHome"),sub:()=>T("gHomeSub"),act:()=>{SND.open();post("overlay",{mode:"home"});}},
+ {icon:"home",name:()=>T("gHome"),sub:()=>T(heldStill()?"gHomeSubPause":"gHomeSub"),act:()=>{SND.open();post("overlay",{mode:"home"});}},
  {icon:"sound",name:()=>T(MUTE?"gUnmute":"gMute"),act:()=>{nav("mute");drawGuide();}},
  {icon:"power",name:()=>T(ARMED?"gArmed":"gClose"),sub:()=>T("gCloseSub"),
    act:()=>{if(!ARMED){ARMED=true;SND.no();return drawGuide();}SND.back();post("stop_game");}},
@@ -1021,7 +1047,7 @@ function drawGuide(){const box=$("g-opts");box.innerHTML="";
     d.innerHTML=`<svg><use href="#i-${g.icon}"/></svg><div><b>${n}</b>${sub?`<small>${sub}</small>`:""}</div>`;
     d.onmouseenter=()=>{if(gcur!==i){gcur=i;ARMED=false;SND.move();drawGuide();}};d.onclick=()=>{gcur=i;g.act();};box.appendChild(d);});
   $("g-pad").textContent=$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?" · "+$("batttext").textContent:"");
-  $("g-clock").textContent=$("clock").textContent;["a","b"].forEach(k=>{$("g-"+k).textContent=$("k-"+k).textContent;});}
+  $("g-clock").textContent=$("clock").textContent;$("g-sub").textContent=T(heldStill()?"inGamePaused":"inGame");["a","b"].forEach(k=>{$("g-"+k).textContent=$("k-"+k).textContent;});}
 function overlay(mode){OVER=mode;ARMED=false;CAP=null;POP=null;document.body.classList.toggle("quick",mode==="guide");
   if(mode==="guide"){gcur=0;drawGuide();SND.open();}
   if(mode==="home"){sec=0;zone="list";rcur=0;shown="";SND.open();}
@@ -1073,7 +1099,7 @@ function vals(){const r=SECS[sec].rows[rcur],box=$("vals");if(!box)return;box.in
   r.opts().forEach(([v,l,sub,off,rec],i)=>{const d=document.createElement("div");d.className="opt"+(v===now?" cur":"")+(off?" off":"");d.innerHTML=`<i class="dot"></i><div><b></b>${rec?'<em class="tag"></em>':""}${sub?"<small></small>":""}</div>`;
     d.querySelector("b").textContent=l;if(rec)d.querySelector(".tag").textContent=T("recTag");if(sub)d.querySelector("small").textContent=sub;
     d.onmouseenter=()=>{if(ocur!==i){ocur=i;SND.move();draw();}};d.onclick=()=>{ocur=i;choose();};box.appendChild(d);});}
-function draw(){if(!S||!SECS.length)return;const s=SECS[sec];if(EARM&&(zone!=="list"||(s.rows[rcur]||{}).id!=="engup"))EARM=false;if(QARM&&(!RUN||zone!=="list"||(s.rows[rcur]||{}).id!=="quit"))QARM=false;if(shown!==sid())page();
+function draw(){fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(EARM&&(zone!=="list"||(s.rows[rcur]||{}).id!=="engup"))EARM=false;if(QARM&&(!RUN||zone!=="list"||(s.rows[rcur]||{}).id!=="quit"))QARM=false;if(shown!==sid())page();
   [...$("tabs").querySelectorAll(".tab")].forEach((d,i)=>d.classList.toggle("cur",i===sec));$("tabs").classList.toggle("focus",zone==="tabs");
   if(rcur>=s.rows.length)rcur=s.rows.length-1;
   $("h-min").style.display=RUN?"none":"";if(kbBoard())return kbDraw();
@@ -1205,7 +1231,9 @@ window.host=m=>{switch(m.type){
   case "pad":NATS=m.pads||[];battery();if(OVER==="guide")drawGuide();else draw();break;
   case "overlay":overlay(m.mode);break;
   case "status":STK=null;$("status").textContent=m.text||"";if(RUN&&m.text){STG=null;$("st-text").textContent=m.text;}break;
-  case "running":RUN=true;setStatus("inGame");stage("inGame");draw();break;
+  case "ingame":if(m.taken){TAKEN=m.taken;STK=null;$("status").textContent=T("keysTaken",TAKEN.join(", "));}if(m.pause===false){PFAIL=true;STK=null;$("status").textContent=T("pauseFailed");}
+    if(OVER==="guide")drawGuide();draw();break;
+  case "running":TAKEN=[];PFAIL=false;RUN=true;setStatus("inGame");stage("inGame");draw();break;
   case "finished":RUN=false;if(m.played!=null)PLAYED=m.played;OVER="none";document.body.classList.remove("quick");setStatus(null);if(m.code&&!m.asked){STK=null;$("status").textContent=m.code===78?T("endNoRt",m.log||""):T("endCode",m.code,m.seconds<90?m.seconds+" s":Math.round(m.seconds/60)+" min",m.log||"");}stage(null);SND.back();post("larp_settings");post("engine_info");post("larp_recommend");draw();break;
   case "idle":if(RUN){RUN=false;stage(null);draw();}break;
     case "error":if(!RUN)stage(null);STK=null;$("status").textContent=said(m.message);SND.no();draw();break;
