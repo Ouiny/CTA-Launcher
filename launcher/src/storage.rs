@@ -49,11 +49,12 @@ pub struct Storage {
     pub items: Vec<Item>,
 }
 
-/// What is never removed, nor anything holding it: the saves, the mods, the
-/// logs of the engine and of the launcher (its settings are among them), the
-/// engine itself and its settings.
-const KEPT: [&str; 10] = [
+/// What is never removed, nor anything holding it: the saves and the
+/// launcher's copies of them, the mods, the logs of the engine and of the
+/// launcher (its settings are among them), the engine itself and its settings.
+const KEPT: [&str; 11] = [
     "larp\\data",
+    "larp\\save-backups",
     "larp\\mods",
     "larp\\logs",
     "larp\\bin\\larp.exe",
@@ -324,6 +325,7 @@ mod tests {
         put("larp\\bin_avant_maj\\larp.exe", 700);
         put("larp\\update\\engine.zip", 600);
         put("larp\\data\\7952987A\\save.bin", 50);
+        put("larp\\save-backups\\2026-12-12_18-40-05\\saves\\s", 51);
         put("larp\\mods\\palmline.dll", 40);
         put("larp\\logs\\play.log", 30);
         put("larp\\cache\\shaders\\00\\a", 11);
@@ -435,6 +437,8 @@ mod tests {
             "larp\\BIN\\larp.exe",
             "larp\\data",
             "larp\\Data\\7952987A",
+            "larp\\save-backups",
+            "larp\\save-backups\\2026-12-12_18-40-05",
             "larp\\mods",
             "larp\\mods\\palmline.dll",
             "larp\\logs\\play.log",
@@ -482,6 +486,7 @@ mod tests {
             "logs\\launcher\\settings.json",
             "larp\\bin\\larp.exe",
             "larp\\data\\7952987A\\save.bin",
+            "larp\\save-backups\\2026-12-12_18-40-05\\saves\\s",
             "larp\\mods\\palmline.dll",
             "larp\\logs\\play.log",
             "larp\\cache\\shaders\\00\\a",

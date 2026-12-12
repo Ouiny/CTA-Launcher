@@ -9,6 +9,7 @@ mod ingame;
 mod notice;
 mod pad;
 mod stats;
+mod saves;
 mod storage;
 use analyze::RunResult;
 use backend::Settings;
@@ -590,6 +591,48 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, storage_info(&root));
             });
         }
+        // The game's saves and the launcher's copies of them (`saves.rs`): listed off the interface's thread; each
+        // change holds `RUNNING`, so none is made while the game, a warm-up or an update runs, and none starts meanwhile.
+        "saves" => {
+            std::thread::spawn(move || send(&proxy, saves_info(&root)));
+        }
+        "save_backup" | "save_restore" | "save_delete" | "save_export" | "save_import" => {
+            let id = v["id"].as_str().unwrap_or("").to_string();
+            let label = v["label"].as_str().unwrap_or("").to_string();
+            let keep = saves_keep(settings.as_ref());
+            std::thread::spawn(move || {
+                // The folder is asked before anything is held: the dialog may stay open long.
+                let picked = match cmd.as_str() {
+                    "save_export" => saves::pick_folder("Claude Theft Auto : dossier où exporter la sauvegarde"),
+                    "save_import" => saves::pick_folder("Claude Theft Auto : dossier de la sauvegarde à importer"),
+                    _ => None,
+                };
+                if cmd.ends_with("port") && picked.is_none() {
+                    return send(&proxy, json!({"type": "saves_done", "did": cmd, "cancelled": true}));
+                }
+                saves_job(&root, &proxy, &cmd, |root| match cmd.as_str() {
+                    "save_backup" => saves::backup(root, &label).map(|id| json!({"id": id})),
+                    "save_restore" => saves::restore(root, &id, keep).map(|undo| json!({"id": id, "undo": undo})),
+                    "save_delete" => saves::delete(root, &id).map(|freed| json!({"freed": freed})),
+                    "save_export" => saves::export(root, &id, picked.as_deref().unwrap_or(Path::new(""))).map(|to| json!({"to": to.display().to_string()})),
+                    _ => saves::import(root, picked.as_deref().unwrap_or(Path::new(""))).map(|id| json!({"id": id})),
+                });
+            });
+        }
+        "save_open" => {
+            // The copies' folder made if need be; the saves' never (the engine makes it), the title's folder shown instead.
+            let p = match v["what"].as_str() {
+                Some("backups") => saves::backups_dir(&root),
+                _ if saves::saves_dir(&root).is_dir() => saves::saves_dir(&root),
+                _ => saves::title_dir(&root),
+            };
+            if saves::inside(&root, &p).is_ok() {
+                if v["what"] == "backups" {
+                    let _ = fs::create_dir_all(&p);
+                }
+                backend::open_in_explorer(&p);
+            }
+        }
         "larp_settings" => {
             send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
         }
@@ -807,11 +850,56 @@ fn warm(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Captured,
     }
 }
 
+/// The saves and the copies as the page shows them.
+fn saves_info(root: &Path) -> Value {
+    let mut v = serde_json::to_value(saves::scan(root)).unwrap_or_default();
+    v["type"] = json!("saves");
+    v
+}
+
+/// How many automatic copies of the saves are kept (`display.save_keep`).
+fn saves_keep(s: Option<&Settings>) -> usize {
+    s.and_then(|s| s.display.get("save_keep")).and_then(|k| k.parse().ok()).filter(|k| *k > 0).unwrap_or(saves::KEEP_DEFAULT)
+}
+
+/// One change to the saves or their copies, holding `RUNNING`; the page told how it went, then the list again.
+fn saves_job(root: &Path, proxy: &EventLoopProxy<UserEvent>, did: &str, job: impl FnOnce(&Path) -> Result<Value, String>) {
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return send(proxy, json!({"type": "saves_done", "did": did, "error": "Attends la fin du jeu, du préchauffage ou de la mise à jour."}));
+    }
+    send(proxy, json!({"type": "saves_busy", "did": did}));
+    let res = job(root);
+    RUNNING.store(false, Ordering::SeqCst);
+    let mut out = match res {
+        Ok(v) => v,
+        Err(e) => json!({"error": e}),
+    };
+    out["type"] = json!("saves_done");
+    out["did"] = json!(did);
+    send(proxy, out);
+    send(proxy, saves_info(root));
+}
+
+/// Before a start (`RUNNING` held already): a copy of the saves when they changed since the last
+/// copy, the automatic ones past the number kept removed. Unless turned off (`display.save_auto`);
+/// a copy that fails is told and the game starts all the same.
+fn saves_before_start(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
+    if s.display.get("save_auto").map(String::as_str) == Some("0") || backend::larp_dir(root).is_none() {
+        return;
+    }
+    match saves::auto_backup(root, saves_keep(Some(s))) {
+        Ok(None) => {}
+        Ok(Some(id)) => send(proxy, json!({"type": "saves_done", "did": "save_auto", "id": id})),
+        Err(e) => send(proxy, json!({"type": "saves_done", "did": "save_auto", "error": e})),
+    }
+}
+
 fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
     let _ = backend::save_settings(root, &s);
     if !ensure_game(root, proxy) {
         return;
     }
+    saves_before_start(root, proxy, &s);
     if backend::larp_chosen(root, &s) {
         let (mut child, log) = match backend::launch_larp(root, &s) {
             Ok(c) => c,
