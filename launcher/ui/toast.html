@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Claude Theft Auto</title>
+<style>
+/* The card shown over the game when it unlocks an achievement: a small window of its own, always on top, that takes
+   neither the keyboard nor the mouse. It comes down, says "new achievement", swaps that for the achievement's name with
+   how many are unlocked, then leaves the way it came. Everything is a transition on two classes (`on`, `sw`), so taking
+   them off plays the same motion backwards. Only transform and opacity move. */
+:root{--night:#0c0920;--a:#ff4f8b;--b:#ffa24a;--foam:#f3ecff;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,1.25,.3,1)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:transparent;color:var(--foam);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  user-select:none;cursor:default}
+body{display:flex;justify-content:center;align-items:flex-start;padding:14px 18px 0}
+.card{position:relative;display:flex;align-items:center;gap:16px;width:100%;height:84px;padding:0 22px 0 16px;border-radius:20px;overflow:hidden;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--night) 94%,var(--a)),var(--night) 55%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 10px 22px rgba(0,0,0,.45);
+  transform:translateY(-135%) scale(.94);opacity:0;transition:transform 520ms var(--spring),opacity 260ms linear}
+.on .card{transform:none;opacity:1}
+/* The light that crosses the card when the name arrives. */
+.card::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);
+  transform:translateX(-110%);transition:transform 0s}
+.sw .card::after{transform:translateX(110%);transition:transform 800ms var(--ease) 60ms}
+/* The medal: its ring draws itself, the star lands in it and turns when the name arrives. */
+.medal{flex:none;width:56px;height:56px}
+.ring{fill:none;stroke:url(#g);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:158;stroke-dashoffset:158;transform:rotate(-90deg);transform-origin:50% 50%;
+  transition:stroke-dashoffset 700ms var(--ease) 180ms}
+.on .ring{stroke-dashoffset:0}
+.star{fill:url(#g);transform-origin:50% 50%;transform:scale(0) rotate(-70deg);transition:transform 520ms var(--spring) 320ms}
+.on .star{transform:scale(1)}
+.sw .star{transform:scale(1.12) rotate(72deg);transition:transform 620ms var(--spring)}
+/* The two texts share one place: the first leaves upwards as the second comes from below. */
+.text{position:relative;flex:1;min-width:0;height:56px}
+.line{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;transition:transform 460ms var(--ease),opacity 300ms linear}
+.new{font-family:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;font-size:23px;font-weight:600;letter-spacing:.01em;
+  background:linear-gradient(120deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sw .new{transform:translateY(-70%);opacity:0}
+.got{transform:translateY(70%);opacity:0}
+.sw .got{transform:none;opacity:1;transition-delay:90ms}
+.name{font-family:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.left{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px;color:rgba(243,236,255,.66);font-variant-numeric:tabular-nums}
+.bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.13);overflow:hidden}
+.fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--a),var(--b));transform-origin:0 50%;transform:scaleX(var(--from,0));
+  transition:transform 900ms var(--ease) 380ms}
+.sw .fill{transform:scaleX(var(--to,0))}
+/* Motion asked to be light, in the launcher or in Windows: the card fades in place and nothing travels. */
+.calm .card,.calm .line,.calm .star,.calm .ring,.calm .fill,.calm .card::after{transition:opacity 200ms linear;transform:none}
+.calm .ring{stroke-dashoffset:0}.calm .card::after{display:none}.calm .fill{transform:scaleX(var(--to,0))}
+</style>
+</head>
+<body>
+<div class="card" id="card" role="status" aria-live="polite">
+  <svg class="medal" viewBox="0 0 56 56" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop id="g0" offset="0" stop-color="#ff4f8b"/><stop id="g1" offset="1" stop-color="#ffa24a"/></linearGradient></defs>
+    <circle class="ring" cx="28" cy="28" r="25"/>
+    <path class="star" d="M28 13.5l4.3 9.3 10.2 1.2-7.6 6.9 2.1 10-9-5.1-9 5.1 2.1-10-7.6-6.9 10.2-1.2z"/>
+  </svg>
+  <div class="text">
+    <div class="line new" id="head"></div>
+    <div class="line got"><div class="name" id="name"></div><div class="left"><span id="left"></span><div class="bar"><div class="fill" id="fill"></div></div></div></div>
+  </div>
+</div>
+<script>
+"use strict";
+// The times of one card, in milliseconds: when the name replaces the heading, when it gives the place back, when the
+// card leaves, and when the window may go.
+const AT={swap:1500,back:6200,out:6750,gone:7350};
+const $=id=>document.getElementById(id),post=cmd=>{try{window.ipc.postMessage(JSON.stringify({cmd}));}catch(e){}};
+const waiting=[];let busy=false;
+function show(t){waiting.push(t);if(!busy)next();}
+function next(){const t=waiting.shift(),b=document.body;if(!t){busy=false;post("toast_done");return;}busy=true;
+  const root=document.documentElement.style;
+  if(t.night)root.setProperty("--night",t.night);
+  if(t.a){root.setProperty("--a",t.a);$("g0").setAttribute("stop-color",t.a);}
+  if(t.b){root.setProperty("--b",t.b);$("g1").setAttribute("stop-color",t.b);}
+  b.classList.toggle("calm",!!t.calm||matchMedia("(prefers-reduced-motion: reduce)").matches);
+  $("head").textContent=t.head||"";$("name").textContent=t.name||"";$("left").textContent=t.left||"";
+  const part=n=>t.total>0?Math.max(0,Math.min(1,n/t.total)):0;
+  $("fill").style.setProperty("--from",part((t.count||0)-1));$("fill").style.setProperty("--to",part(t.count||0));
+  // Two frames, so the starting state is painted before the first transition.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add("on")));
+  setTimeout(()=>b.classList.add("sw"),AT.swap);
+  setTimeout(()=>b.classList.remove("sw"),AT.back);
+  setTimeout(()=>b.classList.remove("on"),AT.out);
+  setTimeout(next,AT.gone);}
+window.show=show;post("toast_ready");
+</script>
+</body>
+</html>

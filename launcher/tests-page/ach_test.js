@@ -11,7 +11,7 @@ const ids={};const document={getElementById:id=>ids[id]||(ids[id]=el(id)),create
 const sent=[],L={};let layout=null;const nav={language:"fr-FR",getGamepads:()=>[],keyboard:{getLayoutMap:()=>({then(f){if(layout)f(layout);}})}};
 const ctx={document,navigator:nav,window:{ipc:{postMessage:m=>sent.push(JSON.parse(m))}},
   addEventListener(t,f,o){(L[t]=L[t]||[]).push({f,cap:o===true||!!(o&&o.capture)});},requestAnimationFrame(){},setInterval(){},setTimeout(){},performance:{now:()=>0},AudioContext:function(){throw 0},console};
-ctx.window.document=document;vm.createContext(ctx);ctx.globalThis=ctx;vm.runInContext(code,ctx);
+ctx.window.document=document;ctx.getComputedStyle=()=>({getPropertyValue:()=>" #fff "});vm.createContext(ctx);ctx.globalThis=ctx;vm.runInContext(code,ctx);
 const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const NOW=Date.UTC(2026,11,12,17,19,42);
@@ -30,13 +30,14 @@ for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievemen
   ok(R(`S.display.larp_achievements`)==="1"&&sent.some(m=>m.cmd==="save"&&m.settings.display.larp_achievements==="1"),lang+" turned on and saved");
   // The list: unlocked with its date, in progress with its percentage; the count is of the unlocked.
   sent.length=0;host({type:"achievements",items:[{id:"12",percent:50,at:NOW},{id:"7",percent:100,at:NOW-60000}]});
-  const r=rows();ok(r.length===4&&r[1][2]==="1"&&r[2][1].includes("12")&&r[2][2].includes("50")&&r[3][1].includes("7")&&r[3][2].startsWith(got),lang+" the list: "+JSON.stringify(r.map(x=>x.slice(0,3))));
-  ok(!sent.some(m=>m.cmd==="notice"),lang+" nothing told for what was there at the first reading");
+  const r=rows();ok(r.length===4&&r[1][2].startsWith("1 ")&&r[1][2].includes("55")&&r[1][2].includes("10 G")&&r[2][1]==="Snow Storm"&&r[2][2].includes("50")&&r[3][1]==="Trust"&&r[3][3].includes("Breakfast Run")&&r[3][2].startsWith(got),lang+" the list: "+JSON.stringify(r.map(x=>x.slice(0,3))));
+  ok(!sent.some(m=>m.cmd==="toast"),lang+" nothing told for what was there at the first reading");
   // A new one while playing: told once.
   host({type:"achievements",items:[{id:"12",percent:100,at:NOW+5000},{id:"7",percent:100,at:NOW-60000}]});
-  const told=sent.filter(m=>m.cmd==="notice");ok(told.length===1&&told[0].text.includes("12"),lang+" the new one told: "+JSON.stringify(told.map(m=>m.text)));
+  const told=sent.filter(m=>m.cmd==="toast").map(m=>m.card);ok(told.length===1&&told[0].name==="Snow Storm"&&told[0].count===2&&told[0].total===55&&told[0].left.includes("2")&&told[0].left.includes("55")&&told[0].head.length>5,lang+" the new one on a card: "+JSON.stringify(told));
+  ok(R("ACHLIST.length")===55&&R("ACHLIST.reduce((n,a)=>n+a[2],0)")===1000&&R(`achName("99")`).includes("99"),lang+" 55 achievements for 1000 points, a number outside shown as one");
   sent.length=0;host({type:"achievements",items:[{id:"12",percent:100,at:NOW+5000},{id:"7",percent:100,at:NOW-60000}]});
-  ok(!sent.some(m=>m.cmd==="notice"),lang+" not told twice");
+  ok(!sent.some(m=>m.cmd==="toast"),lang+" not told twice");
   // Another engine: the option greyed, the section still there.
   host({type:"engine",installed:true,source:"city-amd",tag:"v1.3.1",city:true,warm:false});
   ok(R(`forkOff(SECS.find(s=>s.id==="ach").rows[0])`),lang+" greyed with the original engine");

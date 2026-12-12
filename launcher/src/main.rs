@@ -13,6 +13,7 @@ mod quick;
 mod stats;
 mod saves;
 mod storage;
+mod toast;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -192,6 +193,12 @@ enum UserEvent {
     Notice(String),
     /// The console mode in a window (true) or over the whole screen.
     Windowed(bool),
+    /// A card over the game (an achievement unlocked): what its page shows.
+    Toast(Value),
+    /// The card's page is loaded and takes what waits for it.
+    ToastReady,
+    /// The last card has left: its window is put away.
+    ToastDone,
 }
 
 /// The running game's process id, 0 without one.
@@ -503,6 +510,9 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let _ = std::process::Command::new(exe).args(std::env::args().skip(1)).spawn();
             }
             std::process::exit(0);
+        }
+        "toast" => {
+            let _ = proxy.send_event(UserEvent::Toast(v["card"].clone()));
         }
         "notice" => {
             let _ = proxy.send_event(UserEvent::Notice(v["text"].as_str().unwrap_or_default().to_string()));
@@ -1228,11 +1238,18 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
             video_reply(&video_root, req.uri().path(), req.headers().get("Range").and_then(|r| r.to_str().ok()))
         })
         .build(&window)?;
+    // The card over the game: its window and page are made at the first card,
+    // which waits with any other until the page says it is loaded.
+    let toast_proxy = proxy.clone();
+    let mut toast: Option<(tao::window::Window, wry::WebView)> = None;
+    let (mut toast_ready, mut toast_waiting) = (false, Vec::<Value>::new());
     let mut overlay = String::from("none");
     let overlay_proxy = proxy.clone();
-    event_loop.run(move |event, _, control_flow| {
+    event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
+            // The card's window is not the launcher's: what happens to it changes nothing here.
+            Event::WindowEvent { window_id, .. } if window_id != window.id() => {}
             Event::UserEvent(UserEvent::Js(js)) => {
                 let _ = webview.evaluate_script(&js);
             }
@@ -1320,6 +1337,49 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                     }
                 }
                 overlay = mode;
+            }
+            Event::UserEvent(UserEvent::Toast(card)) => {
+                if toast.is_none() {
+                    let proxy = toast_proxy.clone();
+                    toast = toast::window(target).and_then(|w| {
+                        WebViewBuilder::new_with_web_context(&mut ctx)
+                            .with_html(toast::HTML)
+                            .with_transparent(true)
+                            .with_background_color((0, 0, 0, 0))
+                            .with_focused(false)
+                            .with_ipc_handler(move |req| {
+                                let _ = match serde_json::from_str::<Value>(req.body()).ok().as_ref().and_then(|v| v["cmd"].as_str()) {
+                                    Some("toast_ready") => proxy.send_event(UserEvent::ToastReady),
+                                    Some("toast_done") => proxy.send_event(UserEvent::ToastDone),
+                                    _ => Ok(()),
+                                };
+                            })
+                            .build(&w)
+                            .ok()
+                            .map(|v| (w, v))
+                    });
+                }
+                if let Some((w, v)) = &toast {
+                    toast::show(w, window.current_monitor().or_else(|| window.primary_monitor()));
+                    if toast_ready {
+                        let _ = v.evaluate_script(&format!("window.show({card})"));
+                    } else {
+                        toast_waiting.push(card);
+                    }
+                }
+            }
+            Event::UserEvent(UserEvent::ToastReady) => {
+                toast_ready = true;
+                if let Some((_, v)) = &toast {
+                    for card in toast_waiting.drain(..) {
+                        let _ = v.evaluate_script(&format!("window.show({card})"));
+                    }
+                }
+            }
+            Event::UserEvent(UserEvent::ToastDone) => {
+                if let Some((w, _)) = &toast {
+                    toast::hide(w);
+                }
             }
             Event::UserEvent(UserEvent::Windowed(on)) => {
                 WINDOWED.store(on, Ordering::SeqCst);
