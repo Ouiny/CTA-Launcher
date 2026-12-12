@@ -77,8 +77,8 @@ pub fn window<T>(target: &EventLoopWindowTarget<T>) -> Option<Window> {
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
         // No line around the window (Windows 11 draws one) and square corners
         // of its own: only the card shows.
-        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, (&raw const DWMWA_COLOR_NONE).cast(), 4);
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const DWMWCP_DONOTROUND).cast(), 4);
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, std::ptr::from_ref(&DWMWA_COLOR_NONE).cast(), 4);
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, std::ptr::from_ref(&DWMWCP_DONOTROUND).cast(), 4);
     }
     Some(window)
 }
