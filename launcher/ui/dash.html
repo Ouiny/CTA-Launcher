@@ -280,6 +280,51 @@ body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
 @keyframes flash{20%{opacity:.85}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}.sun{animation:none}}
 #p-text{white-space:pre-line}
+/* Motion: a few durations and the page's one easing (--ease) for everything that moves, so that the focus, the sections,
+   the values and the windows move alike. Only transform and opacity are animated, never the layout. The focus moves on the
+   press; what shows it glides after it and never holds it up. Système, Apparence, "Animations": all of it, reduced (fades,
+   no movement: also when Windows asks for less motion) or none (every duration 0). */
+:root{--t-fast:120ms;--t-glide:150ms;--t-med:190ms;--t-slow:240ms}
+html[data-motion="none"]{--t-fast:0s;--t-glide:0s;--t-med:0s;--t-slow:0s}
+/* The highlight of the lists, of a line's values and of the quick menu: one element under the lines, sliding to the one with
+   the focus (the lines' own background and border then stand aside). Appearing, it is put in place before it is shown. */
+.list,.vals,#g-opts{position:relative;isolation:isolate}
+.fx{position:absolute;left:0;top:0;z-index:-1;border-radius:.9rem;border:2px solid var(--flamingo);background:rgba(255,255,255,.1);pointer-events:none;
+  opacity:0;will-change:transform;transition:transform var(--t-glide) var(--ease),opacity var(--t-fast) linear}
+.fx.snap{transition:none}.fx.pos{transition:opacity var(--t-fast) linear}
+.glide>.row.on,.glide>.opt.on{background:transparent;border-color:transparent}
+.list.dim>.fx{border-color:var(--edge)}.fx.wait{border-color:var(--lagoon)}
+#g-opts.glide .opt.on{transform:none}
+html[data-motion="reduced"] .fx{transition:opacity var(--t-fast) linear}
+/* The sections' underline, sliding from name to name. */
+.tabs{position:relative}
+.tfx{position:absolute;left:0;top:0;width:100px;height:3px;border-radius:3px;background:var(--grad);transform-origin:0 0;pointer-events:none;
+  will-change:transform;transition:transform var(--t-med) var(--ease)}
+.tfx.snap{transition:none}.tabs.glide .tab.cur::after{opacity:0}
+html[data-motion="reduced"] .tfx{transition:none}
+/* The home screen's actions: the ring and glow of the focus fade in and out instead of blinking; the move aside follows. */
+.btn{position:relative;transition:transform var(--t-med) var(--ease),background var(--t-fast)}
+.btn::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:0 0 0 2px var(--flamingo);transition:opacity var(--t-fast) linear}
+.btn.main::after{box-shadow:0 0 0 3px var(--foam),0 1.6vh 4vh -1vh rgba(var(--glow),.7)}
+.btn.on::after{opacity:1}.btn.on,.btn:not(.main).on{box-shadow:none}
+html[data-motion="reduced"] .btn.on{transform:none}
+.tab{transition:color var(--t-med),background var(--t-med)}
+.row{transition:background var(--t-fast)}.opt{transition:background var(--t-fast),transform var(--t-med) var(--ease)}
+.list,.vals{scroll-behavior:smooth}
+html[data-motion="reduced"] .list,html[data-motion="reduced"] .vals,html[data-motion="none"] .list,html[data-motion="none"] .vals{scroll-behavior:auto}
+/* Sections, the quick menu and the windows enter with one move (the section's from the side it comes from, set by the page). */
+.page.swap{animation:none}
+@keyframes fadein{from{opacity:0}}
+@keyframes winin{from{opacity:0;transform:translateY(1.2rem) scale(.985)}}
+body.quick .guide{animation:guidein var(--t-slow) var(--ease)}
+.news.show{animation:fadein var(--t-med) linear}.news.show .box{animation:winin var(--t-slow) var(--ease)}
+html[data-motion="reduced"] body.quick .guide,html[data-motion="reduced"] .news.show .box{animation-name:fadein}
+/* Over the player's video every picture is new, so a blurred backdrop would be blurred again at each one over the whole
+   window: the panels and the windows take a denser veil there instead. */
+body.hasvid .list,body.hasvid .panel,body.hasvid .kboard,body.hasvid .note,body.hasvid .news{backdrop-filter:none}
+body.hasvid .news{background:rgba(var(--shade),.88)}
+/* What runs unseen is held: the bar of the game's screen while that screen is not shown; the sun with no motion at all. */
+.stage:not(.on) .bar::after{animation-play-state:paused}html[data-motion="none"] .sun{animation:none}
 </style>
 </head>
 <body>
@@ -1149,10 +1194,12 @@ const GUIDE=[
  {icon:"power",name:()=>T(ARMED?"gArmed":"gClose"),sub:()=>T("gCloseSub"),
    act:()=>{if(!ARMED){ARMED=true;SND.no();return drawGuide();}SND.back();post("stop_game");}},
 ];
-function drawGuide(){const box=$("g-opts");box.innerHTML="";
-  GUIDE.forEach((g,i)=>{const d=document.createElement("div");d.className="opt"+(i===gcur?" on":"");const n=txt(g.name),sub=txt(g.sub);
-    d.innerHTML=`<svg><use href="#i-${g.icon}"/></svg><div><b>${n}</b>${sub?`<small>${sub}</small>`:""}</div>`;
-    d.onmouseenter=()=>{if(gcur!==i){gcur=i;ARMED=false;SND.move();drawGuide();}};d.onclick=()=>{gcur=i;g.act();};box.appendChild(d);});
+// Its lines made once and kept: a move changes which one has the focus (and the texts that changed), so the highlight can glide.
+function drawGuide(){const box=$("g-opts");let ds=box._ds;
+  if(!ds||ds.length!==GUIDE.length||ds[0].parentNode!==box){box.innerHTML="";box._fx=null;ds=box._ds=GUIDE.map((g,i)=>{const d=document.createElement("div");
+    d.onmouseenter=()=>{if(gcur!==i){gcur=i;ARMED=false;SND.move();drawGuide();}};d.onclick=()=>{gcur=i;g.act();};box.appendChild(d);return d;});}
+  GUIDE.forEach((g,i)=>{const d=ds[i],n=txt(g.name),sub=txt(g.sub),h=`<svg><use href="#i-${g.icon}"/></svg><div><b>${n}</b>${sub?`<small>${sub}</small>`:""}</div>`;
+    d.className="opt"+(i===gcur?" on":"");if(d._h!==h){d.innerHTML=h;d._h=h;}});glide(box,ds[gcur]);
   $("g-pad").textContent=$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?" · "+$("batttext").textContent:"");
   $("g-clock").textContent=$("clock").textContent;$("g-sub").textContent=T(heldStill()?"inGamePaused":"inGame");["a","b"].forEach(k=>{$("g-"+k).textContent=$("k-"+k).textContent;});}
 function overlay(mode){OVER=mode;ARMED=false;CAP=null;POP=null;document.body.classList.toggle("quick",mode==="guide");
@@ -1320,8 +1367,8 @@ function pads(){
     const st={left:b(14)||ax[0]<-.55,right:b(15)||ax[0]>.55,up:b(12)||ax[1]<-.55,down:b(13)||ax[1]>.55,a:b(0),b:b(1),mute:b(2),min:b(3),lb:b(4),rb:b(5)};
     for(const k in st){const h=held[k];
       if(!st[k]){delete held[k];continue;}
-      if(!h){held[k]={next:now+380};nav(k);}
-      else if(now>=h.next&&"leftrightupdown".includes(k)){h.next=now+110;nav(k);}}}
+      if(!h){held[k]={next:now+300};nav(k);}
+      else if(now>=h.next&&"leftrightupdown".includes(k)){h.next=Math.max(h.next+85,now);nav(k);}}}
   requestAnimationFrame(pads);
 }
 function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(LOC[lang()],{hour:"2-digit",minute:"2-digit"});}
@@ -1365,6 +1412,82 @@ window.host=m=>{switch(m.type){
 }};
 // The sizes are asked again after what changes them; a refusal of the host ends a removal.
 {const h=window.host;window.host=m=>{h(m);if(["cache_cleared","engine_done","finished","larp_warm_done"].includes(m.type))post("storage");if(m.type==="error"&&STBUSY){STBUSY=false;draw();}};}
+
+// --- Motion: the focus moves on the press (draw() puts it there at once); what shows it follows: the highlight glides to it,
+// a section slides in from the side it comes from, a line's values open from its side, the description cross-fades, what is
+// pressed gives a little. The player's choice (`display.dash_motion`): "" all of it, "reduced" fades without movement (also
+// when Windows asks for less motion), "none" nothing. Only transform and opacity move, through the page's easing.
+Object.assign(I18N.fr,{motion:"Animations",motionAbout:"Les mouvements des menus : la surbrillance qui glisse d'une ligne à l'autre, les sections, les valeurs et les fenêtres qui entrent. Réduites, il ne reste que des fondus ; aucune, tout change d'un coup. Quand Windows demande moins d'animations, elles sont réduites.",
+  motionFull:"Complètes",motionFullSub:"La surbrillance glisse, les sections et les fenêtres entrent",motionReduced:"Réduites",motionReducedSub:"Des fondus, sans mouvement",motionNone:"Aucune",motionNoneSub:"Tout change d'un coup"});
+Object.assign(I18N.en,{motion:"Animations",motionAbout:"How the menus move: the highlight gliding from line to line, sections, values and windows coming in. Reduced keeps only fades; none changes everything at once. When Windows asks for fewer animations, they are reduced.",
+  motionFull:"Full",motionFullSub:"The highlight glides, sections and windows come in",motionReduced:"Reduced",motionReducedSub:"Fades, no movement",motionNone:"None",motionNoneSub:"Everything changes at once"});
+Object.assign(I18N.es,{motion:"Animaciones",motionAbout:"Cómo se mueven los menús: el resaltado que se desliza de una línea a otra, las secciones, los valores y las ventanas que entran. Reducidas, solo quedan fundidos; ninguna, todo cambia de golpe. Cuando Windows pide menos animaciones, se reducen.",
+  motionFull:"Completas",motionFullSub:"El resaltado se desliza, las secciones y las ventanas entran",motionReduced:"Reducidas",motionReducedSub:"Fundidos, sin movimiento",motionNone:"Ninguna",motionNoneSub:"Todo cambia de golpe"});
+const motionGet=()=>{const v=S&&S.display&&S.display.dash_motion;return v==="reduced"||v==="none"?v:"";},
+  motionLevel=()=>motionGet()||(typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion:reduce)").matches?"reduced":"full"),
+  MDUR={fast:120,glide:150,med:190,slow:240},MEASE="cubic-bezier(.2,.8,.2,1)";
+function motionApply(){const h=document.documentElement;if(h&&h.setAttribute)h.setAttribute("data-motion",motionLevel());}
+// One move of an element (Web Animations, nothing to undo afterwards): reduced keeps the frames' opacity only.
+function fade(els,frames,d,delay){const m=motionLevel();if(m==="none")return;
+  [].concat(els).forEach(el=>{if(!el||typeof el.animate!=="function")return;let f=frames;
+    if(m==="reduced"){f=frames.map(x=>({opacity:x.opacity==null?1:x.opacity}));if(f.every(x=>x.opacity===1))return;}
+    if(el._mv)el._mv.cancel();try{el._mv=el.animate(f,{duration:MDUR[d]||d,easing:MEASE,delay:delay||0,fill:"backwards"});}catch(e){}});}
+function press(els){if(motionLevel()!=="full")return;[].concat(els).forEach(el=>{if(el&&typeof el.animate==="function")try{el.animate([{scale:1},{scale:.97,offset:.35},{scale:1}],{duration:170,easing:MEASE});}catch(e){}});}
+// The highlight of a list (box) put under the element with the focus, or hidden without one. Made, or shown again, it is put
+// in place at once; afterwards it glides (the transition in the styles).
+function glide(box,el){if(!box||!box.classList)return;let g=box._fx;
+  if(!el||typeof el.offsetTop!=="number"){if(g&&g._on){g._on=false;g.style.opacity="0";}return;}
+  const fresh=!g||g.parentNode!==box,back=!fresh&&!g._on;
+  if(fresh){g=box._fx=document.createElement("div");g.className="fx";box.appendChild(g);box.classList.add("glide");}
+  const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight;
+  if(fresh||back)g.classList.add(fresh?"snap":"pos");
+  if(g._x!==x||g._y!==y){g.style.transform="translate("+x+"px,"+y+"px)";g._x=x;g._y=y;}
+  if(g._w!==w||g._h!==h){g.style.width=w+"px";g.style.height=h+"px";g._w=w;g._h=h;}
+  g.classList.toggle("wait",el.classList.contains("wait"));g.style.opacity="1";g._on=true;
+  if(fresh||back){void g.offsetWidth;g.classList.remove("snap","pos");}}
+// The sections' underline under the current name, its width by scale (only transform moves).
+function tabGlide(){const tb=$("tabs");if(!tb||!tb.querySelectorAll||typeof getComputedStyle!=="function")return;const t=[...tb.querySelectorAll(".tab")][sec];
+  if(!t||typeof t.offsetLeft!=="number")return;let u=tb._fx;const fresh=!u||u.parentNode!==tb;
+  if(fresh){u=tb._fx=document.createElement("div");u.className="tfx snap";tb.appendChild(u);tb.classList.add("glide");}
+  const pad=parseFloat(getComputedStyle(t).paddingLeft)||0,rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16,
+    x=t.offsetLeft+pad,w=Math.max(1,t.offsetWidth-2*pad),y=t.offsetTop+t.offsetHeight-.1*rem-3,k=x+","+y+","+w;
+  if(u._k!==k){u.style.transform="translate("+x+"px,"+y+"px) scaleX("+(w/100)+")";u._k=k;}
+  if(fresh){void u.offsetWidth;u.classList.remove("snap");}}
+let MV={sec:-1,key:"",zone:"",psec:-1};
+// After each drawing: the highlights, the description cross-fading to another line, a line's values entering.
+function motionDraw(){if(!S||!SECS.length)return;const home=SECS[sec].id==="home";tabGlide();if(kbBoard()){MV.sec=sec;MV.zone=zone;return;}
+  if(!home){const p=$("p-text"),vb=$("vals");glide($("rows"),zone!=="tabs"?ROWEL[rcur]:null);glide(vb,zone==="opts"&&vb&&vb.children?vb.children[ocur]:null);
+    const key=sec+":"+rcur;if(MV.sec===sec&&key!==MV.key&&zone!=="tabs")fade([$("p-title"),p,$("p-cur")],[{opacity:0,transform:"translateY(.4rem)"},{opacity:1,transform:"none"}],"med");
+    if(MV.zone!=="opts"&&zone==="opts")fade(vb,[{opacity:0,transform:"translateX(-1.6rem)"},{opacity:1,transform:"none"}],"slow");
+    else if(MV.zone==="opts"&&zone!=="opts")fade($("p-cur"),[{opacity:0},{opacity:1}],"fast");
+    MV.key=key;}
+  [$("rows"),$("vals")].forEach(b=>{if(b&&b.style)b.style.scrollBehavior="";});MV.sec=sec;MV.zone=zone;}
+{const draw0=draw;draw=function(){draw0.apply(this,arguments);try{motionDraw();}catch(e){}};}
+// A list made anew (a section, a line's values) is put at its line at once; afterwards it scrolls smoothly (the styles).
+const scrollNow=id=>{const b=$(id);if(b&&b.style)b.style.scrollBehavior="auto";};
+{const vals0=vals;vals=function(){vals0.apply(this,arguments);scrollNow("vals");};}
+// A section drawn anew slides in from the side it comes from (a new picture of the same one rises a little).
+{const page0=page;page=function(still){const from=MV.psec;page0.apply(this,arguments);scrollNow("rows");MV.psec=sec;if(still||from<0)return;
+  const dir=sec>from?1:sec<from?-1:0;fade($("page"),[{opacity:0,transform:dir?"translateX("+dir*2+"rem)":"translateY(1rem)"},{opacity:1,transform:"none"}],"slow");};}
+// A press: the line, value or action with the focus gives a little, with its highlight (not one that cannot be acted on).
+const pressed=()=>{if(NEWS)return [$("n-ok")];if(OVER==="guide"){const b=$("g-opts");return [b._ds&&b._ds[gcur],b._fx];}
+  if(!SECS.length||kbBoard()||$("stage").classList.contains("on"))return [];if(zone==="opts"){const b=$("vals");return [b.children&&b.children[ocur],b._fx];}
+  const d=ROWEL[rcur];if(zone!=="list"||!d||d.classList.contains("xfork"))return [];return [d,SECS[sec].id==="home"?null:$("rows")._fx];};
+{const nav0=nav;nav=function(k){if(k==="a"&&!CAP)press(pressed());return nav0.apply(this,arguments);};}
+addEventListener("mousedown",e=>{const t=e&&e.target&&e.target.closest&&e.target.closest(".row,.btn,.opt,.ok");if(t&&!CAP&&!INTRO&&!t.classList.contains("xfork"))press(t);},true);
+// A new size: the highlights put again where their lines now are.
+addEventListener("resize",()=>{MV.key="";draw();});
+// The player's choice applied as soon as the settings arrive (the "what's new" window and the quick menu enter by their styles).
+{const h=window.host;window.host=m=>{h(m);if(m.type==="init")motionApply();};}
+motionApply();
+// Système, Apparence: the animations, after the opening's line.
+{const sections0=sections;sections=function(){const all=sections0(),sys=all.find(s=>s.id==="sys");
+  if(sys){const i=sys.rows.findIndex(r=>r.id==="anim");sys.rows.splice(i<0?sys.rows.length:i+1,0,{id:"motion",label:T("motion"),about:T("motionAbout"),
+    val:()=>T({reduced:"motionReduced",none:"motionNone"}[motionGet()]||"motionFull"),isSet:()=>!!motionGet(),
+    opts:()=>[["",T("motionFull"),T("motionFullSub")],["reduced",T("motionReduced"),T("motionReducedSub")],["none",T("motionNone"),T("motionNoneSub")]],get:motionGet,
+    set:v=>{S.display.dash_motion=v;post("save");motionApply();}});}
+  return all;};}
+
 relang();setInterval(clock,10000);requestAnimationFrame(pads);
 post("init");
 </script>
