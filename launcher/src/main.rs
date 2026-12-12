@@ -8,6 +8,7 @@ mod backend;
 mod ingame;
 mod notice;
 mod pad;
+mod quick;
 mod stats;
 mod storage;
 use analyze::RunResult;
@@ -203,6 +204,9 @@ static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::ne
 /// The game is held still while the launcher or the quick menu is shown over
 /// it (`display.menu_pause`, on unless "0").
 static MENU_PAUSE: AtomicBool = AtomicBool::new(true);
+/// For this run only, the quick menu let the game run behind the menus
+/// (`menu_hold` off): it is not held, whatever `MENU_PAUSE` says.
+static RUN_BEHIND: AtomicBool = AtomicBool::new(false);
 
 /// Takes the player's choice from the settings; turned off, a game held is let go at once.
 fn menu_pause_from(s: &Settings) {
@@ -591,19 +595,41 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             });
         }
         "larp_settings" => {
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued()}));
         }
         // Not written while the game runs: its own menu (F10) then saves the whole
-        // file from what it read at the start, and the change would be lost. The
-        // page shows these rows as closed meanwhile.
+        // file from what it read at the start, and the change would be lost. Kept
+        // instead and written when the game ends (`quick`), for the next start.
         "larp_set" if GAME_PID.load(Ordering::SeqCst) != 0 => {
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
+            if let Err(e) = quick::queue(&root, v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {
+                error(&proxy, e);
+            }
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued()}));
+        }
+        // The last frame rate and card memory the running game's log gives.
+        "run_now" => send(&proxy, quick::figures()),
+        // The quick menu holds the game behind it again (on) or lets it run for
+        // the rest of this run (off). Asked while it is shown.
+        "menu_hold" => {
+            let on = v["on"].as_bool().unwrap_or(true);
+            RUN_BEHIND.store(!on, Ordering::SeqCst);
+            let pid = GAME_PID.load(Ordering::SeqCst);
+            if !on {
+                ingame::resume();
+            } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) {
+                let failed = proxy.clone();
+                ingame::pause_soon(
+                    pid,
+                    move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst),
+                    move || send(&failed, json!({"type": "ingame", "pause": false})),
+                );
+            }
         }
         "larp_set" => {
             if let Err(e) = backend::set_larp_setting(&root, v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {
                 error(&proxy, e);
             }
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root)}));
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued()}));
         }
         // The engine's mouse and keyboard keys (larp-amd's `bindings.ini`, LarpCity's `controls.ini`). The
         // engine reads the file once a run (LarpCity's menu then writes back what it read), so a change is
@@ -807,6 +833,13 @@ fn warm(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Captured,
     }
 }
 
+/// The game has ended: its log no longer read, and the settings the quick
+/// menu changed meanwhile written for the next start.
+fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
+    quick::set_log(None);
+    send(proxy, quick::flush(root));
+}
+
 fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
     let _ = backend::save_settings(root, &s);
     if !ensure_game(root, proxy) {
@@ -823,11 +856,14 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
             "variant": "Larp",
             "started": chrono::Local::now().to_rfc3339(),
         }));
+        quick::set_log(Some(log.clone()));
+        RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
         STOP_ASKED.store(false, Ordering::SeqCst);
         let began = std::time::Instant::now();
         let code = child.wait().ok().and_then(|s| s.code());
         GAME_PID.store(0, Ordering::SeqCst);
+        game_ended(root, proxy);
         let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
         // How the run ended, for the page to say when the game stopped by itself:
         // the engine's exit code (0 after a normal end), and where its log is.
@@ -856,10 +892,12 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
         "variant": cap.variant,
         "started": started.to_rfc3339(),
     }));
+    RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     let began = std::time::Instant::now();
     let _ = child.wait();
     GAME_PID.store(0, Ordering::SeqCst);
+    game_ended(root, proxy);
     let played = stats::add_played(root, began.elapsed().as_secs());
     let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
     send(proxy, json!({"type": "status", "text": "Analyse de la partie…"}));
@@ -1134,11 +1172,11 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                 let pid = GAME_PID.load(Ordering::SeqCst);
                 if mode == "none" {
                     ingame::resume();
-                } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) {
+                } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst) {
                     let failed = overlay_proxy.clone();
                     ingame::pause_soon(
                         pid,
-                        move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst),
+                        move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst),
                         move || send(&failed, json!({"type": "ingame", "pause": false})),
                     );
                 }
