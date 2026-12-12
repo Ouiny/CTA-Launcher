@@ -32,7 +32,12 @@ extern "system" {
     fn SetWindowLongPtrW(window: *mut c_void, index: i32, value: isize) -> isize;
     fn ShowWindow(window: *mut c_void, how: i32) -> i32;
     fn SetWindowPos(window: *mut c_void, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    fn SetWindowDisplayAffinity(window: *mut c_void, affinity: u32) -> i32;
 }
+
+/// Left out of every copy of the screen (Windows 10 2004 and later): a
+/// picture of the game taken while a card shows does not have the card in it.
+const WDA_EXCLUDEFROMCAPTURE: u32 = 0x11;
 
 const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
 const DWMWA_BORDER_COLOR: u32 = 34;
@@ -79,6 +84,7 @@ pub fn window<T>(target: &EventLoopWindowTarget<T>) -> Option<Window> {
         // of its own: only the card shows.
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, std::ptr::from_ref(&DWMWA_COLOR_NONE).cast(), 4);
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, std::ptr::from_ref(&DWMWCP_DONOTROUND).cast(), 4);
+        SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
     }
     Some(window)
 }
