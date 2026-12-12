@@ -40,19 +40,18 @@ for(const lang of ["fr","en","es"]){
   // Two presses on the same line, the first telling the size freed; the focus elsewhere disarms.
   sent.length=0;press("st:larp\\bin_avant_maj");
   ok(!sent.some(m=>m.cmd==="storage_delete"),lang+" nothing removed at the first press");
-  ok(/253/.test(sys()[5][1])&&sys()[5][1]!==rows[5][1],lang+" the size freed told before: "+sys()[5][1]);
-  at("st:larp\\cache\\pipelines\\blobs");ok(sys()[5][1]===rows[5][1],lang+" disarmed by moving");
-  press("st:larp\\bin_avant_maj");ok(!sent.some(m=>m.cmd==="storage_delete"),lang+" armed again only");
-  press("st:larp\\bin_avant_maj");
+  ok(R("!!ASK")&&/253/.test(R(`$("a-text").textContent`)),lang+" the size freed told before: "+R(`$("a-text").textContent`));
+  R("nav('a')");ok(R("!ASK")&&!sent.some(m=>m.cmd==="storage_delete"),lang+" the first answer cancels");
+  press("st:larp\\bin_avant_maj");R("nav('left');nav('a')");
   const del=sent.filter(m=>m.cmd==="storage_delete");
   ok(del.length===1&&JSON.stringify(del[0].ids)===JSON.stringify(["larp\\bin_avant_maj"])&&!del[0].all,lang+" one removal asked: "+JSON.stringify(del));
   press("st_all");press("st_all");ok(sent.filter(m=>m.cmd==="storage_delete").length===1,lang+" nothing more while one runs");
   host({type:"storage_deleted",freed:265697074});ok(/253/.test(ids["status"].textContent),lang+" freed told: "+ids["status"].textContent);
   host({type:"storage",engine:249050175,items:ITEMS.filter(i=>i.kind!=="engine")});
   // All the old ones: the count and the sum of the old only.
-  sent.length=0;press("st_all");const all=sys().pop();
-  ok(/\b2\b/.test(all[1])&&/166/.test(all[1]),lang+" all: count and size before: "+all[1]);
-  press("st_all");ok(sent.filter(m=>m.cmd==="storage_delete"&&m.all===true&&!m.ids).length===1,lang+" all asked: "+JSON.stringify(sent.map(m=>m.cmd)));
+  sent.length=0;press("st_all");const all=R(`$("a-text").textContent`);
+  ok(/\b2\b/.test(all)&&/166/.test(all),lang+" all: count and size before: "+all);
+  R("nav('left');nav('a')");ok(sent.filter(m=>m.cmd==="storage_delete"&&m.all===true&&!m.ids).length===1,lang+" all asked: "+JSON.stringify(sent.map(m=>m.cmd)));
   host({type:"storage_deleted",error:"Suppression refusée : x"});
   ok(lang==="fr"||!/Suppression/.test(ids["status"].textContent),lang+" refusal said in the language: "+ids["status"].textContent);
   host({type:"storage",engine:1,items:ITEMS.filter(i=>i.state!=="old")});

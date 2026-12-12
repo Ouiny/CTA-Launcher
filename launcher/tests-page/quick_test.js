@@ -50,9 +50,9 @@ for(const L of ["fr","en","es"]){
   p.R(`S.display.menu_pause="0";drawGuide();`);ok(!ids(p).includes("hold"),L+" no hold line with the pause off");p.R(`S.display.menu_pause="";drawGuide();`);
   // Restart: asked twice; the game closed, its run's end starts it again.
   p.R(`gcur=gItems().findIndex(x=>x.id==="restart");drawGuide();`);p.sent.length=0;p.R("nav('a')");
-  ok(!p.sent.some(m=>m.cmd==="stop_game")&&p.R("GUIDE.find(g=>g.id==='restart').name()")===T("gRestartArmed"),L+" restart armed");
-  p.R("nav('up');nav('down')");ok(p.R("RARM")===false,L+" a move disarms it");
-  p.R("nav('a');nav('a')");ok(p.sent.some(m=>m.cmd==="stop_game"),L+" restart closes the game");
+  ok(!p.sent.some(m=>m.cmd==="stop_game")&&p.R("!!ASK")&&p.R(`$("a-title").textContent`)===T("gRestart"),L+" restart asked in a window");
+  p.R("nav('b')");ok(p.R("!ASK")&&!p.sent.some(m=>m.cmd==="stop_game"),L+" B takes it back");
+  p.R("nav('a');nav('left');nav('a')");ok(p.sent.some(m=>m.cmd==="stop_game"),L+" restart closes the game");
   p.sent.length=0;p.host({type:"finished",code:0,asked:true,seconds:300,played:4*3600});p.host({type:"idle"});
   ok(p.sent.some(m=>m.cmd==="launch"),L+" and starts it again: "+JSON.stringify(p.sent.map(m=>m.cmd)));
   p.host({type:"running"});p.host({type:"overlay",mode:"guide"});
@@ -99,7 +99,7 @@ for(const L of ["fr","en","es"]){
   p.host({type:"larp_queue_done",written:["frame_rate"],kept:["exposure"]});p.host({type:"finished",code:0,asked:true,seconds:10});
   ok(p.ids.status.textContent.includes(p.R(`lrow(lget("frame_rate")).label`))&&p.ids.status.textContent.includes(p.R(`lrow(lget("exposure")).label`)),L+" said: "+p.ids.status.textContent);
   p.host({type:"running"});ok(p.R("qN()")===0&&p.R("GLV")==="main",L+" clean next run");
-  for(const k of ["gSet","gSetSub","gSetQ","gKeys","gKeysSub","gHoldOff","gHoldOffSub","gHoldOn","gHoldOnSub","gRestart","gRestartArmed","gRestartSub","gRestartSubQ","gPaused","gBehind",
+  for(const k of ["gSet","gSetSub","gSetQ","gKeys","gKeysSub","gHoldOff","gHoldOffSub","gHoldOn","gHoldOnSub","gRestart","askYes","askNo","gRestartSub","gRestartSubQ","gPaused","gBehind",
     "gThisRun","gTotal","gLive","gCard","gLiveAgo","gLiveHeld","qNowHead","qNextHead","qNextNote","qF10","qNow","qF7","qF9","qRestart","qDone","qKept","hChange","hValue"])
     ok(p.R(`I18N.${L}.${k}`)&&(L==="fr"||p.R(`I18N.${L}.${k}!==I18N.fr.${k}`)||["gSet"].includes(k)&&L==="en"),L+" text "+k);}
 // The styles: theme colours only (no colour of its own), and nothing moves but transform and opacity.

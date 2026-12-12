@@ -78,7 +78,7 @@ console.log("cover capture:",J(sent.slice(-1)),document.getElementById("status")
 ok(sent.some(m=>m.cmd==="larp_bind"&&J(m.changes)===J([{control:"cover",keys:["Mouse3","R"]},{control:"right_stick_drag",keys:["Mouse5"]}])),"R to cover: "+J(sent));
 go("kb_cover");clear();R("nav('a')");key("F5",116,"F5");ok(sent.length===0&&/F5 fait passer/.test(document.getElementById("status").textContent+R("CAP&&CAP.say||''")+J(R("CAP"))),"F5 refused: "+document.getElementById("status").textContent);key("Escape",27,"Escape");
 // Back to Classic: armed, then sent with its profile.
-go("kbreset");clear();R("nav('a')");ok(sent.length===0,"armed");R("nav('a')");ok(last().cmd==="larp_bind_reset"&&last().profile==="classic","reset classic: "+J(last()));
+go("kbreset");clear();R("nav('a')");ok(sent.length===0&&R("!!ASK"),"asked");R("nav('left');nav('a')");ok(last().cmd==="larp_bind_reset"&&last().profile==="classic","reset classic: "+J(last()));
 host({type:"larp_bindings",data:FIX.default,done:true,reset:true});ok(/controls\.ini\.bak/.test(document.getElementById("status").textContent),"reset said: "+document.getElementById("status").textContent);
 // While the game runs: nothing written.
 host({type:"running"});go("kcprofile");clear();R(`SECS[sec].rows[rcur].set("modern")`);ok(sent.length===0,"profile while running");

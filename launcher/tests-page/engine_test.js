@@ -59,8 +59,9 @@ host({type:"running"});host({type:"overlay",mode:"home"});
 const l0=T(q+".label"),s0=T(q+".sub");if(lang==="fr")console.log("quit running:",l0,"/",s0);
 ok(lang!=="fr"||l0==="Fermer le jeu",lang+" label running");
 clear();R(`sec=0;zone="list";rcur=SECS[0].rows.findIndex(r=>r.id==="quit");${q}.act()`);ok(!J(sent).includes("stop_game")&&!J(sent).includes('"quit"'),lang+" first press asks "+J(sent));
-const l1=T(q+".label");ok(l1!==l0,lang+" armed label "+l1);
-R(`${q}.act()`);ok(J(last()).includes("stop_game"),lang+" second press stops "+J(last()));
+ok(R("!!ASK")&&R(`$("a-title").textContent`)===l0&&R(`$("a-text").textContent`)===s0,lang+" asked in a window: "+R(`$("a-title").textContent`));
+R("nav('a')");ok(R("!ASK")&&!J(sent).includes("stop_game"),lang+" the first answer cancels "+J(sent));
+R(`${q}.act();nav('left');nav('a')`);ok(J(last()).includes("stop_game"),lang+" confirmed stops "+J(last()));
 // moving away disarms
 R(`${q}.act()`);R(`rcur=0;draw()`);ok(T(q+".label")===l0,lang+" disarmed");
 host({type:"finished",code:0,seconds:100});ok(T(q+".label")!==l0,lang+" back to quit");

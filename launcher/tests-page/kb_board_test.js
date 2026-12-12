@@ -73,7 +73,7 @@ key("Period",191,":");R("draw()");ok(R("CODEVK.Period")===191&&kk("Period").name
 // The switches: file only through its choice, restore in two presses, the list and back.
 R(`KCH=1;zone="list";draw();`);clear();N("a");ok(R("POP&&POP.chip")===1&&R("POP.rows.length")===2,"switch choice");N("down");N("a");
 ok(R("S.overrides.LARP_BINDINGS_ONLY")==="1"&&last().cmd==="save","file only on");
-R(`KCH=2;zone="list";draw();`);clear();N("a");ok(sent.length===0&&/Appuie encore/.test(ids.kbar.innerHTML),"reset armed");N("a");ok(last().cmd==="larp_bind_reset","reset");
+R(`KCH=2;zone="list";draw();`);clear();N("a");ok(sent.length===0&&R("!!ASK"),"reset asked");N("left");N("a");ok(last().cmd==="larp_bind_reset","reset");
 R(`KCH=3;zone="list";draw();`);N("a");ok(R("KBVIEW")==="list"&&ids.page.className==="page set","to the list");N("b");ok(R("KBVIEW")==="board"&&ids.page.className==="page kbp","back to the drawing");
 // A refused file, a key not drawn, and changes refused while the game runs.
 const items=JSON.parse(JSON.stringify(REAL.items));items.find(b=>b.control==="MoveUp").keys.push("0x68","WheelUp");

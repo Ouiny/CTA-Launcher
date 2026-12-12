@@ -45,18 +45,16 @@ for(const lang of ["fr","en","es"]){
   // A restore: the first choice arms it and tells the date replaced, the second asks it; elsewhere disarms.
   sent.length=0;pick("svb:2026-12-11_10-00-00","restore");
   ok(!sent.some(m=>m.cmd==="save_restore"),lang+" nothing restored at the first choice");
-  const armed=optsOf("svb:2026-12-11_10-00-00")[0];
-  ok(armed!==R(`T("svRestore")`)&&/2026/.test(armed),lang+" the date of the saves replaced: "+armed);
-  ok(/2026/.test(R(`$("status").textContent`)),lang+" said on the status line: "+R(`$("status").textContent`));
-  at("sv_keep");ok(optsOf("svb:2026-12-11_10-00-00")[0]===R(`T("svRestore")`),lang+" disarmed by moving");
-  pick("svb:2026-12-11_10-00-00","restore");ok(!sent.some(m=>m.cmd==="save_restore"),lang+" armed again only");
-  pick("svb:2026-12-11_10-00-00","restore");
+  const armed=R(`$("a-text").textContent`);
+  ok(R("!!ASK")&&/2026/.test(armed),lang+" the date of the saves replaced: "+armed);
+  R("nav('a')");ok(R("!ASK")&&!sent.some(m=>m.cmd==="save_restore"),lang+" the first answer cancels");
+  pick("svb:2026-12-11_10-00-00","restore");R("nav('left');nav('a')");
   const rs=sent.filter(m=>m.cmd==="save_restore");ok(rs.length===1&&rs[0].id==="2026-12-11_10-00-00",lang+" restore asked: "+JSON.stringify(rs));
   host({type:"saves_done",did:"save_restore",id:"2026-12-11_10-00-00",undo:"2026-12-12_18-50-00"});
   ok(/2026/.test(R(`$("status").textContent`))&&R(`SVBUSY`)==="",lang+" restore told: "+R(`$("status").textContent`));
   // A removal: the size freed told before, then after.
-  sent.length=0;pick("svb:2026-12-11_10-00-00","delete");ok(/\b5\b/.test(optsOf("svb:2026-12-11_10-00-00")[2]),lang+" size before: "+optsOf("svb:2026-12-11_10-00-00")[2]);
-  pick("svb:2026-12-11_10-00-00","delete");ok(sent.filter(m=>m.cmd==="save_delete"&&m.id==="2026-12-11_10-00-00").length===1,lang+" delete asked");
+  sent.length=0;pick("svb:2026-12-11_10-00-00","delete");ok(R("!!ASK")&&/\b5\b/.test(R(`$("a-text").textContent`)),lang+" size before: "+R(`$("a-text").textContent`));
+  R("nav('left');nav('a')");ok(sent.filter(m=>m.cmd==="save_delete"&&m.id==="2026-12-11_10-00-00").length===1,lang+" delete asked");
   host({type:"saves_done",did:"save_delete",freed:5*2**20});ok(/\b5\b/.test(R(`$("status").textContent`)),lang+" freed: "+R(`$("status").textContent`));
   // An export at once; an import from the line; a dialog closed says nothing.
   sent.length=0;pick("svb:2026-12-12_18-40-05","export");ok(sent.some(m=>m.cmd==="save_export"&&m.id==="2026-12-12_18-40-05"),lang+" export asked");

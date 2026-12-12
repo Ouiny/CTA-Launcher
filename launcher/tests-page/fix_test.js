@@ -31,7 +31,7 @@ ok(!R("SECS.some(s=>s.rows.some(r=>r.id==='wk'||r.id==='hold'))"),"wk/hold shown
 H({type:"engine",source:"larp",tag:"amd-4.6.1",warm:false,installed:true,city:false,suggest:"larp"});
 ok(R("SECS.some(s=>s.rows.some(r=>r.id==='wk'))&&SECS.some(s=>s.rows.some(r=>r.id==='hold'))"),"wk/hold missing on larp-amd");
 // the armed engine install is dropped once the line is left
-H({type:"engine_latest",source:"larp",tag:"amd-9",size:1,test:false});find("engup");R("enter()");ok(R("EARM")===true,"not armed");R("rcur=Math.max(0,rcur-1);draw()");ok(R("EARM")===false,"still armed after leaving");
+H({type:"engine_latest",source:"larp",tag:"amd-9",size:1,test:false});find("engup");R("enter()");ok(R("!!ASK")&&/amd-9/.test(R(`$("a-text").textContent`)),"not asked");R("nav('b')");ok(R("!ASK")&&R("EST")==="","still asked after B");
 // the Intel build of ours is not proposed, unless installed
 find("engine");ok(!R("SECS[sec].rows[rcur].opts().some(o=>o[0]==='city-arc-cta')"),"arc fork proposed");
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");

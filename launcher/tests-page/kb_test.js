@@ -85,8 +85,8 @@ host({type:"larp_settings",items:[{key:"darner_mouse",section:"picture",value:"o
 go("darner_mouse");ok(val("darner_mouse")==="Activé"&&/F10/.test(ids["p-text"].textContent),"darner row");
 
 // Restore: two presses, another key disarms; refused while the game runs; the host's refusal said.
-go("kbreset");clear();R("nav('a')");ok(sent.length===0&&R("ROWEL[rcur].querySelector('.l').textContent")==="Appuie encore pour remettre les touches","arm");
-R("nav('up');nav('down')");ok(!R("KBARM"),"disarm");R("nav('a');nav('a')");ok(last().cmd==="larp_bind_reset","reset not posted");
+go("kbreset");clear();R("nav('a')");ok(sent.length===0&&R("!!ASK")&&R(`$("a-title").textContent`)==="Remettre les touches par défaut","ask");
+R("nav('a')");ok(R("!ASK")&&sent.length===0,"cancel is the first answer");R("nav('a');nav('left');nav('a')");ok(last().cmd==="larp_bind_reset","reset not posted");
 host({type:"larp_bindings",data:REAL,done:true,reset:true});ok(/bindings.ini.bak/.test(ids.status.textContent),"reset status");
 host({type:"running"});host({type:"overlay",mode:"home"});R(`sec=SECS.findIndex(s=>s.id==="kb")`);clear();go("kb_A");R("nav('a')");ok(!R("CAP")&&ids.status.textContent==="Ferme le jeu avant de changer les touches.","capture while running");
 host({type:"larp_bindings",data:REAL,error:"Ferme le jeu avant de changer les touches."});ok(R("RUN"),"host refusal stopped the game");
