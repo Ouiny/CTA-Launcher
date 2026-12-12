@@ -1,6 +1,8 @@
 // Apparence (in Système): the colour theme is put on the page's root when chosen and when the settings arrive, and saved;
 // the opening plays over the page while it asks the host for everything, ends by itself or at any key, click or pad button
-// (taken by it alone), and does not play turned off or with less motion asked.
+// (taken by it alone), and does not play turned off or with less motion asked; the player's video is loaded and played
+// behind the page, shown once it has a picture, stopped while the game runs or the window is down, and given up without a
+// word when it cannot be played.
 const vm=require("vm"),fs=require("fs");
 const code=fs.readFileSync(__dirname+"/dash_script.js","utf8"),html=fs.readFileSync(__dirname+"/../ui/dash.html","utf8");
 function el(id){const e={id,_t:"",className:"",children:[],_q:{},_a:{},dataset:{},classList:{_s:new Set(),toggle(c,v){if(v===undefined)v=!this._s.has(c);v?this._s.add(c):this._s.delete(c);},add(c){this._s.add(c)},remove(c){this._s.delete(c)},contains(c){return this._s.has(c)}},
@@ -11,6 +13,9 @@ function el(id){const e={id,_t:"",className:"",children:[],_q:{},_a:{},dataset:{
 function page(o){o=o||{};const ids={};global.ids=ids;const root=el("html");Object.assign(root._a,o.root||{});
   const document={getElementById:id=>ids[id]||(ids[id]=el(id)),createElement:()=>el(""),body:el("body"),documentElement:root,hasFocus:()=>true,hidden:false};
   const sent=[],L={},timers=[];
+  // The video element: what was asked of it, and whether it plays.
+  const v=ids.vid=el("vid");Object.assign(v,{paused:true,log:[],play(){this.paused=false;this.log.push("play");return {catch(){}};},pause(){this.paused=true;this.log.push("pause");},load(){this.log.push("load");}});
+  Object.defineProperty(v,"src",{get(){return this._a.src||"";},set(x){this._a.src=x;this.log.push("src");}});
   const ctx={document,navigator:{language:"fr-FR",getGamepads:()=>o.pads||[],keyboard:{getLayoutMap:()=>({then(){}})}},window:{ipc:{postMessage:m=>sent.push(JSON.parse(m))}},
     addEventListener(t,f,c){(L[t]=L[t]||[]).push({f,cap:c===true||!!(c&&c.capture)});},requestAnimationFrame(){},setInterval(){},
     setTimeout(f,ms){timers.push({f,ms});return timers.length;},clearTimeout(i){if(timers[i-1])timers[i-1].f=null;},performance:{now:()=>0},AudioContext:function(){throw 0},console};
@@ -71,4 +76,36 @@ ok(/prefers-reduced-motion:reduce\)\{\.intro\{display:none\}/.test(html)&&/html\
   ok(p.sent.some(m=>m.cmd==="save"&&m.settings.display.dash_intro===""),"turning it back on is saved");
   p.R(row("anim")+`.set("0")`);ok(p.sent.some(m=>m.cmd==="save"&&m.settings.display.dash_intro==="0"),"turning it off is saved");}
 {const p=page({motion:false});ok(p.R("INTRO")===false&&gone(p),"less motion asked: not played");}
+// --- The background video ---
+const U="http://ctavideo.localhost/background.mp4?v=1-10",has=p=>p.document.body.classList.contains("hasvid");
+ok(/<video[^>]* id="vid"[^>]* muted[^>]* loop/.test(html)&&!/<video[^>]*(autoplay|controls| src=)/.test(html),"the video element: muted, looped, nothing loaded by itself");
+{const p=page(),v=p.ids.vid;p.init({});
+  ok(!has(p)&&!v.log.length&&p.R(row("vid")+".isSet()")===false,"no video: the cover, nothing loaded "+v.log);
+  p.sent.length=0;p.R(row("vidr")+".act()");ok(!p.sent.some(m=>m.cmd==="reset_video"),"nothing to remove without one");
+  p.R(row("vid")+".act()");ok(p.sent.some(m=>m.cmd==="pick_video")&&p.document.getElementById("status").textContent.length>5,"picking asks the host and says so");
+  p.host({type:"video",url:U});
+  ok(v.src===U&&!v.paused&&v.muted===true&&v.loop===true&&p.document.getElementById("status").textContent==="","picked: loaded and played, muted, looped "+v.log);
+  ok(!has(p),"not shown before its first picture");v.onloadeddata();ok(has(p),"shown once it has a picture");
+  ok(p.R(row("vid")+".isSet()")===true&&p.R(row("vid")+".val()")===p.R(`T("vidOwn")`),"the row tells it");
+  // Down in the taskbar, hidden, and back.
+  p.host({type:"shown",on:false});ok(v.paused,"paused while the window is down");p.host({type:"shown",on:true});ok(!v.paused,"played again when it is back");
+  p.document.hidden=true;p.fire("visibilitychange");ok(v.paused,"paused while the page is hidden");p.document.hidden=false;p.fire("visibilitychange");ok(!v.paused,"played again when seen");
+  // While the game runs: unloaded, the cover's stage over everything; back afterwards.
+  p.host({type:"running"});ok(v.paused&&v.src===""&&!has(p)&&v.log.slice(-1)[0]==="load","unloaded while the game runs "+v.log.slice(-4));
+  p.host({type:"shown",on:false});p.host({type:"shown",on:true});ok(v.src===""&&v.paused,"nothing played during the game");
+  p.host({type:"finished",code:0,seconds:100});ok(v.src===U&&!v.paused,"loaded and played again after the game");v.onloadeddata();ok(has(p),"shown again");
+  // Started from the page itself.
+  p.R(`sec=0;rcur=SECS[0].rows.findIndex(r=>r.id==="play");play()`);ok(v.src===""&&!has(p),"unloaded as soon as Play is pressed");p.host({type:"idle"});ok(v.src===U,"back when the game did not start");
+  // Removed: the picture again.
+  p.sent.length=0;p.R(row("vidr")+".act()");ok(p.sent.some(m=>m.cmd==="reset_video"),"removing asks the host");
+  p.host({type:"video",url:null});ok(v.src===""&&!has(p)&&p.R("VID")==="","removed: the cover again");}
+{const p=page({video:U}),v=p.ids.vid;p.init({});ok(v.src===U&&!v.paused,"a stored video is played at the start");
+  const before=p.document.getElementById("status").textContent;v.onerror();
+  ok(!has(p)&&v.src===""&&v.paused&&p.document.getElementById("status").textContent===before,"a video that cannot be played: the cover, without a word");
+  ok(p.R(row("vid")+".val()")===p.R(`T("vidBad")`),"the row tells it could not be played");
+  p.host({type:"shown",on:true});p.host({type:"finished",code:0,seconds:1});ok(v.src==="","not tried again and again");
+  p.host({type:"video",url:U+"1"});ok(v.src===U+"1"&&!v.paused,"another one picked is tried");
+  for(const l of ["fr","en","es"]){p.R(`S.display.lang="${l}";relang()`);ok(["vid","vidr"].every(id=>{const r=p.R("("+row(id)+")");return r.label&&r.about&&r.val()&&!/^vid[A-Z]/.test(r.label+r.about+r.val());}),l+" video rows' texts");
+    ok(p.R(`said("Vidéo refusée : mp4 ou webm.")`).length>5&&(l==="fr")===(p.R(`said("Vidéo non copiée : x")`)==="Vidéo non copiée : x"),l+" host's refusals said in the language");}}
+{const p=page({video:U,motion:true}),v=p.ids.vid;p.init({});p.host({type:"running"});ok(v.src==="","a game already running at the start: no video");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

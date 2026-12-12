@@ -111,6 +111,86 @@ pub fn set_cover(root: &Path, picked: Option<&Path>) -> Result<(), String> {
     }
 }
 
+/// The names the player's own background video has in the launcher's data
+/// (`store_dir`), with the type of each: a copy of the file picked.
+pub const VIDEOS: [(&str, &str); 2] = [("background.mp4", "video/mp4"), ("background.webm", "video/webm")];
+
+/// The background video there is, with its type and its size.
+pub fn video_file(root: &Path) -> Option<(PathBuf, &'static str, u64)> {
+    VIDEOS.iter().find_map(|(name, kind)| {
+        let p = store_dir(root).join(name);
+        let len = fs::metadata(&p).ok().filter(|m| m.is_file())?.len();
+        Some((p, *kind, len))
+    })
+}
+
+/// A file dialog for the player's own background video; `None` when cancelled.
+pub fn pick_video() -> Option<PathBuf> {
+    let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; \
+         $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; \
+         $d=New-Object System.Windows.Forms.OpenFileDialog; \
+         $d.Title='Claude Theft Auto : video'; \
+         $d.Filter='Videos (*.mp4;*.webm)|*.mp4;*.webm'; \
+         if($d.ShowDialog($o) -eq 'OK'){$d.FileName}";
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-STA", "-Command", script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!p.is_empty()).then(|| PathBuf::from(p))
+}
+
+/// Makes `picked` the background video (copied into the launcher's data
+/// under the name of its type; the one there was is replaced only once the
+/// copy is whole), or with `None` removes it: the cover is shown again.
+/// The player's own file is never touched.
+pub fn set_video(root: &Path, picked: Option<&Path>) -> Result<(), String> {
+    let store = store_dir(root);
+    let Some(p) = picked else {
+        for (old, _) in VIDEOS {
+            let _ = fs::remove_file(store.join(old));
+        }
+        return Ok(());
+    };
+    let name = match p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+        "mp4" => "background.mp4",
+        "webm" => "background.webm",
+        _ => return Err("Vidéo refusée : mp4 ou webm.".into()),
+    };
+    let tmp = store.join("background.tmp");
+    if let Err(e) = fs::copy(p, &tmp) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("Vidéo non copiée : {e}"));
+    }
+    for (old, _) in VIDEOS {
+        let _ = fs::remove_file(store.join(old));
+    }
+    fs::rename(&tmp, store.join(name)).map_err(|e| format!("Vidéo non copiée : {e}"))
+}
+
+/// The bytes of a file of `total` bytes to answer a request with, first and
+/// last, for its `Range` header (`bytes=a-b`, `bytes=a-`, `bytes=-n`; none:
+/// from the start), at most `most` of them: a player asks for the rest in
+/// its next requests. `None` for a range the file does not have.
+pub fn video_range(header: Option<&str>, total: u64, most: u64) -> Option<(u64, u64)> {
+    if total == 0 || most == 0 {
+        return None;
+    }
+    let (start, end) = match header {
+        None => (0, total - 1),
+        Some(h) => {
+            let (a, b) = h.trim().strip_prefix("bytes=")?.split(',').next()?.trim().split_once('-')?;
+            match (a.trim().parse::<u64>().ok(), b.trim().parse::<u64>().ok()) {
+                (Some(a), b) => (a, b.unwrap_or(total - 1).min(total - 1)),
+                (None, Some(n)) if a.trim().is_empty() && n > 0 => (total.saturating_sub(n), total - 1),
+                _ => return None,
+            }
+        }
+    };
+    (start <= end && start < total).then(|| (start, end.min(start.saturating_add(most - 1))))
+}
+
 /// Writes `config.bat` for this game executable.
 pub fn set_game_exe(root: &Path, exe: &Path) -> Result<(), String> {
     let dir = exe.parent().ok_or("chemin sans dossier")?;

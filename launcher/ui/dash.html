@@ -41,6 +41,15 @@ html,body{height:100%;overflow:hidden;background:var(--night);color:var(--foam);
   animation:rise 90s ease-in-out infinite alternate}
 @keyframes rise{from{transform:translateY(5vh)}to{transform:translateY(-4vh)}}
 .haze{position:fixed;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(var(--shade),.55) 100%);pointer-events:none}
+/* The player's own video behind everything, in place of the cover on the home screen: filling the window, under a veil
+   of the theme's night (heavier where the texts are: the top, the bottom, the right) so that they read over a bright one. */
+.vid,.vdim{position:fixed;inset:0;display:none;pointer-events:none}
+.vid{width:100%;height:100%;object-fit:cover;background:var(--night)}
+.vdim{background:linear-gradient(90deg,transparent 35%,rgba(var(--shade),.4)),linear-gradient(180deg,rgba(var(--shade),.84),rgba(var(--shade),.55) 26%,rgba(var(--shade),.55) 55%,rgba(var(--shade),.94))}
+body.hasvid .vid,body.hasvid .vdim{display:block}
+body.hasvid .sun{display:none}
+body.hasvid .page.home .art{visibility:hidden}
+body.hasvid .list,body.hasvid .panel,body.hasvid .kboard,body.hasvid .kchip,body.hasvid .note{background:rgba(var(--deep),.8)}
 
 
 /* One frame for every screen: as wide as the screen up to two to one, centred, its sizes from the
@@ -271,6 +280,7 @@ body.quick .guide{display:flex;animation:guidein .3s var(--ease)}
 </head>
 <body>
 <div class="sky"></div><div class="sun"></div><div class="haze"></div>
+<video class="vid" id="vid" muted loop playsinline disablepictureinpicture></video><div class="vdim"></div>
 <div class="frame">
 <div class="top"><div class="mark">C</div><b>Claude Theft Auto</b><div class="sp"></div>
   <div class="pad" id="pad"><svg class="dev"><use id="padicon" href="#i-keys"/></svg><span id="padname">Clavier</span>
@@ -445,20 +455,29 @@ const I18N={
   now:"Ahora: {0}",
   hChoose:"Elegir",hBack:"Atrás",hSections:"Secciones",hResume:"Continuar",hMute:"Silenciar",hUnmute:"Activar sonido",kEnter:"Intro",kEsc:"Esc",
   padXbox:"Mando de Xbox",padKey:"Teclado",pct:"{0} %",battLow:"menos del 10 %",battChargingPct:"{0}, cargando",battCharging:"Cargando",battFull:"Cargado, conectado",battWiredPct:"{0}, conectado",battWired:"Conectado"}};
-// The appearance texts (Système: the colour themes, the opening), added here per language.
-Object.assign(I18N.fr,{anim:"Animation de démarrage",animOn:"Jouée",animOff:"Passée",
+// The appearance texts (Système: the colour themes, the opening, the background video), added here per language.
+Object.assign(I18N.fr,{vid:"Vidéo d'arrière-plan",vidNone:"Aucune",vidOwn:"La tienne",vidBad:"Illisible : l'image reste",vidDrop:"Retirer la vidéo",vidReset:"Revenir à l'image",
+  vidAbout:"Une vidéo à toi (mp4 ou webm) jouée en boucle et sans son derrière les menus, à la place de l'image d'accueil, assombrie pour que les textes restent lisibles. Elle est copiée dans les données du launcher. Elle s'arrête pendant que le jeu tourne et quand le launcher est réduit. Si elle manque ou ne peut pas être lue, l'image d'accueil reste.",
+  vidResetAbout:"Retire la vidéo d'arrière-plan : l'image d'accueil revient. Ton fichier d'origine n'est pas touché.",vidWait:"Choisis la vidéo dans la fenêtre. Une grosse vidéo met un moment à être copiée.",
+  anim:"Animation de démarrage",animOn:"Jouée",animOff:"Passée",
   animAbout:"La courte animation à l'ouverture du launcher : son nom, puis l'accueil. Une touche, un bouton de la manette ou un clic la passe. Le launcher se prépare pendant qu'elle joue : elle ne retarde rien. Elle ne joue pas quand Windows est réglé sur moins d'animations. Prend effet au prochain démarrage du launcher.",
   grpLook:"Apparence",grpGame:"Jeu et moteur",theme:"Thème de couleurs",
   themeAbout:"Les couleurs du launcher : l'accent des boutons et de la ligne choisie, la teinte de la nuit derrière. Le thème change tout de suite et reste aux prochains démarrages.",
   th_bay:"Baie au couchant",ths_bay:"Rose et orange sur nuit indigo, celui d'origine",th_neon:"Néon de minuit",ths_neon:"Cyan et violet sur nuit bleue",th_palm:"Palmeraie",ths_palm:"Vert et citron sur nuit de jungle",
   th_gold:"Lingot",ths_gold:"Or sur nuit brune",th_heat:"Alerte rouge",ths_heat:"Rouge et orange sur nuit bordeaux",th_chrome:"Chrome",ths_chrome:"Acier clair sur nuit grise"});
-Object.assign(I18N.en,{anim:"Startup animation",animOn:"Played",animOff:"Skipped",
+Object.assign(I18N.en,{vid:"Background video",vidNone:"None",vidOwn:"Your own",vidBad:"Can't be played: the picture stays",vidDrop:"Remove the video",vidReset:"Back to the picture",
+  vidAbout:"A video of your own (mp4 or webm) played in a loop, without sound, behind the menus in place of the home picture, darkened so that the texts stay readable. It is copied into the launcher's data. It stops while the game runs and when the launcher is minimised. If it is missing or can't be played, the home picture stays.",
+  vidResetAbout:"Removes the background video: the home picture is back. Your original file is not touched.",vidWait:"Choose the video in the window. A large video takes a moment to be copied.",
+  anim:"Startup animation",animOn:"Played",animOff:"Skipped",
   animAbout:"The short animation when the launcher opens: its name, then the home screen. Any key, pad button or click skips it. The launcher gets ready while it plays: it delays nothing. It does not play when Windows is set to show fewer animations. Takes effect the next time the launcher starts.",
   grpLook:"Appearance",grpGame:"Game and engine",theme:"Colour theme",
   themeAbout:"The launcher's colours: the accent of the buttons and of the chosen line, the tint of the night behind. The theme changes right away and stays for the next starts.",
   th_bay:"Sunset bay",ths_bay:"Pink and orange on an indigo night, the original",th_neon:"Midnight neon",ths_neon:"Cyan and violet on a blue night",th_palm:"Palm grove",ths_palm:"Green and lime on a jungle night",
   th_gold:"Gold bar",ths_gold:"Gold on a brown night",th_heat:"Red alert",ths_heat:"Red and orange on a burgundy night",th_chrome:"Chrome",ths_chrome:"Pale steel on a grey night"});
-Object.assign(I18N.es,{anim:"Animación de inicio",animOn:"Se reproduce",animOff:"Se salta",
+Object.assign(I18N.es,{vid:"Vídeo de fondo",vidNone:"Ninguno",vidOwn:"El tuyo",vidBad:"No se puede reproducir: se queda la imagen",vidDrop:"Quitar el vídeo",vidReset:"Volver a la imagen",
+  vidAbout:"Un vídeo tuyo (mp4 o webm) reproducido en bucle y sin sonido detrás de los menús, en lugar de la imagen de inicio, oscurecido para que los textos se lean bien. Se copia en los datos del launcher. Se detiene mientras el juego está en marcha y cuando el launcher está minimizado. Si falta o no se puede reproducir, se queda la imagen de inicio.",
+  vidResetAbout:"Quita el vídeo de fondo: vuelve la imagen de inicio. Tu archivo original no se toca.",vidWait:"Elige el vídeo en la ventana. Un vídeo grande tarda un momento en copiarse.",
+  anim:"Animación de inicio",animOn:"Se reproduce",animOff:"Se salta",
   animAbout:"La breve animación al abrir el launcher: su nombre y luego el inicio. Cualquier tecla, botón del mando o clic la salta. El launcher se prepara mientras se reproduce: no retrasa nada. No se reproduce cuando Windows está configurado con menos animaciones. Se aplica la próxima vez que inicies el launcher.",
   grpLook:"Apariencia",grpGame:"Juego y motor",theme:"Tema de colores",
   themeAbout:"Los colores del launcher: el acento de los botones y de la línea elegida, el tono de la noche de fondo. El tema cambia al instante y se mantiene en los próximos inicios.",
@@ -468,6 +487,17 @@ Object.assign(I18N.es,{anim:"Animación de inicio",animOn:"Se reproduce",animOff
 // The host writes it there too before the page starts, so that the first picture already has its colours.
 const THEMES=["bay","neon","palm","gold","heat","chrome"],themeOf=()=>{const t=S&&S.display&&S.display.dash_theme;return THEMES.includes(t)?t:"bay";};
 function theme(){const h=document.documentElement;if(h.setAttribute)h.setAttribute("data-theme",themeOf());}
+// --- The background video: the player's own, at the address the host serves its copy from ("" without one) ---
+// Loaded and played only where it is seen: not while the game runs (then unloaded: it costs nothing during play), paused
+// while the window is down in the taskbar (the host tells) or the page hidden. Shown once its first picture is there; one
+// that is missing or cannot be played is given up without a word and the cover stays.
+let VID="",VBAD=false,VON=false,VRDY=false,SHOWN=true;
+function vidOff(){if(!VON)return;const v=$("vid");VON=VRDY=false;v.onerror=v.onloadeddata=null;v.pause();v.removeAttribute("src");v.load();}
+function vidSync(){const v=$("vid"),on=!!VID&&!VBAD&&!RUN;if(!on)vidOff();document.body.classList.toggle("hasvid",on&&VRDY);if(!on)return;
+  if(!VON){VON=true;v.muted=true;v.loop=true;v.onerror=()=>{VBAD=true;vidSync();draw();};v.onloadeddata=()=>{VRDY=true;vidSync();};v.src=VID;}
+  if(!SHOWN||document.hidden)v.pause();else if(v.paused!==false){const p=v.play();if(p&&p.catch)p.catch(()=>{});}}
+function vidSet(url){url=url||"";if(url!==VID){vidOff();VID=url;VBAD=false;}vidSync();}
+if(document.addEventListener)document.addEventListener("visibilitychange",vidSync);
 // The language: the one chosen in the launcher, else the system's (French, Spanish, or English for any other).
 function lang(){const l=S&&S.display&&S.display.lang;if(l==="fr"||l==="en"||l==="es")return l;
   const n=(navigator.language||"").toLowerCase();return n.startsWith("fr")?"fr":n.startsWith("es")?"es":"en";}
@@ -642,6 +672,7 @@ const ERRS=[["Ferme le jeu avant de changer les mods.","Close the game before ch
 const ERRBASE=[/^Cette version \((.*)\) se pose sur le moteur (.*), qui n'est plus publié : rien n'a été changé\. Prends le moteur officiel en attendant\.$/,
   "This version ($1) goes over engine $2, which is no longer published: nothing was changed. Take the original engine meanwhile.",
   "Esta versión ($1) se instala sobre el motor $2, que ya no está publicado: no se cambió nada. Elige el motor original mientras tanto."];
+ERRS.push(["Vidéo refusée : mp4 ou webm.","Video refused: mp4 or webm.","Vídeo rechazado: mp4 o webm."],["Vidéo non copiée : ","Video not copied: ","Vídeo no copiado: "]);
 function said(m){m=String(m==null?"":m);const l=lang()==="en"?1:lang()==="es"?2:0;if(!l)return m;if(ERRBASE[0].test(m))return m.replace(ERRBASE[0],ERRBASE[l]);
   const e=ERRS.find(e=>m.startsWith(e[0]));return e?e[l]+m.slice(e[0].length).replace(/^ :/,":"):m;}
 let SELF={},NEWS=false;
@@ -993,13 +1024,15 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        opts:()=>[["0",T("sndOn"),""],["1",T("sndOff"),""]],get:()=>MUTE?"1":"0",set:v=>{if((v==="1")!==MUTE)nav("mute");}},
      {id:"padinfo",info:true,label:T("pad"),about:T("padAbout"),
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
-     // Apparence: the colour theme, the opening, then the cover.
+     // Apparence: the colour theme, the opening, the cover, then a video in its place.
      {id:"theme",grp:"grpLook",label:T("theme"),about:T("themeAbout"),val:()=>T("th_"+themeOf()),isSet:()=>themeOf()!=="bay",
        opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;post("save");theme();}},
      {id:"anim",label:T("anim"),about:T("animAbout"),val:()=>T(S.display.dash_intro==="0"?"animOff":"animOn"),isSet:()=>S.display.dash_intro==="0",
        opts:()=>[["",T("animOn"),""],["0",T("animOff"),""]],get:()=>S.display.dash_intro==="0"?"0":"",set:v=>{S.display.dash_intro=v;post("save");}},
      {id:"cov",label:T("cov"),about:T("covAbout"),val:()=>T(COVOWN?"covOwn":"covDef"),isSet:()=>COVOWN,act:()=>{SND.pick();post("pick_cover");}},
 {id:"covr",label:T("covReset"),about:T("covResetAbout"),val:()=>"",act:()=>{if(!COVOWN)return SND.no();SND.pick();post("reset_cover");}},
+     {id:"vid",label:T("vid"),about:T("vidAbout"),val:()=>T(!VID?"vidNone":VBAD?"vidBad":"vidOwn"),isSet:()=>!!VID,act:()=>{SND.pick();setStatus("vidWait");post("pick_video");}},
+     {id:"vidr",label:T("vidReset"),about:T("vidResetAbout"),val:()=>T(VID?"vidDrop":"vidNone"),act:()=>{if(!VID)return SND.no();SND.pick();post("reset_video");}},
 {id:"gdir",grp:"grpGame",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
        now:()=>GAME&&GAME.exe||T("gdirNone"),act:pickGame},
      // Which engine runs the game: our fork in the build for this PC's card (it goes over the LarpCity it starts from, installed first), that LarpCity as it is published, and the one installed if it is neither.
@@ -1038,7 +1071,7 @@ function overlay(mode){OVER=mode;ARMED=false;CAP=null;POP=null;document.body.cla
   if(mode==="guide"){gcur=0;drawGuide();SND.open();}
   if(mode==="home"){sec=0;zone="list";rcur=0;shown="";SND.open();}
   $("stage").classList.toggle("on",RUN&&mode!=="home");draw();}
-function stage(k){$("stage").classList.toggle("on",k!=null&&OVER!=="home");if(k!=null){STG=k;$("st-text").textContent=T(k);}}
+function stage(k){$("stage").classList.toggle("on",k!=null&&OVER!=="home");if(k!=null){STG=k;$("st-text").textContent=T(k);}vidSync();}
 
 // --- The screens: which section, where the focus is (the sections' names, the list, or a line's values) ---
 let SECS=[],sec=0,zone="list",rcur=0,ocur=0,shown="",ROWEL=[];
@@ -1187,7 +1220,7 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
-    theme();
+    theme();vidSet(m.video);
     RUN=!!m.running;relang();post("pads");post("mods");post("larp_settings");post("larp_bindings");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "larp_settings":{const first=!LSET.length;LSET=m.items||[];if(first)rebuild();else draw();break;}
@@ -1203,6 +1236,9 @@ window.host=m=>{switch(m.type){
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
   case "engine_done":EST="";STK="";$("status").textContent=m.error?said(m.error):T("engDone",m.tag);m.error?SND.no():SND.pick();echeck();break;
+  // The background video as it now is (picked, removed, or the dialog closed); the window down in the taskbar or back.
+  case "video":vidSet(m.url);if(STK==="vidWait")setStatus(null);draw();break;
+  case "shown":SHOWN=!!m.on;vidSync();break;
   case "cover":COVOWN=m.own;document.body.style.setProperty("--cover","url("+m.url+")");draw();break;
   case "cache_cleared":setStatus("ccDone");SND.pick();break;
   case "pad":NATS=m.pads||[];battery();if(OVER==="guide")drawGuide();else draw();break;
