@@ -11,6 +11,7 @@ use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -846,16 +847,32 @@ fn setting_when(comment: &str) -> &'static str {
 /// that off. Read from the exe, not from `engine.txt`, so that an exe put
 /// there by hand counts too.
 pub fn engine_rereads(root: &Path) -> bool {
-    engine_words(root).0
+    engine_words(root).rereads
+}
+
+/// What the installed engine's exe names (see [`engine_words`]).
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct EngineWords {
+    /// The switch of the settings file read again during the game.
+    pub rereads: bool,
+    /// The layer's own frame generator, `mvfg` (LarpCity 1.3.1).
+    pub mvfg: bool,
+    /// Intel XeSS, upscaler and frame generator (`LARP_XESS_PATH`; our AMD
+    /// engine from 0.8.1 on).
+    pub xess: bool,
+    /// The interface laid out on the whole ultrawide screen (`ultrawide_interface`).
+    pub ultrawide: bool,
 }
 
 /// What the installed engine's exe names, read once for each exe (its size
-/// and time): the switch of the settings file read again, and the layer's
-/// own frame generator, `mvfg` (LarpCity 1.3.1), by the text of its option.
-fn engine_words(root: &Path) -> (bool, bool) {
-    static SEEN: std::sync::Mutex<Option<(PathBuf, u64, Option<std::time::SystemTime>, (bool, bool))>> = std::sync::Mutex::new(None);
-    let Some(exe) = larp_dir(root).map(|d| d.join("bin").join("larp.exe")) else { return (false, false) };
-    let Ok(meta) = fs::metadata(&exe) else { return (false, false) };
+/// and time): the switch of the settings file read again, the layer's own
+/// frame generator by the text of its option, and the variables of XeSS's
+/// folder and of the ultrawide interface. An engine whose exe does not name
+/// one does not know it: the launcher then neither offers nor writes it.
+fn engine_words(root: &Path) -> EngineWords {
+    static SEEN: std::sync::Mutex<Option<(PathBuf, u64, Option<std::time::SystemTime>, EngineWords)>> = std::sync::Mutex::new(None);
+    let Some(exe) = larp_dir(root).map(|d| d.join("bin").join("larp.exe")) else { return EngineWords::default() };
+    let Ok(meta) = fs::metadata(&exe) else { return EngineWords::default() };
     let key = (meta.len(), meta.modified().ok());
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((p, len, at, found)) = seen.as_ref() {
@@ -864,7 +881,14 @@ fn engine_words(root: &Path) -> (bool, bool) {
         }
     }
     let has = |b: &[u8], word: &[u8]| b.windows(word.len()).any(|w| w == word);
-    let found = fs::read(&exe).map(|b| (has(&b, b"LARP_SETTINGS_WATCH"), has(&b, b"MVFG, the layer's own"))).unwrap_or((false, false));
+    let found = fs::read(&exe)
+        .map(|b| EngineWords {
+            rereads: has(&b, b"LARP_SETTINGS_WATCH"),
+            mvfg: has(&b, b"MVFG, the layer's own"),
+            xess: has(&b, b"LARP_XESS_PATH"),
+            ultrawide: has(&b, b"LARP_ULTRAWIDE_INTERFACE"),
+        })
+        .unwrap_or_default();
     *seen = Some((exe, key.0, key.1, found));
     found
 }
@@ -880,20 +904,50 @@ pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
     if city_engine(root) {
         city_more(&mut out);
     }
-    // What a file written by an older engine does not say (the engine writes
-    // the comments once): the layer's own frame generator, the only one past
-    // 2x on a card without DLSS, and when the first-person view takes effect.
-    if engine_words(root).1 {
-        if let Some(s) = out.iter_mut().find(|s| s.key == "frame_generator") {
-            if !s.values.is_empty() && !s.values.iter().any(|v| v == "mvfg") {
-                s.values.push("mvfg".into());
+    engine_more(&mut out, engine_words(root));
+    out
+}
+
+/// What a file written by an older engine does not say (the engine writes the
+/// comments once), when the installed exe knows it (`words`): the layer's own
+/// frame generator, the only one past 2x on a card without DLSS; Intel XeSS
+/// as an upscaler and a frame generator; the ultrawide interface; and when the
+/// first-person view takes effect. Nothing is added for an exe that does not
+/// name it, so a value the engine would ignore is never offered.
+fn engine_more(out: &mut Vec<LarpSetting>, words: EngineWords) {
+    let mut add = |key: &str, value: &str| {
+        if let Some(s) = out.iter_mut().find(|s| s.key == key) {
+            if !s.values.is_empty() && !s.values.iter().any(|v| v == value) {
+                s.values.push(value.into());
             }
+        }
+    };
+    if words.mvfg {
+        add("frame_generator", "mvfg");
+    }
+    if words.xess {
+        add("upscaler", "xess");
+        add("frame_generator", "xess");
+    }
+    if words.ultrawide && !out.iter().any(|s| s.key == "ultrawide_interface") {
+        if let Some(at) = out.iter().position(|s| s.key == "resolution") {
+            // After the radar's two lines when they are there, the other options of an ultrawide screen.
+            let after = out.iter().rposition(|s| s.key == "hud_placement" || s.key == "hud_scale").unwrap_or(at);
+            let s = LarpSetting {
+                key: "ultrawide_interface".into(),
+                section: out[at].section.clone(),
+                label: "Ultrawide interface".into(),
+                about: "On a native ultrawide resolution (3440x1440, 5120x1440, 3840x1200), the whole interface across the screen's full width.".into(),
+                values: ["default", "off", "on"].map(String::from).to_vec(),
+                value: "default".into(),
+                when: "start".into(),
+            };
+            out.insert(after + 1, s);
         }
     }
     for s in out.iter_mut().filter(|s| s.when.is_empty() && s.key == "first_person") {
         s.when = "now".into();
     }
-    out
 }
 
 /// What LarpCity 1.3.0 takes and a settings file written by an older engine
@@ -2014,20 +2068,48 @@ fn curl() -> Command {
 /// for 30 seconds) is given up instead of being waited on for ever, and
 /// when the release names the file's SHA-256 a file that differs is refused.
 fn fetch(url: &str, to: &Path, sha256: &str) -> Result<(), String> {
-    let got = Command::new(system32("curl.exe"))
+    fetch_watched(url, to, sha256, &mut |_| {}, None)
+}
+
+/// [`fetch`], telling `got` the bytes already written about four times a
+/// second, and given up (the part written removed) once `stop` is set.
+fn fetch_watched(url: &str, to: &Path, sha256: &str, got: &mut dyn FnMut(u64), stop: Option<&AtomicBool>) -> Result<(), String> {
+    let lost = || "Téléchargement interrompu (connexion coupée ou trop lente).".to_string();
+    let mut child = Command::new(system32("curl.exe"))
         .args(["-sSL", "--fail", "-A", "cta-launcher", "--connect-timeout", "15", "--speed-limit", "2000", "--speed-time", "30", "--retry", "2"])
         .arg("-o")
         .arg(to)
         .arg(url)
         .creation_flags(CREATE_NO_WINDOW)
-        .status();
-    if !got.is_ok_and(|s| s.success()) {
-        return Err("Téléchargement interrompu (connexion coupée ou trop lente).".into());
+        .spawn()
+        .map_err(|_| lost())?;
+    let ok = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) => {}
+            Err(_) => break false,
+        }
+        if stop.is_some_and(|s| s.load(Ordering::SeqCst)) {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = fs::remove_file(to);
+            return Err("Téléchargement annulé : rien n'a été installé.".into());
+        }
+        got(fs::metadata(to).map(|m| m.len()).unwrap_or(0));
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    };
+    if !ok {
+        return Err(lost());
     }
+    check_sha256(to, sha256)
+}
+
+/// Refuses a file whose SHA-256 is not `sha256` (none named: any file).
+fn check_sha256(file: &Path, sha256: &str) -> Result<(), String> {
     if sha256.is_empty() {
         return Ok(());
     }
-    match file_sha256(to) {
+    match file_sha256(file) {
         Some(found) if found.eq_ignore_ascii_case(sha256) => Ok(()),
         Some(_) => Err("Fichier téléchargé différent de celui publié (empreinte SHA-256) : rien n'a été installé.".into()),
         None => Err("Empreinte du fichier téléchargé non calculée : rien n'a été installé.".into()),
@@ -2038,6 +2120,171 @@ fn fetch(url: &str, to: &Path, sha256: &str) -> Result<(), String> {
 fn file_sha256(file: &Path) -> Option<String> {
     let out = Command::new(system32("certutil.exe")).arg("-hashfile").arg(file).arg("SHA256").creation_flags(CREATE_NO_WINDOW).output().ok()?;
     String::from_utf8_lossy(&out.stdout).lines().map(|l| l.replace(' ', "")).find(|l| l.len() == 64 && l.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// Intel XeSS, Intel's own archive of its SDK (nothing of Intel's is in our
+/// releases): the address, its size and the SHA-256 GitHub publishes for it.
+pub const XESS_URL: &str = "https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip";
+pub const XESS_SIZE: u64 = 76_839_749;
+const XESS_SHA256: &str = "88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990";
+/// What the engine loads from its folder `xess` beside `larp.exe`: the
+/// upscaler, then frame generation's two; Intel's licence is kept beside them.
+const XESS_DLLS: [&str; 3] = ["libxess.dll", "libxess_fg.dll", "libxell.dll"];
+const XESS_LICENSE: &str = "LICENSE.txt";
+/// Set to give up the XeSS download under way.
+pub static XESS_STOP: AtomicBool = AtomicBool::new(false);
+
+/// The folder the engine reads XeSS from: `larp\bin\xess`.
+fn xess_dir(root: &Path) -> Option<PathBuf> {
+    Some(larp_dir(root)?.join("bin").join("xess"))
+}
+
+/// Whether a folder holds the whole of XeSS: the three libraries and Intel's licence.
+fn xess_whole(dir: &Path) -> bool {
+    XESS_DLLS.iter().chain([&XESS_LICENSE]).all(|f| dir.join(f).is_file())
+}
+
+/// XeSS for the settings screen: whether the installed engine takes it, and
+/// whether its files are in place.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct XessState {
+    pub engine: bool,
+    pub installed: bool,
+    pub ultrawide: bool,
+    pub size: u64,
+    pub url: &'static str,
+}
+
+pub fn xess_state(root: &Path) -> XessState {
+    let w = engine_words(root);
+    XessState { engine: w.xess, installed: xess_dir(root).is_some_and(|d| xess_whole(&d)), ultrawide: w.ultrawide, size: XESS_SIZE, url: XESS_URL }
+}
+
+/// Downloads Intel's archive and puts its four files in `larp\bin\xess`,
+/// `said` told the step and the bytes downloaded. The archive is refused
+/// unless its SHA-256 is the published one and Intel signed the libraries;
+/// it is removed once read, whatever happened.
+pub fn xess_install(root: &Path, said: &mut dyn FnMut(&str, u64)) -> Result<(), String> {
+    let dir = larp_dir(root).ok_or("Moteur Larp introuvable")?;
+    if !engine_words(root).xess {
+        return Err("Ce moteur ne prend pas XeSS en charge : rien n'a été téléchargé.".into());
+    }
+    XESS_STOP.store(false, Ordering::SeqCst);
+    let tmp = dir.join("xess_telechargement");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(&tmp).map_err(|e| format!("XeSS non installé : {e}"))?;
+    let done = (|| {
+        let zip = tmp.join("XeSS_SDK.zip");
+        said("download", 0);
+        fetch_watched(XESS_URL, &zip, "", &mut |n| said("download", n), Some(&XESS_STOP))?;
+        said("check", XESS_SIZE);
+        xess_put(&zip, &dir.join("bin").join("xess"), XESS_SHA256, &xess_signed)
+    })();
+    let _ = fs::remove_dir_all(&tmp);
+    done
+}
+
+/// Puts the four files of the archive `zip` in the folder `xess`, through a
+/// new folder put in its place: refused, and nothing changed, unless the
+/// archive's SHA-256 is `sha256`, it holds all four, and `signed` accepts the
+/// libraries. The archive is unpacked beside itself, in `x`.
+fn xess_put(zip: &Path, xess: &Path, sha256: &str, signed: &dyn Fn(&Path) -> Result<(), String>) -> Result<(), String> {
+    if sha256.is_empty() {
+        return Err("Empreinte du fichier téléchargé non calculée : rien n'a été installé.".into());
+    }
+    check_sha256(zip, sha256)?;
+    let x = zip.with_file_name("x");
+    let _ = fs::remove_dir_all(&x);
+    fs::create_dir_all(&x).map_err(|e| format!("XeSS non installé : {e}"))?;
+    // Windows' own tar reads zip archives.
+    let unpacked = Command::new(system32("tar.exe")).arg("-xf").arg(zip).arg("-C").arg(&x).creation_flags(CREATE_NO_WINDOW).status();
+    if !unpacked.is_ok_and(|s| s.success()) {
+        return Err("Archive XeSS illisible : rien n'a été installé.".into());
+    }
+    let top = xess_top(&x).ok_or("L'archive XeSS ne contient pas les fichiers attendus : rien n'a été installé.")?;
+    let new = xess.with_file_name("xess.new");
+    let _ = fs::remove_dir_all(&new);
+    let copied = (|| {
+        fs::create_dir_all(&new)?;
+        for f in XESS_DLLS {
+            fs::copy(top.join("bin").join(f), new.join(f))?;
+        }
+        fs::copy(top.join(XESS_LICENSE), new.join(XESS_LICENSE)).map(|_| ())
+    })();
+    let placed = copied.map_err(|e| format!("XeSS non installé : {e}")).and_then(|_| signed(&new)).and_then(|_| {
+        if xess.exists() {
+            fs::remove_dir_all(xess).map_err(|e| format!("XeSS en cours d'utilisation, ferme le jeu : {e}"))?;
+        }
+        fs::rename(&new, xess).map_err(|e| format!("XeSS non installé : {e}"))
+    });
+    if placed.is_err() {
+        let _ = fs::remove_dir_all(&new);
+    }
+    let _ = fs::remove_dir_all(&x);
+    placed
+}
+
+/// Where the unpacked archive keeps `bin\<the three libraries>` and the
+/// licence: its own top, or the one folder it is all in.
+fn xess_top(x: &Path) -> Option<PathBuf> {
+    let subs = fs::read_dir(x).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir());
+    std::iter::once(x.to_path_buf())
+        .chain(subs)
+        .find(|d| XESS_DLLS.iter().all(|f| d.join("bin").join(f).is_file()) && d.join(XESS_LICENSE).is_file())
+}
+
+/// Whether Windows finds Intel's valid signature on each library of `dir`
+/// (Get-AuthenticodeSignature; the folder is handed over in the variable
+/// `CTA_XESS`, never inside the command).
+fn xess_signed(dir: &Path) -> Result<(), String> {
+    const ASK: &str = "Get-ChildItem -LiteralPath $env:CTA_XESS -Filter *.dll | ForEach-Object { $s = Get-AuthenticodeSignature -LiteralPath $_.FullName; $n = ''; if ($s.SignerCertificate) { $n = $s.SignerCertificate.Subject }; $_.Name + '|' + $s.Status + '|' + $n }";
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", ASK])
+        .env("CTA_XESS", dir)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|_| "Signature d'Intel non vérifiée : rien n'a été installé.".to_string())?;
+    xess_signers(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The answer of [`xess_signed`], one `name|status|subject` line per
+/// library: each of the three must be `Valid` and signed by Intel Corporation.
+fn xess_signers(out: &str) -> Result<(), String> {
+    for f in XESS_DLLS {
+        let good = out.lines().any(|l| {
+            let mut p = l.trim().splitn(3, '|');
+            p.next().is_some_and(|n| n.eq_ignore_ascii_case(f)) && p.next() == Some("Valid") && p.next().is_some_and(|s| s.contains("O=Intel Corporation"))
+        });
+        if !good {
+            return Err(format!("Signature d'Intel absente ou non valide, rien n'a été installé : {f}"));
+        }
+    }
+    Ok(())
+}
+
+/// Removes XeSS's folder; an option left on XeSS goes back to its default
+/// (the engine would fall back to FSR). The options put back are named.
+pub fn xess_remove(root: &Path) -> Result<Vec<String>, String> {
+    let dir = xess_dir(root).ok_or("Moteur Larp introuvable")?;
+    if dir.exists() {
+        fs::remove_dir_all(&dir).map_err(|e| format!("XeSS en cours d'utilisation, ferme le jeu : {e}"))?;
+    }
+    let mut back = Vec::new();
+    for s in larp_settings(root).into_iter().filter(|s| (s.key == "upscaler" || s.key == "frame_generator") && s.value == "xess") {
+        if set_larp_setting(root, &s.key, "default").is_ok() {
+            back.push(s.key);
+        }
+    }
+    Ok(back)
+}
+
+/// XeSS follows the engine an update or a return puts in place: copied from
+/// the folder of the engine before (`from`) when the new `bin` has none.
+fn carry_xess(from: &Path, bin: &Path) {
+    let (old, new) = (from.join("xess"), bin.join("xess"));
+    if xess_whole(&old) && !new.exists() && bin.join("larp.exe").is_file() {
+        let _ = copy_dir(&old, &new);
+    }
 }
 
 /// One release's archive for an engine: the tag, the archive with its size,
@@ -2228,6 +2475,7 @@ pub fn engine_rollback(root: &Path) -> Result<String, String> {
         return Err(format!("Moteur précédent non remis : {e}"));
     }
     let _ = fs::rename(&held, &before);
+    carry_xess(&before, &bin);
     // Each folder's note of what it is goes with it.
     let theirs = fs::read_to_string(bin.join("engine.txt")).ok();
     let _ = fs::remove_file(bin.join("engine.txt"));
@@ -2307,6 +2555,7 @@ fn engine_put(root: &Path, source: &str, new: &EngineRelease, under: &str, keep:
                 return Err(format!("Moteur non installé : {e}"));
             }
         }
+        carry_xess(&before, &bin);
         fs::write(dir.join("engine.txt"), format!("{source} {} {under}", new.tag).trim_end()).map_err(|e| e.to_string())
     })();
     let _ = fs::remove_dir_all(&tmp);
@@ -2526,6 +2775,139 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("play.4.log")).unwrap(), "run 2");
         assert!(!dir.join("play.5.log").exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A fake engine for the settings screen: an exe naming `words`, and a
+    /// settings file as an engine from before XeSS wrote it.
+    fn fake_engine(name: &str, words: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("cta-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let data = root.join("larp").join("data").join("7952987A");
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir_all(root.join("larp").join("bin")).unwrap();
+        fs::write(root.join("larp").join("bin").join("larp.exe"), format!("MZ {words}")).unwrap();
+        let ini = "[picture]\r\n; Resolution. The output size.\r\n; Values: default, 1920x1080, 3440x1440. Takes effect at the next start.\r\nresolution = default\r\n\
+                   ; Upscaler. What upscales the picture.\r\n; Values: default, off, dlss, fsr, dittosr. Takes effect at once: the title makes the picture again.\r\nupscaler = default\r\n\
+                   ; Frame generator. What generates the pictures between.\r\n; Values: default, dlss, fsr, mvfg, ditto. Takes effect at once.\r\nframe_generator = fsr\r\n";
+        fs::write(data.join("settings.ini"), ini).unwrap();
+        root
+    }
+
+    #[test]
+    fn xess_and_the_ultrawide_interface_are_offered_only_by_an_engine_that_names_them() {
+        let old = fake_engine("xess-old", "LARP_SETTINGS_WATCH");
+        let keys = |root: &Path| larp_settings(root).into_iter().map(|s| (s.key, s.values)).collect::<Vec<_>>();
+        let had = keys(&old);
+        assert!(!had.iter().any(|(k, v)| k == "ultrawide_interface" || v.iter().any(|v| v == "xess")), "{had:?}");
+        assert_eq!(set_larp_setting(&old, "upscaler", "xess"), Err("Valeur refusée pour upscaler : xess".into()));
+        assert_eq!(set_larp_setting(&old, "ultrawide_interface", "on"), Err("Réglage inconnu".into()));
+        assert!(!xess_state(&old).engine);
+        assert!(xess_install(&old, &mut |_, _| {}).unwrap_err().contains("ne prend pas XeSS"), "nothing is downloaded for it");
+        let _ = fs::remove_dir_all(&old);
+
+        let new = fake_engine("xess-new", "LARP_SETTINGS_WATCH LARP_XESS_PATH LARP_ULTRAWIDE_INTERFACE");
+        let got = keys(&new);
+        let of = |k: &str| got.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone()).unwrap();
+        assert_eq!(of("upscaler"), ["default", "off", "dlss", "fsr", "dittosr", "xess"]);
+        assert_eq!(of("frame_generator"), ["default", "dlss", "fsr", "mvfg", "ditto", "xess"]);
+        assert_eq!(of("ultrawide_interface"), ["default", "off", "on"]);
+        let state = xess_state(&new);
+        assert!(state.engine && state.ultrawide && !state.installed && state.size == 76_839_749);
+        set_larp_setting(&new, "upscaler", "xess").unwrap();
+        set_larp_setting(&new, "frame_generator", "xess").unwrap();
+        set_larp_setting(&new, "ultrawide_interface", "on").unwrap();
+        let ini = fs::read_to_string(new.join("larp").join("data").join("7952987A").join("settings.ini")).unwrap();
+        assert!(ini.contains("\r\nresolution = default\r\nultrawide_interface = on\r\n"), "{ini}");
+        assert!(ini.contains("\r\nupscaler = xess\r\n") && ini.contains("\r\nframe_generator = xess\r\n"));
+        // An engine that lists them itself gets them once.
+        assert_eq!(keys(&new).iter().filter(|(k, _)| k == "ultrawide_interface").count(), 1);
+        // Removing XeSS puts the options left on it back to their default.
+        fs::create_dir_all(new.join("larp").join("bin").join("xess")).unwrap();
+        assert_eq!(xess_remove(&new).unwrap(), ["upscaler", "frame_generator"]);
+        assert!(!new.join("larp").join("bin").join("xess").exists());
+        let ini = fs::read_to_string(new.join("larp").join("data").join("7952987A").join("settings.ini")).unwrap();
+        assert!(ini.contains("\r\nupscaler = default\r\n") && ini.contains("\r\nframe_generator = default\r\n"), "{ini}");
+        let _ = fs::remove_dir_all(&new);
+    }
+
+    /// An archive laid out as Intel's, one folder above `bin` (`top`), made with Windows' tar.
+    fn fake_xess_zip(at: &Path, top: &str, files: &[&str]) -> PathBuf {
+        let src = at.join("src");
+        for f in files {
+            let p = src.join(top).join(f);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, format!("not really {f}")).unwrap();
+        }
+        let zip = at.join("dl").join("XeSS_SDK.zip");
+        fs::create_dir_all(zip.parent().unwrap()).unwrap();
+        let made = Command::new(system32("tar.exe")).arg("-a").arg("-cf").arg(&zip).arg("-C").arg(&src).arg(".").status().unwrap();
+        assert!(made.success());
+        zip
+    }
+
+    #[test]
+    fn an_xess_archive_other_than_intels_is_refused_and_nothing_is_installed() {
+        let at = std::env::temp_dir().join(format!("cta-xess-zip-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&at);
+        let all = ["bin/libxess.dll", "bin/libxess_fg.dll", "bin/libxell.dll", "LICENSE.txt", "bin/libxess_dx11.dll", "samples/readme.md"];
+        let zip = fake_xess_zip(&at, "XeSS_SDK", &all);
+        let xess = at.join("bin").join("xess");
+        fs::create_dir_all(&xess).unwrap();
+        fs::write(xess.join("libxess.dll"), "the one before").unwrap();
+        let signed = |_: &Path| Ok(());
+        // Not the published archive: refused before it is even unpacked, the folder there kept as it was.
+        let wrong = "0".repeat(64);
+        assert_eq!(xess_put(&zip, &xess, &wrong, &signed), Err("Fichier téléchargé différent de celui publié (empreinte SHA-256) : rien n'a été installé.".into()));
+        assert_eq!(fs::read_to_string(xess.join("libxess.dll")).unwrap(), "the one before");
+        assert!(!zip.with_file_name("x").exists() && !xess.with_file_name("xess.new").exists());
+        assert!(xess_put(&zip, &xess, "", &signed).is_err(), "no hash named is no check made");
+        let sha = file_sha256(&zip).unwrap();
+        // Libraries Intel did not sign: refused too.
+        let unsigned = |_: &Path| Err("Signature d'Intel absente ou non valide, rien n'a été installé : libxess.dll".to_string());
+        assert!(xess_put(&zip, &xess, &sha, &unsigned).is_err());
+        assert_eq!(fs::read_to_string(xess.join("libxess.dll")).unwrap(), "the one before");
+        // The published one: exactly the four files, nothing else of the SDK.
+        xess_put(&zip, &xess, &sha, &signed).unwrap();
+        let mut got: Vec<String> = fs::read_dir(&xess).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        got.sort();
+        assert_eq!(got, ["LICENSE.txt", "libxell.dll", "libxess.dll", "libxess_fg.dll"]);
+        assert_eq!(fs::read_to_string(xess.join("libxess_fg.dll")).unwrap(), "not really bin/libxess_fg.dll");
+        assert!(xess_whole(&xess) && !zip.with_file_name("x").exists() && !xess.with_file_name("xess.new").exists());
+        // An archive without the licence is not taken.
+        let bare = fake_xess_zip(&at.join("bare"), "", &all[..3]);
+        let sha = file_sha256(&bare).unwrap();
+        assert!(xess_put(&bare, &at.join("bare").join("xess"), &sha, &signed).unwrap_err().contains("fichiers attendus"));
+        let _ = fs::remove_dir_all(&at);
+    }
+
+    #[test]
+    fn xess_is_taken_only_with_intels_valid_signature_on_each_library() {
+        let line = |n: &str, st: &str, who: &str| format!("{n}|{st}|CN={who}, O={who}, L=Santa Clara, S=California, C=US\r\n");
+        let all = |st: &str, who: &str| ["libxess.dll", "libxess_fg.dll", "libxell.dll"].map(|n| line(n, st, who)).concat();
+        assert_eq!(xess_signers(&all("Valid", "Intel Corporation")), Ok(()));
+        assert!(xess_signers(&all("NotSigned", "Intel Corporation")).is_err());
+        assert!(xess_signers(&all("HashMismatch", "Intel Corporation")).is_err());
+        assert!(xess_signers(&all("Valid", "Someone Else")).is_err());
+        assert_eq!(xess_signers(&line("libxess.dll", "Valid", "Intel Corporation")), Err("Signature d'Intel absente ou non valide, rien n'a été installé : libxess_fg.dll".into()));
+        assert!(xess_signers("").is_err());
+    }
+
+    #[test]
+    fn xess_goes_with_the_engine_put_in_place() {
+        let at = std::env::temp_dir().join(format!("cta-xess-carry-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&at);
+        let (before, bin) = (at.join("bin_avant_maj"), at.join("bin"));
+        for f in ["libxess.dll", "libxess_fg.dll", "libxell.dll", "LICENSE.txt"] {
+            fs::create_dir_all(before.join("xess")).unwrap();
+            fs::write(before.join("xess").join(f), f).unwrap();
+        }
+        fs::create_dir_all(&bin).unwrap();
+        carry_xess(&before, &bin);
+        assert!(!bin.join("xess").exists(), "no engine there, nothing carried");
+        fs::write(bin.join("larp.exe"), "MZ").unwrap();
+        carry_xess(&before, &bin);
+        assert!(xess_whole(&bin.join("xess")));
+        let _ = fs::remove_dir_all(&at);
     }
 
     #[test]

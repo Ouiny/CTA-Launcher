@@ -244,7 +244,7 @@ fn whole_or_window(window: &tao::window::Window) {
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
-    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1})
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root)})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -567,6 +567,32 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
                 send(&proxy, engine_info(&root));
             });
+        }
+        // Intel XeSS, downloaded from Intel's GitHub on the player's click only
+        // (the page asks first, naming the size, the source and Intel's licence).
+        "xess_get" => {
+            // Refused in the XeSS reply itself: an `error` would tell the page the game stopped.
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return send(&proxy, json!({"type": "xess_done", "error": "Ferme le jeu avant de changer XeSS."}));
+            }
+            std::thread::spawn(move || {
+                let res = backend::xess_install(&root, &mut |step, done| send(&proxy, json!({"type": "xess_step", "step": step, "done": done, "total": backend::XESS_SIZE})));
+                RUNNING.store(false, Ordering::SeqCst);
+                send(&proxy, json!({"type": "xess_done", "error": res.err()}));
+                send(&proxy, engine_info(&root));
+            });
+        }
+        "xess_stop" => backend::XESS_STOP.store(true, Ordering::SeqCst),
+        "xess_remove" => {
+            if RUNNING.load(Ordering::SeqCst) || GAME_PID.load(Ordering::SeqCst) != 0 {
+                return send(&proxy, json!({"type": "xess_done", "removed": true, "error": "Ferme le jeu avant de changer XeSS."}));
+            }
+            match backend::xess_remove(&root) {
+                Ok(back) => send(&proxy, json!({"type": "xess_done", "removed": true, "back": back})),
+                Err(e) => send(&proxy, json!({"type": "xess_done", "removed": true, "error": e})),
+            }
+            send(&proxy, engine_info(&root));
+            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": false}));
         }
         // The engine the last update kept, put back.
         "engine_back" => {
