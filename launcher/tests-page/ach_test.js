@@ -52,3 +52,10 @@ for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievemen
   ok(R(`forkOff(SECS.find(s=>s.id==="ach").rows[0])`),lang+" greyed with the original engine");
 }
 if(bad.length){console.log("FAILED:\n"+bad.join("\n"));process.exit(1);}console.log("NO PROBLEMS");
+// With a mod loaded the achievements are off for the run, and the line says why.
+{R(`S.display.larp_achievements="1";S.display.larp_mods="";MODS=[["a.dll",true]]`);
+ const on=R(`(()=>{const r=sections().find(s=>s.id==="ach").rows[0];return [r.val(),typeof r.about==="function"?r.about():r.about];})()`);
+ if(!(on[0]===R(`T("achMods")`)&&on[1].startsWith(R(`T("achModsAbout")`))))throw new Error("achievements with a mod loaded: "+on[0]);
+ R(`MODS=[["a.dll",false]]`);if(R(`sections().find(s=>s.id==="ach").rows[0].val()`)!==R(`T("achOnV")`))throw new Error("achievements with no mod on");
+ R(`MODS=[["a.dll",true]];S.display.larp_mods="off"`);if(R(`sections().find(s=>s.id==="ach").rows[0].val()`)!==R(`T("achOnV")`))throw new Error("achievements with the mods left alone");
+ R(`MODS=[];S.display.larp_mods=""`);}

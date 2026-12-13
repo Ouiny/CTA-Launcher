@@ -610,6 +610,19 @@ pub fn mods(root: &Path) -> Vec<(String, bool)> {
     out
 }
 
+/// Whether a run keeps achievements: asked for, and no mod is loaded (the
+/// mods all left alone for the run, or none of the folder's is on).
+pub fn achievements_run(asked: bool, mods_off: bool, mods: &[(String, bool)]) -> bool {
+    asked && (mods_off || !mods.iter().any(|m| m.1))
+}
+
+#[test]
+fn no_achievements_with_a_mod_loaded() {
+    let (on, off) = (vec![("a.dll".to_string(), false), ("b.asi".to_string(), true)], vec![("a.dll".to_string(), false)]);
+    assert!(achievements_run(true, false, &[]) && achievements_run(true, false, &off) && achievements_run(true, true, &on));
+    assert!(!achievements_run(true, false, &on) && !achievements_run(false, true, &[]));
+}
+
 /// What each mod's file says of itself (the description, version and maker
 /// its author wrote in it, when there are any), with its size and date, by
 /// the mod's name. Windows reads the files' own notes; a file is not run.
@@ -714,7 +727,8 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     }
     // The achievements kept on this PC by our engine, when the player asked for them:
     // the title is then told it is online, and still reaches nothing.
-    if get("larp_achievements", "") == "1" {
+    // Not with a mod loaded: an achievement then says nothing of the game as it is.
+    if achievements_run(get("larp_achievements", "") == "1", get("larp_mods", "") == "off", &mods(root)) {
         cmd.env("LARP_ACHIEVEMENTS", "1");
     }
     // The engine keeps its photos where the launcher's pictures are: the ones the launcher asks

@@ -17,6 +17,7 @@
 - **End of game summary**: length, frames per second in the open world, the graphics card's memory at its highest, achievements earned (System turns it off).
 - **Unexpected stop.** The launcher says why in plain words and prepares an archive of the logs and settings (`logs\reports`).
 - **Captures.** F4 during the game, at each achievement (off by default), and the photos of the game's photo mode; with the CTA Larp fork engine the engine takes them all, the game's picture alone, without its performance counter (another engine: a copy of the screen); a Captures section to see, open or delete them. Pictures are kept in `captures`, which the launcher never publishes. The Storage list shows the pictures and the prepared reports with their size, and deletes them when asked.
+- **No achievements with mods.** While a mod is active the game's achievements are off for the run; they come back once the mods are off, and the ones already unlocked stay.
 - **Achievements.** The list's order, the nearest achievement on the Play screen, and the achievements file inside the save copies (a restore never takes one back).
 - **Field of view.** The engine's four settings in Game and in the quick menu.
 - **Engine.** The engine before an update is kept whole and can be put back; the saves are copied before each engine update.
