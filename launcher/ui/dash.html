@@ -1590,6 +1590,8 @@ function introStart(){const h=document.documentElement,off=h.getAttribute&&h.get
 ["keydown","mousedown","click","wheel"].forEach(t=>addEventListener(t,e=>{if(!INTRO)return;e.preventDefault();e.stopImmediatePropagation();introEnd(true);},{capture:true,passive:false}));
 introStart();
 let MXY="";addEventListener("mousemove",e=>{const at=e.screenX+","+e.screenY;if(at!==MXY){if(MXY)USED="key";MXY=at;}});addEventListener("mousedown",()=>{USED="key";});
+// The launcher's pointer log is told, four times a second at most, that the page still sees the mouse move.
+let MLOG=0;addEventListener("mousemove",e=>{const t=Date.now();if(t-MLOG<250)return;MLOG=t;try{window.ipc.postMessage(JSON.stringify({cmd:"diag_mouse",x:e.screenX,y:e.screenY}));}catch(_){}});
 // While a key is awaited the mouse chooses nothing (the engine gives its buttons fixed roles) and its clicks reach no line.
 ["mousedown","wheel"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();capSay("kbMouse");}},{capture:true,passive:false}));
 ["click","auxclick","contextmenu"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();}},true));

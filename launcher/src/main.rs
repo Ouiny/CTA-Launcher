@@ -6,6 +6,7 @@ mod achievements;
 mod analyze;
 mod backend;
 mod capture;
+mod cursorlog;
 
 mod ingame;
 mod notice;
@@ -298,6 +299,8 @@ enum UserEvent {
     ToastReady,
     /// The last card has left: its window is put away.
     ToastDone,
+    /// The pointer's log asks whether the event loop still answers.
+    Ping,
 }
 
 /// The running game's process id, 0 without one.
@@ -1000,6 +1003,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             }
         }
         // The pads changed, as the interface saw: what they are, at once.
+        // The page saw the mouse move (the pointer's log).
+        "diag_mouse" => cursorlog::page_saw(v["x"].as_i64().unwrap_or(0) as i32, v["y"].as_i64().unwrap_or(0) as i32),
         "pads" => {
             std::thread::spawn(move || {
                 for wait in [0, 400, 1500] {
@@ -1403,6 +1408,14 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     let mut ctx = WebContext::new(data);
     // The pointer never kept inside a part of the screens while the launcher is in front.
     ingame::watch_cursor();
+    // The pointer's log (`logs/launcher/cursor.log`), for a pointer that freezes over the launcher.
+    {
+        use tao::platform::windows::WindowExtWindows;
+        let ping = proxy.clone();
+        cursorlog::start(backend::store_dir(&root), window.hwnd(), move || {
+            let _ = ping.send_event(UserEvent::Ping);
+        });
+    }
     if console_mode() {
         // The pad's kind and battery, for the top bar.
         let proxy = proxy.clone();
@@ -1489,7 +1502,9 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                     }
                 }
             }
+            Event::UserEvent(UserEvent::Ping) => cursorlog::loop_seen(),
             Event::UserEvent(UserEvent::Overlay(mode)) => {
+                cursorlog::line(&format!("overlay {mode}"));
                 let ended = mode == "ended";
                 let mode = if ended { "none".to_string() } else { mode };
                 // The game runs again before it is given the keyboard back (and
@@ -1616,6 +1631,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
             // The page is told whether the window is the active one, which drives
             // its pad; the keyboard is put into the web view whenever it is.
             Event::WindowEvent { event: WindowEvent::Focused(on), .. } => {
+                cursorlog::line(&format!("window event Focused({on})"));
                 ACTIVE.store(on, Ordering::SeqCst);
                 if on {
                     window.set_minimized(false);
@@ -1638,6 +1654,16 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                 *control_flow = ControlFlow::Exit;
             }
             Event::LoopDestroyed => ingame::resume(),
+            // For the pointer's log: what the window was told of the mouse, its scale, size and place.
+            Event::WindowEvent { event: WindowEvent::CursorEntered { .. }, .. } => cursorlog::line("window event CursorEntered"),
+            Event::WindowEvent { event: WindowEvent::CursorLeft { .. }, .. } => cursorlog::line("window event CursorLeft"),
+            Event::WindowEvent { event: WindowEvent::ScaleFactorChanged { scale_factor, .. }, .. } => {
+                cursorlog::line(&format!("window event ScaleFactorChanged({scale_factor})"));
+            }
+            Event::WindowEvent { event: WindowEvent::Resized(size), .. } => {
+                cursorlog::line(&format!("window event Resized({}x{})", size.width, size.height));
+            }
+            Event::WindowEvent { event: WindowEvent::Moved(at), .. } => cursorlog::line(&format!("window event Moved({},{})", at.x, at.y)),
             _ => {}
         }
     });

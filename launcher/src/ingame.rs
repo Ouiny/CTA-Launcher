@@ -252,6 +252,7 @@ pub fn watch_cursor() {
     std::thread::spawn(|| loop {
         std::thread::sleep(Duration::from_millis(200));
         if launcher_in_front() && confined() {
+            crate::cursorlog::line("a clip with the launcher in front: undone");
             free_cursor();
         }
     });
