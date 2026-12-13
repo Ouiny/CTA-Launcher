@@ -1636,6 +1636,17 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                 if on {
                     window.set_minimized(false);
                     let _ = webview.focus();
+                    // Back in front over the game: held again if it was let run while
+                    // another window was in front (ingame::watch_cursor).
+                    let pid = GAME_PID.load(Ordering::SeqCst);
+                    if overlay != "none" && pid != 0 && ingame::held_pid() == 0 && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst) {
+                        let failed = overlay_proxy.clone();
+                        ingame::pause_soon(
+                            pid,
+                            move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst),
+                            move || send(&failed, json!({"type": "ingame", "pause": false})),
+                        );
+                    }
                 }
                 let _ = webview.evaluate_script(&format!("window.host&&window.host({})", json!({"type": "focused", "on": on})));
             }

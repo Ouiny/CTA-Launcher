@@ -52,6 +52,44 @@ extern "system" {
     fn MonitorFromPoint(at: Point, flags: u32) -> HANDLE;
     fn MonitorFromWindow(window: HANDLE, flags: u32) -> HANDLE;
     fn GetCursorInfo(info: *mut CursorInfo) -> i32;
+    fn GetClassNameW(window: HANDLE, name: *mut u16, max: i32) -> i32;
+}
+
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> HANDLE;
+    fn CloseHandle(handle: HANDLE) -> i32;
+    fn QueryFullProcessImageNameW(process: HANDLE, flags: u32, name: *mut u16, size: *mut u32) -> i32;
+}
+
+/// The file name of process `pid`'s program, "?" when Windows does not tell.
+fn program(pid: u32) -> String {
+    let mut name = [0u16; 520];
+    let mut size = name.len() as u32;
+    // SAFETY: plain calls; the handle is closed; `name` outlives the call.
+    let got = unsafe {
+        // PROCESS_QUERY_LIMITED_INFORMATION.
+        let process = OpenProcess(0x1000, 0, pid);
+        if process.is_null() {
+            return "?".into();
+        }
+        let ok = QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut size) != 0;
+        CloseHandle(process);
+        ok
+    };
+    if !got {
+        return "?".into();
+    }
+    let full = String::from_utf16_lossy(&name[..size as usize]);
+    full.rsplit('\\').next().unwrap_or(&full).to_string()
+}
+
+/// The class of window `window`.
+fn class(window: HANDLE) -> String {
+    let mut name = [0u16; 128];
+    // SAFETY: a plain query into `name`, which outlives it.
+    let n = unsafe { GetClassNameW(window, name.as_mut_ptr(), name.len() as i32) };
+    String::from_utf16_lossy(&name[..n.max(0) as usize])
 }
 
 #[repr(C)]
@@ -105,7 +143,7 @@ pub fn page_saw(x: i32, y: i32) {
 }
 
 /// What Windows says of the pointer at one moment.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 struct Look {
     at: Point,
     /// The clip, when it keeps the pointer inside less than every screen together.
@@ -116,6 +154,12 @@ struct Look {
     on_launcher: bool,
     /// The pointer is shown (CURSOR_SHOWING).
     showing: bool,
+    /// The window in front: its process and that process's program, its class.
+    front_pid: u32,
+    front_program: String,
+    front_class: String,
+    /// The game held still (its process id), 0 when none.
+    held: u32,
 }
 
 fn look(window: HANDLE) -> Look {
@@ -137,6 +181,10 @@ fn look(window: HANDLE) -> Look {
             GetWindowThreadProcessId(front, &mut pid);
         }
         l.front = pid == std::process::id();
+        l.front_pid = pid;
+        if !front.is_null() {
+            l.front_class = class(front);
+        }
         // MONITOR_DEFAULTTONEAREST.
         l.on_launcher = MonitorFromPoint(l.at, 2) == MonitorFromWindow(window, 2);
         let mut info = CursorInfo { size: std::mem::size_of::<CursorInfo>() as u32, flags: 0, cursor: std::ptr::null_mut(), at: Point::default() };
@@ -150,7 +198,7 @@ fn describe(l: &Look) -> String {
     let now = ms();
     let age = |t: u64| if t == 0 { "never".to_string() } else { format!("{:.1}s ago", now.saturating_sub(t) as f64 / 1000.0) };
     format!(
-        "pointer {},{} showing={} clip={} launcher_in_front={} on_launcher_screen={} loop_answered={} page_saw_mouse={} at {},{}",
+        "pointer {},{} showing={} clip={} launcher_in_front={} on_launcher_screen={} loop_answered={} page_saw_mouse={} at {},{} front=pid {} {} class {} game_held={}",
         l.at.x,
         l.at.y,
         l.showing,
@@ -161,6 +209,10 @@ fn describe(l: &Look) -> String {
         age(PAGE_SEEN.load(Ordering::SeqCst)),
         PAGE_X.load(Ordering::SeqCst),
         PAGE_Y.load(Ordering::SeqCst),
+        l.front_pid,
+        l.front_program,
+        l.front_class,
+        l.held,
     )
 }
 
@@ -174,6 +226,7 @@ pub fn start(dir: PathBuf, window: isize, ping: impl Fn() + Send + 'static) {
     std::thread::spawn(move || {
         let window = window as HANDLE;
         let mut was = look(window);
+        was.front_program = program(was.front_pid);
         line(&format!("first look: {}", describe(&was)));
         let mut close_until: Option<Instant> = None;
         let (mut last_ping, mut last_detail) = (Instant::now(), Instant::now());
@@ -183,7 +236,10 @@ pub fn start(dir: PathBuf, window: isize, ping: impl Fn() + Send + 'static) {
                 last_ping = Instant::now();
                 ping();
             }
-            let now = look(window);
+            let mut now = look(window);
+            now.held = crate::ingame::held_pid();
+            // The program's name read again only when the window in front changed process.
+            now.front_program = if now.front_pid == was.front_pid { was.front_program.clone() } else { program(now.front_pid) };
             if now.on_launcher != was.on_launcher {
                 line(&format!("{}: {}", if now.on_launcher { "back onto the launcher's screen" } else { "left the launcher's screen" }, describe(&now)));
                 if now.on_launcher {
@@ -193,6 +249,12 @@ pub fn start(dir: PathBuf, window: isize, ping: impl Fn() + Send + 'static) {
             }
             if now.clip != was.clip {
                 line(&format!("clip changed: {}", describe(&now)));
+            }
+            if now.front_pid != was.front_pid || now.front_class != was.front_class {
+                line(&format!("window in front changed: {}", describe(&now)));
+            }
+            if now.held != was.held {
+                line(&format!("game {}: {}", if now.held != 0 { "held" } else { "let run" }, describe(&now)));
             }
             if now.front != was.front {
                 line(&format!("launcher {} the front: {}", if now.front { "took" } else { "lost" }, describe(&now)));
@@ -214,10 +276,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_program_of_this_process_is_named() {
+        assert!(program(std::process::id()).to_lowercase().ends_with(".exe"));
+    }
+
+    #[test]
     fn a_line_says_every_part() {
-        let l = Look { at: Point { x: 3439, y: 10 }, clip: Some(Rect { left: 0, top: 0, right: 3440, bottom: 1440 }), front: true, on_launcher: true, showing: true };
+        let l = Look { at: Point { x: 3439, y: 10 }, clip: Some(Rect { left: 0, top: 0, right: 3440, bottom: 1440 }), front: true, on_launcher: true, showing: true, front_pid: 42, front_program: "larp.exe".into(), front_class: "LarpWindow".into(), held: 7 };
         let d = describe(&l);
-        for part in ["pointer 3439,10", "showing=true", "clip=0,0-3440,1440", "launcher_in_front=true", "on_launcher_screen=true", "loop_answered=", "page_saw_mouse="] {
+        for part in ["pointer 3439,10", "showing=true", "clip=0,0-3440,1440", "launcher_in_front=true", "on_launcher_screen=true", "loop_answered=", "page_saw_mouse=", "front=pid 42 larp.exe class LarpWindow", "game_held=7"] {
             assert!(d.contains(part), "{d}");
         }
         assert!(describe(&Look::default()).contains("clip=none"));
