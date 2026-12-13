@@ -1,5 +1,15 @@
 # Changelog
 
+## Launcher 0.9.0 (in progress)
+
+### Engine (CTA Larp fork, LarpCity 1.3.1)
+
+- **AMD build only, from larp-amd 4.7.3: a benchmark.** A camera ride is recorded once while playing, then shown again by a scripted camera, at noon in clear weather, and its frames are timed. Off unless the game is started with `LARP_BENCH=1`; results go to `benchmark\results.csv` in the data folder.
+
+### Launcher
+
+- **Benchmark section** (with the CTA Larp fork AMD engine). Starts the game in benchmark mode; the quick menu (F2) then offers "Record a route" and "Run the benchmark". The runs are listed, the newest first, each compared with the one before.
+
 ## Launcher 0.8.0, with CTA Larp fork city-1.3.1-2
 
 ### Engine (CTA Larp fork, LarpCity 1.3.1)

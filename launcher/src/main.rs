@@ -5,6 +5,7 @@
 mod achievements;
 mod analyze;
 mod backend;
+mod bench;
 mod capture;
 
 mod ingame;
@@ -595,6 +596,19 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, shots_info(&root));
             });
         }
+        "bench_info" => {
+            std::thread::spawn(move || send(&proxy, bench::info(&root)));
+        }
+        // The engine is asked to record a route or to run them; the page then gives the game back.
+        "bench_run" | "bench_record" => {
+            let pid = GAME_PID.load(Ordering::SeqCst);
+            if pid == 0 {
+                return error(&proxy, "Benchmark : le jeu ne tourne pas.".to_string());
+            }
+            if !bench::ask(pid, cmd == "bench_record") {
+                error(&proxy, "Benchmark indisponible : lance le jeu depuis la section Benchmark, avec le moteur CTA Larp fork AMD.".to_string());
+            }
+        }
         "achievements_reset" => {
             if GAME_PID.load(Ordering::SeqCst) != 0 {
                 return error(&proxy, "Succès non remis à zéro : le jeu tourne.".to_string());
@@ -917,6 +931,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 error(&proxy, "Le jeu tourne déjà.");
                 return;
             }
+            backend::BENCH_RUN.store(v["bench"].as_bool().unwrap_or(false), Ordering::SeqCst);
             std::thread::spawn(move || {
                 let after = s.clone();
                 run_game(&root, &proxy, s);

@@ -869,7 +869,7 @@ function lrow(s){const t=LTXT[lang()][s.key];if(!s.values.length)return{id:s.key
   set:v=>{const c=lget(s.key);if(s.key==="frame_generation"&&fgNeeds(v))return;if(c)c.value=v;post("larp_set",{key:s.key,value:v});}};}
 const PERF=["frame_rate","frame_generation","frame_generator","reflex","antilag2","texture_detail","sync_interval"],INGAME=["language","first_person","fov_third_on_foot","fov_third_vehicle","fov_first_on_foot","fov_first_vehicle","darner_mouse"];
 function play(){if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}SND.launch();
-  $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");post("launch");draw();}
+  $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");BENCHRUN=BENCHNEXT;BENCHNEXT=false;post("launch",BENCHRUN?{bench:true}:null);draw();}
 function summary(){const g=k=>{const s=lget(k);return s&&s.value!=="default"?s.value:null;},on=k=>g(k)&&g(k)!=="off"?lv(g(k)):null; // on: set and not off
   return [S.console==="series-x"?"Series X":"Series S",g("frame_rate")?T("sumFps",lv(g("frame_rate"))):null,on("upscaler"),
     on("frame_generation")?T("sumFg",on("frame_generation")):null].filter(Boolean);}
@@ -1288,7 +1288,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      ...MODS.map(m=>({id:"mod:"+m[0],label:m[0],about:()=>T("modAbout")+modInfo(m[0]),val:()=>T(m[1]?"modOn":"modOff"),isSet:()=>!m[1],
        act:()=>{if(RUN){SND.no();return setStatus("modsRun");}SND.pick();post("mod_toggle",{name:m[0]});}})),
      {id:"modsdir",label:T("modsDir"),about:T("modsDirAbout"),val:()=>MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone"),act:()=>{SND.pick();post("open",{what:"mods"});}}]}]:[]),
-   ...svSec(),...achSec(),...shotSec(),
+   ...svSec(),...achSec(),...benchSec(),...shotSec(),
    {id:"sys",name:T("secSys"),rows:[
      {id:"win",label:T("win"),about:T("winAbout"),val:()=>T(winMode()?"winWin":"winFull"),opts:()=>[["",T("winFull"),""],["windowed",T("winWin"),""]],get:()=>winMode()?"windowed":"",
        set:v=>{S.display.launcher_window=v;post("save");post("window_mode",{windowed:!!v});}},
@@ -1347,6 +1347,8 @@ const GUIDE=[
  {id:"set",icon:"sliders",name:()=>T("gSet"),sub:()=>qN()?T("gSetQ",qN()):T("gSetSub"),act:()=>gLevel("set")},
  {id:"keys",icon:"keys",when:()=>SECS.some(s=>s.id==="kb"),name:()=>T("gKeys"),sub:()=>T("gKeysSub",T("secKb")),act:()=>{SND.open();JUMP="kb";post("overlay",{mode:"home"});}},
  {id:"hold",icon:"stop",when:()=>menuPause()&&!PFAIL,name:()=>T(BEHIND?"gHoldOn":"gHoldOff"),sub:()=>T(BEHIND?"gHoldOnSub":"gHoldOffSub"),act:gHold},
+ {id:"bench_run",icon:"resume",when:()=>BENCHRUN,name:()=>T("benchRun"),sub:()=>T(benchN()?"benchRunSub":"benchRunNone"),act:()=>benchAsk(false)},
+ {id:"bench_rec",icon:"stop",when:()=>BENCHRUN,name:()=>T("benchRec"),sub:()=>T("benchRecSub"),act:()=>benchAsk(true)},
  {id:"restart",icon:"restart",name:()=>T("gRestart"),sub:()=>qN()?T("gRestartSubQ",qN()):T("gRestartSub"),act:gRestart},
  {id:"close",icon:"power",name:()=>T("gClose"),sub:()=>T("gCloseSub"),
    act:()=>ask(T("gClose"),T("gCloseSub"),T("gClose"),()=>{SND.back();post("stop_game");})},
@@ -2209,6 +2211,37 @@ function achRows(){if(!ACH&&!ACHASK&&ROOT){ACHASK=true;post("achievements");}
     m.innerHTML=a.pic?'<img alt="" src="'+a.pic.replace(/"/g,"")+'">':a.st==="got"?'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':"";
     d.insertBefore(m,d.firstChild);
     if(a.st==="part"){const b=document.createElement("i");b.className="ap";b.innerHTML="<b></b>";b.firstChild.style.width=Math.max(2,Math.min(100,a.percent))+"%";d.appendChild(b);}});};}
+// --- 0.9: the engine's benchmark (our AMD engine): a camera ride recorded once in the game, shown again and timed. The game
+// is started for it from here (`launch` with `bench`), the two actions are lines of the quick menu (F2), and the runs of the
+// engine's results.csv are listed, the newest first, each against the one before it.
+Object.assign(I18N.fr,{secBench:"Benchmark",benchStart:"Lancer le jeu en mode benchmark",benchStartAbout:"Démarre le jeu avec le benchmark prêt. Une fois en jeu, charge ta partie, puis ouvre le menu rapide (F2) : « Enregistrer un parcours » garde ta balade (joue normalement 1 à 2 minutes, F11 pour finir), « Lancer le benchmark » la rejoue seule avec la même caméra, à midi par temps clair, et mesure les images. Le résultat s'affiche en haut de l'écran puis ici. Un parcours s'enregistre une seule fois ; il sert ensuite à comparer les versions du moteur et les réglages. Demande le moteur CTA Larp fork AMD.",
+  benchRoutes:"{0} parcours enregistré(s)",benchNoRoute:"Aucun parcours : enregistre-en un d'abord",benchRunning:"Mode benchmark en cours",benchRun:"Lancer le benchmark",benchRunSub:"Rejoue le parcours et mesure. F11 ou Échap pour arrêter",benchRunNone:"Aucun parcours : enregistre-en un d'abord",
+  benchRec:"Enregistrer un parcours",benchRecSub:"Joue normalement 1 à 2 minutes, puis F11 pour finir",benchVal:"{0} fps · 1 % bas {1}",benchRunAbout:"Moyenne {0} fps, 1 % des images les plus lentes {1} fps, 0,1 % {2} fps. {3} images en {4} s.",benchVs:"Par rapport à l'essai d'avant : {0} % en moyenne.",benchNone:"Aucun essai pour l'instant",benchNoneAbout:"Les essais du benchmark s'affichent ici, le plus récent en premier."});
+Object.assign(I18N.en,{secBench:"Benchmark",benchStart:"Start the game in benchmark mode",benchStartAbout:"Starts the game with the benchmark ready. Once in the game, load your save, then open the quick menu (F2): \"Record a route\" keeps your ride (play as usual for 1 to 2 minutes, F11 to end), \"Run the benchmark\" plays it back by itself with the same camera, at noon in clear weather, and times the frames. The result shows at the top of the screen, then here. A route is recorded once; it then serves to compare engine versions and settings. Needs the CTA Larp fork AMD engine.",
+  benchRoutes:"{0} route(s) recorded",benchNoRoute:"No route: record one first",benchRunning:"Benchmark mode running",benchRun:"Run the benchmark",benchRunSub:"Plays the route back and measures. F11 or Esc to stop",benchRunNone:"No route: record one first",
+  benchRec:"Record a route",benchRecSub:"Play as usual for 1 to 2 minutes, then F11 to end",benchVal:"{0} fps · 1% low {1}",benchRunAbout:"Average {0} fps, slowest 1% of frames {1} fps, 0.1% {2} fps. {3} frames in {4} s.",benchVs:"Against the run before: {0}% on average.",benchNone:"No run yet",benchNoneAbout:"The benchmark's runs show here, the newest first."});
+Object.assign(I18N.es,{secBench:"Benchmark",benchStart:"Iniciar el juego en modo benchmark",benchStartAbout:"Inicia el juego con el benchmark listo. Ya en el juego, carga tu partida y abre el menú rápido (F2): «Grabar un recorrido» guarda tu paseo (juega con normalidad 1 o 2 minutos, F11 para terminar), «Iniciar el benchmark» lo reproduce solo con la misma cámara, a mediodía y con buen tiempo, y mide las imágenes. El resultado aparece arriba en la pantalla y luego aquí. Un recorrido se graba una sola vez; después sirve para comparar versiones del motor y ajustes. Requiere el motor CTA Larp fork AMD.",
+  benchRoutes:"{0} recorrido(s) grabado(s)",benchNoRoute:"Ningún recorrido: graba uno primero",benchRunning:"Modo benchmark en marcha",benchRun:"Iniciar el benchmark",benchRunSub:"Reproduce el recorrido y mide. F11 o Esc para detener",benchRunNone:"Ningún recorrido: graba uno primero",
+  benchRec:"Grabar un recorrido",benchRecSub:"Juega con normalidad 1 o 2 minutos y pulsa F11 para terminar",benchVal:"{0} fps · 1 % bajo {1}",benchRunAbout:"Media {0} fps, el 1 % de imágenes más lentas {1} fps, el 0,1 % {2} fps. {3} imágenes en {4} s.",benchVs:"Frente a la prueba anterior: {0} % de media.",benchNone:"Ninguna prueba todavía",benchNoneAbout:"Las pruebas del benchmark aparecen aquí, la más reciente primero."});
+ERRS.push(["Benchmark : le jeu ne tourne pas.","Benchmark: the game is not running.","Benchmark: el juego no está en marcha."],
+  ["Benchmark indisponible : lance le jeu depuis la section Benchmark, avec le moteur CTA Larp fork AMD.","Benchmark unavailable: start the game from the Benchmark section, with the CTA Larp fork AMD engine.","Benchmark no disponible: inicia el juego desde la sección Benchmark, con el motor CTA Larp fork AMD."]);
+let BENCH=null,BENCHASK=false,BENCHRUN=false,BENCHNEXT=false;
+const benchN=()=>BENCH?BENCH.routes:0,benchF=x=>(Math.round(x*10)/10).toFixed(1);
+// The engine is asked, then the game given back: the ride starts under the player's eyes.
+function benchAsk(rec){if(!RUN)return SND.no();if(!rec&&!benchN()){SND.no();return;}SND.pick();post(rec?"bench_record":"bench_run");post("overlay",{mode:"none"});}
+function benchRows(){if(!BENCH&&!BENCHASK&&ROOT){BENCHASK=true;post("bench_info");}const runs=BENCH?BENCH.runs:[];
+  return [{id:"bench_start",label:T("benchStart"),about:T("benchStartAbout"),val:()=>T(RUN&&BENCHRUN?"benchRunning":benchN()?"benchRoutes":"benchNoRoute",benchN()),
+      act:()=>{if(RUN)return SND.no();BENCHNEXT=true;play();}}]
+    .concat(runs.length?runs.map((r,i)=>{const b=runs[i+1],d=b&&b.average?Math.round((r.average/b.average-1)*1000)/10:null;
+      return {id:"bench_r"+i,info:true,label:r.when,about:T("benchRunAbout",benchF(r.average),benchF(r.low1),benchF(r.low01),r.frames,Math.round(r.seconds))+(d==null?"":"\n\n"+T("benchVs",(d>0?"+":"")+d)),
+        val:()=>T("benchVal",benchF(r.average),benchF(r.low1))};})
+      :[{id:"bench_none",info:true,label:T("benchNone"),about:T("benchNoneAbout"),val:()=>""}]);}
+const benchSec=()=>ENG.installed&&ENG.city&&eIsFork()&&/amd/.test(ENG.source||"")?[{id:"bench",name:T("secBench"),rows:benchRows()}]:[];
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="bench"){BENCH=m;draw();if(OVER==="guide")drawGuide();}
+  if(m.type==="idle"||m.type==="finished"){BENCHRUN=false;post("bench_info");}};}
+// While a game started for the benchmark runs: a route recorded or a run ended shows without leaving the game.
+setInterval(()=>{if(RUN&&BENCHRUN)post("bench_info");},10000);
 const achSec=()=>ENG.installed&&ENG.city?[{id:"ach",name:T("secAch"),rows:achRows()}]:[];
 FORKONLY.ach_on=()=>!eIsFork();
 {const h=window.host;window.host=m=>{h(m);

@@ -78,8 +78,13 @@ extern "system" {
 /// (larp-gpu `capture.rs`); false when there is none, as with an engine
 /// from before, and the launcher then copies the screen itself.
 pub fn ask_engine(pid: u32) -> bool {
+    set_event(&format!("Local\\CTA-Larp-Photo-{pid}"))
+}
+
+/// Sets the event of that name, false when there is none (or it refuses).
+pub fn set_event(name: &str) -> bool {
     const EVENT_MODIFY_STATE: u32 = 0x2;
-    let name: Vec<u16> = format!("Local\\CTA-Larp-Photo-{pid}").encode_utf16().chain([0]).collect();
+    let name: Vec<u16> = name.encode_utf16().chain([0]).collect();
     // SAFETY: plain calls; the name is a terminated string that outlives them, the handle is closed here.
     unsafe {
         let event = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
