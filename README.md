@@ -1,6 +1,8 @@
 # CTA Launcher
 
-A launcher for the [Larp](https://github.com/iceboerg00/larp-amd) engine, with a console-style interface for pad, keyboard and mouse. French, English and Spanish.
+A launcher for the Larp engine, with a console-style interface for pad, keyboard and mouse. It installs the engine, sets it up, starts the game and stays one button away while you play. French, English and Spanish.
+
+The engine it installs is the [CTA Larp fork](https://github.com/Ouiny/CTA-Engine), our build of [LarpCity](https://github.com/larpcity/larp), in the version made for your graphics card: NVIDIA, AMD or Intel Arc.
 
 No game file and no game artwork is part of this project: you need your own copy of the game.
 
@@ -8,30 +10,53 @@ No game file and no game artwork is part of this project: you need your own copy
 
 1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Launcher/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
-3. On the home screen, choose **Install the engine**: the launcher downloads the engine beside itself (about 130 MB). It takes the CTA Larp fork in the build made for your graphics card (NVIDIA, AMD or Intel Arc) and first installs the LarpCity release it starts from, so there is nothing to install beforehand.
+3. On the home screen, choose **Install the engine**. The launcher downloads the engine beside itself (about 130 MB): first the LarpCity release the fork starts from, then the fork's build for your card. There is nothing to install beforehand.
 4. Choose **Pick the game's exe** and point it at your game.
 5. Play.
 
 Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Windows 10 it comes with Edge).
 
+The launcher checks at each start whether a newer launcher or engine exists, and installs it when you ask. A download is refused unless its SHA-256 is the one GitHub publishes for it.
+
 ## What it does
 
-- Starts the game through Larp and shows its state; a pad's home button brings the launcher or a quick menu back over the game.
-- Edits Larp's own settings file (the one the in-game F10 menu uses): picture, performance, ray-traced shadows, and the experimental settings.
-- Keeps the engine up to date, from official Larp or from [our fork](https://github.com/Ouiny/CTA-Engine), which adds a shader warm-up that runs with no game running.
-- Warms up the shaders with a progress bar, and offers it when the engine reports shaders to prepare.
-- Your own picture on the home screen (System, Home picture).
-- Keyboard section: Larp's `bindings.ini` shown and changed by pressing the key.
-- Checks at each start whether a newer launcher exists and installs it on request.
-- Drawn keyboard and mouse in the Keyboard section: pick a key, choose what it does.
-- One engine to choose, the CTA Larp fork, taken in the build for the graphics card; the original LarpCity stays available as a fallback. The Intel Arc build was never tried on an Arc card.
-- Saves: copies of the game's saves, made before each start and on request, restored, exported and imported.
-- Mods: the engine's mods listed and turned on or off.
-- Achievements (with our fork): what the game unlocks is kept on the PC, listed, and announced by a card over the game. No achievement picture is part of this project; the launcher uses yours.
-- In game: F1 for the launcher, F2 for the quick menu, the game paused meanwhile.
-- Intel XeSS (AMD build of our fork for now): its files are downloaded from Intel on request, never shipped here. The game's interface across a 21:9 screen (same build).
-- Colour themes, your own background video, a guided tour at the first start.
-- What changed in each version: [CHANGELOG.md](CHANGELOG.md), and **System, What's new** in the launcher.
+### Play
+
+- Starts the game through the engine and shows its state: time played, processor, memory, graphics card.
+- F1 brings the launcher back over the game and F2 a quick menu, on a pad the home button; the game is held still meanwhile. The quick menu changes the settings the engine can take during play at once.
+- After a game, a summary: length, frames per second in the open world, the card's memory at its highest, achievements earned.
+- When the game stops unexpectedly, the launcher says why in plain words and prepares an archive of the logs and settings.
+
+### Picture and performance
+
+- Edits the engine's own settings file, the one its in-game F10 menu uses: resolution, upscaler, frame generation, ray-traced shadows, field of view, and the experimental settings. The settings the engine recommends for your PC are marked.
+- **Intel XeSS** as an upscaler and as a frame generator. Its files are Intel's, so they are not shipped here: the launcher downloads Intel's XeSS SDK from Intel's GitHub when you ask (77 MB), checks it, and keeps only the three libraries and Intel's licence. The same line removes them.
+- **Ultrawide interface.** On a 21:9 or 32:9 screen (3440x1440, 5120x1440, 3840x1200) the game's HUD, radar, menus and pause map are laid out across the whole screen.
+- Warms up the shaders outside the game, with a progress bar, and offers it when the engine reports shaders to prepare.
+- A performance counter from the start of the game: off, one line, or the whole panel.
+
+### Your game
+
+- **Saves.** Copies made before each start and on request; restore, export, import.
+- **Captures.** F4 during the game, at each achievement if you want, and the photos of the game's photo mode, kept in a folder on your PC and shown in a gallery.
+- **Achievements.** What the game unlocks is kept on the PC, listed, and announced by a card over the game. No achievement picture is part of this project; the launcher uses yours if you have them.
+- **Mods.** The engine's mods listed and turned on or off; a start without any.
+- **Keyboard.** A drawn keyboard and mouse: pick a key, choose what it does.
+
+### The launcher itself
+
+- Six colour themes, your own picture on the home screen, your own video behind the menus, motion that can be reduced.
+- Its own mouse pointer, or Windows' one if you prefer (Appearance).
+- A storage list: the engine, each cache, the save copies, the captures, with what can be removed.
+- A guided tour at the first start, and **System, What's new** after each update.
+
+## What was tried, and what was not
+
+Everything here is played on one PC with an AMD card (RX 7800 XT, 3440x1440). The NVIDIA and Intel Arc builds of the engine compile and pass their tests, but we have no such card: they were never run. If the game does not start with them, **System, Engine** puts the original LarpCity back.
+
+The XeSS and ultrawide choices appear only when the installed engine supports them: the fork's build 3 on AMD, build 4 on NVIDIA and Intel Arc.
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Build
 
