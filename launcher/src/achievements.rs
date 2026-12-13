@@ -38,6 +38,18 @@ pub fn list(root: &Path) -> Vec<Achievement> {
     std::fs::read_to_string(crate::saves::title_dir(root).join(FILE)).map(|t| parse(&t)).unwrap_or_default()
 }
 
+/// Starts the achievements over: the engine's file is put aside under a
+/// name with the date (`achievements.txt.bak_…`), never deleted. Whether
+/// there was one.
+pub fn reset(root: &Path) -> std::io::Result<bool> {
+    let file = crate::saves::title_dir(root).join(FILE);
+    if !file.is_file() {
+        return Ok(false);
+    }
+    let aside = file.with_file_name(format!("{FILE}.bak_{}", chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")));
+    std::fs::rename(&file, aside).map(|()| true)
+}
+
 /// Brings into the engine's file what the file `from` (a copy's) holds
 /// further: for each achievement the higher percentage stays, with its time.
 /// Nothing reached is ever taken back, so putting older saves back does not

@@ -125,6 +125,20 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
         .unwrap()
 }
 
+/// The achievements just unlocked that no picture has been told for yet.
+static ACH_NEW: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// What the page is told of a picture: its name or why there is none, why it
+/// was taken, and for an achievement's which one (the first when several
+/// came at once), so the page has its card drawn on it.
+fn shot_said(kept: Result<String, String>, why: &str) -> Value {
+    let ach = (why == "ach").then(|| std::mem::take(&mut *ACH_NEW.lock().unwrap_or_else(|e| e.into_inner())).into_iter().next()).flatten();
+    match kept {
+        Ok(name) => json!({"type": "shot", "name": name, "why": why, "ach": ach}),
+        Err(e) => json!({"type": "shot", "error": e, "why": why}),
+    }
+}
+
 /// Takes a picture of the game and tells the page (its name, or why not).
 /// The engine is asked first, for the game's own picture without its panel:
 /// [`watch_shots`] tells the page when it comes. With an engine that has no
@@ -140,10 +154,7 @@ fn shot(root: &Path, proxy: &EventLoopProxy<UserEvent>, why: &'static str) {
                 return;
             }
         }
-        match capture::take(&root, why) {
-            Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": why})),
-            Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": why})),
-        }
+        send(&proxy, shot_said(capture::take(&root, why), why));
     });
 }
 
@@ -161,7 +172,7 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
     let (root, proxy) = (root.to_path_buf(), proxy.clone());
     std::thread::spawn(move || {
         let file = saves::title_dir(&root).join(achievements::FILE);
-        let got = |root: &Path| achievements::list(root).iter().filter(|a| a.percent >= 100).count();
+        let got = |root: &Path| -> Vec<String> { achievements::list(root).into_iter().filter(|a| a.percent >= 100).map(|a| a.id).collect() };
         let stamp = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
         let (mut seen, mut had, mut read) = (stamp(&file), got(&root), log.metadata().map(|m| m.len()).unwrap_or(0));
         while GAME_PID.load(Ordering::SeqCst) != 0 {
@@ -169,7 +180,9 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
             if at_ach && stamp(&file) != seen {
                 seen = stamp(&file);
                 let now = got(&root);
-                if now > had {
+                let new: Vec<String> = now.iter().filter(|id| !had.contains(id)).cloned().collect();
+                if !new.is_empty() {
+                    ACH_NEW.lock().unwrap_or_else(|e| e.into_inner()).extend(new);
                     shot(&root, &proxy, "ach");
                 }
                 had = now;
@@ -180,10 +193,7 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
                 let ok = fs::File::open(&log).and_then(|mut f| f.seek(SeekFrom::Start(read)).and_then(|_| f.read_to_end(&mut new))).is_ok();
                 if ok && String::from_utf8_lossy(&new).contains(capture::SAVED) {
                     for (why, kept) in capture::keep_photos(&root) {
-                        match kept {
-                            Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": why})),
-                            Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": why})),
-                        }
+                        send(&proxy, shot_said(kept, why));
                     }
                 }
             }
@@ -573,6 +583,26 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // The pictures of the game: listed, one removed, one shown in its folder.
         "shots" => {
             std::thread::spawn(move || send(&proxy, shots_info(&root)));
+        }
+        "shot_card" => {
+            let text = |k: &str| v[k].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(120).collect::<String>();
+            let (name, id, head, title, when) = (text("name"), text("id"), text("head"), text("title"), text("when"));
+            std::thread::spawn(move || {
+                let pic = achievements::pictures(&root).get(&id).map(|f| achievements::pictures_dir(&root).join(f));
+                if let Err(e) = capture::postcard(&root, &name, pic.as_deref(), &head, &title, &when) {
+                    error(&proxy, e);
+                }
+                send(&proxy, shots_info(&root));
+            });
+        }
+        "achievements_reset" => {
+            if GAME_PID.load(Ordering::SeqCst) != 0 {
+                return error(&proxy, "Succès non remis à zéro : le jeu tourne.".to_string());
+            }
+            if let Err(e) = achievements::reset(&root) {
+                error(&proxy, format!("Succès non remis à zéro : {e}"));
+            }
+            send(&proxy, achievements_info(&root));
         }
         "shot_delete" => {
             let name = v["name"].as_str().unwrap_or("").to_string();

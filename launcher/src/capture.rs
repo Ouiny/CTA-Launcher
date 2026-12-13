@@ -222,6 +222,32 @@ pub fn keep_photos(root: &Path) -> Vec<(&'static str, Result<String, String>)> {
     }).collect()
 }
 
+/// Draws on a kept picture the card of the achievement it was taken for, as
+/// a postcard in its lower left corner: the achievement's picture when the
+/// player has it (a star otherwise), `head`, the achievement's name and when
+/// it was unlocked. Windows does the drawing (`System.Drawing`).
+pub fn postcard(root: &Path, name: &str, pic: Option<&Path>, head: &str, title: &str, when: &str) -> Result<(), String> {
+    if !sound(name) {
+        return Err(format!("Capture introuvable : {name}"));
+    }
+    let file = dir(root).join(name);
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-Command", include_str!("postcard.ps1")])
+        .env("CTA_IMG", &file)
+        .env("CTA_TO", &file)
+        .env("CTA_PIC", pic.map(|p| p.as_os_str().to_os_string()).unwrap_or_default())
+        .env("CTA_HEAD", head)
+        .env("CTA_TITLE", title)
+        .env("CTA_WHEN", when)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    match out {
+        Ok(o) if o.status.success() => Ok(()),
+        Ok(o) => Err(format!("Carte non dessinée : {}", String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or("?"))),
+        Err(e) => Err(format!("Carte non dessinée : {e}")),
+    }
+}
+
 /// One kept picture.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Shot {
@@ -295,6 +321,15 @@ mod tests {
             assert_eq!(WaitForSingleObject(event, 0), 0x102, "and reset once seen");
             CloseHandle(event);
         }
+    }
+
+    /// Draws the card on the picture `CTA_CARD_ROOT\captures\card_test.jpg`, to be looked at.
+    #[test]
+    #[ignore]
+    fn postcard_by_eye() {
+        let root = PathBuf::from(std::env::var("CTA_CARD_ROOT").unwrap());
+        let pic = std::env::var("CTA_CARD_PIC").ok().map(PathBuf::from);
+        postcard(&root, "card_test.jpg", pic.as_deref(), "Succès débloqué", "Vice Got a Brand New Bag of Tricks", "13 décembre 2026 à 15:02").unwrap();
     }
 
     #[test]
