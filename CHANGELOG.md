@@ -7,7 +7,8 @@
 - **Settings read again during play.** `settings.ini` is watched while the game runs: an option a launcher writes there takes effect the way the F10 menu changes it (`LARP_SETTINGS_WATCH=0` turns this off).
 - **Frame generation.** Changing the number of generated pictures during play no longer loses the graphics card: the pictures a list on the present queue reads are kept until it has run.
 - **Settings file kept up to date.** A `settings.ini` written by an earlier version gets this version's options and comments at start, each value kept; the file before stays as `settings.ini.old` (`LARP_SETTINGS_REFRESH=0` leaves it alone).
-- **Photo mode.** With `LARP_PHOTO_DIR`, the frame after the game's screenshot request is kept as a PNG, without the engine's panel, and the game is told the screenshot was taken.
+- **Photo mode.** With `LARP_PHOTO_DIR`, the frame after the game's screenshot request is kept as a PNG, without the engine's panel, and the game is told the screenshot was taken. A launcher asks for a photo itself by an event (`Local\CTA-Larp-Photo-<process id>`).
+- **AMD build only, from larp-amd 4.7.3.** Sharper textures with an upscaler: the game's second texture level bias, where it puts its upscaler's, is now applied (`LARP_SECONDARY_BIAS=0` for before). The display stays on when playing with a controller alone (`LARP_KEEP_DISPLAY_ON=0`).
 
 ### Launcher
 
