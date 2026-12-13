@@ -657,9 +657,6 @@ pub fn larp_chosen(root: &Path, _s: &Settings) -> bool {
     larp_dir(root).is_some()
 }
 
-/// Whether the next start is one for the benchmark (the page's `launch` says so).
-pub static BENCH_RUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 /// Starts the game with the Larp engine, as its own `launch.ps1` does:
 /// the console, the frame rate and the stream budget from the settings,
 /// its output in `<larp>\logs\play.log`. The log's path is returned.
@@ -723,11 +720,6 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     }
     if whole_screen {
         cmd.env("LARP_DISPLAY_MODE", "borderless");
-    }
-    // A run started for the benchmark: the engine then binds the game's script functions
-    // and waits for the launcher's two events (see `bench.rs`).
-    if BENCH_RUN.load(std::sync::atomic::Ordering::SeqCst) {
-        cmd.env("LARP_BENCH", "1");
     }
     // The mods folder left alone for this run, to tell a mod's crash from the engine's.
     if get("larp_mods", "") == "off" {

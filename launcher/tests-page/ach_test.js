@@ -20,7 +20,7 @@ for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievemen
   sent.length=0;R("ACH=null;ACHASK=false;");
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
   host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-1",city:true,warm:true});
-  ok(R(`SECS.map(s=>s.id).join()`).includes("saves,ach,bench,shot,sys"),lang+" after the saves: "+R(`SECS.map(s=>s.id).join()`));
+  ok(R(`SECS.map(s=>s.id).join()`).includes("saves,ach,shot,sys"),lang+" after the saves: "+R(`SECS.map(s=>s.id).join()`));
   ok(R(`SECS.find(s=>s.id==="ach").name`)===word,lang+" its name");
   ok(sent.some(m=>m.cmd==="achievements"),lang+" asks for the list");
   ok(rows().length===60&&rows()[0][0]==="ach_on"&&rows()[1][0]==="ach_count"&&rows()[2][0]==="ach_sort"&&rows()[3][0]==="ach_pics"&&rows()[4][0]==="ach_reset"&&rows()[5][1]==="Just Like Paradise"&&rows()[59][1]==="Vice Got a Price!",lang+" the option, the count, the pictures and the whole list: "+JSON.stringify(rows().map(r=>r[0])));
@@ -70,21 +70,3 @@ if(bad.length){console.log("FAILED:\n"+bad.join("\n"));process.exit(1);}console.
  host({type:"shots",items:[{name:"b_ach.jpg",size:1,at:2},{name:"a_key.jpg",size:1,at:1}],base:"http://x/shot/"});
  R(`shotOpen(0)`);R(`$("sv-r").onclick({stopPropagation(){}})`);if(R(`SHOTV`)!==1)throw new Error("right arrow");
  R(`$("sv-l").onclick({stopPropagation(){}})`);if(R(`SHOTV`)!==0)throw new Error("left arrow");R(`shotClose()`);}
-// 0.9, the benchmark: a section with our AMD engine only; the game started for it says so to the host; the quick menu's two lines
-// ask the engine and give the game back; the runs listed newest first, each against the one before.
-{if(R(`sections().some(s=>s.id==="bench")`))throw new Error("benchmark shown with the original engine");
- host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-3",city:true,warm:false});
- host({type:"bench",routes:1,runs:[{when:"2026-12-13 17:00:00",seconds:60.1,frames:3600,average:59.9,low1:45.5,low01:33.2},{when:"2026-12-13 16:00:00",seconds:60,frames:3000,average:50,low1:40,low01:30}]});
- const rows=R(`sections().find(s=>s.id==="bench").rows.map(r=>[r.id,r.val(),typeof r.about==="function"?r.about():r.about])`);
- if(!(rows.length===3&&rows[1][1].includes("59.9")&&rows[1][1].includes("45.5")&&rows[1][2].includes("+19.8")&&!rows[2][2].includes("%)")))throw new Error("benchmark rows: "+JSON.stringify(rows));
- if(R(`gMain().some(g=>g.id==="bench_run")`))throw new Error("benchmark lines in the quick menu of a usual game");
- R(`RUN=false;WARMING=false`);let before=sent.length;R(`sections().find(s=>s.id==="bench").rows[0].act()`);
- const l=sent.slice(before).filter(m=>m.cmd==="launch");if(!(l.length===1&&l[0].bench===true&&R(`BENCHRUN`)))throw new Error("benchmark start: "+JSON.stringify(l));
- if(!R(`gMain().some(g=>g.id==="bench_run")&&gMain().some(g=>g.id==="bench_rec")`))throw new Error("no benchmark lines in the quick menu");
- before=sent.length;R(`gMain().find(g=>g.id==="bench_run").act()`);let s=sent.slice(before).map(m=>m.cmd);
- if(!(s[0]==="bench_run"&&s[1]==="overlay"))throw new Error("benchmark run asked: "+s);
- before=sent.length;R(`gMain().find(g=>g.id==="bench_rec").act()`);s=sent.slice(before).map(m=>m.cmd);if(s[0]!=="bench_record")throw new Error("recording asked: "+s);
- host({type:"bench",routes:0,runs:[]});before=sent.length;R(`gMain().find(g=>g.id==="bench_run").act()`);
- if(sent.slice(before).some(m=>m.cmd==="bench_run"))throw new Error("a run asked with no route");
- host({type:"idle"});if(R(`BENCHRUN`))throw new Error("benchmark mode kept after the game");
- before=sent.length;R(`RUN=false;play()`);if(sent.slice(before).find(m=>m.cmd==="launch").bench)throw new Error("a usual start said benchmark");R(`RUN=false`);}
