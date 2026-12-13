@@ -29,6 +29,7 @@ Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Wind
 - Mods: the engine's mods listed and turned on or off.
 - Achievements (with our fork): what the game unlocks is kept on the PC, listed, and announced by a card over the game. No achievement picture is part of this project; the launcher uses yours.
 - In game: F1 for the launcher, F2 for the quick menu, the game paused meanwhile.
+- Intel XeSS (AMD build of our fork for now): its files are downloaded from Intel on request, never shipped here. The game's interface across a 21:9 screen (same build).
 - Colour themes, your own background video, a guided tour at the first start.
 - What changed in each version: [CHANGELOG.md](CHANGELOG.md), and **System, What's new** in the launcher.
 

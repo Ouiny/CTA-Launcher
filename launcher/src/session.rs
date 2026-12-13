@@ -193,7 +193,7 @@ mod tests {
         fs::write(logs.join("other.txt"), "no").unwrap();
         fs::write(crate::saves::title_dir(&root).join("settings.ini"), "frame_rate = 60\n").unwrap();
         fs::write(crate::saves::saves_dir(&root).join("slot"), "a save").unwrap();
-        let zip = report(&root, &json!({"launcher": "0.8.0"})).unwrap();
+        let zip = report(&root, &json!({"launcher": "0.8.1"})).unwrap();
         assert!(zip.starts_with(reports_dir(&root)) && zip.metadata().unwrap().len() > 100);
         let list = Command::new("tar").arg("-tf").arg(&zip).output().unwrap();
         let names = String::from_utf8_lossy(&list.stdout).replace("./", "");

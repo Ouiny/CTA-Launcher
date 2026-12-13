@@ -1,5 +1,21 @@
 # Changelog
 
+## Launcher 0.8.1, with CTA Larp fork city-1.3.1-3
+
+### Engine (CTA Larp fork, LarpCity 1.3.1)
+
+Only the AMD archive changes in content; the NVIDIA and Intel Arc archives are rebuilt from unchanged code. XeSS and the ultrawide interface are in the AMD build only for now.
+
+- **Intel XeSS, AMD build.** XeSS as an upscaler (`upscaler = xess`) and as a frame generator (`frame_generator = xess`, 2x at most on an AMD card, taken when the game starts, none with `upscaler = off`). The engine loads Intel's `libxess.dll`, `libxess_fg.dll` and `libxell.dll` from the folder `xess` beside `larp.exe` (or `LARP_XESS_PATH`); without them it says so in its log and uses FSR. No file of Intel's is in our archives. The performance counter names it "XeSS 2x".
+- **Ultrawide interface, AMD build** (`ultrawide_interface`). At 3440x1440, 5120x1440 or 3840x1200, the game's whole interface (HUD, radar, menus, the pause map) is laid out across the 21:9 screen instead of a 16:9 area in the middle; on Series S through VI-Ultrawide's patches built in (HUD scale 80% at least), on Series X through LarpCity's virtual HUD. Takes effect at the next start. Experimental.
+- **AMD fixes.** Car windows drawn right on RX 6000 and 7000 cards; the game's file reads tried again when memory runs short; ray tracing safety fixes.
+
+### Launcher
+
+- **XeSS (Intel).** XeSS is offered as an upscaler and a frame generator when the installed engine supports it (read from its exe, so an older engine or the NVIDIA and Arc builds offer nothing they would ignore). A line "XeSS (Intel)" in Picture downloads Intel's XeSS SDK 3.0.2 from Intel's GitHub (77 MB) on request only, after a question naming the size, the source and Intel's licence; the archive is refused unless its SHA-256 is the published one and the libraries carry Intel's valid signature. Only the three libraries and Intel's `LICENSE.txt` are kept, in `larp\bin\xess`; the download shows its progress and can be stopped, and the same line removes XeSS. XeSS follows the engine through an update or a return to the engine before.
+- **Ultrawide interface.** The engine's new option in Picture, with when it applies.
+- **Mouse.** The pointer no longer stays frozen over the launcher after a trip to another screen: the launcher draws its own pointer (Appearance, Mouse pointer, gives Windows' one back), and Windows is asked to draw its arrow again when the launcher takes the front or the pointer comes back onto its screen.
+
 ## Launcher 0.8.0, with CTA Larp fork city-1.3.1-2
 
 ### Engine (CTA Larp fork, LarpCity 1.3.1)
