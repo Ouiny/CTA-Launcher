@@ -35,7 +35,8 @@ pub struct Item {
     /// before Larp), `engine` (the engine an update replaced), `exe` (the
     /// `larp.exe` an update went over), `update` (what an interrupted update
     /// left), `launcher` (a launcher from before), `backup` and `folder`
-    /// (made by hand).
+    /// (made by hand), `captures` (the pictures of the game the launcher
+    /// keeps) and `reports` (the archives it made for whoever helps).
     pub kind: &'static str,
     pub state: State,
     pub size: u64,
@@ -236,6 +237,16 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
             add(&[name], "launcher", if launcher_before(name) { State::Other } else { State::Old }, measure(&path).0);
         }
     }
+    // What the launcher itself keeps for the player: removed only when asked, one at a time.
+    for (rel, kind) in [(&["captures"][..], "captures"), (&["logs", "reports"][..], "reports")] {
+        let path = rel.iter().fold(root.to_path_buf(), |p, part| p.join(part));
+        if fs::symlink_metadata(&path).is_ok_and(|md| md.is_dir() && !link(&md)) {
+            let size = measure(&path).0;
+            if size > 0 {
+                add(rel, kind, State::Other, size);
+            }
+        }
+    }
     Storage { engine, items }
 }
 
@@ -244,9 +255,15 @@ fn same(a: &Path, b: Option<&Path>) -> bool {
     b.is_some_and(|b| a == b || matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b))
 }
 
+/// The launcher's own archives of logs, the one folder under `logs` that may go.
+const REPORTS: &str = "logs\\reports";
+
 /// Whether an item's path is one of [`KEPT`], inside one, or holds one.
 fn kept(id: &str) -> bool {
     let id = id.to_lowercase();
+    if id == REPORTS {
+        return false;
+    }
     KEPT.iter().any(|k| id == *k || id.starts_with(&format!("{k}\\")) || k.starts_with(&format!("{id}\\")))
 }
 
@@ -342,6 +359,8 @@ mod tests {
         put("_ancien_moteur\\cache\\shaders\\x", 23);
         put("_ancien_moteur\\saves-backup\\s", 24);
         put("sauvegarde_avant_1.3.1\\data\\s", 25);
+        put("captures\\2026-12-13_00-09-25_game.jpg", 30);
+        put("logs\\reports\\CTA rapport.zip", 31);
         root
     }
 
@@ -377,6 +396,8 @@ mod tests {
                 ("Claude Theft Auto Launcher.old", "launcher", Old, 90),
                 ("sauvegarde_avant_1.3.1", "backup", Other, 25),
                 ("vkd3d-proton.cache", "family", Old, 22),
+                ("captures", "captures", Other, 30),
+                ("logs\\reports", "reports", Other, 31),
             ]
         );
         // Nothing of the saves, the mods, the logs, the settings, nor the launcher that runs.

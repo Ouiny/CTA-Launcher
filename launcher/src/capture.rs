@@ -65,6 +65,60 @@ extern "system" {
     fn DeleteDC(dc: Handle) -> i32;
 }
 
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenEventW(access: u32, inherit: i32, name: *const u16) -> Handle;
+    fn SetEvent(event: Handle) -> i32;
+    fn CloseHandle(handle: Handle) -> i32;
+}
+
+/// Asks the engine running as process `pid` for a photo: the game's own
+/// picture, without the engine's panel nor anything Windows draws over it.
+/// The engine makes the event when it was given a folder for its photos
+/// (larp-gpu `capture.rs`); false when there is none, as with an engine
+/// from before, and the launcher then copies the screen itself.
+pub fn ask_engine(pid: u32) -> bool {
+    const EVENT_MODIFY_STATE: u32 = 0x2;
+    let name: Vec<u16> = format!("Local\\CTA-Larp-Photo-{pid}").encode_utf16().chain([0]).collect();
+    // SAFETY: plain calls; the name is a terminated string that outlives them, the handle is closed here.
+    unsafe {
+        let event = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
+        if event.is_null() {
+            return false;
+        }
+        let set = SetEvent(event) != 0;
+        CloseHandle(event);
+        set
+    }
+}
+
+/// The photos asked of the engine and not yet seen: a number and why.
+static ASKED: std::sync::Mutex<(u64, Vec<(u64, &'static str)>)> = std::sync::Mutex::new((0, Vec::new()));
+
+/// Notes a photo asked of the engine; the number to [`give_up`] with.
+pub fn asked(why: &'static str) -> u64 {
+    let mut a = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+    a.0 += 1;
+    let id = a.0;
+    a.1.push((id, why));
+    id
+}
+
+/// Whether that photo never came: it is then no longer waited for.
+pub fn give_up(id: u64) -> bool {
+    let mut a = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+    let before = a.1.len();
+    a.1.retain(|(i, _)| *i != id);
+    a.1.len() != before
+}
+
+/// Why the photo that just came was asked: the oldest one waited for, or
+/// the game itself (its photo mode).
+fn came() -> &'static str {
+    let mut a = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+    if a.1.is_empty() { "game" } else { a.1.remove(0).1 }
+}
+
 /// Where the pictures are kept.
 pub fn dir(root: &Path) -> PathBuf {
     root.join("captures")
@@ -154,15 +208,17 @@ fn free_name(to: &Path, why: &str) -> String {
 
 /// The photos the engine left in the pictures' folder (`.photo_<n>.png`, the
 /// game's own picture without the engine's panel), each made a JPEG named as
-/// the launcher's own (`…_game.jpg`). The names made, and what went wrong.
-pub fn keep_photos(root: &Path) -> Vec<Result<String, String>> {
+/// the launcher's own (`…_game.jpg`, or `…_key.jpg` and `…_ach.jpg` when the
+/// launcher asked for it). Why each was taken, its name or what went wrong.
+pub fn keep_photos(root: &Path) -> Vec<(&'static str, Result<String, String>)> {
     let to = dir(root);
     let mut found: Vec<PathBuf> = fs::read_dir(&to).into_iter().flatten().flatten().map(|e| e.path())
         .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(".photo_") && n.ends_with(".png"))).collect();
     found.sort();
     found.iter().map(|png| {
-        let name = free_name(&to, "game");
-        to_jpeg(png, &to.join(&name)).map(|()| name).map_err(|e| format!("Capture non faite : {e}"))
+        let why = came();
+        let name = free_name(&to, why);
+        (why, to_jpeg(png, &to.join(&name)).map(|()| name).map_err(|e| format!("Capture non faite : {e}")))
     }).collect()
 }
 
@@ -216,6 +272,39 @@ pub const SAVED: &str = "photo: saved ";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateEventW(security: *const c_void, manual: i32, set: i32, name: *const u16) -> Handle;
+        fn WaitForSingleObject(handle: Handle, ms: u32) -> u32;
+    }
+
+    /// The engine's side of the request, as larp-gpu `capture.rs` makes it.
+    #[test]
+    fn the_engine_is_asked_by_its_event_and_only_when_it_made_one() {
+        let pid = std::process::id();
+        assert!(!ask_engine(pid), "no event yet: the screen is copied");
+        let name: Vec<u16> = format!("Local\\CTA-Larp-Photo-{pid}").encode_utf16().chain([0]).collect();
+        // SAFETY: a plain creation and waits of no time on our own event.
+        unsafe {
+            let event = CreateEventW(std::ptr::null(), 0, 0, name.as_ptr());
+            assert!(!event.is_null());
+            assert_eq!(WaitForSingleObject(event, 0), 0x102, "not set before anyone asked");
+            assert!(ask_engine(pid));
+            assert_eq!(WaitForSingleObject(event, 0), 0, "set by the request");
+            assert_eq!(WaitForSingleObject(event, 0), 0x102, "and reset once seen");
+            CloseHandle(event);
+        }
+    }
+
+    #[test]
+    fn a_photo_that_came_is_named_for_who_asked_first() {
+        let (a, b) = (asked("key"), asked("ach"));
+        assert_eq!(came(), "key");
+        assert!(!give_up(a), "it came: nothing to give up");
+        assert!(give_up(b), "that one never came");
+        assert_eq!(came(), "game", "nobody waits: the game's own photo");
+    }
 
     #[test]
     fn only_the_launchers_own_pictures_are_listed_served_and_removed() {

@@ -126,11 +126,24 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
 }
 
 /// Takes a picture of the game and tells the page (its name, or why not).
+/// The engine is asked first, for the game's own picture without its panel:
+/// [`watch_shots`] tells the page when it comes. With an engine that has no
+/// such request, or when nothing came in three seconds, the screen is copied.
 fn shot(root: &Path, proxy: &EventLoopProxy<UserEvent>, why: &'static str) {
     let (root, proxy) = (root.to_path_buf(), proxy.clone());
-    std::thread::spawn(move || match capture::take(&root, why) {
-        Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": why})),
-        Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": why})),
+    std::thread::spawn(move || {
+        let pid = GAME_PID.load(Ordering::SeqCst);
+        if pid != 0 && capture::ask_engine(pid) {
+            let id = capture::asked(why);
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            if !capture::give_up(id) {
+                return;
+            }
+        }
+        match capture::take(&root, why) {
+            Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": why})),
+            Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": why})),
+        }
     });
 }
 
@@ -140,14 +153,11 @@ fn shots_info(root: &Path) -> Value {
 }
 
 /// While the game runs: a picture at each achievement it unlocks (`at_ach`),
-/// and one each time it asks the console for a screenshot, which the engine
-/// writes in its log (`at_ask`). Looked at four times a second, by the
-/// achievements file's time and the log's size.
-fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_ach: bool, at_ask: bool) {
+/// and the photos the engine writes, which it says in its log: the game's
+/// own (its photo mode) and the ones [`shot`] asked for. Looked at four times
+/// a second, by the achievements file's time and the log's size.
+fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_ach: bool) {
     use std::io::{Read, Seek, SeekFrom};
-    if !at_ach && !at_ask {
-        return;
-    }
     let (root, proxy) = (root.to_path_buf(), proxy.clone());
     std::thread::spawn(move || {
         let file = saves::title_dir(&root).join(achievements::FILE);
@@ -165,14 +175,14 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
                 had = now;
             }
             let len = log.metadata().map(|m| m.len()).unwrap_or(read);
-            if at_ask && len > read {
+            if len > read {
                 let mut new = Vec::new();
                 let ok = fs::File::open(&log).and_then(|mut f| f.seek(SeekFrom::Start(read)).and_then(|_| f.read_to_end(&mut new))).is_ok();
                 if ok && String::from_utf8_lossy(&new).contains(capture::SAVED) {
-                    for kept in capture::keep_photos(&root) {
+                    for (why, kept) in capture::keep_photos(&root) {
                         match kept {
-                            Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": "game"})),
-                            Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": "game"})),
+                            Ok(name) => send(&proxy, json!({"type": "shot", "name": name, "why": why})),
+                            Err(e) => send(&proxy, json!({"type": "shot", "error": e, "why": why})),
                         }
                     }
                 }
@@ -1127,7 +1137,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
         let wants = |key: &str, default: bool| s.display.get(key).map_or(default, |v| v == "1");
-        watch_shots(root, proxy, log.clone(), wants("shot_ach", false), wants("shot_game", true));
+        watch_shots(root, proxy, log.clone(), wants("shot_ach", false));
         STOP_ASKED.store(false, Ordering::SeqCst);
         let began = std::time::Instant::now();
         let code = child.wait().ok().and_then(|s| s.code());
