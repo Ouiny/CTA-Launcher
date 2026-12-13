@@ -40,6 +40,20 @@ extern "system" {
     fn GetAsyncKeyState(key: i32) -> i16;
     fn ClipCursor(rect: *const c_void) -> i32;
     fn ShowCursor(show: i32) -> i32;
+    fn GetClipCursor(rect: *mut Rect) -> i32;
+    fn GetSystemMetrics(index: i32) -> i32;
+    fn GetForegroundWindow() -> HANDLE;
+    fn GetWindowThreadProcessId(window: HANDLE, process: *mut u32) -> u32;
+}
+
+/// A rectangle as Windows gives it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
 }
 
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -186,6 +200,63 @@ pub fn keep_cursor_free(on: bool) {
     }
 }
 
+/// Whether a clip `clip` keeps the pointer inside less than the whole of
+/// `screens` (every screen together): the pointer cannot reach all of them.
+fn confines(clip: Rect, screens: Rect) -> bool {
+    clip.left > screens.left || clip.top > screens.top || clip.right < screens.right || clip.bottom < screens.bottom
+}
+
+/// Whether the pointer is kept inside a part of the screens now.
+fn confined() -> bool {
+    const SM_XVIRTUALSCREEN: i32 = 76;
+    const SM_YVIRTUALSCREEN: i32 = 77;
+    const SM_CXVIRTUALSCREEN: i32 = 78;
+    const SM_CYVIRTUALSCREEN: i32 = 79;
+    let mut clip = Rect::default();
+    // SAFETY: plain queries; `clip` outlives the call.
+    unsafe {
+        if GetClipCursor(&mut clip) == 0 {
+            return false;
+        }
+        let (x, y) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
+        let screens = Rect { left: x, top: y, right: x + GetSystemMetrics(SM_CXVIRTUALSCREEN), bottom: y + GetSystemMetrics(SM_CYVIRTUALSCREEN) };
+        confines(clip, screens)
+    }
+}
+
+/// Whether the window in front (the one with the keyboard) is one of this
+/// process's: the launcher's, never the game's.
+fn launcher_in_front() -> bool {
+    let mut pid = 0u32;
+    // SAFETY: plain queries; `pid` outlives the call.
+    unsafe {
+        let front = GetForegroundWindow();
+        if front.is_null() {
+            return false;
+        }
+        GetWindowThreadProcessId(front, &mut pid);
+    }
+    pid == std::process::id()
+}
+
+/// For as long as the launcher runs, the pointer is never left kept inside a
+/// part of the screens while the launcher's window is the one in front. The
+/// launcher never clips it itself; a clip there is the game's (made while it
+/// had the keyboard, one point at the middle of its window while it reads
+/// the mouse, and not undone when it loses the front, nor when it ends or
+/// crashes): with the launcher over the whole of one screen, the pointer then
+/// shows over it but cannot move, or cannot reach the other screen and come
+/// back. Looked at five times a second; the clip is only undone when there
+/// is one, since undoing it moves the pointer for every window.
+pub fn watch_cursor() {
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(200));
+        if launcher_in_front() && confined() {
+            free_cursor();
+        }
+    });
+}
+
 /// The pointer shown again for the calling thread (the window's): `ShowCursor`
 /// counts per thread and the pointer is hidden while that count is negative.
 /// Brought back to 0 exactly, never left above it.
@@ -303,6 +374,30 @@ mod tests {
         assert_eq!(next_overlay(Key::Quick, "none"), "guide");
         assert_eq!(next_overlay(Key::Quick, "home"), "guide");
         assert_eq!(next_overlay(Key::Quick, "guide"), "none");
+    }
+
+    #[test]
+    fn a_clip_smaller_than_every_screen_together_confines_the_pointer() {
+        // The LG ultrawide, a 1920x1080 screen to its left.
+        let screens = Rect { left: -1920, top: 0, right: 3440, bottom: 1440 };
+        // Nothing kept: the clip Windows reports is every screen together.
+        assert!(!confines(screens, screens));
+        // The game's window over the whole LG: the other screen out of reach.
+        assert!(confines(Rect { left: 0, top: 0, right: 3440, bottom: 1440 }, screens));
+        // One point at the middle of its window: the pointer does not move.
+        assert!(confines(Rect { left: 1720, top: 720, right: 1721, bottom: 721 }, screens));
+        // Wider than the screens (a screen taken away since): nothing kept.
+        assert!(!confines(Rect { left: -3840, top: -100, right: 3440, bottom: 2160 }, screens));
+    }
+
+    #[test]
+    fn the_pointer_is_not_confined_while_nothing_clips_it() {
+        // Nothing in the test clips the pointer; another program could, so only a free one is checked.
+        if confined() {
+            return;
+        }
+        free_cursor();
+        assert!(!confined());
     }
 
     #[test]

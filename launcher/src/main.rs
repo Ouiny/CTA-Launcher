@@ -1401,6 +1401,8 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     let data = std::env::var_os("LOCALAPPDATA")
         .map(|d| PathBuf::from(d).join("ClaudeTheftAuto").join("launcher-webview"));
     let mut ctx = WebContext::new(data);
+    // The pointer never kept inside a part of the screens while the launcher is in front.
+    ingame::watch_cursor();
     if console_mode() {
         // The pad's kind and battery, for the top bar.
         let proxy = proxy.clone();
@@ -1507,7 +1509,8 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                 // The pointer free and shown over a menu: the game may have left
                 // it clipped to its window or hidden (the pause can catch it so).
                 ingame::keep_cursor_free(mode != "none" && pid != 0);
-                if mode != "none" {
+                // A game that ended (or crashed) leaves its clip where it was.
+                if mode != "none" || ended {
                     ingame::free_cursor();
                     ingame::show_cursor();
                     window.set_cursor_visible(true);
