@@ -248,39 +248,14 @@ fn launcher_in_front() -> bool {
 /// shows over it but cannot move, or cannot reach the other screen and come
 /// back. Looked at five times a second; the clip is only undone when there
 /// is one, since undoing it moves the pointer for every window.
-///
-/// And a game held still is never left so while another program's window is
-/// in front (a click on the other screen): the pointer then froze over the
-/// launcher, until the game's process ended (logs/launcher/cursor.log of
-/// 2026-12-13, 19:23:17 to 19:23:33), however the launcher was shown again.
-/// The game is let run after two looks in a row (0.4 s) with another window
-/// in front; it is held again when the launcher takes the front back (main's
-/// `Focused`).
 pub fn watch_cursor() {
-    std::thread::spawn(|| {
-        let mut away = 0u32;
-        loop {
-            std::thread::sleep(Duration::from_millis(200));
-            let front = launcher_in_front();
-            if front && confined() {
-                crate::cursorlog::line("a clip with the launcher in front: undone");
-                free_cursor();
-            }
-            let held = held_pid();
-            away = if !front && held != 0 { away + 1 } else { 0 };
-            if leave_held(away) {
-                crate::cursorlog::line(&format!("game {held} held while another window is in front: let run"));
-                resume();
-                away = 0;
-            }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(200));
+        if launcher_in_front() && confined() {
+            crate::cursorlog::line("a clip with the launcher in front: undone");
+            free_cursor();
         }
     });
-}
-
-/// Whether a held game is let run, after `away` looks in a row with another
-/// program's window in front.
-fn leave_held(away: u32) -> bool {
-    away >= 2
 }
 
 /// The id of the game held still, 0 when none is.
@@ -429,13 +404,6 @@ mod tests {
         }
         free_cursor();
         assert!(!confined());
-    }
-
-    #[test]
-    fn a_held_game_is_let_run_once_another_window_stays_in_front() {
-        assert!(!leave_held(0) && !leave_held(1));
-        assert!(leave_held(2) && leave_held(9));
-        assert_eq!(held_pid(), 0);
     }
 
     #[test]
