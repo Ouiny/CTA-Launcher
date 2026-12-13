@@ -42,6 +42,8 @@ struct Rect {
     bottom: i32,
 }
 
+// GetMonitorInfoW is also declared in capture.rs, with its own (shorter, MONITORINFO) structure.
+#[allow(clashing_extern_declarations)]
 #[link(name = "user32", kind = "raw-dylib")]
 extern "system" {
     fn GetCursorPos(at: *mut Point) -> i32;
@@ -53,6 +55,29 @@ extern "system" {
     fn MonitorFromWindow(window: HANDLE, flags: u32) -> HANDLE;
     fn GetCursorInfo(info: *mut CursorInfo) -> i32;
     fn GetClassNameW(window: HANDLE, name: *mut u16, max: i32) -> i32;
+    fn GetMonitorInfoW(monitor: HANDLE, info: *mut MonitorInfo) -> i32;
+    fn SetCursorPos(x: i32, y: i32) -> i32;
+}
+
+/// `MONITORINFOEXW`: a screen's place and its device's name.
+#[repr(C)]
+struct MonitorInfo {
+    size: u32,
+    monitor: Rect,
+    work: Rect,
+    flags: u32,
+    device: [u16; 32],
+}
+
+/// The device name of screen `monitor` (`\\.\DISPLAY1`), "?" when Windows does not tell.
+fn screen_name(monitor: HANDLE) -> String {
+    let mut info = MonitorInfo { size: std::mem::size_of::<MonitorInfo>() as u32, monitor: Rect::default(), work: Rect::default(), flags: 0, device: [0; 32] };
+    // SAFETY: a plain query into `info`, sized as its first field says.
+    if monitor.is_null() || unsafe { GetMonitorInfoW(monitor, &mut info) } == 0 {
+        return "?".into();
+    }
+    let end = info.device.iter().position(|&c| c == 0).unwrap_or(info.device.len());
+    String::from_utf16_lossy(&info.device[..end])
 }
 
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -111,6 +136,10 @@ static LOOP_SEEN: AtomicU64 = AtomicU64::new(0);
 static PAGE_SEEN: AtomicU64 = AtomicU64::new(0);
 static PAGE_X: AtomicI32 = AtomicI32::new(i32::MIN);
 static PAGE_Y: AtomicI32 = AtomicI32::new(i32::MIN);
+/// The page draws its own pointer (`display.own_pointer`), as it last told.
+static OWN_POINTER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The launcher's window, for [`refresh_pointer`].
+static WINDOW: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
 const LIMIT: u64 = 512 * 1024;
 
@@ -130,13 +159,43 @@ pub fn line(text: &str) {
     }
 }
 
+/// Windows asked to draw the pointer again where it is: moved one pixel and
+/// back, so the window under it is asked for its pointer again (Chromium sets
+/// its own, or none where the page draws its own) and the screen's driver is
+/// given a new position. A picture of the arrow left on the launcher's screen
+/// by the driver after a trip to another screen (seen by the player: the arrow
+/// stays at one place while the pointer still moves) is meant to be replaced.
+/// Asked only on a change (the launcher taking the front, the pointer coming
+/// back onto its screen), never in a loop; only when the pointer is over the
+/// launcher's screen.
+pub fn refresh_pointer(why: &str) {
+    let window = WINDOW.load(Ordering::SeqCst) as HANDLE;
+    let mut at = Point::default();
+    // SAFETY: plain queries and moves of the pointer; `at` outlives the call.
+    unsafe {
+        if window.is_null() || GetCursorPos(&mut at) == 0 || MonitorFromPoint(at, 2) != MonitorFromWindow(window, 2) {
+            return;
+        }
+        let (x, y) = nudge(at);
+        SetCursorPos(x, y);
+        SetCursorPos(at.x, at.y);
+    }
+    line(&format!("pointer drawn again ({why}) at {},{}", at.x, at.y));
+}
+
+/// The place one pixel away the pointer is moved to: up, or down at the top.
+fn nudge(at: Point) -> (i32, i32) {
+    (at.x, if at.y > 0 { at.y - 1 } else { at.y + 1 })
+}
+
 /// The event loop answered a ping.
 pub fn loop_seen() {
     LOOP_SEEN.store(ms(), Ordering::SeqCst);
 }
 
 /// The page saw the mouse move, at this place of the screen (its screenX/Y).
-pub fn page_saw(x: i32, y: i32) {
+pub fn page_saw(x: i32, y: i32, own: bool) {
+    OWN_POINTER.store(own, Ordering::SeqCst);
     PAGE_SEEN.store(ms(), Ordering::SeqCst);
     PAGE_X.store(x, Ordering::SeqCst);
     PAGE_Y.store(y, Ordering::SeqCst);
@@ -160,6 +219,12 @@ struct Look {
     front_class: String,
     /// The game held still (its process id), 0 when none.
     held: u32,
+    /// What `GetCursorInfo` says: its flags (1 shown, 2 suppressed) and the pointer's picture.
+    cursor_flags: u32,
+    cursor: usize,
+    /// The device names of the screen the pointer is on and the launcher's.
+    pointer_screen: String,
+    launcher_screen: String,
 }
 
 fn look(window: HANDLE) -> Look {
@@ -186,9 +251,16 @@ fn look(window: HANDLE) -> Look {
             l.front_class = class(front);
         }
         // MONITOR_DEFAULTTONEAREST.
-        l.on_launcher = MonitorFromPoint(l.at, 2) == MonitorFromWindow(window, 2);
+        let (under, ours) = (MonitorFromPoint(l.at, 2), MonitorFromWindow(window, 2));
+        l.on_launcher = under == ours;
+        l.pointer_screen = screen_name(under);
+        l.launcher_screen = screen_name(ours);
         let mut info = CursorInfo { size: std::mem::size_of::<CursorInfo>() as u32, flags: 0, cursor: std::ptr::null_mut(), at: Point::default() };
-        l.showing = GetCursorInfo(&mut info) != 0 && info.flags & 1 != 0;
+        if GetCursorInfo(&mut info) != 0 {
+            l.showing = info.flags & 1 != 0;
+            l.cursor_flags = info.flags;
+            l.cursor = info.cursor as usize;
+        }
     }
     l
 }
@@ -198,7 +270,7 @@ fn describe(l: &Look) -> String {
     let now = ms();
     let age = |t: u64| if t == 0 { "never".to_string() } else { format!("{:.1}s ago", now.saturating_sub(t) as f64 / 1000.0) };
     format!(
-        "pointer {},{} showing={} clip={} launcher_in_front={} on_launcher_screen={} loop_answered={} page_saw_mouse={} at {},{} front=pid {} {} class {} game_held={}",
+        "pointer {},{} showing={} clip={} launcher_in_front={} on_launcher_screen={} loop_answered={} page_saw_mouse={} at {},{} front=pid {} {} class {} game_held={} cursor_flags={} cursor=0x{:x} pointer_screen={} launcher_screen={} own_pointer={}",
         l.at.x,
         l.at.y,
         l.showing,
@@ -213,6 +285,11 @@ fn describe(l: &Look) -> String {
         l.front_program,
         l.front_class,
         l.held,
+        l.cursor_flags,
+        l.cursor,
+        l.pointer_screen,
+        l.launcher_screen,
+        OWN_POINTER.load(Ordering::SeqCst),
     )
 }
 
@@ -222,6 +299,7 @@ fn describe(l: &Look) -> String {
 pub fn start(dir: PathBuf, window: isize, ping: impl Fn() + Send + 'static) {
     let _ = START.get_or_init(Instant::now);
     let _ = FILE.set(dir.join("cursor.log"));
+    WINDOW.store(window, Ordering::SeqCst);
     line(&format!("launcher started (pid {})", std::process::id()));
     std::thread::spawn(move || {
         let window = window as HANDLE;
@@ -243,6 +321,7 @@ pub fn start(dir: PathBuf, window: isize, ping: impl Fn() + Send + 'static) {
             if now.on_launcher != was.on_launcher {
                 line(&format!("{}: {}", if now.on_launcher { "back onto the launcher's screen" } else { "left the launcher's screen" }, describe(&now)));
                 if now.on_launcher {
+                    refresh_pointer("back onto the launcher's screen");
                     close_until = Some(Instant::now() + Duration::from_secs(20));
                     last_detail = Instant::now();
                 }
@@ -276,15 +355,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_nudge_stays_on_the_screen() {
+        assert_eq!(nudge(Point { x: 5, y: 0 }), (5, 1));
+        assert_eq!(nudge(Point { x: 5, y: 900 }), (5, 899));
+        assert_eq!(nudge(Point { x: -1920, y: -10 }), (-1920, -9));
+    }
+
+    #[test]
     fn the_program_of_this_process_is_named() {
         assert!(program(std::process::id()).to_lowercase().ends_with(".exe"));
     }
 
     #[test]
     fn a_line_says_every_part() {
-        let l = Look { at: Point { x: 3439, y: 10 }, clip: Some(Rect { left: 0, top: 0, right: 3440, bottom: 1440 }), front: true, on_launcher: true, showing: true, front_pid: 42, front_program: "larp.exe".into(), front_class: "LarpWindow".into(), held: 7 };
+        let l = Look {
+            at: Point { x: 3439, y: 10 },
+            clip: Some(Rect { left: 0, top: 0, right: 3440, bottom: 1440 }),
+            front: true,
+            on_launcher: true,
+            showing: true,
+            front_pid: 42,
+            front_program: "larp.exe".into(),
+            front_class: "LarpWindow".into(),
+            held: 7,
+            cursor_flags: 1,
+            cursor: 0x10003,
+            pointer_screen: r"\\.\DISPLAY2".into(),
+            launcher_screen: r"\\.\DISPLAY1".into(),
+        };
         let d = describe(&l);
-        for part in ["pointer 3439,10", "showing=true", "clip=0,0-3440,1440", "launcher_in_front=true", "on_launcher_screen=true", "loop_answered=", "page_saw_mouse=", "front=pid 42 larp.exe class LarpWindow", "game_held=7"] {
+        for part in ["pointer 3439,10", "showing=true", "clip=0,0-3440,1440", "launcher_in_front=true", "on_launcher_screen=true", "loop_answered=", "page_saw_mouse=", "front=pid 42 larp.exe class LarpWindow", "game_held=7", "cursor_flags=1 cursor=0x10003", r"pointer_screen=\\.\DISPLAY2 launcher_screen=\\.\DISPLAY1", "own_pointer="] {
             assert!(d.contains(part), "{d}");
         }
         assert!(describe(&Look::default()).contains("clip=none"));

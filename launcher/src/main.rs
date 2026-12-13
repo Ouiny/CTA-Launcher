@@ -1004,7 +1004,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         }
         // The pads changed, as the interface saw: what they are, at once.
         // The page saw the mouse move (the pointer's log).
-        "diag_mouse" => cursorlog::page_saw(v["x"].as_i64().unwrap_or(0) as i32, v["y"].as_i64().unwrap_or(0) as i32),
+        "diag_mouse" => cursorlog::page_saw(v["x"].as_i64().unwrap_or(0) as i32, v["y"].as_i64().unwrap_or(0) as i32, v["own"].as_bool().unwrap_or(false)),
         "pads" => {
             std::thread::spawn(move || {
                 for wait in [0, 400, 1500] {
@@ -1636,6 +1636,9 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                 if on {
                     window.set_minimized(false);
                     let _ = webview.focus();
+                    // The arrow drawn again where the pointer is (an old picture of it can
+                    // stay on the screen after a trip to the other one).
+                    cursorlog::refresh_pointer("launcher took the front");
                 }
                 let _ = webview.evaluate_script(&format!("window.host&&window.host({})", json!({"type": "focused", "on": on})));
             }
