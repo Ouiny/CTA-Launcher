@@ -252,15 +252,9 @@ pub fn watch_cursor() {
     std::thread::spawn(|| loop {
         std::thread::sleep(Duration::from_millis(200));
         if launcher_in_front() && confined() {
-            crate::cursorlog::line("a clip with the launcher in front: undone");
             free_cursor();
         }
     });
-}
-
-/// The id of the game held still, 0 when none is.
-pub fn held_pid() -> u32 {
-    held().as_ref().map_or(0, |h| h.pid)
 }
 
 /// The pointer shown again for the calling thread (the window's): `ShowCursor`

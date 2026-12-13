@@ -1652,8 +1652,6 @@ function ptrAway(){if(PTRON)PTRAT=MXY?MXY.split(",").map(Number):null;ptrHide();
 ptrApply();
 let MXY="";addEventListener("mousemove",e=>{const at=e.screenX+","+e.screenY;if(at!==MXY){if(MXY)USED="key";MXY=at;ptrMove(e);}});addEventListener("mousedown",e=>{USED="key";ptrMove(e);});
 addEventListener("mouseout",e=>{if(!e.relatedTarget)ptrHide();});
-// The launcher's pointer log is told, four times a second at most, that the page still sees the mouse move.
-let MLOG=0;addEventListener("mousemove",e=>{const t=Date.now();if(t-MLOG<250)return;MLOG=t;try{window.ipc.postMessage(JSON.stringify({cmd:"diag_mouse",x:e.screenX,y:e.screenY,own:ownPtr()}));}catch(_){}});
 // While a key is awaited the mouse chooses nothing (the engine gives its buttons fixed roles) and its clicks reach no line.
 ["mousedown","wheel"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();capSay("kbMouse");}},{capture:true,passive:false}));
 ["click","auxclick","contextmenu"].forEach(t=>addEventListener(t,e=>{if(CAP){e.preventDefault();e.stopPropagation();}},true));
