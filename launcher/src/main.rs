@@ -6,6 +6,7 @@ mod achievements;
 mod analyze;
 mod backend;
 mod capture;
+mod discord;
 
 mod ingame;
 mod notice;
@@ -231,6 +232,11 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
 fn achievements_info(root: &Path) -> Value {
     json!({"type": "achievements", "items": achievements::list(root), "pictures": achievements::pictures(root),
         "base": format!("http://{VIDEO_SCHEME}.localhost/ach/")})
+}
+
+/// How many achievements the engine has kept as unlocked (at 100 %).
+fn achievements_unlocked(root: &Path) -> u32 {
+    achievements::list(root).iter().filter(|a| a.percent >= 100).count() as u32
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -643,6 +649,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             std::thread::spawn(move || {
                 // Its count as it goes, and what it says it did at the end, kept when it ends well.
                 let mut did = None;
+                discord::warming(true);
                 let res = vodka::prepare(&root, &s, &mode, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| {
                     if let Some((done, total)) = vodka::progress(line) {
                         send(&proxy, json!({"type": "vodka_warm_progress", "done": done, "of": total}));
@@ -655,6 +662,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
                 // Stopped by the player when its id was taken back first.
                 let stopped = VODKA_WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                discord::warming(false);
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok(code) => send(&proxy, json!({"type": "vodka_warm_done", "mode": mode, "code": code, "error": Value::Null, "stopped": stopped})),
@@ -848,6 +856,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             if let Ok(exe) = std::env::current_exe() {
                 let _ = std::process::Command::new(exe).args(std::env::args().skip(1)).spawn();
             }
+            discord::shutdown();
             std::process::exit(0);
         }
         "toast" => {
@@ -873,7 +882,23 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 if let Err(e) = backend::save_settings(&root, &s) {
                     error(&proxy, e);
                 }
+                // The language, the presence switch, its application id or its art may have changed.
+                discord::configure(&s.display);
             }
+        }
+        // Discord Rich Presence turned on or off (`display.discord`), saved with the
+        // settings the page sends (those on disk without them); its status told back.
+        "discord_set" => {
+            let mut s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            s.display.insert("discord".into(), if v["on"].as_bool() == Some(true) { "1" } else { "0" }.into());
+            if let Err(e) = backend::save_settings(&root, &s) {
+                error(&proxy, e);
+            }
+            discord::configure(&s.display);
+            send(&proxy, discord::status());
+        }
+        "discord_status" => {
+            send(&proxy, discord::status());
         }
         "larp_warm" => {
             let Some(s) = settings else { return };
@@ -881,6 +906,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
+                discord::warming(true);
                 let res = backend::warm_larp(
                     &root,
                     &s,
@@ -889,6 +915,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 );
                 // Stopped by the player when its id was taken back first.
                 let stopped = WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                discord::warming(false);
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok((made, of)) => send(&proxy, json!({"type": "larp_warm_done", "made": made, "of": of, "stopped": stopped})),
@@ -962,7 +989,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // change holds `RUNNING`, so none is made while the game, a warm-up or an update runs, and none starts meanwhile.
         // The achievements our engine has kept, read off the interface's thread.
         "achievements" => {
-            std::thread::spawn(move || send(&proxy, achievements_info(&root)));
+            std::thread::spawn(move || {
+                discord::unlocked(achievements_unlocked(&root));
+                send(&proxy, achievements_info(&root))
+            });
         }
         // The achievements' pictures brought in from a folder the player names:
         // cut square, made small and kept beside the engine.
@@ -1163,6 +1193,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let mut again = std::process::Command::new(exe);
                 again.arg(if v["to"].as_str() == Some("console") { "--console" } else { "--classic" });
                 if again.spawn().is_ok() {
+                    discord::shutdown();
                     std::process::exit(0);
                 }
             }
@@ -1200,6 +1231,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 error(&proxy, "Le jeu tourne encore.");
                 return;
             }
+            discord::shutdown();
             std::process::exit(0);
         }
         "forget" => {
@@ -1241,6 +1273,14 @@ fn warm_text(line: &str) -> String {
 
 /// Warms the pipelines for `s`, telling the interface as it goes.
 fn warm(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Captured, env: &BTreeMap<String, String>, kind: &str) -> bool {
+    discord::warming(true);
+    let done = warm_told(root, proxy, cap, env, kind);
+    discord::warming(false);
+    done
+}
+
+/// The warm-up itself, its lines told to the interface.
+fn warm_told(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Captured, env: &BTreeMap<String, String>, kind: &str) -> bool {
     send(proxy, json!({"type": kind, "text": "Préchauffage des shaders…"}));
     let res = backend::warm(root, cap, env, |line| {
         let text = warm_text(line);
@@ -1316,6 +1356,7 @@ fn saves_before_start_of(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Set
 /// The game has ended: its log no longer read, and the settings the quick
 /// menu changed meanwhile written for the next start.
 fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
+    discord::game_over();
     quick::set_log(None);
     send(proxy, quick::flush(root));
 }
@@ -1347,6 +1388,8 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
         "variant": "Vodka",
         "started": chrono::Local::now().to_rfc3339(),
     }));
+    // Vodka keeps no achievements the launcher reads: none counted on Discord.
+    discord::playing("Vodka", &s.console, None);
     quick::set_log(None);
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
@@ -1384,6 +1427,9 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
             "variant": "Larp",
             "started": chrono::Local::now().to_rfc3339(),
         }));
+        // The achievements are counted on Discord when this run keeps them, as the engine is told.
+        let counted = backend::achievements_run(s.display.get("larp_achievements").map(String::as_str) == Some("1"), s.display.get("larp_mods").map(String::as_str) == Some("off"), &backend::mods(root));
+        discord::playing("Larp", &s.console, counted.then(|| achievements_unlocked(root)));
         quick::set_log(Some(log.clone()));
         LIVE_SET.store(backend::engine_rereads(root), Ordering::SeqCst);
         RUN_BEHIND.store(false, Ordering::SeqCst);
@@ -1426,6 +1472,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         "variant": cap.variant,
         "started": started.to_rfc3339(),
     }));
+    discord::playing("", &s.console, None);
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     let began = std::time::Instant::now();
@@ -1603,6 +1650,12 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     }));
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    // Discord Rich Presence: its thread starts only once the player turned it on; each
+    // change of its status is told to the page.
+    {
+        let told = proxy.clone();
+        discord::init(&backend::load_settings(&root, &backend::profiles(&root)).display, move |v| send(&told, v));
+    }
     let window = WindowBuilder::new()
         .with_title("Claude Theft Auto")
         .with_window_icon(tao::window::Icon::from_rgba(icon(&root), 64, 64).ok())
@@ -1865,9 +1918,13 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 ingame::resume();
+                discord::shutdown();
                 *control_flow = ControlFlow::Exit;
             }
-            Event::LoopDestroyed => ingame::resume(),
+            Event::LoopDestroyed => {
+                ingame::resume();
+                discord::shutdown();
+            }
             _ => {}
         }
     });
