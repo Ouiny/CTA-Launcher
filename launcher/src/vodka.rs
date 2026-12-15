@@ -591,6 +591,54 @@ pub fn prepare(root: &Path, _settings: &Settings, mode: &str, started: impl FnOn
     child.wait().map(|s| s.code()).map_err(|e| format!("Préparation des shaders impossible : {e}"))
 }
 
+/// How far a preparation is, from a line it writes, read as Vodka's own
+/// launcher reads it: `PROGRESS <done>/<total>` or `programs <done>
+/// translated of <total>`. Vodka has no command that counts what is left
+/// without doing it: the count only exists while it works.
+pub fn progress(line: &str) -> Option<(u64, u64)> {
+    let t = line.trim();
+    let (done, total) = if let Some(rest) = t.strip_prefix("PROGRESS ") {
+        rest.split_whitespace().next()?.split_once('/')?
+    } else {
+        let (done, total) = t.strip_prefix("programs ")?.trim().split_once(" translated of ")?;
+        (done, total.split_whitespace().next()?)
+    };
+    let (done, total): (u64, u64) = (done.parse().ok()?, total.parse().ok()?);
+    (total > 0).then_some((done.min(total), total))
+}
+
+/// What a preparation says it did, from its last line (`prepared <n>/<total>
+/// shaders (<c> cached, <t> newly translated, <p> pipelines, <s> skipped)`):
+/// the shaders prepared, of how many, and the pipelines made.
+pub fn summary(line: &str) -> Option<(u64, u64, u64)> {
+    let (counts, rest) = line.trim().strip_prefix("prepared ")?.trim_start().split_once(" shaders (")?;
+    let (prepared, total) = counts.split_once('/')?;
+    let pipelines = rest.split_once(" newly translated, ")?.1.split_once(" pipelines, ")?.0;
+    Some((prepared.parse().ok()?, total.parse().ok()?, pipelines.parse().ok()?))
+}
+
+fn prepared_file(root: &Path) -> PathBuf {
+    root.join("vodka").join("prepared.json")
+}
+
+/// Keeps what a preparation that ended well did, with its mode and the
+/// engine's version, for [`prepared`] to tell later.
+pub fn prepared_keep(root: &Path, mode: &str, (shaders, total, pipelines): (u64, u64, u64)) {
+    let tag = installed(root);
+    let _ = fs::write(prepared_file(root), serde_json::json!({"tag": tag, "mode": mode, "shaders": shaders, "total": total, "pipelines": pipelines}).to_string());
+}
+
+/// The last preparation that ended well (`mode`, `shaders`, `total`,
+/// `pipelines`), while it still holds: made by the version installed, and
+/// its shader cache still there. `None` otherwise: to be prepared.
+pub fn prepared(root: &Path) -> Option<serde_json::Value> {
+    let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(prepared_file(root)).ok()?).ok()?;
+    let tag = installed(root);
+    let same = !tag.is_empty() && v["tag"] == tag.as_str();
+    let cache = fs::read_dir(root.join("vodka").join("cache")).is_ok_and(|mut d| d.next().is_some());
+    (same && cache && v["shaders"].as_u64().is_some_and(|n| n > 0)).then_some(v)
+}
+
 /// Removes Vodka from the game's folder: the engine, its caches, its logs,
 /// its settings and its saves, Larp's folder never touched. With `keep_saves`
 /// its saves are first kept as a copy of the launcher's (see
@@ -825,6 +873,31 @@ function After { }
         println!("after {after:?}");
         assert!(after.iter().any(|r| r["id"] == id.as_str() && r["state"] == "here"));
         assert!(runtime_get(&root, &card, "D3D12", |_| {}).is_err() && runtime_get(&root, &card, "DLSSINT8", |_| {}).is_err(), "only what is offered for the card");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_preparation_is_followed_by_its_lines_and_kept_while_it_holds() {
+        assert_eq!(progress("PROGRESS 120/4812 shaders"), Some((120, 4812)));
+        assert_eq!(progress("  programs 30 translated of 900 (12 cached)"), Some((30, 900)));
+        assert_eq!(progress("PROGRESS 9/0"), None);
+        assert_eq!(progress("warming up"), None);
+        assert_eq!(summary("prepared 4800/4812 shaders (4000 cached, 800 newly translated, 9120 pipelines, 12 skipped)"), Some((4800, 4812, 9120)));
+        assert_eq!(summary("prepared 0/0 shaders (no shader containers found)"), None);
+        let root = scratch("prepared");
+        let home = root.join("vodka");
+        fs::create_dir_all(home.join("bin")).unwrap();
+        fs::write(home.join("bin").join("vodka.exe"), "").unwrap();
+        fs::write(home.join("engine.txt"), "vodka v0.7.5").unwrap();
+        assert!(prepared(&root).is_none(), "never prepared");
+        prepared_keep(&root, "full", (4800, 4812, 9120));
+        assert!(prepared(&root).is_none(), "no shader cache: to prepare");
+        fs::create_dir_all(home.join("cache").join("shaders")).unwrap();
+        let p = prepared(&root).unwrap();
+        assert_eq!((p["mode"].as_str(), p["shaders"].as_u64(), p["total"].as_u64(), p["pipelines"].as_u64()), (Some("full"), Some(4800), Some(4812), Some(9120)));
+        // Another version of the engine: its preparation is to be made again.
+        fs::write(home.join("engine.txt"), "vodka v0.7.6").unwrap();
+        assert!(prepared(&root).is_none());
         let _ = fs::remove_dir_all(&root);
     }
 

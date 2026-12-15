@@ -1220,7 +1220,7 @@ function pickGame(){SND.pick();setStatus("gdirPicking");post("pick_game");}
 // with, an update or a warm-up proposed, the achievement under way, quit, then what is new.
 function homeRows(){const r=[];
   if(WARMING)r.push({id:"min",icon:"min",label:()=>T("wMin"),sub:()=>T("wMinSub"),act:mini,bar:()=>!VWARM&&WM[1]?WM[0]/WM[1]:0,
-      head:()=>VWARM?[T("vwRun"),VWL||T("warmStart")]:[T("warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):T("warmStart")]},
+      head:()=>VWARM?[T("vwRun"),VWP[1]?T("warmCount",num(VWP[0]),num(VWP[1]),Math.floor(VWP[0]*100/VWP[1])):VWL||T("warmStart")]:[T("warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):T("warmStart")]},
     {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:()=>VWARM?vwarmStop():warmStop()});
   if(!ENG.installed)r.push({id:"einst",main:true,icon:"folder",off:()=>!!EST,label:()=>T(EST||"engInstall"),sub:()=>T("engInstallSub",T("engFork"))+(eCard()==="city-arc"?" · "+T("engArcShort"):""),
     act:()=>{if(EST)return SND.no();SND.pick();EST="engDl";S.display.larp_source=eFork();post("engine_update",{source:S.display.larp_source});rebuild();},head:()=>[T("engMissing"),T("engMissingSub")]});
@@ -1232,6 +1232,9 @@ function homeRows(){const r=[];
   if(r.some(x=>x.id==="play")&&bothEngines()&&!RUN)r.push({id:"engsel",eng:true,label:()=>T("engCtl"),sub:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engCtlAsk"),act:()=>engStep(1)});
   if((SELF.newer||SELF.done)&&!SELF.later&&!RUN)r.push({id:"selfnow",icon:"warm",off:()=>!!SELF.busy,label:()=>T(SELF.done?"selfRestart":SELF.busy?"selfDl":"selfNow"),sub:()=>T("selfNowSub"),act:selfAct,
       head:()=>[T("selfHead",SELF.tag),T("selfHeadSub",SELF.version)]});
+  // Vodka says no count of what is left: when it will start the game and its installed version never prepared its shaders, that is what is proposed.
+  if(!LATER&&!WARMING&&!RUN&&vNeed())r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,head:()=>[T("vwNeed"),T("vwNeedSub")]},
+    {id:"wlater",icon:"later",label:()=>T("wLater"),sub:()=>T("wLaterSub"),act:()=>{SND.back();LATER=true;rebuild();}});
   // Larp's count of shaders left, proposed only when Larp may start the game (named when the engine is asked at each start).
   if(PROPOSE&&!LATER&&!WARMING&&!RUN&&warmEng()!=="vodka")r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,
       head:()=>[T("wPropose",num(PROPOSE[0]))+(warmEng()?"":" · Larp"),T("wProposeSub")]},
@@ -1255,7 +1258,7 @@ function engStep(d){if(!bothEngines()||RUN)return SND.no();const o=["","larp","v
   S.display.engine_run=o[(i+d+o.length)%o.length];post("save");SND.move();draw();}
 // The home screen's state: its key and the colour of its dot (none: ready or running, warn: something to do first, off: cannot start).
 function homeState(){if(RUN)return ["hsRun",""];if(!ENG.installed)return ["hsNoEngine","off"];if(GAME&&!GAME.ok)return ["hsNoGame","off"];
-  if(WARMING)return ["hsWarm","warn"];if(PROPOSE&&warmEng()!=="vodka")return ["hsShaders","warn"];
+  if(WARMING)return ["hsWarm","warn"];if(PROPOSE&&warmEng()!=="vodka")return ["hsShaders","warn"];if(vNeed())return ["vwNeed","warn"];
   if(SELF.newer||SELF.done||(LATEST&&!LATEST.error&&!eSame())||(vod().installed&&vNew()))return ["hsUpdate","warn"];return ["hsReady",""];}
 // The three cards of the "what's new" panel: the first three points of the version's notes, each its title (before the
 // first colon) over the rest.
@@ -2783,7 +2786,7 @@ Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegarde
   vw_balanced:"Équilibré",vw_balancedSub:"Traduit les shaders et ne vérifie que les pipelines déjà utilisés en jeu avec les mêmes réglages graphiques.",
   vw_fast:"Rapide",vw_fastSub:"Traduit seulement les shaders : le plus court, mais les pipelines se compileront pendant la partie.",vwRec:"Recommandé",
   vwAskT:"Préparer les shaders de Vodka",vwAsk:"Mode {0}. Cela peut durer longtemps ; tu peux l'arrêter quand tu veux, et tu ne peux pas jouer pendant ce temps.",
-  vwRun:"Préparation des shaders de Vodka",vwDone:"Shaders de Vodka préparés.",vwFail:"La préparation des shaders de Vodka s'est arrêtée (code {0}) : voir ses journaux.",vwStopped:"Préparation des shaders de Vodka arrêtée.",
+  vwRun:"Préparation des shaders de Vodka",vwNeed:"Shaders de Vodka à préparer",vwNeedSub:"Jamais préparés avec cette version de Vodka : le jeu saccadera le temps de les faire.",vwOk:"{0} shaders préparés",vwNever:"à préparer",vwDone:"Shaders de Vodka préparés.",vwFail:"La préparation des shaders de Vodka s'est arrêtée (code {0}) : voir ses journaux.",vwStopped:"Préparation des shaders de Vodka arrêtée.",
   vwWhich:"Larp et Vodka sont installés et le moteur est demandé à chaque lancement : pour lequel préparer les shaders ?",
   vrm:"Retirer Vodka",vrmAbout:"Retire Vodka de ce PC : son moteur, son cache de shaders, ses journaux, ses réglages et ses sauvegardes, après en avoir gardé une copie si tu le veux. Larp n'est pas touché.",
   vrmAskT:"Retirer Vodka ?",vrmAsk:"Le moteur Vodka, son cache de shaders, ses journaux, ses réglages et ses sauvegardes seront supprimés. Larp n'est pas touché : ni son moteur, ni ses réglages, ni ses sauvegardes.",vrmGo:"Retirer",
@@ -2804,7 +2807,7 @@ Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:
   vw_balanced:"Balanced",vw_balancedSub:"Translates the shaders and only checks the pipelines already used in game with the same graphics settings.",
   vw_fast:"Fast",vw_fastSub:"Only translates the shaders: the shortest, but the pipelines will compile while you play.",vwRec:"Recommended",
   vwAskT:"Prepare Vodka's shaders",vwAsk:"{0} mode. It can take a long time; you can stop it whenever you like, and you cannot play meanwhile.",
-  vwRun:"Preparing Vodka's shaders",vwDone:"Vodka's shaders prepared.",vwFail:"Vodka's shader preparation stopped (code {0}): see its logs.",vwStopped:"Vodka's shader preparation stopped.",
+  vwRun:"Preparing Vodka's shaders",vwNeed:"Vodka's shaders to prepare",vwNeedSub:"Never prepared with this version of Vodka: the game will stutter while it makes them.",vwOk:"{0} shaders prepared",vwNever:"to prepare",vwDone:"Vodka's shaders prepared.",vwFail:"Vodka's shader preparation stopped (code {0}): see its logs.",vwStopped:"Vodka's shader preparation stopped.",
   vwWhich:"Larp and Vodka are installed and the engine is asked at each start: which one should the shaders be prepared for?",
   vrm:"Remove Vodka",vrmAbout:"Removes Vodka from this PC: its engine, its shader cache, its logs, its settings and its saves, after keeping a copy of them if you want. Larp is not touched.",
   vrmAskT:"Remove Vodka?",vrmAsk:"The Vodka engine, its shader cache, its logs, its settings and its saves will be deleted. Larp is not touched: neither its engine, nor its settings, nor its saves.",vrmGo:"Remove",
@@ -2825,7 +2828,7 @@ Object.assign(I18N.es,{tabHome:"Inicio",tabSet:"Ajustes",tabSaves:"Partidas",tab
   vw_balanced:"Equilibrado",vw_balancedSub:"Traduce los shaders y solo comprueba los pipelines ya usados en el juego con los mismos ajustes gráficos.",
   vw_fast:"Rápido",vw_fastSub:"Solo traduce los shaders: el más corto, pero los pipelines se compilarán durante la partida.",vwRec:"Recomendado",
   vwAskT:"Preparar los shaders de Vodka",vwAsk:"Modo {0}. Puede tardar mucho; puedes detenerlo cuando quieras y no puedes jugar mientras tanto.",
-  vwRun:"Preparando los shaders de Vodka",vwDone:"Shaders de Vodka preparados.",vwFail:"La preparación de los shaders de Vodka se detuvo (código {0}): mira sus registros.",vwStopped:"Preparación de los shaders de Vodka detenida.",
+  vwRun:"Preparando los shaders de Vodka",vwNeed:"Shaders de Vodka por preparar",vwNeedSub:"Nunca preparados con esta versión de Vodka: el juego dará tirones mientras los hace.",vwOk:"{0} shaders preparados",vwNever:"por preparar",vwDone:"Shaders de Vodka preparados.",vwFail:"La preparación de los shaders de Vodka se detuvo (código {0}): mira sus registros.",vwStopped:"Preparación de los shaders de Vodka detenida.",
   vwWhich:"Larp y Vodka están instalados y el motor se pregunta en cada inicio: ¿para cuál preparar los shaders?",
   vrm:"Quitar Vodka",vrmAbout:"Quita Vodka de este PC: su motor, su caché de shaders, sus registros, sus ajustes y sus partidas, tras guardar una copia de ellas si quieres. Larp no se toca.",
   vrmAskT:"¿Quitar Vodka?",vrmAsk:"Se borrarán el motor Vodka, su caché de shaders, sus registros, sus ajustes y sus partidas. Larp no se toca: ni su motor, ni sus ajustes, ni sus partidas.",vrmGo:"Quitar",
@@ -2839,23 +2842,26 @@ ERRS.push(["Mode de préparation inconnu : ","Unknown preparation mode: ","Modo 
   ["Suppression refusée : ","Deletion refused: ","Eliminación rechazada: "]);
 // The warm-up belongs to the engine that will start the game: the one answered for a warm-up or a start, else the one the settings
 // fix, else the only one installed; "" when both are installed and the engine is asked at each start.
-let VWARM="",VWL="",VWGOT=false,VRMB=false,WPICK="";
+// VWP: how far Vodka's preparation is (done, of), from its own lines.
+let VWARM="",VWL="",VWGOT=false,VRMB=false,WPICK="",VWP=[0,0];
 const VWMODES=["full","balanced","fast"],vwMode=()=>VWMODES.includes(S.display.vodka_prep)?S.display.vodka_prep:"full",
+  // Vodka will run the game and holds no preparation made by its installed version.
+  vNeed=()=>warmEng()==="vodka"&&!vod().prepared,vCount=()=>VWP[1]?num(VWP[0])+" / "+num(VWP[1]):"",
   engOk=e=>e==="larp"?!!ENG.installed:e==="vodka"?!!vod().installed:false,
   warmEng=()=>[WPICK,PLAYENG,S&&S.display.engine_run].find(engOk)||(vod().installed&&!ENG.installed?"vodka":ENG.installed&&vod().installed?"":"larp");
 // The line of Réglages, Moteurs: Larp's warm-up started at once, Vodka's by its mode (the remembered one, else full, preselected).
 function warmRow(){const e=warmEng(),name=()=>bothEngines()&&warmEng()?" · "+vname(warmEng()):"";
   const base={id:"warm",grp:bothEngines()?"grpRun":"",label:()=>T(WARMING?"warmStop":"warm")+name(),isSet:()=>WARMING,
     about:()=>warmEng()==="vodka"?T("vwAbout"):warmEng()?T("warmAbout"):T("warmAboutAsk")};
-  if(WARMING)return Object.assign(base,{val:()=>VWARM?(VWL||"…"):WM[1]?num(WM[0])+" / "+num(WM[1]):"…",act:()=>VWARM?vwarmStop():warmStop()});
-  if(e==="vodka")return Object.assign(base,{val:()=>T("vw_"+vwMode()),opts:()=>VWMODES.map(m=>[m,T("vw_"+m),T("vw_"+m+"Sub"),false,m==="full"?T("vwRec"):""]),get:vwMode,set:v=>vwarmGo(v)});
+  if(WARMING)return Object.assign(base,{val:()=>VWARM?(vCount()||VWL||"…"):WM[1]?num(WM[0])+" / "+num(WM[1]):"…",act:()=>VWARM?vwarmStop():warmStop()});
+  if(e==="vodka")return Object.assign(base,{val:()=>T("vw_"+vwMode())+" · "+(vod().prepared?T("vwOk",num(vod().prepared.shaders)):T("vwNever")),opts:()=>VWMODES.map(m=>[m,T("vw_"+m),T("vw_"+m+"Sub"),false,m==="full"?T("vwRec"):""]),get:vwMode,set:v=>vwarmGo(v)});
   return Object.assign(base,{val:()=>e==="larp"&&!ENG.warm?T("warmNo"):T("warmGo"),act:startWarm});}
 // A warm-up asked from anywhere: the engine asked first when it is asked at each start; Vodka's modes opened on its line.
 function startWarm(){if(RUN)return SND.no();if(WARMING)return busyNo();const e=warmEng();if(e==="larp")return warmGo();if(e==="vodka")return vwarmOpen();
   ask(T("engPick"),T("vwWhich"),"Vodka",()=>{WPICK="vodka";vwarmOpen();},"Larp",()=>{WPICK="larp";rebuild();warmGo();});}
 function vwarmOpen(){rebuild();const i=SECS.findIndex(s=>s.id==="eng");if(i<0)return SND.no();sec=i;zone="list";rcur=Math.max(0,SECS[i].rows.findIndex(r=>r.id==="warm"));draw();enter();}
 function vwarmGo(m){if(VST||EST||VRTBUSY||VRMB)return SND.no();if(RUN||WARMING)return busyNo();
-  ask(T("vwAskT"),T("vwAsk",T("vw_"+m))+"\n\n"+T("vw_"+m+"Sub"),T("warmGo"),()=>{S.display.vodka_prep=m;post("save");SND.pick();VWARM=m;WARMING=true;VWL="";VWGOT=false;PROPOSE=null;setStatus("");
+  ask(T("vwAskT"),T("vwAsk",T("vw_"+m))+"\n\n"+T("vw_"+m+"Sub"),T("warmGo"),()=>{S.display.vodka_prep=m;post("save");SND.pick();VWARM=m;WARMING=true;VWL="";VWP=[0,0];VWGOT=false;PROPOSE=null;setStatus("");
     post("vodka_warm",{mode:m});if(SECS[sec].id==="home")rcur=0;rebuild();});}
 function vwarmStop(){SND.back();post("vodka_warm_stop");}
 // Vodka's removal: asked, then whether to keep a copy of its saves (kept unless the player says not to; B cancels both).
@@ -2864,6 +2870,7 @@ function vrmRow(){return {id:"vodkarm",label:T("vrm"),about:T("vrmAbout"),val:()
     ask(T("vrmAskT"),T("vrmAsk"),T("vrmGo"),()=>ask(T("vrmKeepT"),T("vrmKeepX"),T("vrmKeep"),()=>vrmGo(true),T("vrmNoKeep"),()=>vrmGo(false),0));}};}
 function vrmGo(keep){SND.pick();VRMB=true;post("vodka_remove",{keep_saves:keep});draw();}
 {const h=window.host;window.host=m=>{h(m);
+  if(m.type==="vodka_warm_progress"){VWP=[m.done,m.of];VWGOT=true;draw();}
   if(m.type==="vodka_warm_line"){VWL=String(m.line==null?"":m.line).trim().slice(0,120);VWGOT=true;draw();}
   if(m.type==="vodka_warm_done"){VWARM="";WARMING=false;VWGOT=false;STK=null;const bad=!!m.error||(!m.stopped&&m.code!==0);
     $("status").textContent=m.error?said(m.error):m.stopped?T("vwStopped"):m.code===0?T("vwDone"):T("vwFail",m.code==null?"?":m.code);bad?SND.no():SND.pick();

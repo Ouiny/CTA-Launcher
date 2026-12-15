@@ -269,7 +269,7 @@ fn whole_or_window(window: &tao::window::Window) {
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
     json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
-        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka")}, "larp_saves": saves::held(root, "larp")})
+        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root)}, "larp_saves": saves::held(root, "larp")})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -641,7 +641,18 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
-                let res = vodka::prepare(&root, &s, &mode, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| send(&proxy, json!({"type": "vodka_warm_line", "line": line})));
+                // Its count as it goes, and what it says it did at the end, kept when it ends well.
+                let mut did = None;
+                let res = vodka::prepare(&root, &s, &mode, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| {
+                    if let Some((done, total)) = vodka::progress(line) {
+                        send(&proxy, json!({"type": "vodka_warm_progress", "done": done, "of": total}));
+                    }
+                    did = vodka::summary(line).or(did);
+                    send(&proxy, json!({"type": "vodka_warm_line", "line": line}));
+                });
+                if let (Ok(Some(0)), Some(did)) = (&res, did) {
+                    vodka::prepared_keep(&root, &mode, did);
+                }
                 // Stopped by the player when its id was taken back first.
                 let stopped = VODKA_WARM_PID.swap(0, Ordering::SeqCst) == 0;
                 RUNNING.store(false, Ordering::SeqCst);
@@ -649,6 +660,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     Ok(code) => send(&proxy, json!({"type": "vodka_warm_done", "mode": mode, "code": code, "error": Value::Null, "stopped": stopped})),
                     Err(e) => send(&proxy, json!({"type": "vodka_warm_done", "mode": mode, "code": Value::Null, "error": e, "stopped": false})),
                 }
+                send(&proxy, engine_info(&root));
                 let _ = proxy.send_event(UserEvent::Attention);
             });
         }

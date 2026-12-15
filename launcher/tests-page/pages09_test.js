@@ -144,7 +144,14 @@ for(const lang of ["fr","en","es"]){
     startVodka(p,null);p.host({type:"vodka_warm_done",mode:"full",code:null,error:"Préparation des shaders impossible : boom",stopped:false});ok(lang==="fr"||!p.ids.status.textContent.startsWith("Préparation"),lang+" "+p.ids.status.textContent);
     startVodka(p,null);p.host({type:"error",message:"Le jeu tourne déjà."});ok(!p.R("WARMING")&&!p.R("VWARM"),lang+" refused before it started: nothing held");
     // Larp's count is not shown as Vodka's.
-    p.host({type:"larp_warm_check",missing:12345,of:20000});p.R("sec=0;draw()");ok(!p.R("SECS[0].rows.some(r=>r.id==='wnow')")&&p.ids["hs-t"].textContent!==p.R("T('hsShaders',num(12345))"),lang+" Larp's count not offered for Vodka");}
+    p.host({type:"larp_warm_check",missing:12345,of:20000});p.R("sec=0;draw()");ok(p.ids["hs-t"].textContent!==p.R("T('hsShaders',num(12345))")&&!p.R("SECS[0].rows.some(r=>r.id==='wnow'&&r.head()[0].includes(num(12345)))"),lang+" Larp's count not offered for Vodka");
+    // Vodka's own state: never prepared by the installed version, it is proposed on home with no invented count; its count shows while it works, and what it did once done.
+    ok(p.R("vNeed()")&&p.R("SECS[0].rows.find(r=>r.id==='wnow').head()[0]")===p.R("T('vwNeed')")&&p.ids["hs-t"].textContent===p.R("T('vwNeed')"),lang+" Vodka to prepare proposed: "+p.ids["hs-t"].textContent);
+    p.R("SECS[0].rows.find(r=>r.id==='wlater').act()");ok(!p.R("SECS[0].rows.some(r=>r.id==='wnow')"),lang+" later hides it");p.R("LATER=false;rebuild()");
+    startVodka(p,null);p.host({type:"vodka_warm_progress",done:1200,of:4812});ok(p.R("vCount()")===p.R("num(1200)+' / '+num(4812)")&&p.R("SECS.find(s=>s.id==='eng').rows.find(r=>r.id==='warm').val()")===p.R("vCount()"),lang+" count while it works "+p.R("vCount()"));
+    p.host({type:"vodka_warm_done",mode:"full",code:0,error:null,stopped:false});p.R("ENG.vodka.prepared={mode:'full',shaders:4800,total:4812,pipelines:9120};rebuild();sec=0;draw()");
+    ok(!p.R("vNeed()")&&!p.R("SECS[0].rows.some(r=>r.id==='wnow')")&&p.ids["hs-t"].textContent!==p.R("T('vwNeed')"),lang+" prepared: nothing proposed");
+    ok(p.R("SECS.find(s=>s.id==='eng').rows.find(r=>r.id==='warm').val()").includes(p.R("T('vwOk',num(4800))")),lang+" what it did on its line");p.R("delete ENG.vodka.prepared");}
   // Vodka the only engine.
   {const p=page(NOW);feed(p,lang,true);p.host(ENGINE(VOD,{installed:false,source:"",tag:""}));p.R("rebuild()");ok(p.R("warmEng()")==="vodka",lang+" Vodka alone");
     p.sent.length=0;startVodka(p,"fast");ok(p.sent.some(m=>m.cmd==="vodka_warm"&&m.mode==="fast")&&!p.sent.some(m=>m.cmd==="larp_warm"),lang+" Vodka alone: its warm-up "+J(p.sent.map(m=>m.cmd)));}
