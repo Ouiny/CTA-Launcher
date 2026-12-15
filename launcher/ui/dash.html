@@ -1033,8 +1033,9 @@ function xessAct(){if(XST)return ask(T("xessStop"),T("xessStopSub"),T("xessStopG
 function xessRows(rows){if(!xessEng())return rows;const at=rows.findIndex(r=>r.id==="upscaler");
   rows.splice(at<0?rows.length:at+1,0,{id:"xess",label:T("xess"),about:T("xessAbout"),val:xessVal,isSet:xessHas,act:xessAct});return rows;}
 const PERF=["frame_rate","frame_generation","frame_generator","reflex","antilag2","texture_detail","sync_interval"],INGAME=["language","first_person","fov_third_on_foot","fov_third_vehicle","fov_first_on_foot","fov_first_vehicle","darner_mouse"];
-function play(){if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}SND.launch();
-  $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");post("launch");draw();}
+function play(eng){eng=typeof eng==="string"?eng:"";if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}
+  if(!eng&&bothEngines()&&!S.display.engine_run)return ask(T("engPick"),T("engPickText"),"Vodka",()=>play("vodka"),"Larp",()=>play("larp"));SND.launch();
+  $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");PLAYENG=eng;post("launch",{engine:eng});draw();}
 function summary(){const g=k=>{const s=lget(k);return s&&s.value!=="default"?s.value:null;},on=k=>g(k)&&g(k)!=="off"?lv(g(k)):null; // on: set and not off
   return [S.console==="series-x"?"Series X":"Series S",g("frame_rate")?T("sumFps",lv(g("frame_rate"))):null,on("upscaler"),
     on("frame_generation")?T("sumFg",on("frame_generation")):null].filter(Boolean);}
@@ -1059,6 +1060,10 @@ ERRS.push(["Téléchargement annulé : rien n'a été installé.","Download canc
   ["Signature d'Intel non vérifiée : rien n'a été installé.","Intel's signature could not be checked: nothing was installed.","No se pudo comprobar la firma de Intel: no se instaló nada."],
   ["XeSS en cours d'utilisation, ferme le jeu : ","XeSS is in use, close the game: ","XeSS está en uso, cierra el juego: "],["XeSS non installé : ","XeSS not installed: ","XeSS no instalado: "],
   ["Ferme le jeu avant de changer XeSS.","Close the game before changing XeSS.","Cierra el juego antes de cambiar XeSS."]);
+ERRS.push(["Vodka non installé : ","Vodka not installed: ","Vodka no instalado: "],["Fichier Direct3D de Microsoft différent de celui attendu : rien n'a été installé.","Microsoft's Direct3D file differs from the expected one: nothing was installed.","El archivo Direct3D de Microsoft no es el esperado: no se instaló nada."],
+  ["L'archive ne contient pas vodka.exe.","The archive does not hold vodka.exe.","El archivo no contiene vodka.exe."],["L'archive ne contient pas le dossier shader-replace.","The archive does not hold the shader-replace folder.","El archivo no contiene la carpeta shader-replace."],
+  ["Moteur Vodka introuvable (vodka\\bin\\vodka.exe)","Vodka engine not found (vodka\\bin\\vodka.exe)","Motor Vodka no encontrado (vodka\\bin\\vodka.exe)"],["Dossier shader-replace de Vodka introuvable : réinstalle Vodka.","Vodka's shader-replace folder not found: install Vodka again.","No se encontró la carpeta shader-replace de Vodka: reinstala Vodka."],
+  ["Aucune sauvegarde à transférer depuis ","No saves to carry from ","No hay partidas que transferir desde "],["Transfert non fait : ","Transfer not done: ","Transferencia no realizada: "]);
 ERRS.push(["Vidéo refusée : mp4 ou webm.","Video refused: mp4 or webm.","Vídeo rechazado: mp4 o webm."],["Vidéo non copiée : ","Video not copied: ","Vídeo no copiado: "]);
 function said(m){m=String(m==null?"":m);const l=lang()==="en"?1:lang()==="es"?2:0;if(!l)return m;if(ERRBASE[0].test(m))return m.replace(ERRBASE[0],ERRBASE[l]);
   const e=ERRS.find(e=>m.startsWith(e[0]));return e?e[l]+m.slice(e[0].length).replace(/^ :/,":"):m;}
@@ -1066,11 +1071,11 @@ let SELF={},NEWS=false;
 // ASK: the question shown before something that cannot be taken back ({go, cur}): the focus starts on the answer that changes nothing.
 let ASK=null;
 function askDraw(){$("a-yes").classList.toggle("on",ASK.cur===0);$("a-no").classList.toggle("on",ASK.cur===1);}
-function ask(title,text,yes,go){ASK={go,cur:1};$("a-title").textContent=title;$("a-text").textContent=text||"";$("a-yes").textContent=yes||T("askYes");$("a-no").textContent=T("askNo");$("ask").classList.add("show");SND.open();askDraw();}
-function askEnd(yes){const a=ASK;if(!a)return;ASK=null;$("ask").classList.remove("show");if(yes)a.go();else SND.back();}
+function ask(title,text,yes,go,no,nogo){ASK={go,nogo,cur:1};$("a-title").textContent=title;$("a-text").textContent=text||"";$("a-yes").textContent=yes||T("askYes");$("a-no").textContent=no||T("askNo");$("ask").classList.add("show");SND.open();askDraw();}
+function askEnd(yes,chose){const a=ASK;if(!a)return;ASK=null;$("ask").classList.remove("show");if(yes)a.go();else if(chose&&a.nogo)a.nogo();else SND.back();}
 function askNav(k){if(["left","right","up","down"].includes(k)){const n=k==="left"||k==="up"?0:1;if(n===ASK.cur)return SND.no();ASK.cur=n;SND.move();return askDraw();}
-  if(k==="a")return askEnd(ASK.cur===0);if(k==="b")return askEnd(false);SND.no();}
-[["a-yes",0],["a-no",1]].forEach(([id,n])=>{const e=$(id);if(!e)return;e.onmouseenter=()=>{if(ASK&&ASK.cur!==n){ASK.cur=n;askDraw();}};e.onclick=()=>{if(ASK)askEnd(n===0);};});
+  if(k==="a")return askEnd(ASK.cur===0,true);if(k==="b")return askEnd(false);SND.no();}
+[["a-yes",0],["a-no",1]].forEach(([id,n])=>{const e=$(id);if(!e)return;e.onmouseenter=()=>{if(ASK&&ASK.cur!==n){ASK.cur=n;askDraw();}};e.onclick=()=>{if(ASK)askEnd(n===0,true);};});
 // What this version brings, in a window over the Play screen: by itself at the first start of a version, and from the Play screen's and System's lines.
 function newsOpen(){NEWS=true;const l=T("newsText").split("\n").filter(Boolean);$("n-title").textContent=T("news");$("n-ver").textContent=l[0]||"";const u=$("n-list");u.innerHTML="";
   l.slice(1).forEach(x=>{const d=document.createElement("li");d.textContent=x.replace(/^• ?/,"");u.appendChild(d);});$("n-ok").textContent=T("newsOk");$("n-ok").onclick=newsClose;$("news").classList.add("show");}
@@ -1083,10 +1088,36 @@ function fkeys(){const b=document.body.classList;b.toggle("ingame",RUN);b.toggle
 // The launcher's own update: check again, install the newer one, then restart.
 function selfAct(){if(SELF.busy)return SND.no();if(SELF.done){if(RUN)return SND.no();SND.pick();return post("restart");}
   if(!SELF.newer){SND.pick();SELF={version:SELF.version};post("self_check");return draw();}SND.pick();SELF.busy=true;post("self_update");rebuild();}
+Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dérivé de Larp et publié par d'autres (skuza-oss/vodka). Il s'installe à côté de Larp, avec ses propres réglages et son propre cache de shaders ; ses réglages se changent dans son menu en jeu. Son auteur annonce le support AMD comme expérimental.",
+  vodNone:"Non installé",vodHand:"Installé",vodRuntime:"Fichier Direct3D…",vodDone:"Vodka {0} installé.",askVodka:"Télécharge Vodka {0} ({1} Mo) depuis GitHub (skuza-oss/vodka) et l'installe à côté de Larp. Larp n'est pas touché.",
+  engRun:"Moteur au lancement",engRunAbout:"Le moteur qui démarre le jeu quand Larp et Vodka sont installés tous les deux.",engRunAsk:"Demander à chaque fois",engRunLarp:"Larp",engRunVodka:"Vodka",
+  trfLV:"Sauvegardes : de Larp vers Vodka",trfVL:"Sauvegardes : de Vodka vers Larp",trfAbout:"Remplace les sauvegardes du moteur d'arrivée par celles du moteur de départ. Celles qui étaient en place sont copiées avant (page Sauvegardes). Les réglages ne sont pas transférés.",
+  trfNone:"Aucune sauvegarde",askTrf:"Les sauvegardes de {1} seront remplacées par celles de {0}. Celles de {1} sont copiées avant.",trfDone:"Sauvegardes de {0} copiées vers {1}.",trfDoneKept:"Sauvegardes de {0} copiées vers {1}. Celles d'avant sont dans les copies.",
+  engPick:"Quel moteur ?",engPickText:"Larp et Vodka sont installés. Ce choix peut être fixé dans Réglages, Moteur au lancement."});
+Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived from Larp and published by other people (skuza-oss/vodka). It installs beside Larp, with its own settings and its own shader cache; its settings are changed from its in-game menu. Its author calls AMD support experimental.",
+  vodNone:"Not installed",vodHand:"Installed",vodRuntime:"Direct3D file…",vodDone:"Vodka {0} installed.",askVodka:"Downloads Vodka {0} ({1} MB) from GitHub (skuza-oss/vodka) and installs it beside Larp. Larp is not touched.",
+  engRun:"Engine at start",engRunAbout:"The engine that starts the game when both Larp and Vodka are installed.",engRunAsk:"Ask every time",engRunLarp:"Larp",engRunVodka:"Vodka",
+  trfLV:"Saves: from Larp to Vodka",trfVL:"Saves: from Vodka to Larp",trfAbout:"Replaces the saves of the engine they go to with those of the engine they come from. The ones in place are copied first (Saves page). Settings are not carried.",
+  trfNone:"No saves",askTrf:"{1}'s saves will be replaced by {0}'s. {1}'s are copied first.",trfDone:"{0}'s saves copied to {1}.",trfDoneKept:"{0}'s saves copied to {1}. The ones before are in the copies.",
+  engPick:"Which engine?",engPickText:"Larp and Vodka are installed. This choice can be fixed in Settings, Engine at start."});
+Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivado de Larp y publicado por otras personas (skuza-oss/vodka). Se instala junto a Larp, con sus propios ajustes y su propia caché de shaders; sus ajustes se cambian desde su menú en el juego. Su autor considera experimental el soporte de AMD.",
+  vodNone:"No instalado",vodHand:"Instalado",vodRuntime:"Archivo de Direct3D…",vodDone:"Vodka {0} instalado.",askVodka:"Descarga Vodka {0} ({1} MB) desde GitHub (skuza-oss/vodka) y lo instala junto a Larp. Larp no se toca.",
+  engRun:"Motor al iniciar",engRunAbout:"El motor que inicia el juego cuando Larp y Vodka están instalados.",engRunAsk:"Preguntar cada vez",engRunLarp:"Larp",engRunVodka:"Vodka",
+  trfLV:"Partidas: de Larp a Vodka",trfVL:"Partidas: de Vodka a Larp",trfAbout:"Sustituye las partidas del motor de destino por las del motor de origen. Las que había se copian antes (página Partidas). Los ajustes no se transfieren.",
+  trfNone:"Sin partidas",askTrf:"Las partidas de {1} se sustituirán por las de {0}. Las de {1} se copian antes.",trfDone:"Partidas de {0} copiadas a {1}.",trfDoneKept:"Partidas de {0} copiadas a {1}. Las anteriores están en las copias.",
+  engPick:"¿Qué motor?",engPickText:"Larp y Vodka están instalados. Esta elección se puede fijar en Ajustes, Motor al iniciar."});
+// Vodka, the second engine: what the host says of it (ENG.vodka), its newest release (VLATEST) and the step of its install under way (VST).
+// PLAYENG: the engine the last start was asked with, so that a restart does not ask again.
+let VLATEST=null,VST="",PLAYENG="";
+const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST&&!VLATEST.error&&VLATEST.tag!==vod().tag,vname=e=>e==="vodka"?"Vodka":"Larp",bothEngines=()=>vod().installed&&ENG.installed,
+  vcheck=()=>{VLATEST=null;post("vodka_check");},busyNo=()=>{SND.no();setStatus(WARMING?"warmBusy":"ccRun");},
+  // The saves of one engine in place of the other's, asked first.
+  trf=(a,b)=>{if(EST||VST)return SND.no();if(RUN||WARMING)return busyNo();if(!(a==="larp"?ENG.larp_saves:vod().saves))return SND.no();
+    ask(T(a==="larp"?"trfLV":"trfVL"),T("askTrf",vname(a),vname(b)),"",()=>{SND.pick();post("save_transfer",{from:a,to:b});});};
 let ENG={source:"",tag:"",warm:true,installed:true},LATEST=null,EARM=false,EST="";
 // The engine the update row is about: the chosen one, else the installed one, else the official.
 // Each engine and the key of its name; the one proposed where none is chosen or installed is the one made for this PC's card.
-const ENGN={larp:"engLarp",cta:"engCta","city-nv":"engCityNv","city-amd":"engCityAmd","city-arc":"engCityArc","city-nv-cta":"engCtaNv","city-amd-cta":"engCtaAmd","city-arc-cta":"engCtaArc"},eCard=()=>ENG.suggest||"larp",eFork=()=>eCard()==="larp"?"cta":eCard()+"-cta",eName=k=>T(k===eFork()?"engFork":k===eCard()?"engOfficial":ENGN[k]||"engLarp"),esrc=()=>S.display.larp_source||ENG.source||eFork(),kbCity=()=>!!BIND&&BIND.model==="city",eSame=()=>ENG.source===esrc()&&ENG.tag===LATEST.tag,echeck=()=>{LATEST=null;EARM=false;post("engine_check",{source:esrc()});draw();};
+const ENGN={larp:"engLarp",cta:"engCta","city-nv":"engCityNv","city-amd":"engCityAmd","city-arc":"engCityArc","city-nv-cta":"engCtaNv","city-amd-cta":"engCtaAmd","city-arc-cta":"engCtaArc"},eCard=()=>ENG.suggest||"larp",eFork=()=>eCard()==="larp"?"cta":eCard()+"-cta",eName=k=>T(k===eFork()?"engFork":k===eCard()?"engOfficial":ENGN[k]||"engLarp"),esrc=()=>S.display.larp_source||ENG.source||eFork(),kbCity=()=>!!BIND&&BIND.model==="city",eSame=()=>ENG.source===esrc()&&ENG.tag===LATEST.tag,echeck=()=>{LATEST=null;EARM=false;post("engine_check",{source:esrc()});vcheck();draw();};
 let COVOWN=false,CCARM=false,WARMING=false,WM=[0,0];
 // Shaders left to make from which the home screen proposes a warm-up: with fewer, the game's own wait at its menu is short.
 const PROPOSE_MIN=500;
@@ -1503,6 +1534,14 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      ...(ENG.before?[{id:"engback",label:T("engBack"),about:T("engBackAbout"),val:()=>ENG.before_tag||T("engBackOld"),
        act:()=>{if(EST)return SND.no();if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}
          ask(T("engBack"),T("askEngBack",ENG.before_tag||T("engBackOld")),"",()=>{EST="engBacking";SND.pick();post("engine_back");draw();});}}]:[]),
+     // Vodka: installed or updated from its own releases; with both engines, which one starts the game and the saves carried from one to the other.
+     {id:"vodka",label:T("vodka"),about:T("vodkaAbout"),val:()=>VST?T(VST):!vod().installed?T("vodNone"):vNew()?T("engNew",VLATEST.tag):vod().tag||T("vodHand"),isSet:()=>vod().installed,
+       act:()=>{if(VST||EST)return SND.no();if(RUN||WARMING)return busyNo();if(!VLATEST||VLATEST.error){SND.no();vcheck();return draw();}if(vod().installed&&!vNew())return SND.no();
+         ask(T("vodka"),T("askVodka",VLATEST.tag,Math.round(VLATEST.size/1048576)),"",()=>{VST="engDl";SND.pick();post("vodka_install");draw();});}},
+     ...(bothEngines()?[{id:"engrun",label:T("engRun"),about:T("engRunAbout"),val:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engRunAsk"),isSet:()=>!!S.display.engine_run,
+       opts:()=>[["",T("engRunAsk"),""],["larp",T("engRunLarp"),""],["vodka",T("engRunVodka"),""]],get:()=>S.display.engine_run||"",set:v=>{S.display.engine_run=v;post("save");}},
+      {id:"trflv",label:T("trfLV"),about:T("trfAbout"),val:()=>ENG.larp_saves?"":T("trfNone"),act:()=>trf("larp","vodka")},
+      {id:"trfvl",label:T("trfVL"),about:T("trfAbout"),val:()=>vod().saves?"":T("trfNone"),act:()=>trf("vodka","larp")}]:[]),
      ...(ENG.city?[]:[{id:"wk",label:T("wk"),about:T("wkAbout"),val:()=>T({low:"wkLow",medium:"wkMed",high:"wkHigh",max:"wkMax"}[S.display.larp_workers]||"wkAuto"),isSet:()=>!!S.display.larp_workers,
        opts:()=>[["",T("wkAuto"),""],["low",T("wkLow"),""],["medium",T("wkMed"),""],["high",T("wkHigh"),""],["max",T("wkMax"),""]],get:()=>S.display.larp_workers||"",set:v=>{S.display.larp_workers=v;post("save");}},
      {id:"hold",label:T("hold"),about:T("holdAbout"),val:()=>T(S.display.larp_hold==="drawn"?"holdDrawn":"holdAll"),isSet:()=>S.display.larp_hold==="drawn",
@@ -1887,6 +1926,10 @@ window.host=m=>{switch(m.type){
   case "engine":{const was=ENG.installed?ENG.source:null;ENG=m;if(m.installed&&was!==m.source){post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");}rebuild();break;}
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
+  case "vodka_latest":VLATEST=m;draw();break;
+  case "vodka_step":VST={download:"engDl",unpack:"engUnpack",runtime:"vodRuntime",install:"engInst"}[m.step]||VST;rebuild();break;
+  case "vodka_done":VST="";STK="";$("status").textContent=m.error?said(m.error):T("vodDone",m.tag);m.error?SND.no():SND.pick();vcheck();break;
+  case "transfer_done":STK="";$("status").textContent=m.error?said(m.error):T(m.undo?"trfDoneKept":"trfDone",vname(m.from),vname(m.to));m.error?SND.no():SND.pick();break;
   case "xess_step":XST={step:m.step,done:m.done,total:m.total};draw();break;
   case "xess_done":{const p=XPEND;XST=null;XPEND=null;STK="";if(m.error){$("status").textContent=said(m.error);SND.no();}
     else{setStatus(m.removed?"xessGone":"xessDone");SND.pick();if(p&&!m.removed){const c=lget(p.key);if(c)c.value=p.value;post("larp_set",p);}}rebuild();break;}
@@ -2025,7 +2068,7 @@ const svSec=()=>ENG.installed?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[]
   if(m.type==="larp_queue_done"){const name=k=>{const s=lget(k);return s?lrow(s).label:k;},w=(m.written||[]).map(name),kept=(m.kept||[]).map(name);
     QDONE=[w.length?T("qDone",w.join(", ")):"",kept.length?T("qKept",kept.join(", ")):""].filter(Boolean).join(" ");}
   if(m.type==="finished"&&QDONE){STK=null;const t=$("status").textContent;$("status").textContent=(t?t+" ":"")+QDONE;QDONE="";}
-  if(m.type==="idle"&&RESTART){RESTART=false;play();}};}
+  if(m.type==="idle"&&RESTART){RESTART=false;play(PLAYENG);}};}
 // The host makes the window a strip as it opens the quick menu, and the page may get the message before the new size: the
 // highlight put again under its line at each new size.
 addEventListener("resize",()=>{if(OVER==="guide")drawGuide();});
@@ -2478,7 +2521,7 @@ let MODABOUT={};
 const modInfo=n=>{const a=MODABOUT[n];if(!a)return "";const l=[];if(a.about)l.push(T("modInfoAbout",a.about));if(a.version)l.push(T("modInfoVer",a.version));if(a.maker)l.push(T("modInfoMaker",a.maker));l.push(T("modInfoFile",fsize(a.size||0),a.at||"—"));return "\n\n"+l.join("\n");};
 // A window that only tells: one answer, which closes it.
 function tell(title,text){ask(title,text,"",()=>{});ASK.one=true;$("a-yes").style.display="none";$("a-no").textContent=T("askOk");askDraw();}
-{const e=askEnd;askEnd=function(yes){$("a-yes").style.display="";return e(yes);};const n=askNav;askNav=function(k){if(ASK&&ASK.one&&["left","right","up","down"].includes(k))return SND.no();return n(k);};}
+{const e=askEnd;askEnd=function(yes,chose){$("a-yes").style.display="";return e(yes,chose);};const n=askNav;askNav=function(k){if(ASK&&ASK.one&&["left","right","up","down"].includes(k))return SND.no();return n(k);};}
 // The run that just ended: its figures in a window (a minute or more of game), or why it stopped by itself with the report offered.
 const sumOn=()=>S.display.run_summary!=="0",sumTime=s=>s<90?s+" s":s<5400?Math.round(s/60)+" min":Math.floor(s/3600)+" h "+String(Math.round(s%3600/60)).padStart(2,"0");
 let SUM=null,ACH0=0;

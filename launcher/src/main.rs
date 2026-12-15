@@ -17,6 +17,7 @@ mod saves;
 mod session;
 mod storage;
 mod toast;
+mod vodka;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -267,7 +268,8 @@ fn whole_or_window(window: &tao::window::Window) {
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
-    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root)})
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
+        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka")}, "larp_saves": saves::held(root, "larp")})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -524,6 +526,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     "history": history,
                     "running": RUNNING.load(Ordering::Relaxed),
                     "larp": backend::larp_dir(&root).is_some(),
+                    "vodka": vodka::dir(&root).is_some(),
                     "played": stats::played(&root),
                     "focused": ACTIVE.load(Ordering::SeqCst),
                 }));
@@ -585,6 +588,43 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 match res {
                     Ok(tag) => send(&proxy, json!({"type": "engine_done", "tag": tag})),
                     Err(e) => send(&proxy, json!({"type": "engine_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // Vodka, the second engine: its newest release, then its install or update on the player's click.
+        "vodka_check" => {
+            std::thread::spawn(move || match vodka::latest() {
+                Ok((tag, size)) => send(&proxy, json!({"type": "vodka_latest", "tag": tag, "size": size})),
+                Err(e) => send(&proxy, json!({"type": "vodka_latest", "error": e})),
+            });
+        }
+        "vodka_install" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = vodka::install(&root, |step| send(&proxy, json!({"type": "vodka_step", "step": step})));
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(tag) => send(&proxy, json!({"type": "vodka_done", "tag": tag})),
+                    Err(e) => send(&proxy, json!({"type": "vodka_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // The saves of one engine put in place of the other's (what was there is copied first).
+        "save_transfer" => {
+            let (from, to) = (v["from"].as_str().unwrap_or("").to_string(), v["to"].as_str().unwrap_or("").to_string());
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = saves::transfer(&root, &from, &to);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(undo) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "undo": undo})),
+                    Err(e) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "error": e})),
                 }
                 send(&proxy, engine_info(&root));
             });
@@ -967,9 +1007,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 error(&proxy, "Le jeu tourne déjà.");
                 return;
             }
+            let engine = v["engine"].as_str().unwrap_or("").to_string();
             std::thread::spawn(move || {
                 let after = s.clone();
-                run_game(&root, &proxy, s);
+                run_game(&root, &proxy, s, &engine);
                 RUNNING.store(false, Ordering::SeqCst);
                 // The run is over however it ended (a start that failed sends no "finished").
                 send(&proxy, json!({"type": "idle"}));
@@ -1179,10 +1220,16 @@ fn saves_job(root: &Path, proxy: &EventLoopProxy<UserEvent>, did: &str, job: imp
 /// copy, the automatic ones past the number kept removed. Unless turned off (`display.save_auto`);
 /// a copy that fails is told and the game starts all the same.
 fn saves_before_start(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
-    if s.display.get("save_auto").map(String::as_str) == Some("0") || backend::larp_dir(root).is_none() {
+    saves_before_start_of(root, proxy, s, "larp")
+}
+
+/// [`saves_before_start`] for the saves of the engine about to run.
+fn saves_before_start_of(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str) {
+    let there = if engine == "vodka" { vodka::dir(root).is_some() } else { backend::larp_dir(root).is_some() };
+    if s.display.get("save_auto").map(String::as_str) == Some("0") || !there {
         return;
     }
-    match saves::auto_backup(root, saves_keep(Some(s))) {
+    match saves::auto_backup_of(root, engine, saves_keep(Some(s))) {
         Ok(None) => {}
         Ok(Some(id)) => send(proxy, json!({"type": "saves_done", "did": "save_auto", "id": id})),
         Err(e) => send(proxy, json!({"type": "saves_done", "did": "save_auto", "error": e})),
@@ -1196,10 +1243,57 @@ fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
     send(proxy, quick::flush(root));
 }
 
-fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
+/// The engine a start uses: the one asked for (`asked`, by the page for this
+/// start), else the one the settings name (`display.engine_run`), when it is
+/// installed; Larp otherwise, and Vodka where it is the only one.
+fn engine_for_run(asked: &str, s: &Settings, larp: bool, vodka: bool) -> &'static str {
+    let named = [asked, s.display.get("engine_run").map_or("", String::as_str)].into_iter().find(|e| !e.is_empty()).unwrap_or("");
+    match named {
+        "vodka" if vodka => "vodka",
+        "larp" if larp => "larp",
+        _ if vodka && !larp => "vodka",
+        _ => "larp",
+    }
+}
+
+/// A run with Vodka: started, waited for, and its end told to the page. The
+/// launcher's menu over the game, its pictures and its achievements read
+/// what our Larp build writes: none of them here.
+fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
+    let (mut child, log) = match vodka::launch(root, s) {
+        Ok(c) => c,
+        Err(e) => return error(proxy, e),
+    };
+    send(proxy, json!({
+        "type": "running",
+        "exe": "vodka.exe",
+        "variant": "Vodka",
+        "started": chrono::Local::now().to_rfc3339(),
+    }));
+    quick::set_log(None);
+    LIVE_SET.store(false, Ordering::SeqCst);
+    RUN_BEHIND.store(false, Ordering::SeqCst);
+    GAME_PID.store(child.id(), Ordering::SeqCst);
+    STOP_ASKED.store(false, Ordering::SeqCst);
+    let began = std::time::Instant::now();
+    let code = child.wait().ok().and_then(|s| s.code());
+    GAME_PID.store(0, Ordering::SeqCst);
+    game_ended(root, proxy);
+    let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+    let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
+    let seconds = began.elapsed().as_secs();
+    send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string(),
+        "summary": Value::Null, "why": Value::Null, "engine": "vodka"}));
+}
+
+fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine: &str) {
     let _ = backend::save_settings(root, &s);
     if !ensure_game(root, proxy) {
         return;
+    }
+    if engine_for_run(engine, &s, backend::larp_dir(root).is_some(), vodka::dir(root).is_some()) == "vodka" {
+        saves_before_start_of(root, proxy, &s, "vodka");
+        return run_vodka(root, proxy, &s);
     }
     saves_before_start(root, proxy, &s);
     if backend::larp_chosen(root, &s) {
@@ -1704,6 +1798,32 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_engine_of_a_start_is_the_one_asked_then_the_one_fixed_among_those_installed() {
+        use super::{engine_for_run, BTreeMap, Settings};
+        let s = |fixed: &str| Settings {
+            profile: String::new(),
+            framegen: false,
+            safe: false,
+            cpu_path: String::new(),
+            console: "series-x".into(),
+            overrides: BTreeMap::new(),
+            display: [("engine_run".to_string(), fixed.to_string())].into_iter().filter(|(_, v)| !v.is_empty()).collect(),
+        };
+        // Nothing said: Larp, as before Vodka was there; Vodka where it is the only one.
+        assert_eq!(engine_for_run("", &s(""), true, true), "larp");
+        assert_eq!(engine_for_run("", &s(""), true, false), "larp");
+        assert_eq!(engine_for_run("", &s(""), false, true), "vodka");
+        // Fixed in the settings, and the answer to the question going before it.
+        assert_eq!(engine_for_run("", &s("vodka"), true, true), "vodka");
+        assert_eq!(engine_for_run("larp", &s("vodka"), true, true), "larp");
+        assert_eq!(engine_for_run("vodka", &s("larp"), true, true), "vodka");
+        // Never an engine that is not installed, nor a name that is no engine.
+        assert_eq!(engine_for_run("vodka", &s("vodka"), true, false), "larp");
+        assert_eq!(engine_for_run("larp", &s(""), false, true), "vodka");
+        assert_eq!(engine_for_run("other", &s("other"), true, true), "larp");
+    }
+
     #[test]
     fn base64_pads() {
         assert_eq!(super::base64(b""), "");

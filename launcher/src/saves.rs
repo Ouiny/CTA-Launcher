@@ -40,9 +40,19 @@ const META: &str = "backup.json";
 /// Kept automatic copies when the settings say nothing.
 pub const KEEP_DEFAULT: usize = 5;
 
+/// The engines that keep saves, by the folder each has in the game's; the
+/// first is the one the copies are made for.
+pub const ENGINES: [&str; 2] = ["larp", "vodka"];
+
 /// The title's data folder (`larp\data\<title>`).
 pub fn title_dir(root: &Path) -> PathBuf {
-    root.join("larp").join("data").join(TITLE)
+    title_dir_of(root, ENGINES[0])
+}
+
+/// The title's data folder as an engine keeps it (`<engine>\data\<title>`):
+/// Vodka, derived from Larp, lays it out the same.
+fn title_dir_of(root: &Path, engine: &str) -> PathBuf {
+    root.join(engine).join("data").join(TITLE)
 }
 
 /// Where the game's saves are.
@@ -305,17 +315,19 @@ pub fn backups(root: &Path) -> Vec<Backup> {
 /// where they were when the new ones did not take their place, and the
 /// half-made folders removed.
 fn recover(root: &Path) {
-    let t = title_dir(root);
-    let (saves, old, new) = (t.join("saves"), t.join(".cta-saves-old"), t.join(".cta-saves-new"));
-    if old.is_dir() && inside(root, &old).is_ok() {
-        if !saves.exists() {
-            let _ = fs::rename(&old, &saves);
-        } else {
-            let _ = fs::remove_dir_all(&old);
+    for engine in ENGINES {
+        let t = title_dir_of(root, engine);
+        let (saves, old, new) = (t.join("saves"), t.join(".cta-saves-old"), t.join(".cta-saves-new"));
+        if old.is_dir() && inside(root, &old).is_ok() {
+            if !saves.exists() {
+                let _ = fs::rename(&old, &saves);
+            } else {
+                let _ = fs::remove_dir_all(&old);
+            }
         }
-    }
-    if new.is_dir() && inside(root, &new).is_ok() {
-        let _ = fs::remove_dir_all(&new);
+        if new.is_dir() && inside(root, &new).is_ok() {
+            let _ = fs::remove_dir_all(&new);
+        }
     }
     let dir = backups_dir(root);
     if inside(root, &dir).is_ok() {
@@ -388,14 +400,29 @@ fn rotate(root: &Path, keep: usize, spare: Option<&str>) {
 /// Before a start: a copy of the saves when no copy holds them as they are,
 /// then the automatic ones past `keep` removed. The new copy's id, `None`
 /// when there was nothing to copy or nothing new.
+#[cfg(test)]
 pub fn auto_backup(root: &Path, keep: usize) -> Result<Option<String>, String> {
+    auto_backup_of(root, ENGINES[0], keep)
+}
+
+/// The name of an engine as a copy's label says it.
+fn engine_name(engine: &str) -> &'static str {
+    if engine == "vodka" { "Vodka" } else { "Larp" }
+}
+
+/// [`auto_backup`] for the saves an engine keeps: the copy of another
+/// engine's than Larp says whose it is.
+pub fn auto_backup_of(root: &Path, engine: &str, keep: usize) -> Result<Option<String>, String> {
+    if !ENGINES.contains(&engine) {
+        return Err("Moteur inconnu".into());
+    }
     recover(root);
-    let saves = inside(root, &saves_dir(root))?;
+    let saves = inside(root, &title_dir_of(root, engine).join("saves"))?;
     let print = measure(&saves).2;
     if print.is_empty() || backups(root).iter().any(|b| b.meta.print == print) {
         return Ok(None);
     }
-    let id = store(root, &saves, "auto", "")?;
+    let id = store(root, &saves, "auto", if engine == ENGINES[0] { "" } else { engine_name(engine) })?;
     rotate(root, keep.max(1), None);
     Ok(Some(id))
 }
@@ -454,6 +481,64 @@ pub fn restore(root: &Path, id: &str, keep: usize) -> Result<Option<String>, Str
         }
     }
     rotate(root, keep.max(1), Some(id));
+    Ok(undo)
+}
+
+/// Whether an engine holds saves of this game (a file at least, laid out as the game's).
+pub fn held(root: &Path, engine: &str) -> bool {
+    ENGINES.contains(&engine) && inside(root, &title_dir_of(root, engine).join("saves")).is_ok_and(|s| !measure(&s).2.is_empty() && looks_like_saves(&s))
+}
+
+/// Puts the saves of engine `from` in place of engine `to`'s: both keep them
+/// the same way, so the whole `saves` folder is carried and nothing else
+/// (each engine's settings stay its own). The saves `to` had are first
+/// copied (kind `restore`, labelled with the engine) unless a copy already
+/// holds them as they are; `from` is left as it is. The id of that copy,
+/// if one was made.
+pub fn transfer(root: &Path, from: &str, to: &str) -> Result<Option<String>, String> {
+    if from == to || ![from, to].iter().all(|e| ENGINES.contains(e)) {
+        return Err("Moteur inconnu".into());
+    }
+    recover(root);
+    if !held(root, from) {
+        return Err(format!("Aucune sauvegarde à transférer depuis {}.", engine_name(from)));
+    }
+    let source = inside(root, &title_dir_of(root, from).join("saves"))?;
+    let t = inside(root, &title_dir_of(root, to))?;
+    let saves = inside(root, &t.join("saves"))?;
+    let print = measure(&saves).2;
+    if print == measure(&source).2 {
+        return Ok(None);
+    }
+    let undo = if !print.is_empty() && !backups(root).iter().any(|b| b.meta.print == print) {
+        Some(store(root, &saves, "restore", engine_name(to))?)
+    } else {
+        None
+    };
+    let failed = |e: std::io::Error| format!("Transfert non fait : {e}");
+    fs::create_dir_all(&t).map_err(failed)?;
+    let (new, old) = (t.join(".cta-saves-new"), t.join(".cta-saves-old"));
+    copy_tree(&source, &new).map_err(|e| {
+        let _ = fs::remove_dir_all(&new);
+        failed(e)
+    })?;
+    let had = saves.exists();
+    if had {
+        fs::rename(&saves, &old).map_err(|e| {
+            let _ = fs::remove_dir_all(&new);
+            failed(e)
+        })?;
+    }
+    if let Err(e) = fs::rename(&new, &saves) {
+        if had {
+            let _ = fs::rename(&old, &saves);
+        }
+        let _ = fs::remove_dir_all(&new);
+        return Err(failed(e));
+    }
+    if had {
+        let _ = fs::remove_dir_all(&old);
+    }
     Ok(undo)
 }
 
@@ -572,6 +657,38 @@ mod tests {
 
     fn slot(root: &Path) -> PathBuf {
         saves_dir(root).join(SCID).join("SARC0015~f3ad35e1a05a7da0\\v952\\0")
+    }
+
+    #[test]
+    fn saves_go_from_one_engine_to_the_other_and_what_was_there_is_kept_as_a_copy() {
+        let root = tree("transfer");
+        let vodka = root.join("vodka\\data\\7952987A");
+        assert!(held(&root, "larp") && !held(&root, "vodka") && !held(&root, "other"));
+        assert!(transfer(&root, "vodka", "larp").is_err(), "nothing to carry from an engine without saves");
+        assert!(transfer(&root, "larp", "larp").is_err() && transfer(&root, "larp", "other").is_err());
+        // To an engine that has none yet: carried whole, no copy to make.
+        assert_eq!(transfer(&root, "larp", "vodka"), Ok(None));
+        let there = vodka.join("saves").join(SCID).join("SARC0015~f3ad35e1a05a7da0\\v952\\0");
+        assert_eq!(fs::read_to_string(&there).unwrap(), "slot-1");
+        assert!(!vodka.join("settings.ini").exists(), "only the saves are carried");
+        assert_eq!(fs::read_to_string(slot(&root)).unwrap(), "slot-1", "the source is left as it is");
+        assert_eq!(transfer(&root, "larp", "vodka"), Ok(None), "the same saves on both sides: nothing to do");
+        // Played further with Vodka, then back: Larp's saves are kept as a copy named after it.
+        fs::write(&there, "slot-2 with vodka").unwrap();
+        fs::write(vodka.join("settings.ini"), "its own").unwrap();
+        let undo = transfer(&root, "vodka", "larp").unwrap().expect("the saves replaced are copied first");
+        assert_eq!(fs::read_to_string(slot(&root)).unwrap(), "slot-2 with vodka");
+        assert_eq!(fs::read_to_string(title_dir(&root).join("settings.ini")).unwrap(), "frame_rate = 60", "Larp's settings are not Vodka's");
+        let kept = backups(&root).into_iter().find(|b| b.id == undo).unwrap();
+        assert_eq!((kept.meta.kind.as_str(), kept.meta.label.as_str()), ("restore", "Larp"));
+        assert_eq!(fs::read_to_string(backups_dir(&root).join(&undo).join("saves").join(SCID).join("SARC0015~f3ad35e1a05a7da0\\v952\\0")).unwrap(), "slot-1");
+        assert!(!title_dir(&root).join(".cta-saves-old").exists() && !title_dir(&root).join(".cta-saves-new").exists());
+        // Before a start with Vodka its saves are copied as Larp's are, the copy saying whose it is.
+        fs::write(&there, "slot-3 with vodka").unwrap();
+        let auto = auto_backup_of(&root, "vodka", 5).unwrap().expect("saves no copy holds");
+        assert_eq!(backups(&root).into_iter().find(|b| b.id == auto).unwrap().meta.label, "Vodka");
+        assert_eq!(auto_backup_of(&root, "vodka", 5), Ok(None));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
