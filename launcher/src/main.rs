@@ -275,7 +275,7 @@ fn engine_info(root: &Path) -> Value {
 /// The sizes on disk as the UI shows them.
 fn storage_info(root: &Path) -> Value {
     let found = storage::scan(root, std::env::current_exe().ok().as_deref());
-    json!({"type": "storage", "engine": found.engine, "items": found.items})
+    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "items": found.items})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -337,6 +337,8 @@ static WINDOWED: AtomicBool = AtomicBool::new(false);
 /// which may come after the window took the front).
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The shader preparation this launcher started with Vodka (`vodka.exe prepare-shaders`), 0 with none.
+static VODKA_WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// The game is held still while the launcher or the quick menu is shown over
 /// it (`display.menu_pause`, on unless "0").
@@ -628,6 +630,52 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 RUNNING.store(false, Ordering::SeqCst);
                 send(&proxy, json!({"type": "vodka_runtime_done", "id": id, "error": res.err()}));
                 send(&proxy, json!({"type": "vodka_runtimes", "items": vodka::runtimes(&root, card)}));
+            });
+        }
+        // Vodka's shaders prepared ahead of a run, in the mode asked (`full`, `fast`, `balanced`), its
+        // output told line by line; held as a warm-up of Larp's is, and stopped the same way.
+        "vodka_warm" => {
+            let mode = v["mode"].as_str().unwrap_or("").to_string();
+            let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = vodka::prepare(&root, &s, &mode, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| send(&proxy, json!({"type": "vodka_warm_line", "line": line})));
+                // Stopped by the player when its id was taken back first.
+                let stopped = VODKA_WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(code) => send(&proxy, json!({"type": "vodka_warm_done", "mode": mode, "code": code, "error": Value::Null, "stopped": stopped})),
+                    Err(e) => send(&proxy, json!({"type": "vodka_warm_done", "mode": mode, "code": Value::Null, "error": e, "stopped": false})),
+                }
+                let _ = proxy.send_event(UserEvent::Attention);
+            });
+        }
+        "vodka_warm_stop" => {
+            let pid = VODKA_WARM_PID.swap(0, Ordering::SeqCst);
+            if pid != 0 {
+                use std::os::windows::process::CommandExt;
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/PID", &pid.to_string(), "/T", "/F"])
+                    .creation_flags(0x0800_0000)
+                    .spawn();
+            }
+        }
+        // Vodka taken off the game's folder, its saves first kept as a copy when asked (`keep_saves`).
+        "vodka_remove" => {
+            let keep = v["keep_saves"].as_bool().unwrap_or(true);
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = vodka::remove(&root, keep);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(kept) => send(&proxy, json!({"type": "vodka_removed", "error": Value::Null, "kept": kept})),
+                    Err(e) => send(&proxy, json!({"type": "vodka_removed", "error": e, "kept": Value::Null})),
+                }
+                send(&proxy, engine_info(&root));
             });
         }
         // The saves of one engine put in place of the other's (what was there is copied first).

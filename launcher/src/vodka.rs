@@ -29,10 +29,11 @@
 //! such before it is taken.
 
 use crate::backend::{self, Settings};
+use crate::saves;
 use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 
 pub const REPO: &str = "skuza-oss/vodka";
 /// The archive of a release: the engine for Windows, without an installer.
@@ -486,10 +487,11 @@ fn runtime(root: &Path, folder: &str, file: &str) -> Option<PathBuf> {
     [root.join("vodka"), root.join("larp")].into_iter().map(|e| e.join("bin").join(folder)).find(|d| d.join(file).is_file())
 }
 
-/// The command that starts the game with Vodka, and its log's path. Nothing
-/// of the launcher's Larp settings is passed: Vodka's options are its own,
-/// kept in its `settings.ini` and changed from its menu over the game.
-fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
+/// The engine's command with the environment every use of it has, as Vodka's
+/// launcher gives it to a run and to a shader preparation alike: its folders
+/// made and named by the `LARP_*` variables, the vendor folders, and nothing
+/// of what this PC's environment says of Larp. Its arguments are the caller's.
+fn engine_command(root: &Path, game: &Path) -> Result<Command, String> {
     let home = dir(root).ok_or("Moteur Vodka introuvable (vodka\\bin\\vodka.exe)")?;
     let bin = home.join("bin");
     let (cache, data, mods) = (home.join("cache"), home.join("data"), home.join("mods"));
@@ -500,8 +502,6 @@ fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
         return Err("Dossier shader-replace de Vodka introuvable : réinstalle Vodka.".into());
     }
     let mut cmd = Command::new(bin.join("vodka.exe"));
-    cmd.arg("run").arg(game).arg("--execute");
-    cmd.args(["--console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
     cmd.current_dir(&bin);
     for (k, _) in std::env::vars() {
         if k.starts_with("LARP_") || k.starts_with("VICTORY_") {
@@ -522,6 +522,98 @@ fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
         }
     }
     Ok(cmd)
+}
+
+/// The command that starts the game with Vodka. Nothing of the launcher's
+/// Larp settings is passed: Vodka's options are its own, kept in its
+/// `settings.ini` and changed from its menu over the game.
+fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
+    let mut cmd = engine_command(root, game)?;
+    cmd.arg("run").arg(game).arg("--execute");
+    cmd.args(["--console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
+    Ok(cmd)
+}
+
+/// The arguments of a shader preparation by its mode, as Vodka's launcher
+/// gives them: `full` (every pipeline too), `fast` (the shaders only) or
+/// `balanced`. `None` for another mode.
+fn prepare_args(mode: &str) -> Option<&'static [&'static str]> {
+    match mode {
+        "full" => Some(&["--pipelines"]),
+        "fast" => Some(&[]),
+        "balanced" => Some(&["--prepare-mode", "balanced"]),
+        _ => None,
+    }
+}
+
+/// The command that prepares the game's shaders ahead of a run
+/// (`vodka.exe prepare-shaders <game folder>`), with the environment of a run,
+/// its output piped and no window.
+fn prepare_command(root: &Path, game: &Path, mode: &str) -> Result<Command, String> {
+    let args = prepare_args(mode).ok_or_else(|| format!("Mode de préparation inconnu : {mode}"))?;
+    let folder = game.parent().ok_or("Exe du jeu introuvable")?;
+    let mut cmd = engine_command(root, game)?;
+    cmd.arg("prepare-shaders").arg(folder).args(args);
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.creation_flags(backend::CREATE_NO_WINDOW);
+    Ok(cmd)
+}
+
+/// Prepares the game's shaders with Vodka in the mode asked (see
+/// [`prepare_args`]). `started` is given the process's id, so that it can be
+/// stopped; `said` each line it writes, from its output and its errors alike,
+/// in the order they come. Its exit code once it has ended (`None` when it
+/// was killed); the settings are the launcher's and say nothing to Vodka.
+pub fn prepare(root: &Path, _settings: &Settings, mode: &str, started: impl FnOnce(u32), mut said: impl FnMut(&str)) -> Result<Option<i32>, String> {
+    use std::io::{BufRead, BufReader};
+    let (game, ok) = backend::game_exe(root);
+    let game = game.filter(|_| ok).ok_or("Exe du jeu introuvable")?;
+    let mut child = prepare_command(root, Path::new(&game), mode)?.spawn().map_err(|e| format!("Préparation des shaders impossible : {e}"))?;
+    started(child.id());
+    // Both streams through one channel, each read by a thread of its own, so that neither fills while the other is read.
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let mut readers = Vec::new();
+    if let Some(out) = child.stdout.take() {
+        let tx = tx.clone();
+        readers.push(std::thread::spawn(move || BufReader::new(out).lines().map_while(Result::ok).for_each(|l| drop(tx.send(l)))));
+    }
+    if let Some(err) = child.stderr.take() {
+        let tx = tx.clone();
+        readers.push(std::thread::spawn(move || BufReader::new(err).lines().map_while(Result::ok).for_each(|l| drop(tx.send(l)))));
+    }
+    drop(tx);
+    for line in rx {
+        said(&line);
+    }
+    for r in readers {
+        let _ = r.join();
+    }
+    child.wait().map(|s| s.code()).map_err(|e| format!("Préparation des shaders impossible : {e}"))
+}
+
+/// Removes Vodka from the game's folder: the engine, its caches, its logs,
+/// its settings and its saves, Larp's folder never touched. With `keep_saves`
+/// its saves are first kept as a copy of the launcher's (see
+/// [`saves::keep_copy_of`]), and nothing is removed when that copy fails.
+/// Refused when the folder is reached through a link or a junction or is not
+/// inside the game's folder; a link found inside is removed, never followed.
+/// The id of the copy made, if one was.
+pub fn remove(root: &Path, keep_saves: bool) -> Result<Option<String>, String> {
+    let (home, going) = (root.join("vodka"), root.join(".vodka-retire"));
+    // What an earlier removal cut short left, under the name it was given then.
+    if saves::inside(root, &going).is_ok() && fs::symlink_metadata(&going).is_ok_and(|m| m.is_dir()) {
+        let _ = fs::remove_dir_all(&going);
+    }
+    let Ok(md) = fs::symlink_metadata(&home) else { return Ok(None) };
+    // `inside` refuses a link or a junction on the way, the folder itself included.
+    if saves::inside(root, &home).is_err() || !md.is_dir() {
+        return Err(format!("Suppression refusée : {}", home.display()));
+    }
+    let kept = if keep_saves { saves::keep_copy_of(root, "vodka")? } else { None };
+    // Renamed first: a file in use refuses that, and then nothing at all is removed.
+    fs::rename(&home, &going).map_err(|e| format!("Vodka non retiré, ferme ce qui utilise ses fichiers : {e}"))?;
+    fs::remove_dir_all(&going).map_err(|e| format!("Vodka non retiré, ferme ce qui utilise ses fichiers : {e}"))?;
+    Ok(kept)
 }
 
 /// Starts the game with Vodka, its output in `<vodka>\logs\play.log`. The
@@ -859,5 +951,108 @@ function After { }
         fs::remove_dir_all(bin.join("shader-replace")).unwrap();
         assert!(command(&root, Path::new(r"F:\jeu\game.exe"), &s).is_err());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_shaders_are_prepared_as_vodkas_launcher_prepares_them_in_each_mode() {
+        let root = scratch("prepare");
+        let game = Path::new(r"F:\jeu\game.exe");
+        assert!(prepare_command(&root, game, "fast").is_err(), "no engine, no preparation");
+        let bin = root.join("vodka").join("bin");
+        fs::create_dir_all(bin.join("shader-replace")).unwrap();
+        fs::write(bin.join("vodka.exe"), "").unwrap();
+        let d = root.join("larp").join("bin").join("fsr");
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("amd_fidelityfx_loader_dx12.dll"), "").unwrap();
+        let home = root.join("vodka");
+        for (mode, tail) in [("full", &["--pipelines"][..]), ("fast", &[][..]), ("balanced", &["--prepare-mode", "balanced"][..])] {
+            let cmd = prepare_command(&root, game, mode).unwrap();
+            assert_eq!(cmd.get_program(), bin.join("vodka.exe").as_os_str());
+            let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+            let mut want = vec!["prepare-shaders".to_string(), r"F:\jeu".to_string()];
+            want.extend(tail.iter().map(|s| s.to_string()));
+            assert_eq!(args, want, "{mode}");
+            assert_eq!(cmd.get_current_dir(), Some(bin.as_path()));
+            let env: BTreeMap<String, Option<PathBuf>> = cmd.get_envs().map(|(k, v)| (k.to_string_lossy().into_owned(), v.map(PathBuf::from))).collect();
+            let at = |k: &str| env.get(k).cloned().flatten();
+            // The same environment as a run's.
+            assert_eq!(at("LARP_GAME_DIR"), Some(PathBuf::from(r"F:\jeu")));
+            assert_eq!(at("LARP_CACHE_DIR"), Some(home.join("cache")));
+            assert_eq!(at("LARP_DATA_DIR"), Some(home.join("data")));
+            assert_eq!(at("LARP_SHADER_REPLACE"), Some(bin.join("shader-replace")));
+            assert_eq!(at("LARP_LOG"), Some(PathBuf::from("info")));
+            assert_eq!(at("NO_COLOR"), Some(PathBuf::from("1")));
+            assert_eq!(at("LARP_FSR_PATH"), Some(d.clone()));
+            assert!(!env.contains_key("LARP_DLSS_PATH"));
+        }
+        // Only the modes its launcher knows.
+        assert!(prepare_command(&root, game, "").is_err() && prepare_command(&root, game, "--pipelines").is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn vodka_is_removed_whole_its_saves_kept_on_asking_and_larps_folder_never_touched() {
+        let root = scratch("remove");
+        assert_eq!(remove(&root, true), Ok(None), "nothing to remove");
+        let put = |rel: &str, text: &str| {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, text).unwrap();
+        };
+        let scid = "0009000000000001\\00000000-0000-0000-0000-00007952987a";
+        for engine in ["larp", "vodka"] {
+            put(&format!("{engine}\\data\\7952987A\\saves\\{scid}\\SARC0015~f3\\v1\\0"), &format!("slot of {engine}"));
+            put(&format!("{engine}\\data\\7952987A\\saves\\{scid}\\SARC0015~f3\\v1\\manifest"), "m");
+            put(&format!("{engine}\\data\\7952987A\\settings.ini"), engine);
+            put(&format!("{engine}\\cache\\shaders\\a"), "x");
+            put(&format!("{engine}\\logs\\play.log"), "x");
+        }
+        put("vodka\\bin\\vodka.exe", "");
+        put("larp\\bin\\larp.exe", "");
+        let kept = remove(&root, true).unwrap().expect("its saves are copied first");
+        assert!(!root.join("vodka").exists() && !root.join(".vodka-retire").exists());
+        let copy = saves::backups(&root).into_iter().find(|b| b.id == kept).unwrap();
+        assert_eq!((copy.meta.kind.as_str(), copy.meta.label.as_str()), ("manual", "Vodka"));
+        let in_copy = saves::backups_dir(&root).join(&kept).join("saves").join(scid).join("SARC0015~f3\\v1\\0");
+        assert_eq!(fs::read_to_string(in_copy).unwrap(), "slot of vodka");
+        for stays in ["larp\\bin\\larp.exe", "larp\\cache\\shaders\\a", "larp\\logs\\play.log", "larp\\data\\7952987A\\settings.ini"] {
+            assert!(root.join(stays).is_file(), "{stays}");
+        }
+        assert_eq!(fs::read_to_string(saves::saves_dir(&root).join(scid).join("SARC0015~f3\\v1\\0")).unwrap(), "slot of larp");
+        // Without keeping the saves: no copy made.
+        put("vodka\\bin\\vodka.exe", "");
+        put(&format!("vodka\\data\\7952987A\\saves\\{scid}\\Other~1\\v1\\manifest"), "m");
+        let before = saves::backups(&root).len();
+        assert_eq!(remove(&root, false), Ok(None));
+        assert!(!root.join("vodka").exists());
+        assert_eq!(saves::backups(&root).len(), before);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A junction, made as Windows' own `mklink /J` does (no rights needed).
+    fn junction(at: &Path, to: &Path) -> bool {
+        Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).output().is_ok_and(|o| o.status.success())
+    }
+
+    #[test]
+    fn a_vodka_folder_that_is_a_junction_is_not_followed_nor_removed() {
+        let root = scratch("remove-link");
+        let out = scratch("remove-link-outside");
+        fs::write(out.join("precious"), "x").unwrap();
+        if junction(&root.join("vodka"), &out) {
+            assert!(remove(&root, true).is_err());
+            assert!(remove(&root, false).is_err());
+            assert!(out.join("precious").is_file());
+            fs::remove_dir(root.join("vodka")).unwrap();
+        }
+        // One inside the folder: the junction goes, what it points to stays.
+        fs::create_dir_all(root.join("vodka\\bin")).unwrap();
+        fs::write(root.join("vodka\\bin\\vodka.exe"), "").unwrap();
+        let inner = junction(&root.join("vodka\\cache"), &out);
+        assert_eq!(remove(&root, false), Ok(None));
+        assert!(!root.join("vodka").exists());
+        assert!(out.join("precious").is_file(), "inner junction made: {inner}");
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&out);
     }
 }
