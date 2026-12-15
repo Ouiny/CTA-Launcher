@@ -18,7 +18,8 @@ regex = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [features]
-# The recorded sounds of `ui/sons` built into the launcher; the files are kept out of the repository.
+# The recorded sounds of `ui/sons` built into the launcher; built without them (`--no-default-features`), the page plays its own tones.
+default = ["sons"]
 sons = []
 
 [profile.release]
