@@ -7,6 +7,7 @@ mod analyze;
 mod backend;
 mod capture;
 mod discord;
+mod friends;
 
 mod ingame;
 mod notice;
@@ -896,9 +897,18 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             }
             discord::configure(&s.display);
             send(&proxy, discord::status());
+            // The Friends panel follows the switch: shown or not, and in which state.
+            send(&proxy, friends::current(&s.display));
         }
         "discord_status" => {
             send(&proxy, discord::status());
+        }
+        // The Friends panel of the home screen. `friends_link` is the panel's "link my
+        // Discord" button: there is nothing to link with until the Social SDK is in the
+        // launcher, so for now it answers the same message, its state unchanged.
+        "friends" | "friends_link" => {
+            let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            send(&proxy, friends::current(&s.display));
         }
         "larp_warm" => {
             let Some(s) = settings else { return };

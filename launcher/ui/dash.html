@@ -133,6 +133,33 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .card:nth-child(3){background:linear-gradient(160deg,color-mix(in srgb,var(--lagoon) 24%,transparent),rgba(var(--deep),.7))}
 .card b{font:600 1.15rem/1.2 var(--display)}
 .card p{font-size:.9rem;line-height:1.35;color:var(--dim);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+/* Friends: the panel at the top right, over what is new, only while the Discord activity is on. Its title and how many play,
+   then a sentence and a button, or one line per friend: the initial in a circle, the name and a dot (online or not), what he
+   does, a thin bar and his achievements. Four lines seen at once, the others scrolled to; the line in focus lit. */
+.btn.hfr{display:flex;flex-direction:column;align-items:stretch;flex:0 1 auto;min-height:0;width:23rem;max-width:100%;margin:0 0 auto auto;padding:1.4rem 1.4rem 1.1rem;border-radius:1.2rem;font-weight:500}
+.btn.hfr.on,.btn.hfr.on:not(.main){transform:none;background:var(--glass);color:var(--foam)}
+.hfr h2{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;font:700 1.75rem/1 var(--display);letter-spacing:.03em;padding-bottom:1rem;border-bottom:1px solid var(--edge)}
+.btn.hfr h2 small,.btn.hfr.on h2 small{display:inline;margin:0;font:500 1rem var(--display);color:var(--dim);white-space:nowrap}
+.hfr h2{flex:none}.fbody{display:flex;flex-direction:column;min-height:0}
+/* On a small window the list gives up lines rather than push what is new and Play down: the home screen's row no taller than the page. */
+.page.home{grid-template-rows:minmax(0,1fr)}.page.home .hside{min-height:0}
+.flist{max-height:24.4rem;min-height:0;overflow:hidden auto;scrollbar-width:none;margin:0 -.6rem}
+.flist::-webkit-scrollbar{display:none}
+.fl{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:1rem;align-items:start;height:6.1rem;padding:.95rem .6rem 0;border-radius:.7rem;position:relative}
+.fl+.fl::before{content:"";position:absolute;left:.6rem;right:.6rem;top:0;border-top:1px solid var(--edge)}
+.hfr.on .fl.cur{background:rgba(255,255,255,.09)}.hfr.on .fl.cur::before,.hfr.on .fl.cur+.fl::before{display:none}
+.fav{width:3rem;height:3rem;border-radius:50%;background:linear-gradient(135deg,#5b3a8a,#2a1846);display:grid;place-items:center;font:700 1.2rem/1 var(--display);font-style:normal;color:var(--foam)}
+.fl b{display:flex;align-items:center;gap:.55rem;font:600 1.2rem/1.2 var(--display);min-width:0}
+.fl b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fd{width:.62rem;height:.62rem;border-radius:50%;flex:none;background:var(--lagoon);box-shadow:0 0 .8rem var(--lagoon)}.fd.off{background:var(--red);box-shadow:none}
+.fl p{font-size:.95rem;line-height:1.35;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbar{height:.3rem;border-radius:1rem;background:rgba(255,255,255,.12);overflow:hidden;margin:.4rem 0 .25rem}
+.fbar u{display:block;height:100%;background:linear-gradient(90deg,var(--mango),var(--flamingo))}
+.fl p.fnum{text-align:right;color:var(--faint);font-size:.85rem;font-variant-numeric:tabular-nums}
+.fl.away b{color:var(--dim)}.fl.away .fav{opacity:.55}
+.fsay{margin-top:1rem;font-size:1.05rem;line-height:1.45;color:var(--dim)}
+.fbtn{display:inline-flex;margin-top:1rem;padding:.5rem 1.2rem;border-radius:2rem;border:2px solid var(--mango);font:600 1.05rem var(--display);color:var(--foam)}
+.hfr.on .fbtn{background:linear-gradient(100deg,var(--mango),var(--flamingo));color:var(--on-grad);border-color:transparent}
 .news{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,5,20,.72);backdrop-filter:blur(14px)}
 .news.show{display:flex}
 /* A question before something that cannot be taken back: two answers, the one that changes nothing under the focus first. */
@@ -1977,9 +2004,9 @@ function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard(),g3=s.tab==="set
     if(r.grp){const h=document.createElement("div");h.className="grp";h.textContent=T(r.grp);box.appendChild(h);}
     if(r.head){d.note=document.createElement("div");d.note.className="note";d.note.innerHTML="<b></b><span></span>"+(r.bar?'<div class="meter"><i></i></div>':"");box.appendChild(d.note);}
     // Home: Play in its line with the state beside it, the engine under it, the small actions side by side, what is new on the right.
-    if(s.id==="home"){const news=r.id==="news";d.className="btn"+(r.main?" main":"")+(r.eng?" eng":"")+(news?" hnews":"");
-      d.innerHTML=news?'<h2><span class="l"></span><small id="ver"></small></h2><div class="cards">'+newsCards()+'</div>':r.eng?'<span class="l"></span><small></small><i class="arr"></i>':`<svg><use href="#i-${r.icon}"/></svg><div><span class="l"></span><small></small></div>`;
-      if(news)at=$("hside");else if(r.main){at=document.createElement("div");at.className="playline";box.appendChild(at);}
+    if(s.id==="home"){const news=r.id==="news",fr=r.id==="friends";d.className="btn"+(r.main?" main":"")+(r.eng?" eng":"")+(news?" hnews":"")+(fr?" hfr":"");
+      d.innerHTML=fr?'<h2><span class="l"></span><small></small></h2><div class="fbody"></div>':news?'<h2><span class="l"></span><small id="ver"></small></h2><div class="cards">'+newsCards()+'</div>':r.eng?'<span class="l"></span><small></small><i class="arr"></i>':`<svg><use href="#i-${r.icon}"/></svg><div><span class="l"></span><small></small></div>`;
+      if(news||fr)at=$("hside");else if(r.main){at=document.createElement("div");at.className="playline";box.appendChild(at);}
       else if(HSMALL.includes(r.id)){if(!more){more=document.createElement("div");more.className="more";box.appendChild(more);}at=more;}}
     else{d.className="row"+(r.info?" info":"");d.innerHTML='<span class="l"></span><span class="c"></span><span class="v"></span><svg class="go"><use href="#i-go"/></svg>';}
     d.onmouseenter=()=>{if(!CAP&&zone!=="opts"&&(rcur!==i||zone!=="list")){zone="list";rcur=i;SND.move();draw();}};
@@ -2217,6 +2244,85 @@ window.host=m=>{switch(m.type){
 }};
 // The sizes are asked again after what changes them; a refusal of the host ends a removal.
 {const h=window.host;window.host=m=>{h(m);if(["cache_cleared","engine_done","finished","larp_warm_done"].includes(m.type))post("storage");if(m.type==="error"&&STBUSY){STBUSY=false;draw();}};}
+// --- Friends: the panel at the top right of the home screen, over what is new. The host says who is in it (the player's
+// Discord friends who use the launcher, from the Discord Social SDK once the launcher has it) and in which state: "off" (the
+// Discord activity is turned off: no panel at all), "unlinked" (a sentence and the button that will link the account),
+// "unavailable" (Discord is not running), "ok" (the list, in the host's order, maybe empty). A friend's line: his initial in a
+// circle (his avatar's address is kept for later, nothing is loaded from Discord's server), his name and a dot (online or
+// not), one line of what he does (in game for how long, counted here from when his game started and again each minute;
+// else what his own launcher says; offline, when he was last seen if that is known), then his achievements when his launcher
+// says them. Four lines are seen at once, up and down go through the others. Not shown while the game runs. It is reached
+// from the home screen's lines in their order (after the left column, before what is new), and by ▶ from Play, ◀ going back.
+let FR={state:"off",items:[]},FRC=0,FRNOW=()=>Date.now()/1000;
+Object.assign(I18N.fr,{frTitle:"Amis",frPlaying:"{0} en jeu",frUnlinked:"Relie ton compte Discord pour voir tes amis qui jouent.",frLink:"Relier Discord",
+  frSoon:"Relier son compte Discord arrive dans une prochaine version.",frUnavail:"Discord n'est pas ouvert sur ce PC : tes amis s'afficheront quand il le sera.",
+  frNone:"Aucun de tes amis Discord n'utilise encore le launcher.",frOnline:"En ligne",frOff:"Hors ligne",frOffSeen:"Hors ligne, vu il y a {0}",frSince:"En jeu depuis {0}",
+  frAch:"Succès {0}/{1}",frLess:"moins d'une minute",frMin:"{0} min",frH:"{0} h",frHM:"{0} h {1}",frDay1:"1 jour",frDays:"{0} jours",frDH:"{0} {1} h"});
+Object.assign(I18N.en,{frTitle:"Friends",frPlaying:"{0} playing",frUnlinked:"Link your Discord account to see your friends who play.",frLink:"Link Discord",
+  frSoon:"Linking your Discord account arrives in a coming version.",frUnavail:"Discord isn't running on this PC: your friends will show once it is.",
+  frNone:"None of your Discord friends uses the launcher yet.",frOnline:"Online",frOff:"Offline",frOffSeen:"Offline, seen {0} ago",frSince:"Playing for {0}",
+  frAch:"Achievements {0}/{1}",frLess:"less than a minute",frMin:"{0} min",frH:"{0} h",frHM:"{0} h {2} min",frDay1:"1 day",frDays:"{0} days",frDH:"{0} {1} h"});
+Object.assign(I18N.es,{frTitle:"Amigos",frPlaying:"{0} jugando",frUnlinked:"Vincula tu cuenta de Discord para ver a tus amigos que juegan.",frLink:"Vincular Discord",
+  frSoon:"Vincular tu cuenta de Discord llegará en una próxima versión.",frUnavail:"Discord no está abierto en este PC: tus amigos aparecerán cuando lo esté.",
+  frNone:"Ninguno de tus amigos de Discord usa el launcher todavía.",frOnline:"En línea",frOff:"Desconectado",frOffSeen:"Desconectado, visto hace {0}",frSince:"Jugando desde hace {0}",
+  frAch:"Logros {0}/{1}",frLess:"menos de un minuto",frMin:"{0} min",frH:"{0} h",frHM:"{0} h {2} min",frDay1:"1 día",frDays:"{0} días",frDH:"{0} {1} h"});
+const frOn=()=>FR.state!=="off",frN=()=>FR.state==="ok"?FR.items.length:0;
+// A length of time in seconds as the panel says it: under a minute, minutes, hours and minutes, days and hours; coarse, only
+// the largest unit (for when a friend was last seen).
+function frDur(sec,coarse){const m=Math.floor(Math.max(0,sec)/60),h=Math.floor(m/60),d=Math.floor(h/24);
+  if(m<1)return T("frLess");if(h<1)return T("frMin",m);
+  if(d<1)return coarse||m%60===0?T("frH",h):T("frHM",h,String(m%60).padStart(2,"0"),m%60);
+  const dd=T(d===1?"frDay1":"frDays",d);return coarse||h%24===0?dd:T("frDH",dd,h%24);}
+// A friend's one line of what he does.
+function frLine(it){if(!it.online)return it.last_seen!=null?T("frOffSeen",frDur(FRNOW()-it.last_seen,true)):T("frOff");
+  if(it.playing&&it.since!=null)return T("frSince",frDur(FRNOW()-it.since));return it.details||T("frOnline");}
+// A friend as the host said him, every field checked: a text or null, a number or null.
+function frItem(x){const n=v=>typeof v==="number"&&isFinite(v)?v:null,t=v=>typeof v==="string"&&v.trim()?v.trim():null,id=String(x.id==null?"":x.id);
+  return {id,name:t(x.name)||id,avatar:t(x.avatar),online:!!x.online,playing:!!x.playing,since:n(x.since),details:t(x.details),
+    achievements:n(x.achievements),achievements_total:n(x.achievements_total),last_seen:n(x.last_seen)};}
+// What the panel holds under its title, as markup (every text from the host escaped).
+function frBody(){if(FR.state==="unlinked")return '<p class="fsay">'+kesc(T("frUnlinked"))+'</p><span class="fbtn">'+kesc(T("frLink"))+'</span>';
+  if(FR.state==="unavailable")return '<p class="fsay">'+kesc(T("frUnavail"))+'</p>';
+  if(!FR.items.length)return '<p class="fsay">'+kesc(T("frNone"))+'</p>';
+  return '<div class="flist">'+FR.items.map((it,i)=>{const a=it.achievements,t=it.achievements_total,has=a!=null&&t>0;
+    return '<div class="fl'+(it.online?"":" away")+(i===FRC?" cur":"")+'" data-i="'+i+'"><i class="fav">'+kesc(([...it.name][0]||"?").toUpperCase())+'</i><div>'+
+      '<b><span>'+kesc(it.name)+'</span><i class="fd'+(it.online?"":" off")+'"></i></b><p>'+kesc(frLine(it))+'</p>'+
+      (has?'<div class="fbar"><u style="width:'+Math.min(100,Math.max(0,a*100/t)).toFixed(1)+'%"></u></div><p class="fnum">'+kesc(T("frAch",a,t))+'</p>':"")+'</div></div>';}).join("")+'</div>';}
+// The panel filled: anew only when what it says changed, keeping where its list was scrolled; the line in focus kept in view.
+function frFill(){if(!S||!SECS.length||!SECS[sec]||SECS[sec].id!=="home")return;const i=SECS[sec].rows.findIndex(r=>r.id==="friends"),d=ROWEL[i];if(i<0||!d)return;
+  FRC=Math.max(0,Math.min(FRC,frN()-1));const fb=d.querySelector(".fbody"),h=frBody();
+  if(fb._h!==h){const old=fb._h&&fb.querySelector(".flist"),top=old?old.scrollTop:0;fb.innerHTML=h;fb._h=h;const l=fb.querySelector(".flist");if(l&&top)l.scrollTop=top;}
+  if(!fb.onmouseover)fb.onmouseover=e=>{const l=e.target&&e.target.closest&&e.target.closest(".fl");if(!l||CAP)return;const n=+l.dataset.i;
+    if(n!==FRC||rcur!==i||zone!=="list"){FRC=n;zone="list";rcur=i;SND.move();draw();}};
+  if(rcur===i&&zone==="list"){const c=fb.querySelector(".fl.cur");if(c&&c.scrollIntoView)c.scrollIntoView({block:"nearest"});}}
+// The button: the host is asked (it will link the account once it can), the player told that it comes in a coming version.
+function frAct(){if(FR.state!=="unlinked")return SND.no();SND.pick();post("friends_link");setStatus("frSoon");}
+// A message of the host: the panel appears or goes (the home screen's lines made again, the one in focus kept), else redrawn.
+function frSet(m){const was=frOn(),st=["unlinked","unavailable","ok"].includes(m.state)?m.state:"off";
+  FR={state:st,items:st==="ok"&&Array.isArray(m.items)?m.items.filter(x=>x&&typeof x==="object").map(frItem):[]};
+  if(was===frOn())return draw();const s=SECS[sec],id=s&&s.id==="home"&&(s.rows[rcur]||{}).id;rebuild();
+  if(id&&SECS[sec]&&SECS[sec].id==="home"){const n=SECS[sec].rows.findIndex(r=>r.id===id);if(n>=0&&n!==rcur){rcur=n;draw();}}}
+// The home screen's line for it, just before what is new.
+{const hr=homeRows;homeRows=function(){const r=hr();if(frOn()&&!RUN){const n=r.findIndex(x=>x.id==="news");
+  r.splice(n<0?r.length:n,0,{id:"friends",label:()=>T("frTitle"),sub:()=>frN()?T("frPlaying",FR.items.filter(x=>x.playing).length):"",act:frAct});}return r;};}
+{const d0=draw;draw=function(){d0.apply(this,arguments);frFill();};}
+// Up and down go through its lines before leaving it; ▶ from Play leads to it, ◀ back; between the small actions and what is new
+// ◀ ▶ step over it.
+{const n0=nav;nav=function(k){const s=SECS[sec],R=s&&s.id==="home"&&zone==="list"&&!NEWS&&!CAP&&OVER!=="guide"&&!$("stage").classList.contains("on")?s.rows:null,
+    fi=R?R.findIndex(r=>r.id==="friends"):-1;if(fi<0)return n0(k);
+  const r=R[rcur]||{},main=R.findIndex(x=>x.main),ni=R.findIndex(x=>x.id==="news"),sm=x=>!!x&&HSMALL.includes(x.id),to=i=>{rcur=i;SND.move();draw();};
+  if(r.id==="friends"){if((k==="down"&&FRC<frN()-1)||(k==="up"&&FRC>0)){FRC+=k==="down"?1:-1;SND.move();return draw();}
+    if(k==="left")return main>=0?to(main):SND.no();if(k==="right")return SND.no();}
+  if(k==="right"&&r.main){FRC=0;return to(fi);}
+  if(k==="right"&&sm(r)&&!sm(R[rcur+1])&&ni>=0)return to(ni);
+  if(k==="left"&&r.id==="news"&&sm(R[fi-1]))return to(fi-1);
+  const was=rcur,out=n0(k);if(rcur===fi&&was!==fi){FRC=k==="up"?Math.max(0,frN()-1):0;draw();}return out;};}
+// The key line on it: A links the account where it can; with nothing for A to do, A is left out.
+{const kl=keyLine;keyLine=function(){kl();const s=S&&SECS[sec],on=!!s&&s.id==="home"&&zone==="list"&&(s.rows[rcur]||{}).id==="friends",a=$("h-a"),ka=$("k-a"),p=ka&&ka.parentNode;
+  if(on&&FR.state==="unlinked"&&a)a.textContent=T("frLink");if(p&&p.style)p.style.display=on&&FR.state!=="unlinked"?"none":"";};}
+{const h=window.host;window.host=m=>{h(m);if(m.type==="init")post("friends");if(m.type==="friends")frSet(m);};}
+// The time in game counted again each minute, without the host.
+setInterval(()=>{if(FR.state==="ok"&&FR.items.length&&!RUN)frFill();},20000);
 // --- Saves: the game's saves as the engine keeps them (larp\data\<title>\saves), and the launcher's copies of them (larp\save-backups):
 // made now with a label, made before a start when they changed, put back, removed, exported, imported. Nothing while the game runs.
 Object.assign(I18N.fr,{secSaves:"Sauvegarde",svScan:"Lecture des sauvegardes…",svScanAbout:"Le launcher lit les sauvegardes du jeu et les copies qu'il en a faites.",
