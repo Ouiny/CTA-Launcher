@@ -227,15 +227,100 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .gitem.cur{color:var(--foam);background:rgba(255,255,255,.08);border-color:var(--edge)}
 .gitem.on{background:linear-gradient(100deg,rgba(var(--warm),.92),rgba(var(--glow),.92));border-color:transparent;color:var(--on-grad)}
 .kbwrap{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vh;position:relative}
-/* Sauvegardes: the engines' cards side by side over the list, the two transfers between them. */
-.svmain{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:1rem}
-.engines{display:flex;gap:.8rem;align-items:stretch}.engines:empty{display:none}
-.row.card{flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:.35rem;padding:1rem 1.2rem;border-radius:1rem;background:rgba(var(--deep),.86);border:1px solid var(--edge);backdrop-filter:blur(14px)}
-.row.card .l{font-size:1.4rem;flex:none}.row.card .v{white-space:normal}.row.card .go{display:none}
-.trfs{display:flex;flex-direction:column;gap:.5rem;justify-content:center;flex:none;width:13rem}
-.trfs .row{background:rgba(var(--deep),.86);border:1px solid var(--edge);border-radius:.8rem;padding:.6rem .85rem;flex-wrap:wrap;gap:.3rem}
-.trfs .row .l{font-size:1rem;white-space:normal}.trfs .row .go{display:none}
-.row.card.on,.trfs .row.on{background:linear-gradient(100deg,rgba(var(--warm),.92),rgba(var(--glow),.92));border-color:transparent}
+/* The five pages drawn as pictures (Sauvegardes, Succès, Captures, Mods, Stockage): dark panels side by side or stacked,
+   their own lines, tiles and thumbnails; what has the focus in the amber to rose gradient, a tile or a picture ringed. */
+.page.vis{position:relative;gap:1.6rem;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.vp{min-height:0;min-width:0;border-radius:1.3rem;background:rgba(var(--deep),.86);border:1px solid var(--edge);backdrop-filter:blur(14px);padding:1.5rem 1.7rem;overflow:hidden;display:flex;flex-direction:column}
+body.hasvid .vp{backdrop-filter:none}
+.vp h2{font:700 1.75rem/1.15 var(--display);letter-spacing:.02em}
+.vp h3{font:600 1.25rem/1.2 var(--display);color:var(--dim);margin-bottom:.8rem;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.vmuted{color:var(--dim);font-size:1.05rem;line-height:1.4}.vfaint{color:var(--faint);font-size:.95rem;line-height:1.4}
+.vscroll{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:none;scroll-behavior:smooth;margin:0 -.4rem;padding:.3rem .4rem}
+.vscroll::-webkit-scrollbar{display:none}
+html[data-motion="reduced"] .vscroll,html[data-motion="none"] .vscroll{scroll-behavior:auto}
+.vline{display:flex;align-items:center;justify-content:space-between;gap:1.2rem;padding:.8rem 1.1rem;border-radius:.7rem;font:500 1.2rem var(--display);cursor:pointer;transition:background var(--t-fast)}
+.vline+.vline{margin-top:.18rem}
+.vline em{font-style:normal;color:var(--dim);white-space:nowrap}.vline em.set{color:var(--mango)}
+.vline>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vline.on,.vbtn.on{background:linear-gradient(100deg,rgba(var(--warm),.92),rgba(var(--glow),.92));color:var(--on-grad);border-color:transparent}
+.vline.on em,.vline.on .vmuted,.vline.on .vfaint,.vline.on em.set{color:var(--on-grad)}
+.vline.info{cursor:default}.vline.xfork>*{opacity:.42}.vline.off{opacity:.55}
+.vgrp{font:700 .8rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding:1.1rem 1.1rem .35rem}
+.vgrp:first-child{padding-top:.2rem}
+.vchip{font:500 .9rem var(--display);padding:.2rem .7rem;border-radius:1rem;border:1px solid var(--edge);color:var(--dim);white-space:nowrap}
+.vchip.go{border-color:var(--lagoon);color:var(--lagoon)}
+.vbar{height:.38rem;border-radius:1rem;background:rgba(255,255,255,.12);overflow:hidden}
+.vbar u{display:block;height:100%;border-radius:1rem;background:linear-gradient(90deg,var(--mango),var(--flamingo))}
+.vbtn{display:inline-flex;align-items:center;gap:.6rem;padding:.55rem 1rem;border-radius:.7rem;border:1px solid var(--edge);background:rgba(255,255,255,.05);font:600 1.02rem var(--display);white-space:nowrap;cursor:pointer;transition:background var(--t-fast)}
+.vbtn em{font-style:normal;font-weight:500;color:var(--dim)}.vbtn.on em{color:var(--on-grad-dim)}
+.vbtns{display:flex;flex-wrap:wrap;gap:.5rem}
+.vempty{color:var(--dim);font-size:1.15rem;line-height:1.45;padding:1rem 1.1rem;grid-column:1/-1}
+.vnote{margin-top:1.2rem;padding:.85rem 1rem;border-radius:.7rem;background:color-mix(in srgb,var(--lagoon) 10%,transparent);border:1px solid color-mix(in srgb,var(--lagoon) 32%,transparent);font-size:1rem;line-height:1.45;color:var(--foam)}
+/* The values of a line, opened over the page at its right (A on a line with values). */
+.vpop{position:absolute;right:0;top:0;z-index:5;width:min(30rem,42%);max-height:100%;display:none;box-shadow:0 2vh 6vh -1vh rgba(0,0,0,.8);background:rgb(var(--lift));border-color:rgba(255,255,255,.2)}
+.vpop.open{display:flex}.vpop h2{font-size:1.6rem}
+.vpop #p-text{margin:.6rem 0 1rem;white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.vpop .vals{overflow:hidden auto;scrollbar-width:none;min-height:0;margin-top:.4rem}.vpop.open .vals{display:block}
+/* Sauvegardes: the engines' cards side by side, the transfer between them, then the copies in columns. */
+.page.vsaves{grid-template-rows:auto minmax(0,1fr)}
+.vengs{display:grid;grid-template-columns:minmax(0,1fr) 12rem minmax(0,1fr);gap:1.4rem;align-items:stretch}
+.vengs.one{grid-template-columns:minmax(0,1fr)}
+.vslot{gap:.35rem;padding:1.3rem 1.6rem}
+.vslot .vname{display:flex;align-items:center;gap:.8rem;font:700 1.5rem var(--display)}
+.vslot .vstat{display:flex;gap:2.2rem;margin-top:.5rem;flex-wrap:wrap}
+.vslot .vstat b{display:block;font:600 1.3rem var(--display);color:var(--foam)}
+.vswap{display:flex;flex-direction:column;justify-content:center;gap:.55rem;text-align:center}
+.vswap small{color:var(--dim);font-size:.9rem;line-height:1.3}
+.vtrf{display:grid;grid-template-columns:2rem 1fr;align-items:center;gap:.4rem;padding:.6rem .8rem;border-radius:.8rem;border:1px solid var(--edge);background:rgba(var(--deep),.86);font:600 1rem var(--display);text-align:left;cursor:pointer}
+.vtrf i{font:700 1.6rem/1 "Segoe UI Symbol",var(--display);font-style:normal;text-align:center}
+.vtrf.off{opacity:.5}
+.vtrf.on{background:linear-gradient(100deg,rgba(var(--warm),.92),rgba(var(--glow),.92));color:var(--on-grad);border-color:transparent;opacity:1}
+.vhead{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.8rem}.vhead h3{margin:0}
+.vcopy{display:grid;grid-template-columns:minmax(12rem,20rem) minmax(0,1fr) 8rem}
+.vcopy>em{text-align:right}
+/* Succès: the count and the line in focus on the left, the tiles on the right. */
+.page.vach{grid-template-columns:minmax(21rem,24rem) minmax(0,1fr)}
+.vbig{font:700 5.2rem/1 var(--display);background:linear-gradient(100deg,var(--mango),var(--flamingo));-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+.vdet{margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid var(--edge);min-height:0}
+.vdet b{display:block;font:600 1.25rem/1.25 var(--display)}
+.vdet p{color:var(--dim);font-size:1rem;line-height:1.45;margin-top:.4rem;white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
+.vdet p.vstate{color:var(--mango);-webkit-line-clamp:2}
+.vset{margin-top:auto;padding-top:1rem}.vset .vline{font-size:1.02rem;padding:.6rem .9rem}.vset.vopts{margin-top:1.2rem;padding-top:0}
+.vtiles{display:grid;gap:.9rem;align-content:start}
+.vtile{display:grid;grid-template-columns:4.2rem minmax(0,1fr);gap:.9rem;align-items:center;padding:.8rem;border-radius:.8rem;border:1px solid var(--edge);background:rgba(255,255,255,.03);cursor:default;position:relative;transition:background var(--t-fast)}
+.vtile i{width:4.2rem;height:4.2rem;border-radius:.7rem;background:linear-gradient(135deg,var(--mango),var(--flamingo));display:grid;place-items:center;font:700 1.7rem/1 "Segoe UI Symbol",var(--display);color:var(--on-grad);font-style:normal;overflow:hidden}
+.vtile i img{width:100%;height:100%;object-fit:cover}
+.vtile b{display:block;font:600 1.1rem/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtile p{font-size:.92rem;line-height:1.3;color:var(--dim);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:.15rem}
+.vtile.lock{opacity:.5}.vtile.lock i{background:rgba(255,255,255,.1);color:var(--dim)}.vtile.lock i img{filter:grayscale(1)}
+.vtile.part i{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px var(--mango);color:var(--mango);font-size:1.05rem}
+.vtile .vbar{position:absolute;left:5.9rem;right:.9rem;bottom:.45rem;height:.25rem}
+.vtile.on{opacity:1;background:rgba(255,255,255,.1);box-shadow:0 0 0 .2rem var(--foam)}
+/* Captures: the pictures in a grid on the left, the one in focus large on the right with what is known of it. */
+.page.vshot{grid-template-columns:minmax(0,1fr) minmax(24rem,27rem)}
+.vthumbs{display:grid;gap:.9rem;align-content:start}
+.vthumb{aspect-ratio:16/9;border-radius:.7rem;border:1px solid var(--edge);overflow:hidden;background:linear-gradient(150deg,rgba(var(--glow),.25),rgba(var(--deep),.8));cursor:pointer;transition:box-shadow var(--t-fast)}
+.vthumb img,.vprev img{width:100%;height:100%;object-fit:cover;display:block}
+.vthumb.on{box-shadow:0 0 0 .25rem var(--foam)}
+.vprev{aspect-ratio:16/9;border-radius:.8rem;overflow:hidden;margin-bottom:1.1rem;flex:none;background:linear-gradient(150deg,rgba(var(--glow),.3),rgba(var(--warm),.25))}
+/* Mods: Larp's then Vodka's under their names, a switch on each; the one in focus and the options on the right. */
+.page.vmods{grid-template-columns:minmax(0,1fr) minmax(24rem,28rem)}
+.vtog{width:3.1rem;height:1.55rem;border-radius:1rem;background:rgba(255,255,255,.18);position:relative;flex:none;transition:background var(--t-fast)}
+.vtog::after{content:"";position:absolute;top:.18rem;left:.18rem;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--dim);transition:left var(--t-fast) var(--ease)}
+.vtog.y{background:var(--lagoon)}.vtog.y::after{left:1.72rem;background:var(--night)}
+.vline.on .vtog{box-shadow:0 0 0 2px rgba(26,7,20,.35)}
+.vabout p{color:var(--dim);font-size:1.02rem;line-height:1.5;margin-top:.7rem;white-space:pre-line}
+.vabout .vopts{margin-top:1.2rem}
+/* Stockage: the total and one bar by kind of content over the list in three columns, by engine. */
+.page.vstore{grid-template-rows:auto minmax(0,1fr)}
+.vusage{display:flex;height:1.7rem;border-radius:.55rem;overflow:hidden;margin:1.1rem 0 .9rem;background:rgba(255,255,255,.06)}
+.vusage u{display:block;height:100%;min-width:0}
+.vlegend{display:flex;gap:.5rem 1.8rem;flex-wrap:wrap;font-size:1rem;color:var(--dim)}
+.vlegend span{white-space:nowrap}.vlegend i{display:inline-block;width:.8rem;height:.8rem;border-radius:.22rem;margin-right:.45rem;vertical-align:-.05rem}
+.vlegend b{color:var(--foam);font-weight:600;margin-left:.4rem}
+.vst{display:grid;grid-template-columns:minmax(14rem,24rem) minmax(0,1fr) 7.5rem}
+.vst .vmuted{font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vst>em{text-align:right}
 .hints #h-bk.click{cursor:pointer}
 .kbar{display:flex;gap:.6rem;flex-wrap:wrap}
 .kchip{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:2rem;background:rgba(var(--deep),.55);border:2px solid var(--edge);font:600 1rem var(--display);white-space:nowrap;transition:background .15s}
@@ -1875,15 +1960,15 @@ const LISTPANEL='<div class="list" id="rows"></div><div class="panel" id="panel"
 // What a section shows: its id, the Clavier section drawn apart from its list.
 const sid=()=>SECS[sec].id+(kbBoard()?"+":"");
 function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard(),g3=s.tab==="set";shown=sid();GEL=[];
-  pg.className="page "+(s.id==="home"?"home":kb?"kbp":"set")+(g3?" g3":"")+(s.tab==="saves"?" svp":"");pg.onmousedown=null;if(!still){void pg.offsetWidth;pg.classList.add("swap");}
+  pg.className="page "+(s.id==="home"?"home":kb?"kbp":"set")+(g3?" g3":"");pg.onmousedown=null;if(!still){void pg.offsetWidth;pg.classList.add("swap");}
+  // Sauvegardes, Succès, Captures, Mods and Stockage are drawn by their own pages (visPage, further down).
+  if(visOn())return visPage(s,pg);V.id="";
   // Réglages: the groups on the left, then the chosen group's lines and the panel (or the keyboard drawn).
   if(g3){pg.innerHTML='<div class="groups" id="groups"></div>'+(kb?'<div class="kbwrap" id="kbwrap"></div>':LISTPANEL);groupsFill();if(kb)return kbPage($("kbwrap"));}
   else if(kb)return kbPage(pg);
   else if(s.id==="home"){pg.innerHTML='<div class="start" id="rows"></div><div class="hside" id="hside"></div>';}
-  // Sauvegardes: the engines' cards side by side over the list, the transfer between them.
-  else if(s.tab==="saves")pg.innerHTML='<div class="svmain"><div class="engines" id="engs"></div><div class="list" id="rows"></div></div>'+LISTPANEL.replace('<div class="list" id="rows"></div>',"");
   else pg.innerHTML=LISTPANEL;
-  const box=$("rows");ROWEL=[];let more=null,swap=null;
+  const box=$("rows");ROWEL=[];let more=null;
   s.rows.forEach((r,i)=>{const d=document.createElement("div");ROWEL.push(d);let at=null;
     if(r.grp){const h=document.createElement("div");h.className="grp";h.textContent=T(r.grp);box.appendChild(h);}
     if(r.head){d.note=document.createElement("div");d.note.className="note";d.note.innerHTML="<b></b><span></span>"+(r.bar?'<div class="meter"><i></i></div>':"");box.appendChild(d.note);}
@@ -1892,9 +1977,7 @@ function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard(),g3=s.tab==="set
       d.innerHTML=news?'<h2><span class="l"></span><small id="ver"></small></h2><div class="cards">'+newsCards()+'</div>':r.eng?'<span class="l"></span><small></small><i class="arr"></i>':`<svg><use href="#i-${r.icon}"/></svg><div><span class="l"></span><small></small></div>`;
       if(news)at=$("hside");else if(r.main){at=document.createElement("div");at.className="playline";box.appendChild(at);}
       else if(HSMALL.includes(r.id)){if(!more){more=document.createElement("div");more.className="more";box.appendChild(more);}at=more;}}
-    else{d.className="row"+(r.info?" info":"")+(r.card?" card":"");d.innerHTML='<span class="l"></span><span class="c"></span><span class="v"></span><svg class="go"><use href="#i-go"/></svg>';
-      // A card in the engines' strip; the two transfers together between the cards.
-      if(r.card==="swap"){if(!swap){swap=document.createElement("div");swap.className="trfs";$("engs").appendChild(swap);}at=swap;}else if(r.card)at=$("engs");}
+    else{d.className="row"+(r.info?" info":"");d.innerHTML='<span class="l"></span><span class="c"></span><span class="v"></span><svg class="go"><use href="#i-go"/></svg>';}
     d.onmouseenter=()=>{if(!CAP&&zone!=="opts"&&(rcur!==i||zone!=="list")){zone="list";rcur=i;SND.move();draw();}};
     d.onclick=()=>{if(zone==="opts")back(true);zone="list";rcur=i;draw();enter();};(at||box).appendChild(d);
     if(at&&r.main)at.insertAdjacentHTML("beforeend",'<div class="hstate"><p class="st"><i class="hs-dot" id="hs-d"></i><span id="hs-t"></span></p><p class="sum" id="sum"></p><p class="played" id="played"></p><p class="pc" id="pcline"></p></div>');});}
@@ -1906,7 +1989,7 @@ function draw(){fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(s.tab===
   [...$("tabs").querySelectorAll(".tab")].forEach(d=>d.classList.toggle("cur",d.tabId===s.tab));$("tabs").classList.toggle("focus",zone==="tabs");
   GEL.forEach(([i,d])=>{d.classList.toggle("cur",i===sec);d.classList.toggle("on",i===sec&&zone==="groups");});
   if(rcur>=s.rows.length)rcur=s.rows.length-1;
-  $("h-min").style.display=RUN?"none":"";if(kbBoard())return kbDraw();
+  $("h-min").style.display=RUN?"none":"";if(kbBoard())return kbDraw();if(visOn())return visDraw(s);
   ROWEL.forEach((d,i)=>{const r=s.rows[i],on=i===rcur&&zone!=="tabs"&&zone!=="groups";d.classList.toggle("on",on);d.querySelector(".l").textContent=txt(r.label);
     if(d.note){const [b,t]=r.head();d.note.querySelector("b").textContent=b;d.note.querySelector("span").textContent=t;if(r.bar)d.note.querySelector("i").style.width=(r.bar()*100).toFixed(1)+"%";}
     if(s.id==="home"){d.querySelector("small").textContent=txt(r.sub)||"";d.classList.toggle("off",!!(r.off&&r.off()));}
@@ -1933,6 +2016,8 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
   if(OVER==="guide")return guideNav(k);
   if($("stage").classList.contains("on")||!SECS.length)return;
   if(k==="mute"&&homeEng())return engStep(1);
+  // On a capture in focus X deletes it (asked first), as the key line says.
+  if(k==="mute"&&zone==="list"&&shotAt()>=0)return shotDel(shotAt());
   if(k==="mute"){MUTE=!MUTE;$("h-snd").textContent=T(MUTE?"hUnmute":"hMute");if(S){S.display.dash_mute=MUTE?"1":"0";post("save");}if(!MUTE)SND.pick();return draw();}
   if(k==="min")return mini();
   if(k==="lb"||k==="rb"){if(zone==="opts")zone="list";POP=null;return tabStep(k==="rb"?1:-1);}
@@ -1949,13 +2034,13 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
     if(k==="a")return choose();if(k==="b"||k==="left")return back();return;}
   if(zone==="tabs"){if(k==="left"||k==="right")return tabStep(k==="right"?1:-1);if(k==="down"||k==="a"){zone=s.tab==="set"?"groups":"list";SND.move();return draw();}
     if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;zone="list";rcur=0;SND.back();return draw();}return homeQuit();}return;}
+  // The pages drawn as pictures move the focus by their own layout (lists, strips and grids side by side).
+  if(visOn()&&["up","down","left","right"].includes(k))return visNav(k);
   if(k==="up"){if(rcur===0){zone="tabs";SND.move();return draw();}rcur--;SND.move();return draw();}
   if(k==="down"){if(rcur>=s.rows.length-1)return SND.no();rcur++;SND.move();return draw();}
   // Home: ◀ ▶ step the engine on its control, and go from one small action to the next, the last one leading to what is new.
   if(s.id==="home"&&(k==="left"||k==="right")){const r=s.rows[rcur],n=rcur+(k==="right"?1:-1),to=s.rows[n],sm=x=>!!x&&HSMALL.includes(x.id);
     if(r.eng)return engStep(k==="right"?1:-1);if(to&&(sm(r)&&sm(to)||k==="right"&&sm(r)&&to.id==="news"||k==="left"&&r.id==="news"&&sm(to))){rcur=n;SND.move();return draw();}return SND.no();}
-  // The engines' cards and the transfers between them: ◀ ▶ from one to the next.
-  if(s.rows[rcur].card&&(k==="left"||k==="right")){const n=rcur+(k==="right"?1:-1);if(!s.rows[n]||!s.rows[n].card)return SND.no();rcur=n;SND.move();return draw();}
   if(k==="a"||(k==="right"&&s.rows[rcur].opts))return enter();
   if(k==="left"&&s.tab==="set"){zone="groups";SND.move();return draw();}
   if(k==="b"&&s.id==="kb"&&KBVIEW==="list"){KBVIEW="board";SND.back();return draw();}
@@ -2314,7 +2399,7 @@ const scrollNow=id=>{const b=$(id);if(b&&b.style)b.style.scrollBehavior="auto";}
 // A press: the line, value or action with the focus gives a little, with its highlight (not one that cannot be acted on).
 const pressed=()=>{if(ASK)return [$(ASK.cur?"a-no":"a-yes")];if(NEWS)return [$("n-ok")];if(OVER==="guide"){const b=$("g-opts");return [b._ds&&b._ds[gcur],b._fx];}
   if(!SECS.length||kbBoard()||$("stage").classList.contains("on"))return [];if(zone==="opts"){const b=$("vals");return [b.children&&b.children[ocur],b._fx];}
-  const d=ROWEL[rcur];if(zone!=="list"||!d||d.classList.contains("xfork"))return [];return [d,SECS[sec].id==="home"?null:$("rows")._fx];};
+  const d=ROWEL[rcur];if(zone!=="list"||!d||d.classList.contains("xfork"))return [];return [d,SECS[sec].id==="home"?null:($("rows")||{})._fx];};
 {const nav0=nav;nav=function(k){if(k==="a"&&!CAP)press(pressed());return nav0.apply(this,arguments);};}
 addEventListener("mousedown",e=>{const t=e&&e.target&&e.target.closest&&e.target.closest(".row,.btn,.opt,.ok");if(t&&!CAP&&!INTRO&&!t.classList.contains("xfork"))press(t);},true);
 // A new size: the highlights put again where their lines now are.
@@ -2431,6 +2516,8 @@ function tk(k){const kind=padKind||"key",ps=kind==="ps"||kind==="ps4",key=kind==
   m={a:["a",key?T("kEnter"):s[0]],b:["b",key?"←":s[1]],lb:["lr",key?SIGNS.key[3]:s[3]],rb:["lr",key?SIGNS.key[4]:s[4]],right:["lr","→"],start:["lr",key?T("kEsc"):ps?"Options":"☰"]}[k];
   return `<kbd class="${m[0]}">${m[1]}</kbd>`;}
 // The steps for the page as it is: the settings shown on the first section that has a line with values; Clavier and Mods only when there.
+// Stockage's line for the tour: the first that can be deleted, else the first of the page (while it is measured).
+const stTour=()=>{const rs=(SECS.find(s=>s.id==="store")||{rows:[]}).rows;return rs.find(x=>/^st[_:]/.test(x.id)&&!x.info)||rs.find(x=>/^st[_:]/.test(x.id));};
 function tourSteps(){const has=id=>SECS.some(s=>s.id===id),open=r=>!!r&&!!r.opts&&!(r.closed&&r.closed()),
     set=["image","perf","game","sys"].find(id=>{const s=SECS.find(x=>x.id===id);return s&&s.rows.some(open);}),at=t=>ROWEL[t.row];
   return [{id:"hello"},
@@ -2441,9 +2528,9 @@ function tourSteps(){const has=id=>SECS.some(s=>s.id===id),open=r=>!!r&&!!r.opts
     set&&{id:"panel",sec:set,row:open,open:true,el:()=>$("panel"),say:()=>[tk("a")],doing:()=>T("trPanelDo",tk("b")),wait:{keys:["b","left","up","down"],done:()=>zone==="list"}},
     {id:"perf",sec:"perf",el:()=>$("rows")},
     {id:"kb",sec:"kb",el:()=>$("page")},
-    {id:"mods",sec:"mods",el:()=>$("rows")},
+    {id:"mods",sec:"mods",el:()=>$("rows")||$("page")},
     {id:"up",sec:"eng",row:r=>r.id==="engup",el:at},
-    {id:"st",sec:"store",row:r=>/^st[_:]/.test(r.id),el:at},
+    {id:"st",sec:"store",row:r=>r===stTour(),el:t=>at(t)||$("page")},
     {id:"keys",sec:"home",el:()=>document.querySelector&&document.querySelector(".hints")},
     {id:"end",sec:"home"}].filter(s=>s&&(!s.sec||has(s.sec)));}
 function tourStart(first){if(!S||RUN||TOUR||NEWS||!SECS.length)return SND.no();TOUR={i:0,steps:tourSteps(),first:!!first};
@@ -2649,7 +2736,7 @@ function achRows(){if(!ACH&&!ACHASK&&ROOT){ACHASK=true;post("achievements");}
         val:()=>st==="got"?(a.at?svWhen(a.at):""):st==="part"?a.percent+" %":""};}));}
 // After each drawing, an achievement's line gets its mark (a tick, a ring, the picture when the player has one), its bar while in
 // progress, and is greyed while locked.
-{const drawA=draw;draw=function(){drawA.apply(this,arguments);const s=SECS[sec];if(!s||s.id!=="ach")return;
+{const drawA=draw;draw=function(){drawA.apply(this,arguments);const s=SECS[sec];if(!s||s.id!=="ach"||visOn())return;
   ROWEL.forEach((d,i)=>{const r=s.rows[i],a=r&&r.ach;if(!a||!d||!d.classList||!d.insertBefore)return;const sig=a.st+a.percent+a.pic;if(d._ach===sig)return;d._ach=sig;
     ["got","part","lock"].forEach(k=>d.classList.toggle("ach-"+k,k===a.st));d.classList.add("ach");
     (d.querySelectorAll(".am,.ap")||[]).forEach(e=>e.remove&&e.remove());
@@ -2747,7 +2834,7 @@ function shotNav(k){const n=(SHOTS||[]).length;if(k==="b")return shotClose();
  [["sv-l","left"],["sv-r","right"]].forEach(([id,k])=>{const b=$(id);if(b)b.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();shotNav(k);};});
  const i=$("sv-img");if(i)i.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();};}
 // After each drawing, a picture's line gets its small image.
-{const drawS=draw;draw=function(){drawS.apply(this,arguments);const s=SECS[sec];if(!s||s.id!=="shot")return;
+{const drawS=draw;draw=function(){drawS.apply(this,arguments);const s=SECS[sec];if(!s||s.id!=="shot"||visOn())return;
   ROWEL.forEach((d,i)=>{const r=s.rows[i];if(!r||!r.shot||!d||!d.classList||!d.insertBefore||d._shot===r.shot)return;d._shot=r.shot;d.classList.add("shot");
     (d.querySelectorAll(".am")||[]).forEach(e=>e.remove&&e.remove());const m=document.createElement("span");m.className="am";m.innerHTML='<img alt="" loading="lazy" src="'+r.shot.replace(/"/g,"")+'">';d.insertBefore(m,d.firstChild);});};}
 {const h=window.host;window.host=m=>{
@@ -2881,6 +2968,220 @@ function vrmGo(keep){SND.pick();VRMB=true;post("vodka_remove",{keep_saves:keep})
   if(m.type==="vodka_removed"){VRMB=false;STK=null;$("status").textContent=m.error?said(m.error):T(m.kept?"vrmDoneKept":"vrmDone");m.error?SND.no():SND.pick();post("saves");post("storage");draw();}
   if(m.type==="running")WPICK="";
   if(m.type==="transfer_done")post("saves");};}
+// --- Sauvegardes, Succès, Captures, Mods and Stockage drawn as pictures: the same lines as before, laid out in panels,
+// cards, tiles and thumbnails. The focus moves by that layout: each page is made of blocks (a list, a strip of buttons, a
+// grid), the arrows move inside a block and from one block to its neighbour, and up from the top goes to the tabs.
+Object.assign(I18N.fr,{vSvTrf:"Transférer",vSvTrfSub:"d'un moteur à l'autre",vSvTo:"vers {0}",vSvLast:"utilisé en dernier",vSvAt:"Dernière sauvegarde : {0}",
+  vSvFiles:"fichiers",vSvSize:"place prise",vSvCopies:"Copies gardées par le launcher",
+  vAchPct:"{0} % des succès",vAchLast:"Dernier : « {0} », {1}",vAchOff:"Les succès sont désactivés : le jeu n'en signale aucun.",
+  vShotEmpty:"Aucune capture pour l'instant : pendant une partie, F4 en enregistre une.",vShotScan:"Lecture des captures…",
+  vModsEmpty:"Aucun mod dans le dossier des mods de Larp : « Dossier des mods » l'ouvre pour en ajouter.",vModsNote:"Avec un mod actif, le jeu ne débloque aucun succès.",
+  vModsVodka:"Vodka a son propre dossier : le launcher ne liste pas ses mods.",
+  vStTotal:"{0} utilisés par le launcher et les moteurs",vStCat_larp:"Cache de Larp",vStCat_vodka:"Cache de Vodka",vStCat_shots:"Captures",vStCat_copies:"Copies de sauvegardes",vStCat_rest:"Moteurs, journaux et autres",
+  vStC_cur:"En service : gardé",vStC_eng:"Le moteur lui-même",vStC_cache:"Se refait au prochain lancement, c'est long",vStC_engine:"Plus de retour au moteur d'avant",
+  vStC_file:"Ancien fichier, plus utilisé",vStC_kept:"Gardé de côté par une mise à jour",vStC_captures:"Toutes les captures effacées",vStC_reports:"Aucun effet sur le jeu",
+  vStC_logs:"Les anciens journaux effacés",vStC_copies:"Se gèrent dans Sauvegardes"});
+Object.assign(I18N.en,{vSvTrf:"Transfer",vSvTrfSub:"from one engine to the other",vSvTo:"to {0}",vSvLast:"used last",vSvAt:"Last save: {0}",
+  vSvFiles:"files",vSvSize:"space taken",vSvCopies:"Copies kept by the launcher",
+  vAchPct:"{0}% of the achievements",vAchLast:"Last: “{0}”, {1}",vAchOff:"The achievements are off: the game reports none.",
+  vShotEmpty:"No capture yet: during a game, F4 keeps one.",vShotScan:"Reading the captures…",
+  vModsEmpty:"No mod in Larp's mods folder: “Mods folder” opens it to add some.",vModsNote:"With a mod active, the game unlocks no achievement.",
+  vModsVodka:"Vodka has its own folder: the launcher does not list its mods.",
+  vStTotal:"{0} used by the launcher and the engines",vStCat_larp:"Larp's cache",vStCat_vodka:"Vodka's cache",vStCat_shots:"Captures",vStCat_copies:"Save copies",vStCat_rest:"Engines, logs and others",
+  vStC_cur:"In use: kept",vStC_eng:"The engine itself",vStC_cache:"Rebuilt at the next start, which takes long",vStC_engine:"No more going back to the engine before",
+  vStC_file:"An old file, no longer used",vStC_kept:"Put aside by an update",vStC_captures:"Every capture erased",vStC_reports:"No effect on the game",
+  vStC_logs:"The old logs erased",vStC_copies:"Managed in Saves"});
+Object.assign(I18N.es,{vSvTrf:"Transferir",vSvTrfSub:"de un motor a otro",vSvTo:"a {0}",vSvLast:"usado por último",vSvAt:"Última partida: {0}",
+  vSvFiles:"archivos",vSvSize:"espacio ocupado",vSvCopies:"Copias guardadas por el launcher",
+  vAchPct:"{0} % de los logros",vAchLast:"Último: «{0}», {1}",vAchOff:"Los logros están desactivados: el juego no comunica ninguno.",
+  vShotEmpty:"Ninguna captura por ahora: durante una partida, F4 guarda una.",vShotScan:"Leyendo las capturas…",
+  vModsEmpty:"Ningún mod en la carpeta de mods de Larp: «Carpeta de mods» la abre para añadir alguno.",vModsNote:"Con un mod activo, el juego no desbloquea ningún logro.",
+  vModsVodka:"Vodka tiene su propia carpeta: el launcher no lista sus mods.",
+  vStTotal:"{0} usados por el launcher y los motores",vStCat_larp:"Caché de Larp",vStCat_vodka:"Caché de Vodka",vStCat_shots:"Capturas",vStCat_copies:"Copias de partidas",vStCat_rest:"Motores, registros y otros",
+  vStC_cur:"En uso: se conserva",vStC_eng:"El propio motor",vStC_cache:"Se rehace en el próximo inicio, tarda",vStC_engine:"Ya no se puede volver al motor anterior",
+  vStC_file:"Un archivo antiguo, ya sin uso",vStC_kept:"Apartado por una actualización",vStC_captures:"Se borran todas las capturas",vStC_reports:"Ningún efecto en el juego",
+  vStC_logs:"Se borran los registros antiguos",vStC_copies:"Se gestionan en Partidas"});
+const VISTABS=["saves","ach","shot","mods","store"];
+// V: the page drawn. blocks: its blocks of lines ({k: name, ids: the lines' indexes, cols: how many side by side, up/down/left/
+// right: the neighbouring block}); lines: the elements whose name and value are written again at each drawing ([element, line]);
+// mem: the line last in focus in each block; fill: what the page writes again at each drawing; start: the block opened first.
+let V={id:"",blocks:[],lines:[],mem:{},fill:null,start:""},SHOTDIM={};
+function visOn(){const s=SECS[sec];return !!s&&VISTABS.includes(s.id)&&!kbBoard();}
+// An element made, given its class and text, put in another.
+const vEl=(tag,cls,text,at)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;if(at)at.appendChild(e);return e;},
+  vIdx=id=>SECS[sec].rows.findIndex(r=>r.id===id),vCap=t=>t?t[0].toUpperCase()+t.slice(1):"",vWide=()=>typeof innerWidth==="number"&&innerHeight>0&&innerWidth/innerHeight>2.05;
+// A line given its element: the mouse puts the focus on it, a click acts on it as A does.
+function vFocus(e,i){ROWEL[i]=e;
+  e.onmouseenter=()=>{if(!CAP&&zone!=="opts"&&(rcur!==i||zone!=="list")){zone="list";rcur=i;SND.move();draw();}};
+  e.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();if(zone==="opts")back(true);zone="list";rcur=i;draw();enter();};return e;}
+// A line shown with its name and its value (written again at each drawing); one that only tells is not given the focus.
+function vLine(i,at,cls){const d=vEl("div",cls||"vline",null,at);d._l=vEl("span","",null,d);d._v=vEl("em","",null,d);V.lines.push([d,i]);
+  if(i>=0&&!SECS[sec].rows[i].info)vFocus(d,i);else d.classList.add("info");return d;}
+// A block of lines for the moves; only the lines given an element that takes the focus are in it.
+const vBlock=(k,ids,cols,links)=>V.blocks.push(Object.assign({k,ids:ids.filter(i=>i>=0&&!!ROWEL[i]),cols:cols||1},links||{}));
+function visPage(s,pg){const fresh=V.id!==s.id;ROWEL=[];V={id:s.id,blocks:[],lines:[],mem:V.id===s.id?V.mem:{},fill:null,start:""};pg.classList.add("vis");pg.classList.add("v"+s.id);
+  ({saves:vSaves,ach:vAch,shot:vShot,mods:vMods,store:vStore})[s.id](s,pg);
+  // A page opened anew (the focus put on its first line, as a tab does) starts on its first block: the copies, the tiles, the
+  // pictures, the mods, the list. A line asked for by name (the tour) keeps the focus.
+  if(fresh&&zone!=="opts"&&rcur===0&&!TOUR)rcur=vStart();
+  // The values of a line (A on a line that has some), opened over the page on its right.
+  const pop=vEl("div","vp vpop",null,pg);pop.id="panel";pop.innerHTML='<h2 id="p-title"></h2><p id="p-text" class="vfaint"></p><div class="vals" id="vals"></div>';}
+// A focus on a line that cannot take it (one that only tells, or gone after a change) goes to the page's first one; the tour
+// may point at such a line and keeps it.
+function visDraw(s){const b0=V.blocks.find(b=>b.ids.includes(rcur));if(zone==="list"&&!b0&&!TOUR)rcur=vStart();
+  const b=V.blocks.find(x=>x.ids.includes(rcur));if(b&&zone!=="tabs")V.mem[b.k]=rcur;
+  ROWEL.forEach((d,i)=>{if(!d||!d.classList)return;const on=i===rcur&&zone!=="tabs";d.classList.toggle("on",on);if(on&&zone==="list"&&d.scrollIntoView)d.scrollIntoView({block:"nearest"});});
+  V.lines.forEach(([d,i])=>{const r=s.rows[i];if(!r)return;d._l.textContent=txt(r.label);d._v.textContent=r.val&&!d._nov?r.val():"";d._v.className=r.isSet&&r.isSet()&&!r.info?"set":"";});
+  if(V.fill)V.fill(s);
+  const r=s.rows[rcur]||{},pop=$("panel");if(pop&&pop.classList)pop.classList.toggle("open",zone==="opts");
+  if(zone==="opts"){$("p-title").textContent=txt(r.label);$("p-text").textContent=txt(r.about)||"";let o=[...$("vals").children];
+    if(!o.length){vals();o=[...$("vals").children];if(!o.length){zone="list";return draw();}}
+    o.forEach((d,i)=>{d.classList.toggle("on",i===ocur);if(i===ocur&&d.scrollIntoView)d.scrollIntoView({block:"nearest"});});}
+  else{const v=$("vals");if(v)v.innerHTML="";}}
+// The line the page opens on: the first of its first block (the one named start when it has lines).
+function vStart(){const b=V.blocks.find(x=>x.k===V.start&&x.ids.length)||V.blocks.find(x=>x.ids.length);return b?b.ids[0]:0;}
+// The moves: inside a block as in a grid of `cols` columns (a strip has them all), else to the neighbouring block, at the line
+// last in focus there; up from the top to the tabs.
+function visNav(k){const b=V.blocks.find(x=>x.ids.includes(rcur));if(!b){rcur=vStart();SND.move();return draw();}
+  const n=b.ids.length,cols=b.cols==="strip"?n:typeof b.cols==="function"?b.cols():b.cols,p=b.ids.indexOf(rcur),row=Math.floor(p/cols),col=p%cols,rows=Math.ceil(n/cols);
+  let to=-1,link="";
+  if(k==="left"){if(col>0)to=p-1;else link=b.left;}
+  if(k==="right"){if(col<cols-1&&p+1<n)to=p+1;else link=b.right;}
+  if(k==="up"){if(row>0)to=p-cols;else link=b.up;}
+  if(k==="down"){if(p+cols<n)to=p+cols;else if(row<rows-1)to=n-1;else link=b.down;}
+  V.mem[b.k]=rcur;
+  if(to>=0)rcur=b.ids[to];
+  else{const nb=link&&V.blocks.find(x=>x.k===link&&x.ids.length);
+    if(!nb){if(k==="up"){zone="tabs";SND.move();return draw();}return SND.no();}
+    rcur=nb.ids.includes(V.mem[nb.k])?V.mem[nb.k]:nb.ids[0];}
+  SND.move();return draw();}
+
+// Sauvegardes: a card per engine (when it last saved, how many files and how much), the transfer between the two, then the
+// launcher's copies in columns (when, what, size) under a strip of its actions.
+function vSaves(s,pg){pg.innerHTML='<div class="vengs" id="v-engs"></div><div class="vp" id="v-list"><div class="vhead"><h3 id="v-lhead"></h3><div class="vbtns" id="v-acts"></div></div><div class="vscroll" id="v-copies"></div></div>';
+  const engs=$("v-engs"),two=bothEngines(),shown=[ENG.installed?"larp":"",vod().installed?"vodka":""].filter(Boolean);engs.classList.toggle("one",shown.length<2);
+  const data=e=>{if(!SAVES)return null;const E=SAVES.engines;if(E&&E[e])return E[e];return e==="larp"?Object.assign({held:!!SAVES.current.size},SAVES.current):{held:false};},
+    last=two&&SAVES?shown.filter(e=>(data(e)||{}).held).sort((a,b)=>(data(b).modified||0)-(data(a).modified||0))[0]:"";
+  const card=e=>{const x=data(e),c=vEl("div","vp vslot",null,engs),h=vEl("div","vname",vname(e),c);c.engine=e;
+    if(e===last)vEl("span","vchip go",T("vSvLast"),h);
+    if(!x){vEl("div","vmuted",T("svScan"),c);return;}
+    vEl("div","vmuted",x.held?T("vSvAt",svWhen(x.modified)):T("trfNone"),c);
+    const st=vEl("div","vstat",null,c),n=(x.containers||[]).length||(e==="larp"&&!(SAVES.engines&&SAVES.engines.larp)?SAVES.current.containers.length:0);
+    [[x.held?String(n):"0",T("vSvFiles")],[x.held?fsize(x.size):"—",T("vSvSize")]].forEach(([v,l])=>{const d=vEl("div","vfaint",null,st);vEl("b","",v,d);d.appendChild(document.createTextNode?document.createTextNode(l):vEl("span","",l));});
+    vEl("div","vfaint",e+"\\data\\7952987A\\saves",c);};
+  if(shown.includes("larp"))card("larp");
+  // The transfer between the cards: one arrow each way, the way the saves go.
+  if(two){const w=vEl("div","vswap",null,engs);vEl("small","",T("vSvTrf")+" "+T("vSvTrfSub"),w);
+    [["trflv","→","vodka"],["trfvl","←","larp"]].forEach(([id,g,to])=>{const i=vIdx(id);if(i<0)return;const d=vFocus(vEl("div","vtrf",null,w),i);d.trf=id;vEl("i","",g,d);vEl("span","",T("vSvTo",vname(to)),d);
+      d.title=T(id==="trflv"?"trfLV":"trfVL");});}
+  if(shown.includes("vodka"))card("vodka");
+  $("v-lhead").textContent=T("vSvCopies");
+  const acts=["sv_backup","sv_auto","sv_keep","sv_import","sv_opensaves","sv_opencopies"].map(vIdx);
+  // In the strip only the settings say their value (the date of the last copy is in the list, the folders just open).
+  acts.forEach(i=>{if(i>=0)vLine(i,$("v-acts"),"vbtn")._nov=!["sv_auto","sv_keep"].includes(s.rows[i].id)||undefined;});
+  const box=$("v-copies"),copies=[];
+  if(!SAVES)vEl("div","vempty",T("svScan"),box);
+  else if(!(SAVES.backups||[]).length)vEl("div","vempty",T("svNoCopyAbout"),box);
+  else SAVES.backups.forEach(b=>{const i=vIdx("svb:"+b.id);if(i<0)return;const d=vFocus(vEl("div","vline vcopy",null,box),i);copies.push(i);
+    vEl("span","",svWhen(b.made),d);vEl("span","vmuted",vCap(T("svK_"+b.kind))+(svLabel(b.label)?" · "+svLabel(b.label):""),d);vEl("em","",fsize(b.size),d);});
+  vBlock("trf",["trflv","trfvl"].map(vIdx),1,{down:"acts"});
+  vBlock("acts",acts,"strip",{up:"trf",down:"copies"});vBlock("copies",copies,1,{up:"acts"});V.start=copies.length?"copies":"acts";
+  // A transfer with nothing to carry is shown faint.
+  V.fill=()=>ROWEL.forEach((d,i)=>{if(d&&d.trf)d.classList.toggle("off",d.trf==="trflv"?!ENG.larp_saves:!vod().saves);});}
+
+// Succès: how many are unlocked and the one in focus on the left, with the page's settings; every achievement as a tile on
+// the right (its picture when the player gave one, else a mark), in a grid the arrows walk through.
+function vAch(s,pg){pg.innerHTML='<div class="vp" id="v-sum"><div class="vmuted" id="v-lab"></div><div class="vbig" id="v-big"></div><div class="vbar" id="v-bar"></div><div class="vfaint" id="v-pct"></div><div class="vmuted" id="v-last"></div>'+
+    '<div class="vdet"><b id="v-dn"></b><p id="v-dd"></p><p class="vstate" id="v-ds"></p></div><div class="vset" id="v-set"></div></div><div class="vp" id="v-right"><div class="vscroll" id="v-scroll"><div class="vtiles" id="v-tiles"></div></div></div>';
+  const set=["ach_on","ach_sort","ach_pics","ach_reset"].map(vIdx);set.forEach(i=>{if(i>=0)vLine(i,$("v-set"));});
+  const tiles=[],box=$("v-tiles"),bar=vEl("u","",null,$("v-bar"));
+  s.rows.forEach((r,i)=>{if(!r.ach)return;const a=r.ach,id=r.id.slice(4),t=vFocus(vEl("div","vtile "+{got:"got",part:"part",lock:"lock"}[a.st],null,box),i);tiles.push(i);t.ach=a.st;
+    const m=vEl("i","",null,t);if(a.pic){const im=vEl("img","",null,m);im.alt="";im.src=a.pic;}else m.textContent=a.st==="got"?"★":a.st==="part"?a.percent+"%":"◇";
+    const w=vEl("div","",null,t);vEl("b","",txt(r.label),w);vEl("p","",achOf(id)?achOf(id)[1]:T("achOneAbout"),w);
+    if(a.st==="part"){const p=vEl("div","vbar",null,t);vEl("u","",null,p).style.width=Math.max(2,Math.min(100,a.percent))+"%";}});
+  vBlock("tiles",tiles,()=>vWide()?4:3,{left:"set"});vBlock("set",set,1,{right:"tiles"});V.start="tiles";
+  V.fill=s=>{const got=achGot(),n=ACHLIST.length,last=got.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];box.style.gridTemplateColumns="repeat("+(vWide()?4:3)+",minmax(0,1fr))";
+    $("v-lab").textContent=T("achCount");$("v-big").textContent=ACH?got.length+"/"+n:"…/"+n;bar.style.width=(ACH?got.length/n*100:0).toFixed(1)+"%";
+    $("v-pct").textContent=ACH?T("vAchPct",Math.round(got.length/n*100)):"";
+    $("v-last").textContent=!achIsOn()?T("vAchOff"):last?T("vAchLast",achName(last.id),last.at?svWhen(last.at):"—"):ACH?T("achNone"):"";
+    // The tile in focus (or the last one): its name, what it asks and where it stands.
+    const r=s.rows[tiles.includes(rcur)?rcur:V.mem.tiles]||s.rows[tiles[0]]||{},t=String(txt(r.about)||"").split("\n\n");
+    $("v-dn").textContent=r.ach?txt(r.label):"";$("v-dd").textContent=r.ach?t[0]:"";$("v-ds").textContent=r.ach?t.slice(1).join(" "):"";};}
+
+// Captures: the player's pictures in a grid on the left; the one in focus large on the right with when, its size and its
+// dimensions, then the settings of the captures.
+function vShot(s,pg){pg.innerHTML='<div class="vp" id="v-left"><div class="vhead"><h3 id="v-shead"></h3></div><div class="vscroll"><div class="vthumbs" id="v-thumbs"></div></div></div>'+
+    '<div class="vp" id="v-side"><div class="vprev" id="v-prev"></div><h2 id="v-sd"></h2><div class="vmuted" id="v-sz"></div><div class="vset vopts" id="v-sset"></div></div>';
+  const box=$("v-thumbs"),thumbs=[],img=vEl("img","",null,$("v-prev"));img.alt="";
+  s.rows.forEach((r,i)=>{if(!r.shot)return;const d=vFocus(vEl("div","vthumb",null,box),i),m=vEl("img","",null,d);thumbs.push(i);m.alt="";m.loading="lazy";m.src=r.shot;});
+  if(!thumbs.length)vEl("div","vempty",SHOTS?T("vShotEmpty"):T("vShotScan"),box);
+  const set=["shot_key","shot_ach","shot_game","shot_dir"].map(vIdx);set.forEach(i=>{if(i>=0)vLine(i,$("v-sset"));});
+  $("v-shead").textContent=T("secShot")+(SHOTS&&SHOTS.length?" · "+T("shotN",SHOTS.length):"");
+  vBlock("thumbs",thumbs,()=>vWide()?5:4,{right:"set"});vBlock("set",set,1,{left:"thumbs"});V.start="thumbs";
+  // A picture's dimensions, known once it is drawn.
+  img.onload=()=>{const sh=img._s;if(sh&&img.naturalWidth){SHOTDIM[sh.name]=[img.naturalWidth,img.naturalHeight];draw();}};
+  V.fill=s=>{box.style.gridTemplateColumns="repeat("+(vWide()?5:4)+",minmax(0,1fr))";
+    const at=thumbs.includes(rcur)?rcur:V.mem.thumbs,r=s.rows[at]||s.rows[thumbs[0]],sh=r&&(SHOTS||[]).find(x=>"shot:"+x.name===r.id);
+    $("v-prev").style.display=sh?"":"none";
+    if(!sh){$("v-sd").textContent="";$("v-sz").textContent="";img._s=null;return;}
+    if(img._s!==sh){img._s=sh;img.src=SHOTBASE+sh.name;}
+    const dim=SHOTDIM[sh.name];$("v-sd").textContent=vCap(shotLabel(sh));
+    $("v-sz").textContent=[dim?dim[0]+" × "+dim[1]:"",fsize(sh.size),vCap(T("shotWhy_"+shotWhy(sh.name)))].filter(Boolean).join(" · ");};}
+
+// Mods: Larp's mods, each with its switch, then Vodka's folder; on the right the mod in focus (or the last one) with what its
+// file says, the options of the page and why achievements stop while a mod is on.
+function vMods(s,pg){pg.innerHTML='<div class="vp" id="v-left"><div class="vhead"><h3 id="v-mhead"></h3></div><div class="vscroll" id="v-mods"></div></div>'+
+    '<div class="vp vabout" id="v-side"><h2 id="v-mn"></h2><div class="vmuted" id="v-ms"></div><p id="v-ma"></p><div class="vset vopts" id="v-mset"></div><div class="vnote" id="v-mnote"></div></div>';
+  const box=$("v-mods"),mods=[];
+  s.rows.forEach((r,i)=>{if(!/^mod:/.test(r.id))return;const d=vFocus(vEl("div","vline",null,box),i);mods.push(i);d._mod=r.id.slice(4);vEl("span","",r.id.slice(4),d);d._tog=vEl("i","vtog",null,d);});
+  if(!mods.length)vEl("div","vempty",T("vModsEmpty"),box);
+  const vm=vIdx("vmods");if(vm>=0){vEl("div","vgrp",T("modsVodka"),box);vLine(vm,box);vEl("div","vfaint",T("vModsVodka"),box).style.padding=".4rem 1.1rem";mods.push(vm);}
+  const set=["modsall","modsdir"].map(vIdx);set.forEach(i=>{if(i>=0)vLine(i,$("v-mset"));});$("v-mnote").textContent=T("vModsNote");
+  vBlock("mods",mods,1,{right:"set"});vBlock("set",set,1,{left:"mods"});V.start="mods";
+  V.fill=s=>{const on=MODS.filter(m=>m[1]).length;$("v-mhead").textContent=T("modsLarp")+(MODS.length?" · "+T("modsCount",on,MODS.length):"");
+    ROWEL.forEach(d=>{if(d&&d._tog){const m=MODS.find(x=>x[0]===d._mod);d._tog.classList.toggle("y",!!(m&&m[1]));d.classList.toggle("off",S.display.larp_mods==="off");}});
+    const at=/^mod:/.test((s.rows[rcur]||{}).id||"")?rcur:V.mem.mods,r=[s.rows[at],s.rows[mods[0]]].find(x=>x&&/^mod:/.test(x.id));
+    if(!r){$("v-mn").textContent=T("modsAll");$("v-ms").textContent="";$("v-ma").textContent=T("modsAllAbout");return;}
+    const name=r.id.slice(4),m=MODS.find(x=>x[0]===name)||[name,false];$("v-mn").textContent=name;$("v-ms").textContent=T(m[1]?"modOn":"modOff");
+    $("v-ma").textContent=(MODABOUT[name]?modInfo(name).trim():T("modAbout"));};}
+
+// Stockage: the space taken in all, one bar by kind of content (proportional to the sizes) and its legend; then each line in
+// columns (what, what deleting it does, its size) under its engine.
+const VCACHE=["shaders","pipelines","images","dstorage","cache","blobs","family"];
+// The bar's kinds: [key, colour, size], the empty ones left out; what no kind takes is with the engines.
+function vStCats(){const it=STORE?STORE.items:[],sum=f=>it.filter(f).reduce((a,i)=>a+(i.size||0),0),copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0,
+    larp=sum(i=>i.engine==="larp"&&VCACHE.includes(i.kind)),vodka=sum(i=>i.engine==="vodka"&&VCACHE.includes(i.kind)),shots=sum(i=>i.kind==="captures"),
+    all=sum(()=>true)+(STORE?(STORE.engine||0)+(STORE.vodka||0):0);
+  return [["larp","var(--flamingo)",larp],["vodka","var(--mango)",vodka],["shots","var(--lagoon)",shots],["copies","#8b6fd6",copies],["rest","var(--faint)",all-larp-vodka-shots]].filter(c=>c[2]>0);}
+const vStWhat=it=>it.state==="current"?"vStC_cur":VCACHE.includes(it.kind)?"vStC_cache":it.kind==="engine"?"vStC_engine":["exe","update","launcher"].includes(it.kind)?"vStC_file":
+  ["backup","folder"].includes(it.kind)?"vStC_kept":["captures","reports","logs"].includes(it.kind)?"vStC_"+it.kind:"vStC_file";
+function vStore(s,pg){pg.innerHTML='<div class="vp" id="v-top"><div class="vhead"><h3 id="v-tot"></h3><div class="vbtns" id="v-acts"></div></div><div class="vusage" id="v-bar"></div><div class="vlegend" id="v-leg"></div></div>'+
+    '<div class="vp" id="v-list"><div class="vscroll" id="v-rows"></div></div>';
+  const acts=["st_all","root"].map(vIdx);acts.forEach(i=>{if(i>=0)vLine(i,$("v-acts"),"vbtn");});
+  const box=$("v-rows"),list=[],line=(name,what,size,i)=>{const d=vEl("div","vline vst",null,box);vEl("span","",name,d);vEl("span","vmuted",what,d);vEl("em","",size,d);
+    if(i>=0&&!s.rows[i].info){vFocus(d,i);list.push(i);}else d.classList.add("info");return d;};
+  let shared=false;
+  if(!STORE)vEl("div","vempty",T("stScan"),box);
+  else s.rows.forEach((r,i)=>{if(!/^st[_:]/.test(r.id)||r.id==="st_all"||r.id==="st_wait")return;
+    if(r.grp){vEl("div","vgrp",T(r.grp),box);if(r.grp==="stShared")shared=true;}
+    if(r.id==="st_engine")return line(txt(r.label),T("vStC_eng"),fsize(STORE.engine),i);
+    if(r.id==="st_vodka")return line(txt(r.label),T("vStC_eng"),fsize(STORE.vodka),i);
+    const it=STORE.items.find(x=>"st:"+x.id===r.id);if(it)line(txt(r.label),T(vStWhat(it)),fsize(it.size),i);});
+  // The launcher's copies of the saves, counted in the bar: they are managed in Sauvegardes.
+  const copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0;
+  if(STORE&&copies){if(!shared)vEl("div","vgrp",T("stShared"),box);line(T("vStCat_copies"),T("vStC_copies"),fsize(copies),-1);}
+  const bar=$("v-bar"),leg=$("v-leg"),cats=vStCats(),tot=cats.reduce((a,c)=>a+c[2],0);
+  $("v-tot").textContent=STORE?T("vStTotal",fsize(tot)):T("stScan");
+  cats.forEach(([k,col,n])=>{const u=vEl("u","",null,bar);u.cat=k;u.size=n;u.style.width=(n/tot*100).toFixed(3)+"%";u.style.background=col;u.title=T("vStCat_"+k)+" · "+fsize(n);
+    const l=vEl("span","",null,leg),i=vEl("i","",null,l);i.style.background=col;l.appendChild(document.createTextNode?document.createTextNode(T("vStCat_"+k)):vEl("span","",T("vStCat_"+k)));vEl("b","",fsize(n),l);});
+  vBlock("acts",acts,"strip",{down:"list"});vBlock("list",list,1,{up:"acts"});V.start="list";}
+
+// On a capture in focus: A opens it, X deletes it (asked first); on a copy of the saves A opens its choices.
+const shotAt=()=>{const s=SECS[sec],r=s&&s.id==="shot"&&zone==="list"&&s.rows[rcur];return r&&/^shot:/.test(r.id)?(SHOTS||[]).findIndex(x=>"shot:"+x.name===r.id):-1;};
+function shotDel(i){const sh=(SHOTS||[])[i];if(!sh)return SND.no();ask(T("askDelete"),T("askShotDel",shotLabel(sh)),T("askDelete"),()=>{SND.pick();post("shot_delete",{name:sh.name});});}
+{const kl=keyLine;keyLine=function(){kl();if(!S||!SECS.length||!visOn()||zone!=="list")return;const r=SECS[sec].rows[rcur]||{},set=(id,t)=>{const e=$(id);if(e)e.textContent=t;};
+  if(/^shot:/.test(r.id||"")){set("h-a",T("hOpen"));set("h-snd",T("askDelete"));}
+  if(/^svb:/.test(r.id||""))set("h-a",T("hChoose"));};}
 // The key line's B for the mouse: back, or on the home screen quit.
 {const e=$("h-bk");if(e){if(e.classList)e.classList.add("click");e.onclick=()=>{if(ASK||NEWS||TOUR)return;nav("b");};}}
 </script>
