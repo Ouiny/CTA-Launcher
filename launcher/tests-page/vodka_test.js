@@ -56,6 +56,13 @@ for(const lang of ["fr","en","es"]){
   ok(val("vrt_FSR")===R(`T("vrtGetting")`),lang+" set busy "+val("vrt_FSR"));clear();R(`${row("vrt_SDL3")}.act()`);ok(!sent.length&&!R(`!!ASK`),lang+" one set at a time");
   host({type:"vodka_runtime_done",id:"FSR",error:null});ok(ids["status"].textContent.includes("AMD FidelityFX"),lang+" set done "+ids["status"].textContent);
   host({type:"vodka_runtime_done",id:"SDL3",error:"Fichier téléchargé différent de celui attendu, rien n'a été installé : SDL3 3.4.20"});ok((lang==="fr"||!ids["status"].textContent.startsWith("Fichier"))&&ids["status"].textContent.endsWith(": SDL3 3.4.20"),lang+" set error in the language "+ids["status"].textContent);
+  {// The Discord activity: off by default, turned on by its line, the host's word on the link shown beside.
+  const drow=`sections().flatMap(s=>s.rows).find(r=>r.id==="discord")`,dval=()=>R(`${drow}.val()`);
+  ok(dval()===R(`T("dscOff")`),lang+" discord off by default "+dval());
+  clear();R(`${drow}.set("1")`);ok(last().cmd==="discord_set"&&last().on===true&&last().settings.display.discord==="1",lang+" discord on "+J(last().cmd));
+  host({type:"discord",status:"closed",user:null});ok(dval().includes(R(`T("dsc_closed")`)),lang+" discord closed "+dval());
+  host({type:"discord",status:"on",user:"Kaylan"});ok(dval().endsWith("Kaylan"),lang+" discord linked "+dval());
+  R(`${drow}.set("0")`);ok(last().cmd==="discord_set"&&last().on===false&&dval()===R(`T("dscOff")`),lang+" discord off again");}
   // Both engines: the three rows, and a start asks which one. B leaves the question without starting.
   ok(["engrun"].every(i=>ids_().includes(i))&&["trflv","trfvl"].every(i=>R(`sections().find(s=>s.id==="saves").rows.some(r=>r.id==="${i}")`)),lang+" rows with both "+J(ids_()));
   ok(val("engrun")===WANT[lang][3],lang+" asks by default: "+val("engrun"));

@@ -1276,7 +1276,7 @@ Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivad
 // Vodka, the second engine: what the host says of it (ENG.vodka), its newest release (VLATEST) and the step of its install under way (VST).
 // PLAYENG: the engine the last start was asked with, so that a restart does not ask again.
 // VRT: the vendor files Vodka's release lists for this PC's card, as the host says them; VRTBUSY: the one being downloaded.
-let VLATEST=null,VST="",PLAYENG="",VRT=[],VRTBUSY="";
+let VLATEST=null,VST="",PLAYENG="",VRT=[],VRTBUSY="",DSC={};
 const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST&&!VLATEST.error&&VLATEST.tag!==vod().tag,vname=e=>e==="vodka"?"Vodka":"Larp",bothEngines=()=>vod().installed&&ENG.installed,
   vcheck=()=>{VLATEST=null;post("vodka_check");post("vodka_runtimes");},
   // One set of vendor files for Vodka: asked first, naming what, from where and how much; one the list names no signer for is told as such.
@@ -1735,6 +1735,10 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        opts:()=>[["fr","Français",""],["en","English",""],["es","Español",""]],get:()=>lang(),set:v=>{S.display.lang=v;post("save");relang();}},
      {id:"snd",label:T("snd"),about:T("sndAbout"),val:()=>T(MUTE?"sndOff":"sndOn"),isSet:()=>true,
        opts:()=>[["0",T("sndOn"),""],["1",T("sndOff"),""]],get:()=>MUTE?"1":"0",set:v=>{if((v==="1")!==MUTE)nav("mute");}},
+     // The player's activity shown in Discord: off until turned on here; beside it, what the host says of the link (and the Discord name it answered with).
+     {id:"discord",label:T("dsc"),about:T("dscAbout"),isSet:()=>S.display.discord==="1",
+       val:()=>S.display.discord==="1"?T("dscOn")+(DSC.status&&DSC.status!=="off"?" · "+(DSC.status==="on"&&DSC.user?DSC.user:T("dsc_"+DSC.status)):""):T("dscOff"),
+       opts:()=>[["1",T("dscOn"),""],["0",T("dscOff"),""]],get:()=>S.display.discord==="1"?"1":"0",set:v=>{S.display.discord=v;post("discord_set",{on:v==="1"});}},
      {id:"padinfo",info:true,label:T("pad"),about:T("padAbout"),
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
      // Apparence: the colour theme, the opening, the cover, then a video in its place.
@@ -2184,6 +2188,7 @@ window.host=m=>{switch(m.type){
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
   case "vodka_latest":VLATEST=m;draw();break;
   case "vodka_runtimes":VRT=m.items||[];rebuild();break;
+  case "discord":DSC=m;draw();break;
   case "vodka_runtime_done":{const it=VRT.find(x=>x.id===m.id);VRTBUSY="";STK="";$("status").textContent=m.error?said(m.error):T("vrtDone",it?it.label:m.id);m.error?SND.no():SND.pick();draw();break;}
   case "vodka_step":VST={download:"engDl",unpack:"engUnpack",runtime:"vodRuntime",install:"engInst"}[m.step]||VST;rebuild();break;
   case "vodka_done":VST="";STK="";$("status").textContent=m.error?said(m.error):T("vodDone",m.tag);m.error?SND.no():SND.pick();vcheck();break;
@@ -2873,7 +2878,7 @@ Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegarde
   vw_balanced:"Équilibré",vw_balancedSub:"Traduit les shaders et ne vérifie que les pipelines déjà utilisés en jeu avec les mêmes réglages graphiques.",
   vw_fast:"Rapide",vw_fastSub:"Traduit seulement les shaders : le plus court, mais les pipelines se compileront pendant la partie.",vwRec:"Recommandé",
   vwAskT:"Préparer les shaders de Vodka",vwAsk:"Mode {0}. Cela peut durer longtemps ; tu peux l'arrêter quand tu veux, et tu ne peux pas jouer pendant ce temps.",
-  vwRun:"Préparation des shaders de Vodka",vwNeed:"Shaders de Vodka à préparer",vwNeedSub:"Jamais préparés avec cette version de Vodka : le jeu saccadera le temps de les faire.",vwOk:"{0} shaders préparés",vwNever:"à préparer",vwDone:"Shaders de Vodka préparés.",vwFail:"La préparation des shaders de Vodka s'est arrêtée (code {0}) : voir ses journaux.",vwStopped:"Préparation des shaders de Vodka arrêtée.",
+  vwRun:"Préparation des shaders de Vodka",dsc:"Activité sur Discord",dscAbout:"Montre à tes amis, dans Discord, ce que tu fais : dans le launcher, en préparation des shaders, ou en jeu avec le moteur, la console, le temps de jeu et tes succès. Rien d'autre n'est envoyé. Désactivé, l'activité est effacée tout de suite. Discord doit être ouvert sur ce PC.",dscOn:"Activée",dscOff:"Désactivée",dsc_noapp:"pas d'application Discord",dsc_closed:"Discord n'est pas ouvert",dsc_on:"connecté",vwNeed:"Shaders de Vodka à préparer",vwNeedSub:"Jamais préparés avec cette version de Vodka : le jeu saccadera le temps de les faire.",vwOk:"{0} shaders préparés",vwNever:"à préparer",vwDone:"Shaders de Vodka préparés.",vwFail:"La préparation des shaders de Vodka s'est arrêtée (code {0}) : voir ses journaux.",vwStopped:"Préparation des shaders de Vodka arrêtée.",
   vwWhich:"Larp et Vodka sont installés et le moteur est demandé à chaque lancement : pour lequel préparer les shaders ?",
   vrm:"Retirer Vodka",vrmAbout:"Retire Vodka de ce PC : son moteur, son cache de shaders, ses journaux, ses réglages et ses sauvegardes, après en avoir gardé une copie si tu le veux. Larp n'est pas touché.",
   vrmAskT:"Retirer Vodka ?",vrmAsk:"Le moteur Vodka, son cache de shaders, ses journaux, ses réglages et ses sauvegardes seront supprimés. Larp n'est pas touché : ni son moteur, ni ses réglages, ni ses sauvegardes.",vrmGo:"Retirer",
@@ -2894,7 +2899,7 @@ Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:
   vw_balanced:"Balanced",vw_balancedSub:"Translates the shaders and only checks the pipelines already used in game with the same graphics settings.",
   vw_fast:"Fast",vw_fastSub:"Only translates the shaders: the shortest, but the pipelines will compile while you play.",vwRec:"Recommended",
   vwAskT:"Prepare Vodka's shaders",vwAsk:"{0} mode. It can take a long time; you can stop it whenever you like, and you cannot play meanwhile.",
-  vwRun:"Preparing Vodka's shaders",vwNeed:"Vodka's shaders to prepare",vwNeedSub:"Never prepared with this version of Vodka: the game will stutter while it makes them.",vwOk:"{0} shaders prepared",vwNever:"to prepare",vwDone:"Vodka's shaders prepared.",vwFail:"Vodka's shader preparation stopped (code {0}): see its logs.",vwStopped:"Vodka's shader preparation stopped.",
+  vwRun:"Preparing Vodka's shaders",dsc:"Activity on Discord",dscAbout:"Shows your friends, in Discord, what you are doing: in the launcher, preparing shaders, or playing with the engine, the console, the time played and your achievements. Nothing else is sent. Turned off, the activity is cleared at once. Discord must be open on this PC.",dscOn:"On",dscOff:"Off",dsc_noapp:"no Discord application",dsc_closed:"Discord is not running",dsc_on:"connected",vwNeed:"Vodka's shaders to prepare",vwNeedSub:"Never prepared with this version of Vodka: the game will stutter while it makes them.",vwOk:"{0} shaders prepared",vwNever:"to prepare",vwDone:"Vodka's shaders prepared.",vwFail:"Vodka's shader preparation stopped (code {0}): see its logs.",vwStopped:"Vodka's shader preparation stopped.",
   vwWhich:"Larp and Vodka are installed and the engine is asked at each start: which one should the shaders be prepared for?",
   vrm:"Remove Vodka",vrmAbout:"Removes Vodka from this PC: its engine, its shader cache, its logs, its settings and its saves, after keeping a copy of them if you want. Larp is not touched.",
   vrmAskT:"Remove Vodka?",vrmAsk:"The Vodka engine, its shader cache, its logs, its settings and its saves will be deleted. Larp is not touched: neither its engine, nor its settings, nor its saves.",vrmGo:"Remove",
@@ -2915,7 +2920,7 @@ Object.assign(I18N.es,{tabHome:"Inicio",tabSet:"Ajustes",tabSaves:"Partidas",tab
   vw_balanced:"Equilibrado",vw_balancedSub:"Traduce los shaders y solo comprueba los pipelines ya usados en el juego con los mismos ajustes gráficos.",
   vw_fast:"Rápido",vw_fastSub:"Solo traduce los shaders: el más corto, pero los pipelines se compilarán durante la partida.",vwRec:"Recomendado",
   vwAskT:"Preparar los shaders de Vodka",vwAsk:"Modo {0}. Puede tardar mucho; puedes detenerlo cuando quieras y no puedes jugar mientras tanto.",
-  vwRun:"Preparando los shaders de Vodka",vwNeed:"Shaders de Vodka por preparar",vwNeedSub:"Nunca preparados con esta versión de Vodka: el juego dará tirones mientras los hace.",vwOk:"{0} shaders preparados",vwNever:"por preparar",vwDone:"Shaders de Vodka preparados.",vwFail:"La preparación de los shaders de Vodka se detuvo (código {0}): mira sus registros.",vwStopped:"Preparación de los shaders de Vodka detenida.",
+  vwRun:"Preparando los shaders de Vodka",dsc:"Actividad en Discord",dscAbout:"Muestra a tus amigos, en Discord, lo que haces: en el launcher, preparando shaders, o jugando con el motor, la consola, el tiempo de juego y tus logros. No se envía nada más. Desactivada, la actividad se borra al instante. Discord debe estar abierto en este PC.",dscOn:"Activada",dscOff:"Desactivada",dsc_noapp:"sin aplicación de Discord",dsc_closed:"Discord no está abierto",dsc_on:"conectado",vwNeed:"Shaders de Vodka por preparar",vwNeedSub:"Nunca preparados con esta versión de Vodka: el juego dará tirones mientras los hace.",vwOk:"{0} shaders preparados",vwNever:"por preparar",vwDone:"Shaders de Vodka preparados.",vwFail:"La preparación de los shaders de Vodka se detuvo (código {0}): mira sus registros.",vwStopped:"Preparación de los shaders de Vodka detenida.",
   vwWhich:"Larp y Vodka están instalados y el motor se pregunta en cada inicio: ¿para cuál preparar los shaders?",
   vrm:"Quitar Vodka",vrmAbout:"Quita Vodka de este PC: su motor, su caché de shaders, sus registros, sus ajustes y sus partidas, tras guardar una copia de ellas si quieres. Larp no se toca.",
   vrmAskT:"¿Quitar Vodka?",vrmAsk:"Se borrarán el motor Vodka, su caché de shaders, sus registros, sus ajustes y sus partidas. Larp no se toca: ni su motor, ni sus ajustes, ni sus partidas.",vrmGo:"Quitar",
