@@ -50,12 +50,12 @@ const row=id=>`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="${id}")`;
   const q=page();q.init({dash_theme:"<x>"});ok(q.root._a["data-theme"]==="bay","an unknown theme is the first one");}
 // --- The opening ---
 const gone=p=>p.document.getElementById("intro").classList.contains("gone"),out=p=>p.document.getElementById("intro").classList.contains("out"),run=p=>{for(let i=0;i<p.timers.length;i++){const t=p.timers[i];if(t.f){const f=t.f;t.f=null;f();}}};
-ok(/<html[^>]* data-intro="__INTRO__"/.test(html)&&/id="intro"/.test(html)&&/Made by <b>UniqueDreamers<\/b>/.test(html)&&/Claude<\/i>.*Theft<\/i>.*Auto<\/i>/.test(html),"the opening's block, its two lines, the host's place for turning it off");
+ok(/<html[^>]* data-intro="__INTRO__"/.test(html)&&/id="intro"/.test(html)&&/Made by UniqueDreamers<\/p>/.test(html)&&/Claude<\/span>.*Theft<\/span>.*Auto<\/span>/.test(html)&&/<html[^>]* data-mute="__MUTE__"/.test(html)&&/aria-label="VI"/.test(html),"the opening's block, its name and numeral, the host's places for turning it and its sound off");
 ok(/prefers-reduced-motion:reduce\)\{\.intro\{display:none\}/.test(html)&&/html\[data-intro="0"\] \.intro\{display:none\}/.test(html),"styles hide the opening turned off and with less motion");
 {const p=page({motion:true});
   ok(p.R("INTRO")===true&&!gone(p)&&!out(p),"plays at the start");
   ok(p.sent.some(m=>m.cmd==="init"),"the page asks the host while it plays: "+JSON.stringify(p.sent.map(m=>m.cmd)));
-  const t=p.timers.find(t=>t.f&&t.ms>=2000&&t.ms<=3000);ok(!!t,"ends by itself after about three seconds: "+p.timers.map(t=>t.ms));
+  const t=p.timers.find(t=>t.f&&t.ms>=5000&&t.ms<=7000);ok(!!t,"ends by itself after about six seconds: "+p.timers.map(t=>t.ms));
   p.init({});ok(p.R("SECS.length")>0&&p.R("INTRO")===true,"the page is built under it");
   run(p);ok(p.R("INTRO")===false&&out(p)&&gone(p)&&!p.document.getElementById("intro").classList.contains("fast"),"ended by itself, then removed");}
 {const p=page({motion:true});p.init({});p.R(`sec=0;rcur=0;zone="list";draw()`);p.sent.length=0;

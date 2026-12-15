@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-theme="__THEME__" data-intro="__INTRO__">
+<html lang="fr" data-theme="__THEME__" data-intro="__INTRO__" data-mute="__MUTE__">
 <head>
 <meta charset="utf-8">
 <title>Claude Theft Auto</title>
@@ -244,36 +244,116 @@ kbd.a{background:#7be07b}kbd.b{background:#ff6b6b}kbd.x{background:#6bb6ff}kbd.y
 /* The opening, over the page while it starts underneath: the launcher's own night and striped sun in the theme's colours.
    A horizon is drawn, the sun's cap comes up behind it, the name rises word by word, who made it is set under the line on
    the water; then the two halves part along the horizon and the page is there. Any key, button or click parts them at once. */
-.intro{position:fixed;inset:0;z-index:90;overflow:hidden}
+.intro{position:fixed;inset:0;z-index:90;overflow:hidden;background:#000;--hz:64%;--big:min(31vh,23vw);--small:min(22vh,16vw);--snap:cubic-bezier(.7,0,.2,1)}
 .intro.gone,html[data-intro="0"] .intro{display:none}
-.intro .up,.intro .dn{position:absolute;left:0;right:0;overflow:hidden;transition:transform .7s cubic-bezier(.7,0,.2,1)}
-.intro .up{top:0;height:58%;background:radial-gradient(90% 80% at 50% 100%,rgba(var(--glow),.26),transparent 70%),linear-gradient(180deg,var(--sky),var(--night) 60%,var(--dusk))}
-.intro .dn{top:58%;bottom:0;background:linear-gradient(180deg,rgba(var(--glow),.22),transparent 45%),var(--night)}
-.intro .isun{position:absolute;left:50%;bottom:0;width:92vh;height:92vh;margin-left:-46vh;border-radius:50%;
-  background:linear-gradient(180deg,var(--sun),var(--mango) 14%,var(--flamingo) 34%);transform:translateY(100%);animation:isun 2.4s .2s cubic-bezier(.16,.8,.3,1) forwards;
-  -webkit-mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.3vh);mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.3vh)}
-@keyframes isun{to{transform:translateY(83%)}}
-.intro h1{position:absolute;left:0;right:0;bottom:19vh;text-align:center;white-space:nowrap;font:700 min(13vh,8.4vw)/1 var(--display);font-stretch:80%;text-transform:uppercase;
-  letter-spacing:.01em;animation:iwide 3.4s linear forwards}
-@keyframes iwide{to{letter-spacing:.05em}}
-.intro h1 span{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 .14em}
-.intro h1 i{display:inline-block;font-style:normal;transform:translateY(108%);animation:irise .9s var(--ease) forwards}
-.intro h1 span:nth-child(1) i{animation-delay:.45s}.intro h1 span:nth-child(2) i{animation-delay:.62s;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}.intro h1 span:nth-child(3) i{animation-delay:.79s}
-@keyframes irise{to{transform:none}}
-.intro .hz{position:absolute;left:50%;top:58%;height:.45vh;margin-top:-.22vh;width:min(150vh,90vw);border-radius:1vh;background:var(--grad);box-shadow:0 0 3vh rgba(var(--glow),.8);
-  transform:translateX(-50%) scaleX(0);animation:ihz .8s cubic-bezier(.7,0,.2,1) forwards;transition:opacity .5s}
-@keyframes ihz{to{transform:translateX(-50%) scaleX(1)}}
-.intro .dn::before{content:"";position:absolute;left:50%;top:0;width:70vh;height:6.5vh;margin-left:-35vh;background:linear-gradient(180deg,var(--mango),var(--flamingo));opacity:0;
-  clip-path:polygon(0 0,100% 0,72% 100%,28% 100%);-webkit-mask:repeating-linear-gradient(180deg,#000 0 .5vh,transparent .5vh 1.5vh);mask:repeating-linear-gradient(180deg,#000 0 .5vh,transparent .5vh 1.5vh);
-  animation:iglint 1.6s 1s ease-out forwards}
-@keyframes iglint{to{opacity:.5}}
-.intro p{position:absolute;left:0;right:0;top:10.5vh;text-align:center;font:600 min(2.5vh,2.1vw) var(--display);text-transform:uppercase;letter-spacing:.9em;text-indent:.9em;color:var(--dim);opacity:0;
-  animation:iby 1.3s 1.35s var(--ease) forwards}
-.intro p b{color:var(--foam);font-weight:700}
-@keyframes iby{to{opacity:1;letter-spacing:.38em;text-indent:.38em}}
-.intro.out{pointer-events:none}
-.intro.out .up{transform:translateY(-101%)}.intro.out .dn{transform:translateY(101%)}.intro.out .hz{opacity:0}
-.intro.fast .up,.intro.fast .dn,.intro.fast .hz{transition-duration:.25s}
+/* the camera: everything in it moves forward slowly, the whole time */
+.i-cam{position:absolute;inset:0;transform-origin:50% var(--hz);animation:ix-push 6.2s linear forwards}
+@keyframes ix-push{from{transform:scale(1)}to{transform:scale(1.075)}}
+.i-sky{position:absolute;left:0;right:0;top:0;height:var(--hz);opacity:0;overflow:hidden;
+  background:radial-gradient(60% 70% at 50% 104%,rgba(var(--warm),.5),rgba(var(--glow),.2) 42%,transparent 72%),linear-gradient(180deg,var(--sky),var(--night) 50%,var(--dusk))}
+.i-sun{position:absolute;left:50%;bottom:0;width:74vh;height:74vh;margin-left:-37vh;border-radius:50%;opacity:.3;
+  background:linear-gradient(180deg,var(--sun),var(--mango) 22%,var(--flamingo) 52%);transform:translateY(70%);
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 2.2vh,transparent 2.2vh 2.9vh);mask:repeating-linear-gradient(180deg,#000 0 2.2vh,transparent 2.2vh 2.9vh)}
+.i-town{position:absolute;left:-4%;right:-4%;bottom:0;height:24vh;display:flex;align-items:flex-end;justify-content:center;filter:blur(.6px)}
+.i-town b{flex:none;display:block;background:
+  repeating-linear-gradient(90deg,transparent 0 .5vh,rgba(var(--warm),.5) .5vh .75vh,transparent .75vh 1.3vh),#05040d;
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 .5vh,rgba(0,0,0,.72) .5vh 1.1vh);box-shadow:inset 0 0 0 100vh rgba(5,4,13,.9)}
+.i-ground{position:absolute;left:0;right:0;top:var(--hz);bottom:0;opacity:0;overflow:hidden;perspective:36vh;
+  background:linear-gradient(180deg,rgba(var(--glow),.26),rgba(var(--warm),.06) 30%,transparent 62%),#04030a}
+.i-ground i{position:absolute;left:-60%;right:-60%;top:0;height:320%;transform-origin:50% 0;transform:rotateX(75deg);
+  background:repeating-linear-gradient(180deg,rgba(var(--glow),.5) 0 .3vh,transparent .3vh 9vh),repeating-linear-gradient(90deg,rgba(var(--warm),.24) 0 .18vh,transparent .18vh 12vh);
+  -webkit-mask:linear-gradient(180deg,transparent 2%,#000 34%);mask:linear-gradient(180deg,transparent 2%,#000 34%)}
+.i-line{position:absolute;left:50%;top:var(--hz);height:.32vh;margin-top:-.16vh;width:0;transform:translateX(-50%);border-radius:1vh;background:var(--grad);box-shadow:0 0 3vh .4vh rgba(var(--glow),.85)}
+
+/* the mark stands on the road and is mirrored in it */
+.i-shade{position:absolute;left:50%;top:var(--hz);width:min(150vh,96vw);height:62vh;margin:-40vh 0 0 calc(min(150vh,96vw)/-2);background:radial-gradient(50% 50% at 50% 50%,rgba(3,2,10,.82),rgba(3,2,10,.5) 50%,transparent 72%);pointer-events:none}
+.i-lock{position:absolute;left:0;right:0;top:0;height:var(--hz);display:flex;align-items:flex-end;justify-content:center}
+.i-name{display:grid;grid-template-columns:0fr;text-transform:uppercase;padding-bottom:.5vh;
+  -webkit-box-reflect:below .2vh linear-gradient(transparent 38%,rgba(0,0,0,.34))}
+.i-name>div{overflow:hidden;min-width:0}
+.i-name span{display:block;overflow:hidden;white-space:nowrap;text-align:right;font:700 min(7.05vh,5.1vw)/1.03 var(--display);font-stretch:78%;letter-spacing:.03em;padding-right:min(3vh,2.1vw)}
+.i-name span i{display:inline-block;font-style:normal;transform:translateY(112%)}
+.i-name span:nth-child(2) i{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.i-vi{flex:none;height:var(--big);aspect-ratio:1.645;opacity:0;transform:scale(1.5);transform-origin:50% 100%;
+  -webkit-box-reflect:below .2vh linear-gradient(transparent 38%,rgba(0,0,0,.4))}
+.i-vi svg{width:100%;height:100%;overflow:visible;display:block}
+.i-vi text{font:800 200px var(--display);font-stretch:75%;letter-spacing:-4px}
+.i-vi .fill{fill:url(#ixg);opacity:0}
+.i-vi .sheen{opacity:0}
+.i-vi .ca{opacity:0;mix-blend-mode:screen}
+.i-vi .edge{fill:none;stroke:url(#ixg);stroke-width:3;stroke-linejoin:round;stroke-dasharray:1500;stroke-dashoffset:1500}
+.i-vi .run{fill:none;stroke:#fff;stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:130 1370;opacity:0;filter:url(#ixbl)}
+.i-vi .run.two{stroke:var(--lagoon);stroke-dasharray:80 1420}
+.i-tag{position:absolute;left:0;right:0;top:var(--hz);margin-top:17vh;text-align:center;font:600 min(1.9vh,1.5vw) var(--display);text-transform:uppercase;letter-spacing:1em;text-indent:1em;color:rgba(243,236,255,.6);opacity:0}
+
+/* light: the car that goes by, the ring of the landing, the patrol car */
+.i-car{position:absolute;left:0;top:var(--hz);margin-top:-5.4vh;width:1px;height:1px;opacity:0;mix-blend-mode:screen;pointer-events:none}
+.i-car u{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,244,214,.9) 18%,rgba(var(--warm),.35) 42%,transparent 70%)}
+.i-car u:nth-of-type(1){left:-7vh;top:-7vh;width:14vh;height:14vh}
+.i-car u:nth-of-type(2){left:5vh;top:-6vh;width:12vh;height:12vh}
+.i-car s{position:absolute;left:-75vw;top:-.35vh;width:150vw;height:.7vh;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9) 48%,#fff 50%,rgba(255,255,255,.9) 52%,transparent);filter:blur(.25vh)}
+.i-car s+s{top:-2.5vh;height:5vh;opacity:.22;filter:blur(1.6vh)}
+.i-car em{position:absolute;right:6vh;top:1.3vh;width:46vw;height:.55vh;border-radius:1vh;background:linear-gradient(90deg,transparent,#ff2a2a 85%,#ff9a9a);box-shadow:0 0 3vh .8vh rgba(255,30,30,.7)}
+.i-wash{position:absolute;inset:0;background:radial-gradient(50% 60% at 50% var(--hz),rgba(255,255,255,.5),transparent 70%);opacity:0;mix-blend-mode:screen;pointer-events:none}
+.i-ring{position:absolute;left:50%;top:var(--hz);width:30vh;height:8vh;margin:-4vh 0 0 -15vh;border-radius:50%;border:.35vh solid rgba(255,255,255,.9);box-shadow:0 0 4vh rgba(var(--glow),.9),inset 0 0 3vh rgba(var(--glow),.6);opacity:0;pointer-events:none}
+.i-cop{position:absolute;inset:0;opacity:0;mix-blend-mode:screen;pointer-events:none}
+.i-cop.r{background:radial-gradient(55% 80% at -4% var(--hz),rgba(255,25,50,.9),transparent 66%)}
+.i-cop.u{background:radial-gradient(55% 80% at 104% var(--hz),rgba(35,95,255,.95),transparent 66%)}
+.i-fx{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
+
+/* the film: grain, dark corners, the two bars */
+.i-grain{position:absolute;inset:-50%;opacity:.09;pointer-events:none;animation:ix-grain .5s steps(5) infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes ix-grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-2%,-3%)}80%{transform:translate(5%,2%)}100%{transform:translate(0,0)}}
+.i-vig{position:absolute;inset:0;background:radial-gradient(120% 95% at 50% 55%,transparent 48%,rgba(0,0,0,.78));pointer-events:none}
+.i-bars::before,.i-bars::after{content:"";position:absolute;left:0;right:0;height:8.5vh;background:#000;transition:transform .7s var(--snap)}
+.i-bars::before{top:0}.i-bars::after{bottom:0}
+.i-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+
+/* ---- the steps, set on .intro by the script ---- */
+.s1 .i-sky,.s1 .i-ground{opacity:1;transition:opacity 1.8s ease-out}
+.s1 .i-sun{transform:translateY(46%);transition:transform 6s cubic-bezier(.2,.6,.3,1)}
+.s1 .i-vi{opacity:1;transform:scale(1);transition:transform 1.25s var(--ease),opacity .2s}
+.s1 .i-vi .edge{animation:ix-draw 1.1s var(--snap) forwards}
+@keyframes ix-draw{to{stroke-dashoffset:0}}
+.s2 .i-ground i{animation:ix-road .26s linear infinite}
+@keyframes ix-road{to{background-position:0 9vh,0 0}}
+.s2 .i-car{animation:ix-car .7s cubic-bezier(.35,0,.15,1) forwards}
+@keyframes ix-car{0%{opacity:0;transform:translateX(-30vw) scale(.7)}10%{opacity:1}55%{transform:translateX(52vw) scale(1.25)}90%{opacity:1}100%{opacity:0;transform:translateX(135vw) scale(.8)}}
+.s2 .i-wash{animation:ix-wash .7s ease-out}
+@keyframes ix-wash{0%{opacity:0}50%{opacity:.85}100%{opacity:0}}
+.s3 .i-vi .fill{opacity:1}
+.s3 .i-vi{animation:ix-slam .55s var(--ease)}
+@keyframes ix-slam{0%{transform:scale(1.2)}100%{transform:scale(1)}}
+.s3 .i-lock{animation:ix-shake .32s linear}
+@keyframes ix-shake{0%{transform:translate(0,0)}20%{transform:translate(-.5vh,.35vh)}40%{transform:translate(.45vh,-.3vh)}60%{transform:translate(-.25vh,.2vh)}80%{transform:translate(.15vh,-.1vh)}100%{transform:none}}
+.s3 .i-vi .ca.r{animation:ix-car1 .3s steps(3,end)}.s3 .i-vi .ca.c{animation:ix-car2 .3s steps(3,end)}
+@keyframes ix-car1{0%{opacity:.9;transform:translate(-9px,0)}60%{opacity:.6;transform:translate(-3px,1px)}100%{opacity:0;transform:none}}
+@keyframes ix-car2{0%{opacity:.9;transform:translate(9px,0)}60%{opacity:.6;transform:translate(3px,-1px)}100%{opacity:0;transform:none}}
+.s3 .i-flash{animation:ix-flash .4s ease-out}
+@keyframes ix-flash{0%{opacity:.6}100%{opacity:0}}
+.s3 .i-ring{animation:ix-ring .9s var(--ease) forwards}
+@keyframes ix-ring{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(7)}}
+.s3 .i-vi .sheen{opacity:1;animation:ix-sheen 1.15s .12s cubic-bezier(.4,0,.2,1) both}
+@keyframes ix-sheen{from{transform:translateX(-260px) skewX(-22deg)}to{transform:translateX(330px) skewX(-22deg)}}
+.s3 .i-vi .run{opacity:1;animation:ix-run 2.3s linear infinite}
+.s3 .i-vi .run.two{animation-delay:-1.15s}
+@keyframes ix-run{to{stroke-dashoffset:-1500}}
+.s4 .i-cop.r{animation:ix-cop .42s steps(1,end) 4}
+.s4 .i-cop.u{animation:ix-cop .42s steps(1,end) 4;animation-delay:.21s}
+@keyframes ix-cop{0%{opacity:1}20%{opacity:0}32%{opacity:.85}50%{opacity:0}100%{opacity:0}}
+.s5 .i-name{grid-template-columns:1fr;transition:grid-template-columns .85s var(--snap)}
+.s5 .i-name span i{transform:none;transition:transform .75s var(--ease);transition-delay:calc(.16s + var(--n)*.028s)}
+.s5 .i-vi{height:var(--small);transition:height .85s var(--snap)}
+.s5 .i-line{width:min(132vh,84vw);transition:width .95s var(--snap)}
+.s5 .i-ground i{animation-duration:1.1s}
+.s5 .i-vi .sheen{animation:ix-sheen2 1.1s .75s cubic-bezier(.4,0,.2,1) both}
+@keyframes ix-sheen2{from{transform:translateX(-260px) skewX(-22deg)}to{transform:translateX(330px) skewX(-22deg)}}
+.s6 .i-tag{opacity:1;letter-spacing:.46em;text-indent:.46em;transition:opacity .8s ease-out,letter-spacing 1.4s var(--ease),text-indent 1.4s var(--ease)}
+.intro.out .i-bars::before{transform:translateY(-101%)}.intro.out .i-bars::after{transform:translateY(101%)}
+.intro.out{transition:opacity .5s .1s ease-in;opacity:0;pointer-events:none}
+.intro.fast.out{transition:opacity .22s ease-in}
+.intro.out .i-cam{transition:filter .5s;filter:brightness(1.8) blur(.6vh)}
 @media (prefers-reduced-motion:reduce){.intro{display:none}}
 /* The game's own screen: our cover over everything while the game starts and runs.
    The game's window (no frame, the whole screen) comes up over it, and it is what
@@ -456,8 +536,42 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div class="glive" id="g-live"></div><div class="gcrumb" id="g-crumb"></div><div id="g-opts"></div><div class="gnote" id="g-note"></div>
   <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="glr"><kbd class="lr" id="g-lr">◀ ▶</kbd>Valeur</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span><span class="sig gsig">Made by UniqueDreamers</span></div></div>
 <div class="flash" id="flash"></div>
-<div class="intro" id="intro" aria-hidden="true"><div class="up"><div class="isun"></div><h1><span><i>Claude</i></span><span><i>Theft</i></span><span><i>Auto</i></span></h1></div>
-  <div class="dn"><p>Made by <b>UniqueDreamers</b></p></div><div class="hz"></div></div>
+<div class="intro" id="intro" aria-hidden="true">
+<div class="i-cam">
+<div class="i-sky"><div class="i-sun"></div><div class="i-town" id="i-town"></div></div>
+<div class="i-ground"><i></i></div>
+<div class="i-shade"></div>
+<div class="i-lock">
+<div class="i-name"><div><span>Claude</span><span>Theft</span><span>Auto</span></div></div>
+<div class="i-vi">
+<svg viewBox="0 30 250 152" role="img" aria-label="VI">
+<defs>
+<linearGradient id="ixg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--flamingo)"/><stop offset=".55" stop-color="var(--mango)"/><stop offset="1" stop-color="var(--sun)"/></linearGradient>
+<linearGradient id="ixsh" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="ixbl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="ixcut"><text x="125" y="178" text-anchor="middle">VI</text></clipPath>
+</defs>
+<text class="ca r" x="125" y="178" text-anchor="middle" fill="#ff2a4a">VI</text>
+<text class="ca c" x="125" y="178" text-anchor="middle" fill="#28e0ff">VI</text>
+<text class="fill" x="125" y="178" text-anchor="middle">VI</text>
+<g clip-path="url(#ixcut)"><rect class="sheen" x="0" y="20" width="70" height="180" fill="url(#ixsh)"/></g>
+<text class="edge" x="125" y="178" text-anchor="middle">VI</text>
+<text class="run" x="125" y="178" text-anchor="middle">VI</text>
+<text class="run two" x="125" y="178" text-anchor="middle">VI</text>
+</svg>
+</div>
+</div>
+<div class="i-line"></div>
+<p class="i-tag">Made by UniqueDreamers</p>
+<div class="i-ring"></div>
+<div class="i-wash"></div>
+<div class="i-car"><em></em><s></s><s></s><u></u><u></u></div>
+<canvas class="i-fx" id="i-fx"></canvas>
+<div class="i-cop r"></div><div class="i-cop u"></div>
+</div>
+<div class="i-grain"></div><div class="i-vig"></div><div class="i-bars"></div>
+<div class="i-flash"></div>
+</div>
 <div class="tour" id="tour"><div class="tspot none" id="t-spot"></div><div class="tcard" id="t-card"><div class="tc-top"><span id="t-n"></span><span class="sp"></span><span class="tc-skip" id="t-skip"></span></div>
   <div class="tc-body" id="t-body"><h3 id="t-title"></h3><p id="t-text"></p><div class="tc-do" id="t-do"></div></div><div class="tc-dots" id="t-dots"></div>
   <div class="tc-foot"><span class="tc-btn" id="t-back"></span><span class="sp"></span><span class="tc-btn main" id="t-next"></span></div></div></div>
@@ -722,6 +836,17 @@ const SND={move:()=>tone(540,0,.07,"triangle",.05,620),open:()=>{tone(520,0,.1,"
   back:()=>{tone(620,0,.09,"sine",.05);tone(410,.06,.13,"sine",.05);},pick:()=>{tone(660,0,.08,"triangle",.06);tone(990,.06,.18,"sine",.06);},
   no:()=>{tone(170,0,.16,"square",.035);if(PAD)buzz(PAD,90,.5,0);},boot:()=>[262,392,523,784].forEach((f,i)=>tone(f,.25+i*.11,.9,"sine",.05)),
   launch:()=>{if(PAD)buzz(PAD,700,.6,.9);tone(180,0,.9,"sawtooth",.05,1400);tone(90,0,1.1,"sine",.09,45);[523,659,784,1047].forEach((f,i)=>tone(f,.5+i*.07,.7,"sine",.05));}};
+
+// --- Sound from files: the host serves them; until one is there, or when it is missing, the tones above are what plays. ---
+const SNDAT="http://ctavideo.localhost/snd/",SFX={},SFXV={move:["menu-deplacer",3.2],open:["menu-ouvrir",1.1],back:["menu-retour",5],pick:["menu-choisir",1.4],no:["menu-refus",.8],launch:["lancer-jeu",1.6]};
+function sfxLoad(n){if(SFX[n]||typeof fetch!=="function"||typeof AudioContext!=="function")return Promise.resolve();
+  return fetch(SNDAT+n+".mp3").then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>{AC=AC||new AudioContext();return AC.decodeAudioData(b);}).then(b=>{SFX[n]=b;}).catch(()=>{});}
+// `n` played `at` seconds from now, `vol` times as loud, from `off` seconds into it, fading out after `fade` seconds when given; the source, or null when nothing played.
+function sfx(n,vol,at,off,fade,to){if(MUTE||!SFX[n])return null;try{AC=AC||new AudioContext();if(AC.state==="suspended")AC.resume();
+  const s=AC.createBufferSource(),g=AC.createGain(),t=AC.currentTime+(at||0);s.buffer=SFX[n];g.gain.setValueAtTime(vol,t);
+  if(fade){g.gain.setValueAtTime(vol,t+fade);g.gain.exponentialRampToValueAtTime(.0005,t+fade+.6);}
+  s.connect(g).connect(to||AC.destination);s.start(t,off||0);if(fade)s.stop(t+fade+.65);return s;}catch(e){return null;}}
+Object.keys(SFXV).forEach(k=>{const made=SND[k],[n,v]=SFXV[k];SND[k]=()=>{if(!sfx(n,v))return made();if(PAD&&k==="no")buzz(PAD,90,.5,0);if(PAD&&k==="launch")buzz(PAD,700,.6,.9);};sfxLoad(n);});
 
 // --- The engine's own settings (its file, the one its menu over the game, F10, writes too) ---
 let MODS=[],LSET=[],ROOT="",OVER="none",gcur=0,ARMED=false,QARM=false;
@@ -1631,12 +1756,36 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
 // Not played when turned off (the host writes `display.dash_intro` on the page's root before it starts), when the system
 // asks for less motion, or where that cannot be asked. It ends by itself; any key, pad button or click ends it at once
 // and is taken by it alone, so that what is under it is not acted on by a press meant to skip.
-let INTRO=false,INTROT=0;
-function introEnd(fast){if(!INTRO)return;INTRO=false;clearTimeout(INTROT);const b=$("intro");b.classList.add("out");if(fast===true)b.classList.add("fast");
-  setTimeout(()=>b.classList.add("gone"),fast===true?280:750);}
+let INTRO=false,INTROT=[],INTROG=null;
+// Its sounds: when each starts, how loud, where in its file, and after how long it fades (0: to its end).
+const ISND={moteur:[0,1.5,.25,0],impact:[1.1,1.1,0,0],sirene:[1.4,.3,0,1.7],ouverture:[2.55,2.4,0,0],signature:[3.05,1.35,0,0]};
+function introEnd(fast){if(!INTRO)return;INTRO=false;INTROT.forEach(clearTimeout);INTROT=[];const b=$("intro");b.classList.add("out");
+  if(fast===true){b.classList.add("fast");try{if(INTROG)INTROG.gain.setTargetAtTime(0,AC.currentTime,.06);}catch(e){}}
+  setTimeout(()=>b.classList.add("gone"),fast===true?260:650);}
+// The town on the horizon (the same every time) and the name cut into letters, which come one after the other.
+function introDress(){try{let s=7,h="";const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<64;i++){const mid=1-Math.abs(i-32)/32,w=(1.6+r()*3.2).toFixed(2),ht=(2+r()*7+mid*mid*r()*15).toFixed(2);h+=`<b style="width:${w}vh;height:${ht}vh"></b>`;}
+  $("i-town").innerHTML=h;
+  document.querySelectorAll(".i-name span").forEach((w,k)=>{w.innerHTML=[...w.textContent].map((c,i)=>`<i style="--n:${k*2+i}">${c}</i>`).join("");});}catch(e){}}
+// Sparks where the numeral lands: they fall and bounce once on the road.
+function introSparks(){try{const cv=$("i-fx"),cx=cv.getContext("2d"),W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,st=getComputedStyle(document.documentElement);
+  const cols=[st.getPropertyValue("--mango").trim(),st.getPropertyValue("--flamingo").trim(),"#ffffff"],hz=H*.64,parts=[];
+  for(let i=0;i<90;i++){const a=-Math.PI*(.04+Math.random()*.92),v=H*(.25+Math.random()*.95);parts.push({x:W/2+(Math.random()-.5)*H*.42,y:hz-2,vx:Math.cos(a)*v*1.5,vy:Math.sin(a)*v*.75,l:1,d:.8+Math.random()*1.2,c:cols[i%3],w:1+Math.random()*2});}
+  let last=performance.now();
+  (function step(now){const dt=Math.min(.04,Math.max(0,(now-last)/1000));last=now;cx.clearRect(0,0,W,H);let alive=false;
+    for(const p of parts){if(p.l<=0)continue;alive=true;const ox=p.x,oy=p.y;p.vy+=H*1.5*dt;p.vx*=.985;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>hz){p.y=hz;p.vy*=-.32;p.vx*=.6;}p.l-=dt*p.d;
+      cx.globalAlpha=Math.max(0,p.l);cx.strokeStyle=p.c;cx.lineWidth=p.w;cx.lineCap="round";cx.beginPath();cx.moveTo(ox,oy);cx.lineTo(p.x,p.y);cx.stroke();}
+    if(alive&&INTRO)requestAnimationFrame(step);else cx.clearRect(0,0,W,H);})(last);}catch(e){}}
+// Its steps, each a class on it, and its sounds with them.
+function introGo(){if(!INTRO)return;const b=$("intro");INTROT.forEach(clearTimeout);INTROT=[];
+  [[.05,"s1"],[.8,"s2"],[1.22,"s3"],[1.45,"s4"],[2.85,"s5"],[3.5,"s6"]].forEach(([t,c])=>INTROT.push(setTimeout(()=>b.classList.add(c),t*1000)));
+  INTROT.push(setTimeout(introSparks,1240));INTROT.push(setTimeout(introEnd,5700));
+  if(!MUTE&&Object.keys(ISND).some(k=>SFX[k])){try{INTROG=AC.createGain();INTROG.connect(AC.destination);Object.keys(ISND).forEach(k=>{const [at,v,off,fade]=ISND[k];sfx(k,v,at+.05,off,fade,INTROG);});}catch(e){}}}
+// It waits for its sounds, half a second at most, on a black screen: then picture and sound start together.
 function introStart(){const h=document.documentElement,off=h.getAttribute&&h.getAttribute("data-intro")==="0";
   if(off||typeof matchMedia!=="function"||matchMedia("(prefers-reduced-motion:reduce)").matches)return $("intro").classList.add("gone");
-  INTRO=true;INTROT=setTimeout(introEnd,2750);}
+  INTRO=true;if(h.getAttribute("data-mute")==="1")MUTE=true;introDress();INTROT.push(setTimeout(introEnd,6300));
+  let gone=false;const go=()=>{if(gone)return;gone=true;introGo();};Promise.all(Object.keys(ISND).map(sfxLoad)).then(go);setTimeout(go,500);}
 ["keydown","mousedown","click","wheel"].forEach(t=>addEventListener(t,e=>{if(!INTRO)return;e.preventDefault();e.stopImmediatePropagation();introEnd(true);},{capture:true,passive:false}));
 introStart();
 // The pointer the page draws (ownPtr): where the page sees the mouse, shown when the mouse moves over the window, put
@@ -1722,7 +1871,7 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;ptrApply();post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
     theme();vidSet(m.video);
-    RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
+    RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");if(!INTRO)SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "sysinfo":SYSINFO=m.info;rebuild();break;
   case "larp_settings":{const first=!LSET.length,ask=RECASK;LSET=m.items||[];recOffer();if(first||ask!==RECASK)rebuild();else draw();break;}

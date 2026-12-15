@@ -71,6 +71,22 @@ fn page_word(root: &Path, key: &str) -> String {
     backend::display_setting(root, key).filter(|w| w.len() <= 16 && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).unwrap_or_default()
 }
 
+/// The page's sounds (the opening's and the menu's), by name: too large for the
+/// page's own text, they are asked through the video's scheme as `/snd/<name>.mp3`.
+const SOUNDS: [(&str, &[u8]); 11] = [
+    ("moteur", include_bytes!("../ui/sons/moteur.mp3")),
+    ("impact", include_bytes!("../ui/sons/impact.mp3")),
+    ("sirene", include_bytes!("../ui/sons/sirene.mp3")),
+    ("ouverture", include_bytes!("../ui/sons/ouverture.mp3")),
+    ("signature", include_bytes!("../ui/sons/signature.mp3")),
+    ("lancer-jeu", include_bytes!("../ui/sons/lancer-jeu.mp3")),
+    ("menu-deplacer", include_bytes!("../ui/sons/menu-deplacer.mp3")),
+    ("menu-ouvrir", include_bytes!("../ui/sons/menu-ouvrir.mp3")),
+    ("menu-retour", include_bytes!("../ui/sons/menu-retour.mp3")),
+    ("menu-choisir", include_bytes!("../ui/sons/menu-choisir.mp3")),
+    ("menu-refus", include_bytes!("../ui/sons/menu-refus.mp3")),
+];
+
 /// The scheme the page asks the background video through: too large for the
 /// page's own text, the file is served from the launcher's data, a piece per
 /// request. The web view reaches it as `http://<scheme>.localhost/<name>`.
@@ -95,6 +111,13 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
     let none = |status: u16| reply(status).body(std::borrow::Cow::Borrowed(&[][..])).unwrap();
     // An achievement's picture from the player's folder (`/ach/7.png`), whole.
     // A picture of the game the launcher took (`/shot/<name>.jpg`), whole.
+    // One of the page's sounds, whole; read by the page's script, which another origin's answer must allow.
+    if let Some(name) = path.strip_prefix("/snd/") {
+        return match SOUNDS.iter().find(|(n, _)| name.strip_suffix(".mp3") == Some(*n)) {
+            Some((_, bytes)) => wry::http::Response::builder().status(200).header("Content-Type", "audio/mpeg").header("Access-Control-Allow-Origin", "*").body(std::borrow::Cow::Borrowed(*bytes)).unwrap(),
+            None => none(404),
+        };
+    }
     if let Some(name) = path.strip_prefix("/shot/") {
         return match capture::picture(root, name) {
             Some(bytes) => reply(200).header("Content-Type", "image/jpeg").body(std::borrow::Cow::Owned(bytes)).unwrap(),
@@ -1475,7 +1498,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     let video_root = root.clone();
     let mut shown = true;
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")).replace("__INTRO__", &page_word(&root, "dash_intro")))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")).replace("__INTRO__", &page_word(&root, "dash_intro")).replace("__MUTE__", &page_word(&root, "dash_mute")))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))
@@ -1722,6 +1745,10 @@ mod tests {
         assert_eq!((r.status().as_u16(), &r.body()[..]), (206, &b"789"[..]));
         assert_eq!(super::video_reply(&root, "/background.mp4", None).status(), 200);
         assert_eq!(super::video_reply(&root, "/background.mp4", Some("bytes=10-")).status(), 416);
+        let r = super::video_reply(&root, "/snd/impact.mp3", None);
+        assert!(r.status() == 200 && r.headers()["Access-Control-Allow-Origin"] == "*" && r.body().len() > 1000);
+        assert_eq!(super::video_reply(&root, "/snd/../main.rs", None).status(), 404);
+        assert!(super::DASH_HTML.contains("data-mute=\"__MUTE__\"") && super::SOUNDS.iter().all(|(n, _)| super::DASH_HTML.contains(n)));
         assert_eq!(super::video_reply(&root, "/settings.json", None).status(), 404);
         assert_eq!(super::video_reply(&root, "/../../mine.MP4", None).status(), 404);
         // An answer carries at most a piece; the last bytes, a range past the end, a range that is none.
