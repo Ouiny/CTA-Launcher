@@ -2,12 +2,11 @@
 //! use the launcher, whether they are online, in game and since when, what
 //! they are doing, and how many achievements they have.
 //!
-//! The data will come from the Discord Social SDK, once the player has linked
-//! his Discord account in the launcher: the SDK gives the friends list with
-//! each friend's online status, and each friend's activity for this
-//! application only (the one [`crate::discord`] sends from his own launcher).
-//! The SDK is not part of the launcher yet, so the only [`Source`] here is
-//! [`NotLinked`], which never has a friend to show.
+//! The data comes from the Discord Social SDK ([`crate::discord_sdk`]), once
+//! the player has linked his Discord account in the launcher: the SDK gives
+//! the friends list with each friend's online status, and each friend's
+//! activity for this application only (the one [`crate::discord`] sends from
+//! his own launcher). Without the SDK's file the account is never linked.
 //!
 //! What the page gets, as `window.host(msg)`:
 //!
@@ -39,8 +38,6 @@ const AVATAR_HOST: &str = "https://cdn.discordapp.com/";
 
 /// What the panel can show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-// `Unavailable` and `Ok` are what the Social SDK integration will report; nothing reports them yet.
-#[allow(dead_code)]
 pub enum State {
     /// The Discord activity is turned off: no panel at all.
     Off,
@@ -66,7 +63,6 @@ impl State {
 /// Our application's activity on a friend's profile, as the SDK gives it: the
 /// texts and the start time his own launcher sent (see [`crate::discord::activity`]).
 #[derive(Clone, Debug, Default, PartialEq)]
-#[allow(dead_code)]
 pub struct Activity {
     pub details: Option<String>,
     pub state: Option<String>,
@@ -76,8 +72,6 @@ pub struct Activity {
 
 /// One friend as the SDK gives him.
 #[derive(Clone, Debug, Default, PartialEq)]
-// Built by the Social SDK integration, and by the tests until then.
-#[allow(dead_code)]
 pub struct Friend {
     /// The Discord user id (a number too large for the page's numbers, so a text).
     pub id: String,
@@ -175,26 +169,14 @@ pub fn sort(items: &mut [Item]) {
     });
 }
 
-/// Where the friends come from: the Social SDK, once it is part of the
-/// launcher. It is asked only while the Discord activity is on.
+/// Where the friends come from: the Social SDK's snapshot
+/// ([`crate::discord_sdk::SdkSource`]). It is asked only while the Discord
+/// activity is on.
 pub trait Source {
     /// Linked or not, Discord reached or not.
     fn state(&self) -> State;
     /// The friends, read only when [`Source::state`] says `Ok`.
     fn list(&self) -> Vec<Friend>;
-}
-
-/// The only source for now: the account is never linked.
-pub struct NotLinked;
-
-impl Source for NotLinked {
-    fn state(&self) -> State {
-        State::Unlinked
-    }
-
-    fn list(&self) -> Vec<Friend> {
-        Vec::new()
-    }
 }
 
 /// The message for the page. With the Discord activity off the source is not
@@ -206,10 +188,11 @@ pub fn message(discord_on: bool, src: &dyn Source) -> Value {
     json!({ "type": "friends", "state": state.word(), "items": items })
 }
 
-/// The message as the settings make it today (`display.discord` = "1" turns
-/// the activity on), with the only source there is.
+/// The message as the settings make it (`display.discord` = "1" turns the
+/// activity on), from the Social SDK's snapshot: not linked while its thread
+/// does not run (no SDK file, or no account linked yet).
 pub fn current(display: &BTreeMap<String, String>) -> Value {
-    message(display.get("discord").map(|v| v.trim()) == Some("1"), &NotLinked)
+    message(display.get("discord").map(|v| v.trim()) == Some("1"), &crate::discord_sdk::SdkSource)
 }
 
 #[cfg(test)]

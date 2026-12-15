@@ -7,6 +7,7 @@ mod analyze;
 mod backend;
 mod capture;
 mod discord;
+mod discord_sdk;
 mod friends;
 
 mod ingame;
@@ -863,6 +864,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let _ = std::process::Command::new(exe).args(std::env::args().skip(1)).spawn();
             }
             discord::shutdown();
+            discord_sdk::shutdown();
             std::process::exit(0);
         }
         "toast" => {
@@ -890,6 +892,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
                 // The language, the presence switch, its application id or its art may have changed.
                 discord::configure(&s.display);
+                discord_sdk::configure(&s.display);
             }
         }
         // Discord Rich Presence turned on or off (`display.discord`), saved with the
@@ -901,6 +904,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 error(&proxy, e);
             }
             discord::configure(&s.display);
+            discord_sdk::configure(&s.display);
             send(&proxy, discord::status());
             // The Friends panel follows the switch: shown or not, and in which state.
             send(&proxy, friends::current(&s.display));
@@ -908,12 +912,30 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "discord_status" => {
             send(&proxy, discord::status());
         }
-        // The Friends panel of the home screen. `friends_link` is the panel's "link my
-        // Discord" button: there is nothing to link with until the Social SDK is in the
-        // launcher, so for now it answers the same message, its state unchanged.
-        "friends" | "friends_link" => {
+        // The Friends panel of the home screen.
+        "friends" => {
             let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
             send(&proxy, friends::current(&s.display));
+        }
+        // The panel's "link my Discord" button: the Social SDK's thread opens Discord's
+        // authorization and tells each step (`friends_link`); when it cannot start (the
+        // activity off, the SDK's file not there) the error is told here at once.
+        "friends_link" => {
+            let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            if let Some(m) = discord_sdk::link(&s.display) {
+                send(&proxy, m);
+            }
+            send(&proxy, friends::current(&s.display));
+        }
+        // "Unlink my Discord account" in the settings: disconnected and the stored tokens deleted.
+        "friends_unlink" => {
+            let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            discord_sdk::unlink();
+            send(&proxy, friends::current(&s.display));
+        }
+        // Whether the Social SDK's file is beside the launcher (`discord\discord_partner_sdk.dll`) and its version.
+        "friends_sdk_status" => {
+            send(&proxy, discord_sdk::sdk_status());
         }
         "larp_warm" => {
             let Some(s) = settings else { return };
@@ -1209,6 +1231,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 again.arg(if v["to"].as_str() == Some("console") { "--console" } else { "--classic" });
                 if again.spawn().is_ok() {
                     discord::shutdown();
+                    discord_sdk::shutdown();
                     std::process::exit(0);
                 }
             }
@@ -1247,6 +1270,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return;
             }
             discord::shutdown();
+            discord_sdk::shutdown();
             std::process::exit(0);
         }
         "forget" => {
@@ -1671,6 +1695,12 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
         let told = proxy.clone();
         discord::init(&backend::load_settings(&root, &backend::profiles(&root)).display, move |v| send(&told, v));
     }
+    // The Discord Social SDK behind the Friends panel: its thread starts only with the activity
+    // on and the SDK's file beside the launcher; the linking's steps and the friends are told to the page.
+    {
+        let told = proxy.clone();
+        discord_sdk::init(&root, &backend::load_settings(&root, &backend::profiles(&root)).display, move |v| send(&told, v));
+    }
     let window = WindowBuilder::new()
         .with_title("Claude Theft Auto")
         .with_window_icon(tao::window::Icon::from_rgba(icon(&root), 64, 64).ok())
@@ -1934,11 +1964,13 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 ingame::resume();
                 discord::shutdown();
+                discord_sdk::shutdown();
                 *control_flow = ControlFlow::Exit;
             }
             Event::LoopDestroyed => {
                 ingame::resume();
                 discord::shutdown();
+                discord_sdk::shutdown();
             }
             _ => {}
         }

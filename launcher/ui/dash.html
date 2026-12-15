@@ -1766,6 +1766,9 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      {id:"discord",label:T("dsc"),about:T("dscAbout"),isSet:()=>S.display.discord==="1",
        val:()=>S.display.discord==="1"?T("dscOn")+(DSC.status&&DSC.status!=="off"?" · "+(DSC.status==="on"&&DSC.user?DSC.user:T("dsc_"+DSC.status)):""):T("dscOff"),
        opts:()=>[["1",T("dscOn"),""],["0",T("dscOff"),""]],get:()=>S.display.discord==="1"?"1":"0",set:v=>{S.display.discord=v;post("discord_set",{on:v==="1"});}},
+     // The Discord account linked for the Friends panel: linked or not, as the panel's state says; unlinked after a question.
+     {id:"dacc",label:T("dacc"),about:T("daccAbout"),isSet:()=>frLinked(),val:()=>frLinked()?T("daccOn"):FR.state==="off"?T("daccNoAct"):T("daccOff"),
+       act:()=>{if(!frLinked())return SND.no();ask(T("dacc"),T("askUnlink"),T("daccUnlink"),()=>{SND.pick();post("friends_unlink");});}},
      {id:"padinfo",info:true,label:T("pad"),about:T("padAbout"),
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
      // Apparence: the colour theme, the opening, the cover, then a video in its place.
@@ -2245,7 +2248,7 @@ window.host=m=>{switch(m.type){
 // The sizes are asked again after what changes them; a refusal of the host ends a removal.
 {const h=window.host;window.host=m=>{h(m);if(["cache_cleared","engine_done","finished","larp_warm_done"].includes(m.type))post("storage");if(m.type==="error"&&STBUSY){STBUSY=false;draw();}};}
 // --- Friends: the panel at the top right of the home screen, over what is new. The host says who is in it (the player's
-// Discord friends who use the launcher, from the Discord Social SDK once the launcher has it) and in which state: "off" (the
+// Discord friends, from the Discord Social SDK once the account is linked) and in which state: "off" (the
 // Discord activity is turned off: no panel at all), "unlinked" (a sentence and the button that will link the account),
 // "unavailable" (Discord is not running), "ok" (the list, in the host's order, maybe empty). A friend's line: his initial in a
 // circle (his avatar's address is kept for later, nothing is loaded from Discord's server), his name and a dot (online or
@@ -2254,16 +2257,28 @@ window.host=m=>{switch(m.type){
 // says them. Four lines are seen at once, up and down go through the others. Not shown while the game runs. It is reached
 // from the home screen's lines in their order (after the left column, before what is new), and by ▶ from Play, ◀ going back.
 let FR={state:"off",items:[]},FRC=0,FRNOW=()=>Date.now()/1000;
+ERRS.push(["Le composant Discord n'est pas encore installé.","The Discord component is not installed yet.","El componente de Discord aún no está instalado."],
+  ["Composant Discord illisible : liaison impossible.","The Discord component cannot be read: linking is not possible.","El componente de Discord no se puede leer: no se puede vincular."],
+  ["Active d'abord l'activité Discord.","Turn on the Discord activity first.","Activa primero la actividad en Discord."],
+  ["Liaison Discord refusée ou annulée.","Discord linking refused or cancelled.","Vinculación con Discord rechazada o cancelada."],
+  ["Discord n'a pas donné de jeton : liaison non faite.","Discord gave no token: not linked.","Discord no dio ningún token: no se vinculó."],
+  ["Jeton Discord non enregistré : liaison non faite.","Discord token not saved: not linked.","Token de Discord no guardado: no se vinculó."]);
 Object.assign(I18N.fr,{frTitle:"Amis",frPlaying:"{0} en jeu",frUnlinked:"Relie ton compte Discord pour voir tes amis qui jouent.",frLink:"Relier Discord",
-  frSoon:"Relier son compte Discord arrive dans une prochaine version.",frUnavail:"Discord n'est pas ouvert sur ce PC : tes amis s'afficheront quand il le sera.",
+  frlOpen:"Ouverture de Discord pour relier ton compte…",frlWait:"Accepte la liaison dans Discord ou dans ton navigateur.",frlDone:"Compte Discord relié.",frlErr:"Liaison Discord impossible.",
+  dacc:"Compte Discord",daccAbout:"Le compte Discord relié au launcher pour voir tes amis qui jouent. Son jeton de connexion est gardé chiffré sur ce PC, pour ton compte Windows seulement. Délier le supprime et coupe la connexion.",
+  daccOn:"Relié",daccOff:"Non relié",daccNoAct:"Active d'abord l'activité Discord",daccUnlink:"Délier",askUnlink:"Le launcher oublie ton compte Discord : le jeton gardé sur ce PC est supprimé et tes amis ne s'affichent plus.",frUnavail:"Discord n'est pas ouvert sur ce PC : tes amis s'afficheront quand il le sera.",
   frNone:"Aucun de tes amis Discord n'utilise encore le launcher.",frOnline:"En ligne",frOff:"Hors ligne",frOffSeen:"Hors ligne, vu il y a {0}",frSince:"En jeu depuis {0}",
   frAch:"Succès {0}/{1}",frLess:"moins d'une minute",frMin:"{0} min",frH:"{0} h",frHM:"{0} h {1}",frDay1:"1 jour",frDays:"{0} jours",frDH:"{0} {1} h"});
 Object.assign(I18N.en,{frTitle:"Friends",frPlaying:"{0} playing",frUnlinked:"Link your Discord account to see your friends who play.",frLink:"Link Discord",
-  frSoon:"Linking your Discord account arrives in a coming version.",frUnavail:"Discord isn't running on this PC: your friends will show once it is.",
+  frlOpen:"Opening Discord to link your account…",frlWait:"Accept the link in Discord or in your browser.",frlDone:"Discord account linked.",frlErr:"Discord linking failed.",
+  dacc:"Discord account",daccAbout:"The Discord account linked to the launcher to see your friends who play. Its sign-in token is kept encrypted on this PC, for your Windows account only. Unlinking deletes it and disconnects.",
+  daccOn:"Linked",daccOff:"Not linked",daccNoAct:"Turn on the Discord activity first",daccUnlink:"Unlink",askUnlink:"The launcher forgets your Discord account: the token kept on this PC is deleted and your friends are no longer shown.",frUnavail:"Discord isn't running on this PC: your friends will show once it is.",
   frNone:"None of your Discord friends uses the launcher yet.",frOnline:"Online",frOff:"Offline",frOffSeen:"Offline, seen {0} ago",frSince:"Playing for {0}",
   frAch:"Achievements {0}/{1}",frLess:"less than a minute",frMin:"{0} min",frH:"{0} h",frHM:"{0} h {2} min",frDay1:"1 day",frDays:"{0} days",frDH:"{0} {1} h"});
 Object.assign(I18N.es,{frTitle:"Amigos",frPlaying:"{0} jugando",frUnlinked:"Vincula tu cuenta de Discord para ver a tus amigos que juegan.",frLink:"Vincular Discord",
-  frSoon:"Vincular tu cuenta de Discord llegará en una próxima versión.",frUnavail:"Discord no está abierto en este PC: tus amigos aparecerán cuando lo esté.",
+  frlOpen:"Abriendo Discord para vincular tu cuenta…",frlWait:"Acepta la vinculación en Discord o en tu navegador.",frlDone:"Cuenta de Discord vinculada.",frlErr:"No se pudo vincular Discord.",
+  dacc:"Cuenta de Discord",daccAbout:"La cuenta de Discord vinculada al launcher para ver a tus amigos que juegan. Su token de acceso se guarda cifrado en este PC, solo para tu cuenta de Windows. Desvincular lo elimina y desconecta.",
+  daccOn:"Vinculada",daccOff:"No vinculada",daccNoAct:"Activa primero la actividad en Discord",daccUnlink:"Desvincular",askUnlink:"El launcher olvida tu cuenta de Discord: se elimina el token guardado en este PC y tus amigos dejan de mostrarse.",frUnavail:"Discord no está abierto en este PC: tus amigos aparecerán cuando lo esté.",
   frNone:"Ninguno de tus amigos de Discord usa el launcher todavía.",frOnline:"En línea",frOff:"Desconectado",frOffSeen:"Desconectado, visto hace {0}",frSince:"Jugando desde hace {0}",
   frAch:"Logros {0}/{1}",frLess:"menos de un minuto",frMin:"{0} min",frH:"{0} h",frHM:"{0} h {2} min",frDay1:"1 día",frDays:"{0} días",frDH:"{0} {1} h"});
 const frOn=()=>FR.state!=="off",frN=()=>FR.state==="ok"?FR.items.length:0;
@@ -2295,8 +2310,13 @@ function frFill(){if(!S||!SECS.length||!SECS[sec]||SECS[sec].id!=="home")return;
   if(!fb.onmouseover)fb.onmouseover=e=>{const l=e.target&&e.target.closest&&e.target.closest(".fl");if(!l||CAP)return;const n=+l.dataset.i;
     if(n!==FRC||rcur!==i||zone!=="list"){FRC=n;zone="list";rcur=i;SND.move();draw();}};
   if(rcur===i&&zone==="list"){const c=fb.querySelector(".fl.cur");if(c&&c.scrollIntoView)c.scrollIntoView({block:"nearest"});}}
-// The button: the host is asked (it will link the account once it can), the player told that it comes in a coming version.
-function frAct(){if(FR.state!=="unlinked")return SND.no();SND.pick();post("friends_link");setStatus("frSoon");}
+// The button: the host is asked to link the account; it answers each step (`friends_link`), told on the status line.
+function frAct(){if(FR.state!=="unlinked")return SND.no();SND.pick();post("friends_link");}
+// A step of the linking: Discord being opened, waiting for the player there, done, or an error the host said in French.
+function frLinkStep(m){const k={opening:"frlOpen",waiting:"frlWait",done:"frlDone"}[m.step];if(k)return setStatus(k);
+  if(m.step==="error"){STK=null;$("status").textContent=typeof m.error==="string"&&m.error?said(m.error):T("frlErr");SND.no();}}
+// Linked: the host has the account, reached or not.
+function frLinked(){return FR.state==="ok"||FR.state==="unavailable";}
 // A message of the host: the panel appears or goes (the home screen's lines made again, the one in focus kept), else redrawn.
 function frSet(m){const was=frOn(),st=["unlinked","unavailable","ok"].includes(m.state)?m.state:"off";
   FR={state:st,items:st==="ok"&&Array.isArray(m.items)?m.items.filter(x=>x&&typeof x==="object").map(frItem):[]};
@@ -2320,7 +2340,7 @@ function frSet(m){const was=frOn(),st=["unlinked","unavailable","ok"].includes(m
 // The key line on it: A links the account where it can; with nothing for A to do, A is left out.
 {const kl=keyLine;keyLine=function(){kl();const s=S&&SECS[sec],on=!!s&&s.id==="home"&&zone==="list"&&(s.rows[rcur]||{}).id==="friends",a=$("h-a"),ka=$("k-a"),p=ka&&ka.parentNode;
   if(on&&FR.state==="unlinked"&&a)a.textContent=T("frLink");if(p&&p.style)p.style.display=on&&FR.state!=="unlinked"?"none":"";};}
-{const h=window.host;window.host=m=>{h(m);if(m.type==="init")post("friends");if(m.type==="friends")frSet(m);};}
+{const h=window.host;window.host=m=>{h(m);if(m.type==="init")post("friends");if(m.type==="friends")frSet(m);if(m.type==="friends_link")frLinkStep(m);};}
 // The time in game counted again each minute, without the host.
 setInterval(()=>{if(FR.state==="ok"&&FR.items.length&&!RUN)frFill();},20000);
 // --- Saves: the game's saves as the engine keeps them (larp\data\<title>\saves), and the launcher's copies of them (larp\save-backups):
