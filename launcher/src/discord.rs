@@ -34,11 +34,11 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// The Discord application whose name and art the profile shows. Empty until
-/// the owner creates the application in Discord's developer portal; the
-/// settings can name one meanwhile (`display.discord_app`). With neither,
-/// presence does nothing at all.
-pub const CLIENT_ID: &str = "";
+/// The Discord application whose name and art the profile shows: the
+/// launcher's own, made in Discord's developer portal (an application id is
+/// public, every program that shows a presence carries its own). The settings
+/// can name another (`display.discord_app`).
+pub const CLIENT_ID: &str = "1582444804359327757";
 
 /// How many achievements the game has, the same list as the page's `ACHLIST`.
 pub const ACHIEVEMENTS_TOTAL: u32 = 55;
