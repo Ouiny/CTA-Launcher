@@ -76,6 +76,11 @@ fn page_word(root: &Path, key: &str) -> String {
 
 /// The page's sounds (the opening's and the menu's), by name: too large for the
 /// page's own text, they are asked through the video's scheme as `/snd/<name>.mp3`.
+/// Built in with the `sons` feature only, from files that are not in the
+/// repository; without it there are none and the page plays its own tones.
+#[cfg(not(feature = "sons"))]
+const SOUNDS: [(&str, &[u8]); 0] = [];
+#[cfg(feature = "sons")]
 const SOUNDS: [(&str, &[u8]); 11] = [
     ("moteur", include_bytes!("../ui/sons/moteur.mp3")),
     ("impact", include_bytes!("../ui/sons/impact.mp3")),
@@ -2009,8 +2014,13 @@ mod tests {
         assert_eq!((r.status().as_u16(), &r.body()[..]), (206, &b"789"[..]));
         assert_eq!(super::video_reply(&root, "/background.mp4", None).status(), 200);
         assert_eq!(super::video_reply(&root, "/background.mp4", Some("bytes=10-")).status(), 416);
+        // A sound built in is served; without the sounds built in it is not there, and the page plays its own tones.
         let r = super::video_reply(&root, "/snd/impact.mp3", None);
-        assert!(r.status() == 200 && r.headers()["Access-Control-Allow-Origin"] == "*" && r.body().len() > 1000);
+        if cfg!(feature = "sons") {
+            assert!(r.status() == 200 && r.headers()["Access-Control-Allow-Origin"] == "*" && r.body().len() > 1000);
+        } else {
+            assert_eq!(r.status(), 404);
+        }
         assert_eq!(super::video_reply(&root, "/snd/../main.rs", None).status(), 404);
         assert!(super::DASH_HTML.contains("data-mute=\"__MUTE__\"") && super::SOUNDS.iter().all(|(n, _)| super::DASH_HTML.contains(n)));
         assert_eq!(super::video_reply(&root, "/settings.json", None).status(), 404);

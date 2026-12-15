@@ -17,6 +17,10 @@ serde_json = "1"
 regex = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
+[features]
+# The recorded sounds of `ui/sons` built into the launcher; the files are kept out of the repository.
+sons = []
+
 [profile.release]
 opt-level = 3
 lto = "thin"
