@@ -1063,6 +1063,7 @@ ERRS.push(["Téléchargement annulé : rien n'a été installé.","Download canc
 ERRS.push(["Vodka non installé : ","Vodka not installed: ","Vodka no instalado: "],["Fichier Direct3D de Microsoft différent de celui attendu : rien n'a été installé.","Microsoft's Direct3D file differs from the expected one: nothing was installed.","El archivo Direct3D de Microsoft no es el esperado: no se instaló nada."],
   ["L'archive ne contient pas vodka.exe.","The archive does not hold vodka.exe.","El archivo no contiene vodka.exe."],["L'archive ne contient pas le dossier shader-replace.","The archive does not hold the shader-replace folder.","El archivo no contiene la carpeta shader-replace."],
   ["Moteur Vodka introuvable (vodka\\bin\\vodka.exe)","Vodka engine not found (vodka\\bin\\vodka.exe)","Motor Vodka no encontrado (vodka\\bin\\vodka.exe)"],["Dossier shader-replace de Vodka introuvable : réinstalle Vodka.","Vodka's shader-replace folder not found: install Vodka again.","No se encontró la carpeta shader-replace de Vodka: reinstala Vodka."],
+  ["Fichiers inconnus de cette version de Vodka.","Files unknown to this version of Vodka.","Archivos desconocidos para esta versión de Vodka."],["Fichier téléchargé différent de celui attendu, rien n'a été installé : ","The downloaded file differs from the expected one, nothing was installed: ","El archivo descargado no es el esperado, no se instaló nada: "],["Fichiers non installés : ","Files not installed: ","Archivos no instalados: "],
   ["Aucune sauvegarde à transférer depuis ","No saves to carry from ","No hay partidas que transferir desde "],["Transfert non fait : ","Transfer not done: ","Transferencia no realizada: "]);
 ERRS.push(["Vidéo refusée : mp4 ou webm.","Video refused: mp4 or webm.","Vídeo rechazado: mp4 o webm."],["Vidéo non copiée : ","Video not copied: ","Vídeo no copiado: "]);
 function said(m){m=String(m==null?"":m);const l=lang()==="en"?1:lang()==="es"?2:0;if(!l)return m;if(ERRBASE[0].test(m))return m.replace(ERRBASE[0],ERRBASE[l]);
@@ -1093,24 +1094,38 @@ Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dériv
   engRun:"Moteur au lancement",engRunAbout:"Le moteur qui démarre le jeu quand Larp et Vodka sont installés tous les deux.",engRunAsk:"Demander à chaque fois",engRunLarp:"Larp",engRunVodka:"Vodka",
   trfLV:"Sauvegardes : de Larp vers Vodka",trfVL:"Sauvegardes : de Vodka vers Larp",trfAbout:"Remplace les sauvegardes du moteur d'arrivée par celles du moteur de départ. Celles qui étaient en place sont copiées avant (page Sauvegardes). Les réglages ne sont pas transférés.",
   trfNone:"Aucune sauvegarde",askTrf:"Les sauvegardes de {1} seront remplacées par celles de {0}. Celles de {1} sont copiées avant.",trfDone:"Sauvegardes de {0} copiées vers {1}.",trfDoneKept:"Sauvegardes de {0} copiées vers {1}. Celles d'avant sont dans les copies.",
+  vrtNeed:"Fichiers d'un fabricant que Vodka utilise avec la carte de ce PC. Téléchargés depuis leur source d'origine, chaque fichier vérifié avant d'être installé.",vrtOpt:"Fichiers en option pour Vodka. Téléchargés depuis leur source d'origine, chaque fichier vérifié avant d'être installé.",
+  vrtHere:"Installé",vrtLarp:"Ceux de Larp sont utilisés",vrtNone:"Non installé",vrtNoneNeed:"Manquant",vrtGetting:"Téléchargement…",vrtDone:"{0} installé pour Vodka.",
+  askVrt:"Télécharge {0} depuis {1} ({2}) et l'installe dans le dossier de Vodka.",askVrtSize:"{0} Mo",askVrtNoSize:"taille non annoncée",vrtUnsigned:"La liste de Vodka n'indique pas de signature d'éditeur pour ces fichiers : seule leur empreinte est vérifiée.",
   engPick:"Quel moteur ?",engPickText:"Larp et Vodka sont installés. Ce choix peut être fixé dans Réglages, Moteur au lancement."});
 Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived from Larp and published by other people (skuza-oss/vodka). It installs beside Larp, with its own settings and its own shader cache; its settings are changed from its in-game menu. Its author calls AMD support experimental.",
   vodNone:"Not installed",vodHand:"Installed",vodRuntime:"Direct3D file…",vodDone:"Vodka {0} installed.",askVodka:"Downloads Vodka {0} ({1} MB) from GitHub (skuza-oss/vodka) and installs it beside Larp. Larp is not touched.",
   engRun:"Engine at start",engRunAbout:"The engine that starts the game when both Larp and Vodka are installed.",engRunAsk:"Ask every time",engRunLarp:"Larp",engRunVodka:"Vodka",
   trfLV:"Saves: from Larp to Vodka",trfVL:"Saves: from Vodka to Larp",trfAbout:"Replaces the saves of the engine they go to with those of the engine they come from. The ones in place are copied first (Saves page). Settings are not carried.",
   trfNone:"No saves",askTrf:"{1}'s saves will be replaced by {0}'s. {1}'s are copied first.",trfDone:"{0}'s saves copied to {1}.",trfDoneKept:"{0}'s saves copied to {1}. The ones before are in the copies.",
+  vrtNeed:"A vendor's files Vodka uses with this PC's card. Downloaded from their original source, each file checked before it is installed.",vrtOpt:"Optional files for Vodka. Downloaded from their original source, each file checked before it is installed.",
+  vrtHere:"Installed",vrtLarp:"Larp's are used",vrtNone:"Not installed",vrtNoneNeed:"Missing",vrtGetting:"Downloading…",vrtDone:"{0} installed for Vodka.",
+  askVrt:"Downloads {0} from {1} ({2}) and installs it in Vodka's folder.",askVrtSize:"{0} MB",askVrtNoSize:"size not announced",vrtUnsigned:"Vodka's list names no publisher signature for these files: only their SHA-256 is checked.",
   engPick:"Which engine?",engPickText:"Larp and Vodka are installed. This choice can be fixed in Settings, Engine at start."});
 Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivado de Larp y publicado por otras personas (skuza-oss/vodka). Se instala junto a Larp, con sus propios ajustes y su propia caché de shaders; sus ajustes se cambian desde su menú en el juego. Su autor considera experimental el soporte de AMD.",
   vodNone:"No instalado",vodHand:"Instalado",vodRuntime:"Archivo de Direct3D…",vodDone:"Vodka {0} instalado.",askVodka:"Descarga Vodka {0} ({1} MB) desde GitHub (skuza-oss/vodka) y lo instala junto a Larp. Larp no se toca.",
   engRun:"Motor al iniciar",engRunAbout:"El motor que inicia el juego cuando Larp y Vodka están instalados.",engRunAsk:"Preguntar cada vez",engRunLarp:"Larp",engRunVodka:"Vodka",
   trfLV:"Partidas: de Larp a Vodka",trfVL:"Partidas: de Vodka a Larp",trfAbout:"Sustituye las partidas del motor de destino por las del motor de origen. Las que había se copian antes (página Partidas). Los ajustes no se transfieren.",
   trfNone:"Sin partidas",askTrf:"Las partidas de {1} se sustituirán por las de {0}. Las de {1} se copian antes.",trfDone:"Partidas de {0} copiadas a {1}.",trfDoneKept:"Partidas de {0} copiadas a {1}. Las anteriores están en las copias.",
+  vrtNeed:"Archivos de un fabricante que Vodka usa con la tarjeta de este PC. Se descargan de su fuente original y cada archivo se comprueba antes de instalarse.",vrtOpt:"Archivos opcionales para Vodka. Se descargan de su fuente original y cada archivo se comprueba antes de instalarse.",
+  vrtHere:"Instalado",vrtLarp:"Se usan los de Larp",vrtNone:"No instalado",vrtNoneNeed:"Falta",vrtGetting:"Descargando…",vrtDone:"{0} instalado para Vodka.",
+  askVrt:"Descarga {0} desde {1} ({2}) y lo instala en la carpeta de Vodka.",askVrtSize:"{0} MB",askVrtNoSize:"tamaño no anunciado",vrtUnsigned:"La lista de Vodka no indica firma de editor para estos archivos: solo se comprueba su SHA-256.",
   engPick:"¿Qué motor?",engPickText:"Larp y Vodka están instalados. Esta elección se puede fijar en Ajustes, Motor al iniciar."});
 // Vodka, the second engine: what the host says of it (ENG.vodka), its newest release (VLATEST) and the step of its install under way (VST).
 // PLAYENG: the engine the last start was asked with, so that a restart does not ask again.
-let VLATEST=null,VST="",PLAYENG="";
+// VRT: the vendor files Vodka's release lists for this PC's card, as the host says them; VRTBUSY: the one being downloaded.
+let VLATEST=null,VST="",PLAYENG="",VRT=[],VRTBUSY="";
 const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST&&!VLATEST.error&&VLATEST.tag!==vod().tag,vname=e=>e==="vodka"?"Vodka":"Larp",bothEngines=()=>vod().installed&&ENG.installed,
-  vcheck=()=>{VLATEST=null;post("vodka_check");},busyNo=()=>{SND.no();setStatus(WARMING?"warmBusy":"ccRun");},
+  vcheck=()=>{VLATEST=null;post("vodka_check");post("vodka_runtimes");},
+  // One set of vendor files for Vodka: asked first, naming what, from where and how much; one the list names no signer for is told as such.
+  vrtRow=it=>({id:"vrt_"+it.id,label:it.label,about:T(it.needed?"vrtNeed":"vrtOpt"),val:()=>VRTBUSY===it.id?T("vrtGetting"):T(it.state==="here"?"vrtHere":it.state==="larp"?"vrtLarp":it.needed?"vrtNoneNeed":"vrtNone"),isSet:()=>it.state!=="none",
+    act:()=>{if(VST||EST||VRTBUSY||it.state==="here")return SND.no();if(RUN||WARMING)return busyNo();
+      ask(it.label,T("askVrt",it.label,it.source,it.size?T("askVrtSize",Math.max(1,Math.round(it.size/1048576))):T("askVrtNoSize"))+(it.signed?"":" "+T("vrtUnsigned")),"",()=>{VRTBUSY=it.id;SND.pick();post("vodka_runtime_get",{id:it.id});draw();});}}),busyNo=()=>{SND.no();setStatus(WARMING?"warmBusy":"ccRun");},
   // The saves of one engine in place of the other's, asked first.
   trf=(a,b)=>{if(EST||VST)return SND.no();if(RUN||WARMING)return busyNo();if(!(a==="larp"?ENG.larp_saves:vod().saves))return SND.no();
     ask(T(a==="larp"?"trfLV":"trfVL"),T("askTrf",vname(a),vname(b)),"",()=>{SND.pick();post("save_transfer",{from:a,to:b});});};
@@ -1538,6 +1553,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      {id:"vodka",label:T("vodka"),about:T("vodkaAbout"),val:()=>VST?T(VST):!vod().installed?T("vodNone"):vNew()?T("engNew",VLATEST.tag):vod().tag||T("vodHand"),isSet:()=>vod().installed,
        act:()=>{if(VST||EST)return SND.no();if(RUN||WARMING)return busyNo();if(!VLATEST||VLATEST.error){SND.no();vcheck();return draw();}if(vod().installed&&!vNew())return SND.no();
          ask(T("vodka"),T("askVodka",VLATEST.tag,Math.round(VLATEST.size/1048576)),"",()=>{VST="engDl";SND.pick();post("vodka_install");draw();});}},
+     ...(vod().installed?VRT.map(vrtRow):[]),
      ...(bothEngines()?[{id:"engrun",label:T("engRun"),about:T("engRunAbout"),val:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engRunAsk"),isSet:()=>!!S.display.engine_run,
        opts:()=>[["",T("engRunAsk"),""],["larp",T("engRunLarp"),""],["vodka",T("engRunVodka"),""]],get:()=>S.display.engine_run||"",set:v=>{S.display.engine_run=v;post("save");}},
       {id:"trflv",label:T("trfLV"),about:T("trfAbout"),val:()=>ENG.larp_saves?"":T("trfNone"),act:()=>trf("larp","vodka")},
@@ -1927,6 +1943,8 @@ window.host=m=>{switch(m.type){
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
   case "vodka_latest":VLATEST=m;draw();break;
+  case "vodka_runtimes":VRT=m.items||[];rebuild();break;
+  case "vodka_runtime_done":{const it=VRT.find(x=>x.id===m.id);VRTBUSY="";STK="";$("status").textContent=m.error?said(m.error):T("vrtDone",it?it.label:m.id);m.error?SND.no():SND.pick();draw();break;}
   case "vodka_step":VST={download:"engDl",unpack:"engUnpack",runtime:"vodRuntime",install:"engInst"}[m.step]||VST;rebuild();break;
   case "vodka_done":VST="";STK="";$("status").textContent=m.error?said(m.error):T("vodDone",m.tag);m.error?SND.no():SND.pick();vcheck();break;
   case "transfer_done":STK="";$("status").textContent=m.error?said(m.error):T(m.undo?"trfDoneKept":"trfDone",vname(m.from),vname(m.to));m.error?SND.no():SND.pick();break;

@@ -613,6 +613,23 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, engine_info(&root));
             });
         }
+        // The vendor files Vodka's release lists for this PC's card, and one set of them downloaded on the player's click.
+        "vodka_runtimes" => {
+            std::thread::spawn(move || send(&proxy, json!({"type": "vodka_runtimes", "items": vodka::runtimes(&root, vodka::card_of(backend::engine_for_gpu()))})));
+        }
+        "vodka_runtime_get" => {
+            let id = v["id"].as_str().unwrap_or("").to_string();
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let card = vodka::card_of(backend::engine_for_gpu());
+                let res = vodka::runtime_get(&root, card, &id, |_| {});
+                RUNNING.store(false, Ordering::SeqCst);
+                send(&proxy, json!({"type": "vodka_runtime_done", "id": id, "error": res.err()}));
+                send(&proxy, json!({"type": "vodka_runtimes", "items": vodka::runtimes(&root, card)}));
+            });
+        }
         // The saves of one engine put in place of the other's (what was there is copied first).
         "save_transfer" => {
             let (from, to) = (v["from"].as_str().unwrap_or("").to_string(), v["to"].as_str().unwrap_or("").to_string());

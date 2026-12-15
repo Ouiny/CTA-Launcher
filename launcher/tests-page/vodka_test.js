@@ -42,6 +42,19 @@ for(const lang of ["fr","en","es"]){
   ok(val("vodka")==="v0.7.5",lang+" installed "+val("vodka"));
   clear();R(`${row("vodka")}.act()`);ok(!R(`!!ASK`)&&!sent.some(m=>m.cmd==="vodka_install"),lang+" nothing newer: nothing to install");
   host({type:"vodka_latest",tag:"v0.7.6",size:20217387});ok(val("vodka").includes("v0.7.6"),lang+" newer "+val("vodka"));
+  // The vendor files for the card: one row each, downloaded only after a question that names the source, the size and a missing signature.
+  host({type:"vodka_runtimes",items:[{id:"FSR",label:"AMD FidelityFX SDK 2.4.0",needed:true,state:"larp",source:"github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK",signed:true,size:null},
+    {id:"SDL3",label:"SDL3 3.4.20",needed:false,state:"none",source:"github.com/libsdl-org/SDL",signed:false,size:1166032},{id:"XeSS",label:"Intel XeSS SDK 3.0.2",needed:false,state:"here",source:"github.com/intel/xess",signed:true,size:null}]});
+  ok(["vrt_FSR","vrt_SDL3","vrt_XeSS"].every(i=>ids_().includes(i)),lang+" vendor rows "+J(ids_()));
+  ok(val("vrt_FSR").includes("Larp")&&val("vrt_SDL3")!==val("vrt_XeSS"),lang+" states "+val("vrt_FSR")+" / "+val("vrt_SDL3")+" / "+val("vrt_XeSS"));
+  clear();R(`${row("vrt_XeSS")}.act()`);ok(!R(`!!ASK`)&&!sent.length,lang+" already there: nothing to do");
+  R(`${row("vrt_SDL3")}.act()`);const vq=ids["a-text"].textContent;ok(R(`!!ASK`)&&vq.includes("github.com/libsdl-org/SDL")&&vq.includes("1 M")&&vq.includes(R(`T("vrtUnsigned")`)),lang+" set question "+vq);
+  R(`askEnd(false)`);ok(!sent.some(m=>m.cmd==="vodka_runtime_get"),lang+" set refused");
+  R(`${row("vrt_FSR")}.act()`);ok(!ids["a-text"].textContent.includes(R(`T("vrtUnsigned")`))&&ids["a-text"].textContent.includes(R(`T("askVrtNoSize")`)),lang+" signed set, size unknown: "+ids["a-text"].textContent);
+  R(`askEnd(true,true)`);ok(last().cmd==="vodka_runtime_get"&&last().id==="FSR",lang+" set asked "+J(last()));
+  ok(val("vrt_FSR")===R(`T("vrtGetting")`),lang+" set busy "+val("vrt_FSR"));clear();R(`${row("vrt_SDL3")}.act()`);ok(!sent.length&&!R(`!!ASK`),lang+" one set at a time");
+  host({type:"vodka_runtime_done",id:"FSR",error:null});ok(ids["status"].textContent.includes("AMD FidelityFX"),lang+" set done "+ids["status"].textContent);
+  host({type:"vodka_runtime_done",id:"SDL3",error:"Fichier téléchargé différent de celui attendu, rien n'a été installé : SDL3 3.4.20"});ok((lang==="fr"||!ids["status"].textContent.startsWith("Fichier"))&&ids["status"].textContent.endsWith(": SDL3 3.4.20"),lang+" set error in the language "+ids["status"].textContent);
   // Both engines: the three rows, and a start asks which one. B leaves the question without starting.
   ok(["engrun","trflv","trfvl"].every(i=>ids_().includes(i)),lang+" rows with both "+J(ids_()));
   ok(val("engrun")===WANT[lang][3],lang+" asks by default: "+val("engrun"));

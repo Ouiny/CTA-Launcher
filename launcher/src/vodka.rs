@@ -20,6 +20,13 @@
 //! otherwise, checked by the SHA-256 Vodka's own `scripts\get-runtimes.ps1`
 //! names. FSR, XeSS and DLSS are read where they already are, in Larp's
 //! folder, unless Vodka's own folder holds them.
+//!
+//! The other vendor files (the upscaler of the PC's card, NVIDIA Streamline
+//! for frame generation, SDL3 for a PlayStation pad) are offered one by one
+//! from that same script's list ([`components`]): downloaded on the player's
+//! click only, from the address the script names, each file checked against
+//! the SHA-256 it names. A set the script gives no signer for is told as
+//! such before it is taken.
 
 use crate::backend::{self, Settings};
 use std::fs;
@@ -63,35 +70,134 @@ fn direct3d_known() -> Direct3d {
     }
 }
 
-/// The text between the first pair of single quotes after `after` in `line`.
-fn quoted(line: &str, after: &str) -> Option<String> {
-    let rest = &line[line.find(after)? + after.len()..];
-    let rest = &rest[rest.find('\'')? + 1..];
-    Some(rest[..rest.find('\'')?].to_string())
-}
-
 fn sha256_like(s: &str) -> bool {
     s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// One file of a set: its name where it is put, its SHA-256, and where it is
+/// in the set's archive or under its address.
+#[derive(Debug, PartialEq, Clone)]
+pub struct RuntimeFile {
+    pub name: String,
+    pub sha256: String,
+    pub source: String,
+}
+
+/// A set of vendor files as `scripts\get-runtimes.ps1` lists it.
+#[derive(Debug, PartialEq, Clone, Default)]
+pub struct Component {
+    pub id: String,
+    pub label: String,
+    /// The folder beside the engine the files go in; empty for beside it.
+    pub folder: String,
+    /// Whose signature the script expects on the files; empty when it names none.
+    pub signer: String,
+    /// One archive holding the files, with its SHA-256; or `base`, the address each file is under.
+    pub archive: Option<(String, String)>,
+    pub base: String,
+    pub files: Vec<RuntimeFile>,
+}
+
+/// The values between single or double quotes on a line, in order.
+fn quoted_all(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = line;
+    while let Some(at) = rest.find(['\'', '"']) {
+        let q = rest.as_bytes()[at] as char;
+        let Some(end) = rest[at + 1..].find(q) else { break };
+        out.push(rest[at + 1..at + 1 + end].to_string());
+        rest = &rest[at + 2 + end..];
+    }
+    out
+}
+
+/// A name with no way out of the folder it is put in.
+fn plain_path(p: &str) -> bool {
+    !p.is_empty() && !p.contains("..") && !p.contains('\\') && !p.contains(':') && !p.starts_with('/') && p.split('/').all(|part| !part.is_empty())
+}
+
+/// Only over https and only where the vendors publish: GitHub and NuGet.
+fn known_host(url: &str) -> bool {
+    ["https://github.com/", "https://api.nuget.org/"].iter().any(|h| url.starts_with(h))
+}
+
+/// The sets `scripts\get-runtimes.ps1` lists (its `$runtimes` table), read as
+/// text: the script is never run. A set that is not whole, or that names an
+/// address elsewhere than GitHub or NuGet, a path out of its folder or half
+/// a SHA-256, is left out.
+pub fn components(script: &str) -> Vec<Component> {
+    let mut vars: Vec<(String, String)> = Vec::new();
+    let mut out: Vec<Component> = Vec::new();
+    let mut cur: Option<Component> = None;
+    let mut inside = false;
+    let value = |line: &str, vars: &[(String, String)]| -> String {
+        let raw = line.split_once('=').map_or("", |x| x.1).trim();
+        let mut v = quoted_all(raw).into_iter().next().unwrap_or_else(|| raw.to_string());
+        for (name, text) in vars {
+            v = v.replace(&format!("${name}"), text);
+        }
+        v
+    };
+    for line in script.lines() {
+        let t = line.trim();
+        if !inside {
+            if let Some(name) = t.strip_prefix('$').and_then(|r| r.split_once(" = '")).filter(|x| x.1.ends_with('\'')) {
+                vars.push((name.0.to_string(), name.1.trim_end_matches('\'').to_string()));
+            }
+            inside = t.starts_with("$runtimes") && t.ends_with("@{");
+            continue;
+        }
+        // A set starts one step in from the table and ends on the brace at that step.
+        let depth = line.len() - line.trim_start().len();
+        if depth == 4 && t.ends_with("= @{") {
+            cur = Some(Component { id: t.split_whitespace().next().unwrap_or("").to_string(), ..Default::default() });
+        } else if depth == 4 && t == "}" {
+            out.extend(cur.take());
+        } else if depth == 0 && t == "}" {
+            break;
+        } else if let Some(c) = cur.as_mut() {
+            if t.starts_with("(New-RuntimeFile ") {
+                let q = quoted_all(t);
+                if let [name, sha, rest @ ..] = &q[..] {
+                    c.files.push(RuntimeFile { name: name.clone(), sha256: sha.to_lowercase(), source: rest.first().unwrap_or(name).clone() });
+                }
+            } else if t.starts_with("Label =") {
+                c.label = value(t, &vars);
+            } else if t.starts_with("Folder =") {
+                c.folder = value(t, &vars);
+            } else if t.starts_with("Signer =") {
+                c.signer = value(t, &vars);
+            } else if t.starts_with("ArchiveSha256 =") {
+                let sha = value(t, &vars).to_lowercase();
+                c.archive = Some((c.archive.take().map_or(String::new(), |a| a.0), sha));
+            } else if t.starts_with("Archive =") {
+                let url = value(t, &vars);
+                c.archive = Some((url, c.archive.take().map_or(String::new(), |a| a.1)));
+            } else if t.starts_with("Base =") {
+                c.base = value(t, &vars);
+            }
+        }
+    }
+    out.retain(|c| {
+        let from = match &c.archive {
+            Some((url, sha)) => known_host(url) && sha256_like(sha) && c.base.is_empty(),
+            None => known_host(&format!("{}/", c.base)) && !c.base.contains('$'),
+        };
+        let files = !c.files.is_empty() && c.files.iter().all(|f| plain_path(&f.name) && plain_path(&f.source) && sha256_like(&f.sha256));
+        from && files && !c.id.is_empty() && (c.folder.is_empty() || plain_path(&c.folder))
+    });
+    out
 }
 
 /// What `scripts\get-runtimes.ps1` of a release says of Direct3D: the package
 /// (only Microsoft's, on NuGet), its SHA-256, and the file's. `None` when the
 /// script does not say it the way 0.7.5's does.
 pub fn direct3d_of(script: &str) -> Option<Direct3d> {
-    let lines: Vec<&str> = script.lines().collect();
-    let at = lines.iter().position(|l| l.contains("Archive =") && l.contains("microsoft.direct3d.d3d12"))?;
-    let url = quoted(lines[at], "Archive =")?;
-    let rest = &lines[at + 1..];
-    // Its own lines end where the next package starts.
-    let end = rest.iter().position(|l| l.contains("Archive =") || l.contains("Base =")).unwrap_or(rest.len());
-    let own = &rest[..end];
-    let archive_sha256 = own.iter().find(|l| l.contains("ArchiveSha256 ="))?;
-    let archive_sha256 = quoted(archive_sha256, "ArchiveSha256 =")?.to_lowercase();
-    let file = own.iter().find(|l| l.contains("New-RuntimeFile 'D3D12Core.dll'"))?;
-    let mut words = file.split('\'').skip(1).step_by(2);
-    let (_, dll_sha256, inside) = (words.next()?, words.next()?.to_lowercase(), words.next()?.to_string());
-    let safe = url.starts_with("https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/") && url.ends_with(".nupkg") && !inside.contains("..") && inside.ends_with("/D3D12Core.dll");
-    (safe && sha256_like(&archive_sha256) && sha256_like(&dll_sha256)).then_some(Direct3d { url, archive_sha256, dll_sha256, inside })
+    let c = components(script).into_iter().find(|c| c.id == "D3D12")?;
+    let (url, archive_sha256) = c.archive?;
+    let file = c.files.into_iter().find(|f| f.name == "D3D12Core.dll")?;
+    let safe = url.starts_with("https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/") && url.ends_with(".nupkg") && file.source.ends_with("/D3D12Core.dll");
+    safe.then_some(Direct3d { url, archive_sha256, dll_sha256: file.sha256, inside: file.source })
 }
 
 /// Vodka's folder, when the engine is in it (`<root>\vodka\bin\vodka.exe`).
@@ -222,6 +328,158 @@ pub fn install(root: &Path, mut said: impl FnMut(&str)) -> Result<String, String
     done.map(|_| new.tag)
 }
 
+/// The sets offered for a card (`nv`, `amd`, `arc`), by their name in the
+/// script: the ones the card's own features need, then the ones a player may
+/// want. Direct3D is not here: the install puts it.
+fn offered(card: &str) -> Vec<(&'static str, bool)> {
+    let mut out = match card {
+        "nv" => vec![("DLSS", true), ("Streamline", true), ("XeSS", false), ("MFG", false)],
+        "arc" => vec![("XeSS", true), ("FSR", true)],
+        _ => vec![("FSR", true), ("XeSS", false)],
+    };
+    out.push(("SDL3", false));
+    out
+}
+
+/// The card's maker as [`offered`] names it, from the engine made for it.
+pub fn card_of(engine: &str) -> &'static str {
+    match engine {
+        "city-nv" => "nv",
+        "city-arc" => "arc",
+        _ => "amd",
+    }
+}
+
+fn component_dir(bin: &Path, c: &Component) -> PathBuf {
+    if c.folder.is_empty() { bin.to_path_buf() } else { bin.join(&c.folder) }
+}
+
+fn file_at(dir: &Path, name: &str) -> PathBuf {
+    name.split('/').fold(dir.to_path_buf(), |p, part| p.join(part))
+}
+
+/// Where a set stands: `here` (whole in Vodka's folder, each file the one
+/// the script names), `larp` (its folder is read from Larp's, which holds
+/// every file of it by name), or `none`.
+fn state(root: &Path, bin: &Path, c: &Component) -> &'static str {
+    let own = component_dir(bin, c);
+    if c.files.iter().all(|f| same_sha256(&file_at(&own, &f.name), &f.sha256)) {
+        return "here";
+    }
+    let larp = root.join("larp").join("bin").join(&c.folder);
+    if !c.folder.is_empty() && RUNTIMES.iter().any(|r| r.1 == c.folder) && c.files.iter().all(|f| file_at(&larp, &f.name).is_file()) {
+        return "larp";
+    }
+    "none"
+}
+
+/// The addresses a set is downloaded from: its archive, or each of its files.
+fn addresses(c: &Component) -> Vec<String> {
+    match &c.archive {
+        Some((url, _)) => vec![url.clone()],
+        None => c.files.iter().map(|f| format!("{}/{}", c.base, f.source)).collect(),
+    }
+}
+
+/// The size a server announces for an address (after its redirections); none when it says nothing.
+fn announced_size(url: &str) -> Option<u64> {
+    let out = Command::new(backend::system32("curl.exe"))
+        .args(["-sIL", "--fail", "-A", "cta-launcher", "--connect-timeout", "10", "--max-time", "20", url])
+        .creation_flags(backend::CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse().ok())).last()
+}
+
+fn installed_script(root: &Path) -> Option<String> {
+    fs::read_to_string(dir(root)?.join("bin").join("scripts").join("get-runtimes.ps1")).ok()
+}
+
+/// The sets offered for this PC's card with where each stands, for the page:
+/// its name, whether the card's features need it, its state, where it comes
+/// from, whether the script names a signer for it, and for one not there yet
+/// the size to download when the server says it. Empty without Vodka.
+pub fn runtimes(root: &Path, card: &str) -> Vec<serde_json::Value> {
+    let Some(script) = installed_script(root) else { return Vec::new() };
+    let bin = root.join("vodka").join("bin");
+    let all = components(&script);
+    offered(card)
+        .into_iter()
+        .filter_map(|(id, needed)| {
+            let c = all.iter().find(|c| c.id == id)?;
+            let st = state(root, &bin, c);
+            let from = addresses(c);
+            let host = from.first().and_then(|u| u.split('/').nth(2)).unwrap_or("").to_string();
+            // Who publishes it there: the first two parts of a GitHub address.
+            let source = from.first().map(|u| u.split('/').skip(2).take(3).collect::<Vec<_>>().join("/")).unwrap_or(host);
+            let size = if st == "none" { from.iter().map(|u| announced_size(u)).sum::<Option<u64>>() } else { None };
+            Some(serde_json::json!({"id": c.id, "label": c.label, "needed": needed, "state": st, "source": source, "signed": !c.signer.is_empty(), "size": size}))
+        })
+        .collect()
+}
+
+/// Puts the set `c` in the engine's folder `bin`: downloaded into `tmp`
+/// (`get` downloads an address into a file, checking its SHA-256), each file
+/// checked against the SHA-256 the script names, and only then put in place,
+/// all of them or none.
+fn component_put(c: &Component, bin: &Path, tmp: &Path, get: &dyn Fn(&str, &Path, &str) -> Result<(), String>) -> Result<(), String> {
+    let stage = tmp.join("files");
+    let differs = || format!("Fichier téléchargé différent de celui attendu, rien n'a été installé : {}", c.label);
+    fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
+    let mut staged = Vec::new();
+    match &c.archive {
+        Some((url, sha)) => {
+            let pkg = tmp.join("set.zip");
+            get(url, &pkg, sha)?;
+            let out = tmp.join("set");
+            fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            for f in &c.files {
+                let got = file_at(&out, &f.source);
+                if !untar(&pkg, &out, Some(&f.source)) || !same_sha256(&got, &f.sha256) {
+                    return Err(differs());
+                }
+                staged.push((got, f));
+            }
+        }
+        None => {
+            for (n, f) in c.files.iter().enumerate() {
+                let got = stage.join(n.to_string());
+                get(&format!("{}/{}", c.base, f.source), &got, &f.sha256)?;
+                if !same_sha256(&got, &f.sha256) {
+                    return Err(differs());
+                }
+                staged.push((got, f));
+            }
+        }
+    }
+    let to = component_dir(bin, c);
+    for (got, f) in staged {
+        let at = file_at(&to, &f.name);
+        let put = at.parent().map_or(Ok(()), fs::create_dir_all).and_then(|_| fs::copy(&got, &at).map(|_| ()));
+        put.map_err(|e| format!("Fichiers non installés : {e}"))?;
+    }
+    Ok(())
+}
+
+/// Downloads and installs the set `id` of the installed release's list,
+/// among those offered for the card. `said` hears each step.
+pub fn runtime_get(root: &Path, card: &str, id: &str, mut said: impl FnMut(&str)) -> Result<(), String> {
+    let home = dir(root).ok_or("Moteur Vodka introuvable (vodka\\bin\\vodka.exe)")?;
+    let c = installed_script(root)
+        .map(|t| components(&t))
+        .unwrap_or_default()
+        .into_iter()
+        .find(|c| c.id == id && offered(card).iter().any(|o| o.0 == id))
+        .ok_or("Fichiers inconnus de cette version de Vodka.")?;
+    let tmp = home.join("update");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    said("download");
+    let done = component_put(&c, &home.join("bin"), &tmp, &|url, to, sha| backend::fetch(url, to, sha));
+    let _ = fs::remove_dir_all(&tmp);
+    done
+}
+
 /// Where the engine finds a vendor's files: its own folder when it holds
 /// them, else Larp's (the same files, already on this PC).
 fn runtime(root: &Path, folder: &str, file: &str) -> Option<PathBuf> {
@@ -331,6 +589,151 @@ $runtimes = [ordered]@{
         // The next package's hash is not taken for Direct3D's.
         assert_eq!(direct3d_of(&SCRIPT.replace("        ArchiveSha256 = '70489669C2BBEAF318B62D72B0AC3E753D521387BFC848C9763791C4E920BFCC'\n", "")), None);
         assert_eq!(direct3d_of("nothing of the kind"), None);
+    }
+
+    /// 0.7.5's own script, when the trial copy of the release is on this PC (`CTA_TEST_VODKA_SCRIPT`): every set it lists is read whole.
+    #[test]
+    fn every_set_of_the_real_script_is_read() {
+        let Some(path) = std::env::var_os("CTA_TEST_VODKA_SCRIPT") else { return };
+        let all = components(&fs::read_to_string(path).unwrap());
+        let ids: Vec<&str> = all.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["D3D12", "DLSS", "DLSSRR", "DLSSLATEWARP", "DLSSINT8", "Streamline", "MFG", "FSR", "XeSS", "SDL3"]);
+        let by = |id: &str| all.iter().find(|c| c.id == id).unwrap();
+        assert_eq!(by("FSR").base, "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/raw/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX");
+        assert_eq!(by("FSR").files.iter().map(|f| f.source.as_str()).collect::<Vec<_>>(), ["signedbin/amd_fidelityfx_loader_dx12.dll", "signedbin/amd_fidelityfx_upscaler_dx12.dll", "signedbin/amd_fidelityfx_framegeneration_dx12.dll", "docs/license.md"]);
+        assert!(by("DLSSRR").base.ends_with("/lib/Windows_x86_64/rel") && by("DLSSRR").base.starts_with("https://github.com/NVIDIA/DLSS/raw/"));
+        assert!(by("MFG").signer.is_empty() && by("Streamline").signer == "NVIDIA Corporation" && by("SDL3").folder.is_empty());
+        assert_eq!(by("Streamline").files.len(), 10);
+    }
+
+    #[test]
+    fn the_sets_of_the_script_are_read_and_an_unsafe_one_is_left_out() {
+        let script = r#"$fsr = 'https://github.com/GPUOpen/FidelityFX/raw/abc/Kits'
+$runtimes = @{
+    FSR = @{
+        Label = 'AMD FidelityFX SDK'
+        Folder = 'fsr'
+        Signer = 'Advanced Micro Devices'
+        Base = $fsr
+        Files = @(
+            (New-RuntimeFile 'loader.dll' 'AA00000000000000000000000000000000000000000000000000000000000001' 'signedbin/loader.dll')
+            (New-RuntimeFile 'LICENSE.md' 'AA00000000000000000000000000000000000000000000000000000000000002' 'docs/license.md')
+        )
+    }
+    Deep = @{
+        Label = 'Under a folder of the address'
+        Folder = 'dlss'
+        Base = "$fsr/lib/rel"
+        Files = @(
+            (New-RuntimeFile 'a.dll' 'AA00000000000000000000000000000000000000000000000000000000000003')
+        )
+    }
+    Elsewhere = @{
+        Label = 'Not where the vendors publish'
+        Archive = 'https://example.org/x.zip'
+        ArchiveSha256 = 'AA00000000000000000000000000000000000000000000000000000000000004'
+        Files = @(
+            (New-RuntimeFile 'x.dll' 'AA00000000000000000000000000000000000000000000000000000000000005')
+        )
+    }
+    Out = @{
+        Label = 'A path out of its folder'
+        Archive = 'https://github.com/a/b/releases/download/v1/x.zip'
+        ArchiveSha256 = 'AA00000000000000000000000000000000000000000000000000000000000006'
+        Files = @(
+            (New-RuntimeFile '../x.dll' 'AA00000000000000000000000000000000000000000000000000000000000007')
+        )
+    }
+    Tool = @{
+        Label = 'A tool nobody signs'
+        Archive = 'https://github.com/a/b/releases/download/v1/tool.zip'
+        ArchiveSha256 = 'AA00000000000000000000000000000000000000000000000000000000000008'
+        Files = @(
+            (New-RuntimeFile 'tool.dll' 'AA00000000000000000000000000000000000000000000000000000000000009')
+        )
+    }
+}
+function After { }
+"#;
+        let all = components(script);
+        assert_eq!(all.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["FSR", "Deep", "Tool"]);
+        let fsr = &all[0];
+        assert_eq!((fsr.label.as_str(), fsr.folder.as_str(), fsr.signer.as_str()), ("AMD FidelityFX SDK", "fsr", "Advanced Micro Devices"));
+        assert_eq!(fsr.base, "https://github.com/GPUOpen/FidelityFX/raw/abc/Kits");
+        assert_eq!(fsr.files[1], RuntimeFile { name: "LICENSE.md".into(), sha256: "aa00000000000000000000000000000000000000000000000000000000000002".into(), source: "docs/license.md".into() });
+        assert_eq!(all[1].base, "https://github.com/GPUOpen/FidelityFX/raw/abc/Kits/lib/rel");
+        assert_eq!(all[1].files[0].source, "a.dll", "a file with no other place is under its own name");
+        assert!(all[2].signer.is_empty() && all[2].folder.is_empty() && all[2].archive.as_ref().unwrap().0.ends_with("/tool.zip"));
+        assert_eq!(addresses(fsr), ["https://github.com/GPUOpen/FidelityFX/raw/abc/Kits/signedbin/loader.dll", "https://github.com/GPUOpen/FidelityFX/raw/abc/Kits/docs/license.md"]);
+        // What each card is offered, the needed ones first; never Direct3D, which the install puts.
+        assert_eq!(offered("nv"), [("DLSS", true), ("Streamline", true), ("XeSS", false), ("MFG", false), ("SDL3", false)]);
+        assert_eq!(offered("amd"), [("FSR", true), ("XeSS", false), ("SDL3", false)]);
+        assert_eq!(offered("arc"), [("XeSS", true), ("FSR", true), ("SDL3", false)]);
+        assert_eq!((card_of("city-nv"), card_of("city-arc"), card_of("city-amd"), card_of("larp")), ("nv", "arc", "amd", "amd"));
+    }
+
+    #[test]
+    fn a_set_is_put_whole_or_not_at_all_each_file_checked() {
+        let root = scratch("set");
+        let (bin, tmp) = (root.join("vodka").join("bin"), root.join("tmp"));
+        fs::create_dir_all(&bin).unwrap();
+        let sha = |text: &str| {
+            let f = root.join("probe");
+            fs::write(&f, text).unwrap();
+            backend::file_sha256(&f).unwrap()
+        };
+        let file = |name: &str, text: &str| RuntimeFile { name: name.into(), sha256: sha(text), source: format!("signedbin/{name}") };
+        let c = Component { id: "FSR".into(), label: "AMD FidelityFX SDK".into(), folder: "fsr".into(), signer: "Advanced Micro Devices".into(), archive: None, base: "https://github.com/x/y/raw/z".into(), files: vec![file("amd_fidelityfx_loader_dx12.dll", "loader"), file("up.dll", "upscaler")] };
+        assert_eq!(state(&root, &bin, &c), "none");
+        // Larp holds the folder: it is read from there.
+        let larp = root.join("larp").join("bin").join("fsr");
+        fs::create_dir_all(&larp).unwrap();
+        for f in &c.files {
+            fs::write(larp.join(&f.name), "whatever version Larp came with").unwrap();
+        }
+        assert_eq!(state(&root, &bin, &c), "larp");
+        // One file that is not the one named: nothing is put.
+        let wrong = |url: &str, to: &Path, _: &str| -> Result<(), String> { fs::write(to, if url.ends_with("up.dll") { "something else" } else { "loader" }).map_err(|e| e.to_string()) };
+        fs::create_dir_all(&tmp).unwrap();
+        assert!(component_put(&c, &bin, &tmp, &wrong).is_err());
+        assert!(!bin.join("fsr").exists());
+        // The files named, each from its own address under the set's.
+        let asked = std::cell::RefCell::new(Vec::new());
+        let right = |url: &str, to: &Path, _: &str| -> Result<(), String> {
+            asked.borrow_mut().push(url.to_string());
+            fs::write(to, if url.ends_with("up.dll") { "upscaler" } else { "loader" }).map_err(|e| e.to_string())
+        };
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        component_put(&c, &bin, &tmp, &right).unwrap();
+        assert_eq!(*asked.borrow(), ["https://github.com/x/y/raw/z/signedbin/amd_fidelityfx_loader_dx12.dll", "https://github.com/x/y/raw/z/signedbin/up.dll"]);
+        assert_eq!(fs::read_to_string(bin.join("fsr").join("up.dll")).unwrap(), "upscaler");
+        assert_eq!(state(&root, &bin, &c), "here");
+        // Its own folder now goes before Larp's when the game starts.
+        assert_eq!(runtime(&root, "fsr", "amd_fidelityfx_loader_dx12.dll"), Some(bin.join("fsr")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A set downloaded for real into a scratch install (`CTA_TEST_VODKA_BIN` names an unpacked release, `CTA_TEST_SET` the set; SDL3 by default).
+    #[test]
+    #[ignore]
+    fn a_real_set_downloads_and_checks() {
+        let root = scratch("realset");
+        let bin = root.join("vodka").join("bin");
+        fs::create_dir_all(bin.join("scripts")).unwrap();
+        let from = PathBuf::from(std::env::var_os("CTA_TEST_VODKA_BIN").expect("CTA_TEST_VODKA_BIN"));
+        fs::copy(from.join("scripts").join("get-runtimes.ps1"), bin.join("scripts").join("get-runtimes.ps1")).unwrap();
+        fs::write(bin.join("vodka.exe"), "").unwrap();
+        let id = std::env::var("CTA_TEST_SET").unwrap_or_else(|_| "SDL3".into());
+        let card = std::env::var("CTA_TEST_CARD").unwrap_or_else(|_| "amd".into());
+        let before = runtimes(&root, &card);
+        println!("before {before:?}");
+        runtime_get(&root, &card, &id, |_| {}).unwrap();
+        let after = runtimes(&root, &card);
+        println!("after {after:?}");
+        assert!(after.iter().any(|r| r["id"] == id.as_str() && r["state"] == "here"));
+        assert!(runtime_get(&root, &card, "D3D12", |_| {}).is_err() && runtime_get(&root, &card, "DLSSINT8", |_| {}).is_err(), "only what is offered for the card");
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
