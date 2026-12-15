@@ -76,8 +76,8 @@ fn page_word(root: &Path, key: &str) -> String {
 
 /// The page's sounds (the opening's and the menu's), by name: too large for the
 /// page's own text, they are asked through the video's scheme as `/snd/<name>.mp3`.
-/// Built in with the `sons` feature only, from files that are not in the
-/// repository; without it there are none and the page plays its own tones.
+/// Built in with the `sons` feature, which is on unless asked otherwise;
+/// without it there are none and the page plays its own tones.
 #[cfg(not(feature = "sons"))]
 const SOUNDS: [(&str, &[u8]); 0] = [];
 #[cfg(feature = "sons")]
