@@ -28,7 +28,7 @@ ok(!R("SECS.some(s=>s.id==='kb')"),"kb section before the keys came");
 // An AZERTY keyboard: the places of W, A, Q and Z print Z, Q, A and W.
 layout=new Map([["KeyW","z"],["KeyA","q"],["KeyQ","a"],["KeyZ","w"],["KeyS","s"],["KeyD","d"],["KeyR","r"],["KeyF","f"]]);
 host({type:"larp_bindings",data:REAL});R("kmap()");R('KBVIEW="list"');
-const secs=R("SECS.map(s=>s.id).join()");ok(secs==="home,perf,rt,game,kb,mods,saves,shot,sys","sections: "+secs);
+const secs=R("SECS.map(s=>s.id).join()");ok(secs==="home,perf,rt,game,kb,eng,sys,saves,shot,mods,store","sections: "+secs);
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";rcur=0;draw();`);
 console.log("rows:",rows());
 const heads=ids.rows.children.filter(c=>c.className==="grp").map(c=>c.textContent);
@@ -73,7 +73,7 @@ go("kb_View");R("nav('a')");clear();key("KeyM",188,",");ok(last().changes[0].key
 console.log("legends:",R(`["0xBC","0x70","0x61","0x6B","0x2E","0xA5","0xDE","Space","Backspace","Mouse3","WheelUp"].map(kleg).join(" | ")`));
 ok(R("kleg('0xBC')")===",","learned legend");
 // Escape when nothing is awaited is the page's back again.
-clear();R(`sec=SECS.findIndex(s=>s.id==='kb');rcur=3;zone="list";draw();`);key("Escape",27,"Escape");ok(R("KBVIEW")==="board"&&R("sec")!==0,"Escape in the list: not back to the drawing");key("Escape",27,"Escape");ok(R("sec")===0,"Escape no longer goes back");R('KBVIEW="list"');
+clear();R(`sec=SECS.findIndex(s=>s.id==='kb');rcur=3;zone="list";draw();`);key("Escape",27,"Escape");ok(R("KBVIEW")==="board"&&R("sec")!==0,"Escape in the list: not back to the drawing");key("Escape",27,"Escape");ok(R("zone")==="groups"&&R("SECS[sec].id")==="kb","Escape on the drawing: to the groups");key("Escape",27,"Escape");ok(R("sec")===0,"Escape no longer goes back");R('KBVIEW="list"');
 
 // The file-only switch, a refused line, the darner row from the engine's settings.
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";`);go("kbonly");clear();R("enter();ocur=1;choose();");

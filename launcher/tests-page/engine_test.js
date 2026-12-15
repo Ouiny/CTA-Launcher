@@ -21,7 +21,8 @@ const last=()=>sent[sent.length-1]||{},clear=()=>{sent.length=0;},J=x=>JSON.stri
 const K=c=>R(`KEYS.findIndex(k=>k.code==="${c}")`),kk=c=>R(`(k=>({leg:k.leg,small:k.small,name:k.name,acts:k.acts}))(KEYS[${K(c)}])`);
 const at=c=>R(`KCH=-1;KC=${K(c)};zone="list";draw();`),N=k=>R(`nav("${k}")`),info=()=>[ids["ki-t"].textContent,ids["ki-x"].textContent];
 const sysRow=id=>`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="${id}")`,T=x=>R(`(v=>typeof v==="function"?v():v)(${x})`);
-const opts=()=>R(`${sysRow("engine")}.opts()`);
+const engRow=id=>`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="${id}")`;
+const opts=()=>R(`${engRow("engine")}.opts()`);
 for(const lang of ["fr","en","es"]){
 // nothing installed, NVIDIA
 host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
@@ -32,15 +33,15 @@ clear();R(`EST=""`);R(`SECS[0].rows.find(r=>r.id==="einst").act()`);ok(J(last())
 // installed AMD fork
 host({type:"init",settings:{console:"series-s",display:{lang,larp_source:"city-amd-cta"},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-amd-cta",tag:"city-1.3.0-2",warm:true,installed:true,city:true,suggest:"city-amd"});
-let o=opts();if(lang==="fr")console.log("amd:",J(o),T(sysRow("engine")+".val"));
+let o=opts();if(lang==="fr")console.log("amd:",J(o),T(engRow("engine")+".val"));
 ok(o.length===2&&o[0][0]==="city-amd-cta"&&o[0][1]==="CTA Larp fork"&&o[0][2]==="city-1.3.0-2"&&o[1][0]==="city-amd",lang+" amd opts");
-ok(T(sysRow("engine")+".val")==="CTA Larp fork",lang+" amd val");
+ok(T(engRow("engine")+".val")==="CTA Larp fork",lang+" amd val");
 // Arc: warning
 host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-arc",tag:"v1.3.0-arc",warm:false,installed:true,city:true,suggest:"city-arc"});
 o=opts();if(lang==="fr")console.log("arc:",J(o));
 ok(o[0][0]==="city-arc-cta"&&/Arc/.test(o[0][2])&&o[1][2]==="v1.3.0-arc",lang+" arc opts");
-ok(/Arc/.test(T(sysRow("engine")+".about").split("\n\n")[1]||""),lang+" arc about");
+ok(/Arc/.test(T(engRow("engine")+".about").split("\n\n")[1]||""),lang+" arc about");
 // old engine installed (larp-amd): still listed, third
 host({type:"engine",source:"larp",tag:"v4.6.1",warm:false,installed:true,city:false,suggest:"city-amd"});
 o=opts();ok(o.length===3&&o[2][0]==="larp"&&o[2][2]==="v4.6.1",lang+" old listed "+J(o));
@@ -53,18 +54,23 @@ host({type:"self",version:"0.8.1",tag:"v0.8.1"});ok(T(sysRow("news")+".val")==="
 // quit row over a running game
 host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-amd-cta",tag:"t",warm:true,installed:true,city:true,suggest:"city-amd"});host({type:"game",ok:true,exe:"C:\\g\\x.exe"});
-const q=`SECS[0].rows.find(r=>r.id==="quit")`;
-clear();R(`${q}.act()`);ok(last().cmd==="quit"||J(last()).includes("quit"),lang+" quit idle "+J(last()));
-host({type:"running"});host({type:"overlay",mode:"home"});
-const l0=T(q+".label"),s0=T(q+".sub");if(lang==="fr")console.log("quit running:",l0,"/",s0);
-ok(lang!=="fr"||l0==="Fermer le jeu",lang+" label running");
-clear();R(`sec=0;zone="list";rcur=SECS[0].rows.findIndex(r=>r.id==="quit");${q}.act()`);ok(!J(sent).includes("stop_game")&&!J(sent).includes('"quit"'),lang+" first press asks "+J(sent));
-ok(R("!!ASK")&&R(`$("a-title").textContent`)===l0&&R(`$("a-text").textContent`)===s0,lang+" asked in a window: "+R(`$("a-title").textContent`));
+// quitting: no line on the home screen any more; its B (and the key line's entry) asks first, then quits
+ok(!R('SECS[0].rows.some(r=>r.id==="quit")'),lang+" no quit line");
+const hb=()=>ids["h-b"].textContent,qt={fr:"Quitter",en:"Quit",es:"Salir"}[lang],qa={fr:"Quitter le launcher ?",en:"Quit the launcher?",es:"¿Salir del launcher?"}[lang];
+clear();R('sec=0;zone="list";rcur=0;draw()');ok(hb()===qt,lang+" key line says quit: "+hb());
+R('nav("b")');ok(R("!!ASK")&&R('$("a-title").textContent')===qa&&!J(sent).includes('"quit"'),lang+" B asks first: "+R('$("a-title").textContent'));
+R("nav('a')");ok(R("!ASK")&&!J(sent).includes('"quit"'),lang+" the default answer cancels "+J(sent));
+R('nav("b");nav("left");nav("a")');ok(last().cmd==="quit",lang+" confirmed quits "+J(last()));
+clear();R('$("h-bk").onclick()');ok(R("!!ASK")&&R('$("a-title").textContent')===qa,lang+" the key line's entry asks too");R("nav('b')");ok(R("!ASK")&&!J(sent).includes('"quit"'),lang+" B closes the question");
+R('sec=1;zone="list";rcur=0;draw()');ok(hb()==={fr:"Retour",en:"Back",es:"Atrás"}[lang],lang+" B is back elsewhere");clear();R('nav("b")');ok(R("sec")===1&&R("zone")==="groups"&&R("!ASK"),lang+" B goes to the groups");R('nav("b")');ok(R("sec")===0&&R("!ASK"),lang+" B goes home");
+host({type:"running"});host({type:"overlay",mode:"home"});R('sec=0;zone="list";draw()');
+ok(hb()===R('T("resume")'),lang+" over the quick menu B resumes: "+hb());clear();R('nav("b")');ok(R("!ASK")&&J(sent).includes('"overlay"')&&!J(sent).includes('"quit"'),lang+" resumes "+J(sent));
+host({type:"overlay",mode:"none"});R('sec=0;zone="list";draw()');const l0=hb();if(lang==="fr")console.log("B running:",l0);ok(lang!=="fr"||l0==="Fermer le jeu",lang+" label running");
+// (the running stage covers the page then: the quit action itself, as the key line's entry would call it)
+clear();R('homeQuit()');ok(R("!!ASK")&&!J(sent).includes("stop_game")&&!J(sent).includes('"quit"'),lang+" first press asks "+J(sent));
 R("nav('a')");ok(R("!ASK")&&!J(sent).includes("stop_game"),lang+" the first answer cancels "+J(sent));
-R(`${q}.act();nav('left');nav('a')`);ok(J(last()).includes("stop_game"),lang+" confirmed stops "+J(last()));
-// moving away disarms
-R(`${q}.act()`);R(`rcur=0;draw()`);ok(T(q+".label")===l0,lang+" disarmed");
-host({type:"finished",code:0,seconds:100});ok(T(q+".label")!==l0,lang+" back to quit");
+R('homeQuit();askNav("left");askNav("a")');ok(J(last()).includes("stop_game"),lang+" confirmed stops "+J(last()));
+host({type:"finished",code:0,seconds:100});R("draw()");ok(hb()===qt,lang+" back to quit");
 }
 // the window of what's new: at the first start of a version, closed by A, not shown again
 {const news=()=>ids["news"].classList.contains("show");

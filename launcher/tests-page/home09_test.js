@@ -33,30 +33,30 @@ for(const lang of ["fr","en","es"]){const W=WANT[lang];
   host({type:"init",settings:{console:"series-x",display:{lang},overrides:{}},root:"C:\\g",running:false});
   host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});host(E({installed:false,tag:"",saves:false}));R(`sec=0;rcur=0;zone="list";draw()`);
   // One engine: no control, X is the sound's.
-  ok(home()==="play,quit,news",lang+" one engine: "+home());
-  ok(ids["h-a"].textContent===W[0]&&ids["h-snd"].textContent===W[2]&&!shown("h-bk")&&shown("h-min"),lang+" key line on home: "+[ids["h-a"].textContent,ids["h-snd"].textContent,shown("h-bk")]);
+  ok(home()==="play,news",lang+" one engine: "+home());
+  ok(ids["h-a"].textContent===W[0]&&ids["h-snd"].textContent===W[2]&&shown("h-bk")&&ids["h-b"].textContent===R(`T("quit")`)&&shown("h-min"),lang+" key line on home (B quits): "+[ids["h-a"].textContent,ids["h-snd"].textContent,shown("h-bk")]);
   const m0=R("MUTE");R(`nav("mute")`);ok(R("MUTE")!==m0,lang+" X mutes without the control");R(`nav("mute")`);
   // State line: ready, with the summary under it.
   ok(state()[0]===W[3]&&state()[1]==="hs-dot",lang+" ready: "+J(state()));ok(ids["sum"].children.length>=1&&ids["sum"].children[0].textContent==="Series X",lang+" summary under the state");
   // Both engines: the control just under Play, stepping engine_run; A, ◀ ▶ and X all reach it.
   host(E({installed:true,tag:"v0.7.5",saves:false}));R(`draw()`);
-  ok(home()==="play,engsel,quit,news",lang+" both engines: "+home());
+  ok(home()==="play,engsel,news",lang+" both engines: "+home());
   const sub=()=>R(`SECS[0].rows[${at("engsel")}].sub()`);
   ok(sub()===W[4]&&R(`S.display.engine_run||""`)==="",lang+" asks by default: "+sub());
   ok(ids["h-snd"].textContent===W[1],lang+" X says it changes the engine: "+ids["h-snd"].textContent);
   R(`rcur=${at("engsel")};draw()`);clear();R(`nav("a")`);
   ok(R("S.display.engine_run")==="larp"&&sent.some(m=>m.cmd==="save"&&m.settings.display.engine_run==="larp"),lang+" A: Larp, saved "+J(sent.map(m=>m.cmd)));
-  ok(sub()==="Larp"&&R(`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="engrun").get()`)==="larp",lang+" told here and in Système");
+  ok(sub()==="Larp"&&R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="engrun").get()`)==="larp",lang+" told here and in Système");
   R(`nav("right")`);ok(R("S.display.engine_run")==="vodka",lang+" ▶: Vodka");R(`nav("right")`);ok(R(`S.display.engine_run`)==="",lang+" ▶ again: asking");
   R(`nav("left")`);ok(R("S.display.engine_run")==="vodka",lang+" ◀ goes back");
   const m1=R("MUTE");R(`rcur=0;draw()`);R(`nav("mute")`);ok(R("S.display.engine_run")===""&&R("MUTE")===m1,lang+" X on home: the engine, not the sound");
   // A start follows the choice: asked with "", straight with an engine.
   R(`S.display.engine_run="vodka"`);clear();R(`play()`);ok(!R("!!ASK")&&sent.some(m=>m.cmd==="launch"&&m.engine===""),lang+" fixed engine: no question "+J(sent.map(m=>m.cmd)));
   host({type:"running"});host({type:"overlay",mode:"home"});
-  ok(home()==="play,quit"&&ids["hs-t"].textContent===R(`T("hsRun")`)&&!shown("h-min"),lang+" over the running game: no control, the state says so "+home());ok(shown("h-bk")&&ids["h-b"].textContent===W[6],lang+" over the game B goes back to it: "+ids["h-b"].textContent);
+  ok(home()==="play"&&ids["hs-t"].textContent===R(`T("hsRun")`)&&!shown("h-min"),lang+" over the running game: no control, the state says so "+home());ok(shown("h-bk")&&ids["h-b"].textContent===W[6],lang+" over the game B goes back to it: "+ids["h-b"].textContent);
   host({type:"overlay",mode:"none"});host({type:"finished",code:0,seconds:10});R(`RUN=false;S.display.engine_run="";sec=0;rcur=0;draw()`);
   // Another page: B shown, X is the sound's again.
-  R(`go(SECS.findIndex(s=>s.id==="sys"))`);ok(shown("h-bk")&&ids["h-snd"].textContent===W[2]&&ids["h-a"].textContent===R(`T("hChoose")`),lang+" key line elsewhere");
+  R(`go(SECS.findIndex(s=>s.id==="sys"))`);ok(shown("h-bk")&&ids["h-snd"].textContent===W[2]&&ids["h-a"].textContent===R(`T(SECS[sec].rows[rcur].opts?"hChange":"hChoose")`),lang+" key line elsewhere");
   const m2=R("MUTE");R(`nav("mute")`);ok(R("MUTE")!==m2&&R(`S.display.engine_run||""`)==="",lang+" X mutes away from home");R(`nav("mute")`);
   R(`sec=0;rcur=0;zone="list";draw()`);
   // The other states: shaders to prepare, an update, no game.
@@ -74,7 +74,8 @@ for(const lang of ["fr","en","es"]){const W=WANT[lang];
   ok(ids["ver"].textContent===R(`T("verLine","0.8.1")`),lang+" the version in its title");
   ok(ids["h-a"].textContent===R(`T("hChoose")`),lang+" A on the panel");R(`nav("a")`);ok(R("NEWS")===true,lang+" A opens what's new");R(`newsClose()`);
   // From the small actions, ▶ leads to it and ◀ back.
-  R(`rcur=${at("quit")};draw()`);R(`nav("right")`);ok(R("rcur")===at("news"),lang+" ▶ from quit to what's new");R(`nav("left")`);ok(R("rcur")===at("quit"),lang+" ◀ back");
+  // Quit is no longer a line of the home screen (B quits there): the left column is Play and the engine control only.
+  ok(!R(`SECS[0].rows.some(r=>r.id==="quit")`)&&!R("HSMALL.includes('quit')"),lang+" no quit line");
   // Every new text in the language.
   for(const k of ["engCtl","engCtlAsk","hEngine","hsReady","hsRun","hsWarm","hsShaders","hsUpdate","hsNoEngine","hsNoGame"])ok(R(`I18N.${lang}.${k}`)&&(lang==="fr"||R(`I18N.${lang}.${k}!==I18N.fr.${k}`)),lang+" text "+k);
   host(E({installed:false,tag:"",saves:false}));

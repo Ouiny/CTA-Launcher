@@ -20,7 +20,7 @@ for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievemen
   sent.length=0;R("ACH=null;ACHASK=false;");
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
   host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-1",city:true,warm:true});
-  ok(R(`SECS.map(s=>s.id).join()`).includes("saves,ach,shot,sys"),lang+" after the saves: "+R(`SECS.map(s=>s.id).join()`));
+  ok(R(`SECS.map(s=>s.id).join()`).includes("saves,ach,shot,mods,store"),lang+" after the saves: "+R(`SECS.map(s=>s.id).join()`));
   ok(R(`SECS.find(s=>s.id==="ach").name`)===word,lang+" its name");
   ok(sent.some(m=>m.cmd==="achievements"),lang+" asks for the list");
   ok(rows().length===60&&rows()[0][0]==="ach_on"&&rows()[1][0]==="ach_count"&&rows()[2][0]==="ach_sort"&&rows()[3][0]==="ach_pics"&&rows()[4][0]==="ach_reset"&&rows()[5][1]==="Just Like Paradise"&&rows()[59][1]==="Vice Got a Price!",lang+" the option, the count, the pictures and the whole list: "+JSON.stringify(rows().map(r=>r[0])));

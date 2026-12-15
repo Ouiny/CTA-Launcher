@@ -21,7 +21,7 @@ const T=x=>R(`(v=>typeof v==="function"?v():v)(${x})`);
 const S_=(k,values,value)=>({key:k,section:"picture",label:k,about:"",values,value:value||"default",when:"start"});
 const items=x=>[S_("resolution",["default","3440x1440"]),S_("upscaler",["default","off","dlss","fsr"].concat(x?["xess"]:[])),
   S_("frame_generator",["default","dlss","fsr","mvfg"].concat(x?["xess"]:[]),"fsr"),S_("frame_generation",["default","off","2x","3x","4x"])].concat(x?[S_("ultrawide_interface",["default","off","on"])]:[]);
-const img=()=>R(`sections().find(s=>s.id==="image").rows.map(r=>r.id)`),row=(sec,id)=>`sections().find(s=>s.id==="${sec}").rows.find(r=>r.id==="${id}")`;
+const img=()=>R(`sections().find(s=>s.id==="image").rows.map(r=>r.id)`),engIds=()=>R(`sections().find(s=>s.id==="eng").rows.map(r=>r.id)`),row=(sec,id)=>`sections().find(s=>s.id==="${sec}").rows.find(r=>r.id==="${id}")`;
 const XS={engine:true,installed:false,ultrawide:true,size:76839749,url:"https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip"};
 const WANT={fr:["Non installé","Téléchargement : 50 %","Interface ultra large"],en:["Not installed","Downloading: 50%","Ultrawide interface"],es:["No instalado","Descargando: 50 %","Interfaz ultrapanorámica"]};
 for(const lang of ["fr","en","es"]){
@@ -29,12 +29,12 @@ for(const lang of ["fr","en","es"]){
   // An engine from before: no line, no value, nothing to download.
   host({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-1",warm:true,installed:true,suggest:"city-amd",xess:{engine:false,installed:false,ultrawide:false,size:76839749}});
   host({type:"larp_settings",items:items(false),queued:{},live:false});
-  ok(!img().includes("xess")&&!img().includes("ultrawide_interface"),lang+" old engine rows "+J(img()));
+  ok(!img().includes("xess")&&!engIds().includes("xess")&&!img().includes("ultrawide_interface"),lang+" old engine rows "+J(img()));
   // The AMD engine of 0.8.1: the XeSS line under the upscaler's, and the ultrawide interface.
   host({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-9",warm:true,installed:true,suggest:"city-amd",xess:XS});
   host({type:"larp_settings",items:items(true),queued:{},live:false});
-  const ids_=img();ok(ids_.indexOf("xess")===ids_.indexOf("upscaler")+1,lang+" xess under upscaler "+J(ids_));
-  ok(T(`${row("image","xess")}.val`)===WANT[lang][0],lang+" not installed "+T(`${row("image","xess")}.val`));
+  const ids_=engIds();ok(ids_.includes("xess")&&!img().includes("xess")&&img().includes("upscaler"),lang+" xess in Moteurs, the upscaler in Image "+J(ids_));
+  ok(T(`${row("eng","xess")}.val`)===WANT[lang][0],lang+" not installed "+T(`${row("eng","xess")}.val`));
   ok(R(`${row("image","ultrawide_interface")}.label`)===WANT[lang][2],lang+" ultrawide label");
   ok(/3440x1440/.test(R(`${row("image","ultrawide_interface")}.about`)),lang+" ultrawide about");
   const xo=R(`${row("image","upscaler")}.opts().find(o=>o[0]==="xess")`);
@@ -49,7 +49,7 @@ for(const lang of ["fr","en","es"]){
   R(`${row("image","upscaler")}.set("xess")`);R(`askEnd(true)`);
   ok(last().cmd==="xess_get",lang+" yes downloads "+J(last()));
   host({type:"xess_step",step:"download",done:76839749/2,total:76839749});
-  ok(T(`${row("image","xess")}.val`)===WANT[lang][1],lang+" progress "+T(`${row("image","xess")}.val`));
+  ok(T(`${row("eng","xess")}.val`)===WANT[lang][1],lang+" progress "+T(`${row("eng","xess")}.val`));
   // A refused archive: said in the page's language, and the option left as it was.
   clear();host({type:"xess_done",error:"Fichier téléchargé différent de celui publié (empreinte SHA-256) : rien n'a été installé."});
   ok(!sent.some(m=>m.cmd==="larp_set"),lang+" refused archive writes nothing");
@@ -61,10 +61,10 @@ for(const lang of ["fr","en","es"]){
   clear();R(`${row("perf","frame_generator")}.set("xess")`);ok(last().cmd==="larp_set"&&last().value==="xess",lang+" installed: set at once");
   ok(R(`qrow(lget("upscaler")).opts().some(o=>o[0]==="xess")`),lang+" quick menu offers it once installed");
   // Removing asks too.
-  clear();R(`${row("image","xess")}.act()`);ok(!sent.length&&ids["ask"].classList.contains("show"),lang+" remove asks");R(`askEnd(true)`);ok(last().cmd==="xess_remove",lang+" remove sent");
+  clear();R(`${row("eng","xess")}.act()`);ok(!sent.length&&ids["ask"].classList.contains("show"),lang+" remove asks");R(`askEnd(true)`);ok(last().cmd==="xess_remove",lang+" remove sent");
   // While the game runs, nothing.
   host({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-9",warm:true,installed:true,suggest:"city-amd",xess:XS});
-  R(`RUN=true`);clear();R(`${row("image","xess")}.act()`);ok(!sent.length&&!R(`!!ASK`),lang+" not while the game runs");R(`RUN=false`);
+  R(`RUN=true`);clear();R(`${row("eng","xess")}.act()`);ok(!sent.length&&!R(`!!ASK`),lang+" not while the game runs");R(`RUN=false`);
 }
 if(bad.length){console.log(bad.join("\n"));process.exit(1);}
 console.log("NO PROBLEMS");

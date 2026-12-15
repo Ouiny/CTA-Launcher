@@ -218,6 +218,25 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 /* The Clavier section drawn (the old launcher's keyboard and mouse): its switches over it, the families and what the key under
    the cursor does under it, the choice of what a key does over it. The drawing keeps its proportions and fills what is left. */
 .page.kbp{grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vh;position:relative}
+/* Réglages: the groups on the left, the chosen group's lines in the middle, the focused line's meaning and values on the right;
+   the keyboard drawn takes the middle and the right together, its own rows inside its frame. */
+.page.g3{grid-template-columns:minmax(12rem,15vw) minmax(0,1fr) minmax(20rem,25vw);grid-template-rows:minmax(0,1fr);gap:1.2rem}
+.page.kbp.g3{grid-template-columns:minmax(12rem,15vw) minmax(0,1fr)}
+.groups{min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:.3rem;padding:.7rem;border-radius:1.2rem;background:rgba(var(--deep),.6);border:1px solid var(--edge);backdrop-filter:blur(14px);scrollbar-width:none}
+.gitem{padding:.85rem 1.05rem;border-radius:.7rem;border:2px solid transparent;font:600 1.1rem var(--display);color:var(--dim);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gitem.cur{color:var(--foam);background:rgba(255,255,255,.08);border-color:var(--edge)}
+.gitem.on{background:linear-gradient(100deg,rgba(var(--warm),.92),rgba(var(--glow),.92));border-color:transparent;color:var(--on-grad)}
+.kbwrap{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1.6vh;position:relative}
+/* Sauvegardes: the engines' cards side by side over the list, the two transfers between them. */
+.svmain{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:1rem}
+.engines{display:flex;gap:.8rem;align-items:stretch}.engines:empty{display:none}
+.row.card{flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:.35rem;padding:1rem 1.2rem;border-radius:1rem;background:rgba(var(--deep),.86);border:1px solid var(--edge);backdrop-filter:blur(14px)}
+.row.card .l{font-size:1.4rem;flex:none}.row.card .v{white-space:normal}.row.card .go{display:none}
+.trfs{display:flex;flex-direction:column;gap:.5rem;justify-content:center;flex:none;width:13rem}
+.trfs .row{background:rgba(var(--deep),.86);border:1px solid var(--edge);border-radius:.8rem;padding:.6rem .85rem;flex-wrap:wrap;gap:.3rem}
+.trfs .row .l{font-size:1rem;white-space:normal}.trfs .row .go{display:none}
+.row.card.on,.trfs .row.on{background:linear-gradient(100deg,rgba(var(--warm),.92),rgba(var(--glow),.92));border-color:transparent}
+.hints #h-bk.click{cursor:pointer}
 .kbar{display:flex;gap:.6rem;flex-wrap:wrap}
 .kchip{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:2rem;background:rgba(var(--deep),.55);border:2px solid var(--edge);font:600 1rem var(--display);white-space:nowrap;transition:background .15s}
 .kchip .v{color:var(--dim);font-weight:500}.kchip .v.set{color:var(--mango)}
@@ -1125,7 +1144,7 @@ let SELF={},NEWS=false;
 // ASK: the question shown before something that cannot be taken back ({go, cur}): the focus starts on the answer that changes nothing.
 let ASK=null;
 function askDraw(){$("a-yes").classList.toggle("on",ASK.cur===0);$("a-no").classList.toggle("on",ASK.cur===1);}
-function ask(title,text,yes,go,no,nogo){ASK={go,nogo,cur:1};$("a-title").textContent=title;$("a-text").textContent=text||"";$("a-yes").textContent=yes||T("askYes");$("a-no").textContent=no||T("askNo");$("ask").classList.add("show");SND.open();askDraw();}
+function ask(title,text,yes,go,no,nogo,cur){ASK={go,nogo,cur:cur===0?0:1};$("a-title").textContent=title;$("a-text").textContent=text||"";$("a-yes").textContent=yes||T("askYes");$("a-no").textContent=no||T("askNo");$("ask").classList.add("show");SND.open();askDraw();}
 function askEnd(yes,chose){const a=ASK;if(!a)return;ASK=null;$("ask").classList.remove("show");if(yes)a.go();else if(chose&&a.nogo)a.nogo();else SND.back();}
 function askNav(k){if(["left","right","up","down"].includes(k)){const n=k==="left"||k==="up"?0:1;if(n===ASK.cur)return SND.no();ASK.cur=n;SND.move();return askDraw();}
   if(k==="a")return askEnd(ASK.cur===0,true);if(k==="b")return askEnd(false);SND.no();}
@@ -1200,9 +1219,9 @@ function pickGame(){SND.pick();setStatus("gdirPicking");post("pick_game");}
 // The home screen's lines: a warm-up running and its two actions first, play (or, without the game, choosing it), the engine it starts
 // with, an update or a warm-up proposed, the achievement under way, quit, then what is new.
 function homeRows(){const r=[];
-  if(WARMING)r.push({id:"min",icon:"min",label:()=>T("wMin"),sub:()=>T("wMinSub"),act:mini,bar:()=>WM[1]?WM[0]/WM[1]:0,
-      head:()=>[T("warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):T("warmStart")]},
-    {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:warmStop});
+  if(WARMING)r.push({id:"min",icon:"min",label:()=>T("wMin"),sub:()=>T("wMinSub"),act:mini,bar:()=>!VWARM&&WM[1]?WM[0]/WM[1]:0,
+      head:()=>VWARM?[T("vwRun"),VWL||T("warmStart")]:[T("warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):T("warmStart")]},
+    {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:()=>VWARM?vwarmStop():warmStop()});
   if(!ENG.installed)r.push({id:"einst",main:true,icon:"folder",off:()=>!!EST,label:()=>T(EST||"engInstall"),sub:()=>T("engInstallSub",T("engFork"))+(eCard()==="city-arc"?" · "+T("engArcShort"):""),
     act:()=>{if(EST)return SND.no();SND.pick();EST="engDl";S.display.larp_source=eFork();post("engine_update",{source:S.display.larp_source});rebuild();},head:()=>[T("engMissing"),T("engMissingSub")]});
   else if(GAME&&!GAME.ok)r.push({id:"pick",main:true,icon:"folder",label:()=>T("gdirPick"),sub:()=>T("gdirPickSub"),act:pickGame,
@@ -1213,19 +1232,22 @@ function homeRows(){const r=[];
   if(r.some(x=>x.id==="play")&&bothEngines()&&!RUN)r.push({id:"engsel",eng:true,label:()=>T("engCtl"),sub:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engCtlAsk"),act:()=>engStep(1)});
   if((SELF.newer||SELF.done)&&!SELF.later&&!RUN)r.push({id:"selfnow",icon:"warm",off:()=>!!SELF.busy,label:()=>T(SELF.done?"selfRestart":SELF.busy?"selfDl":"selfNow"),sub:()=>T("selfNowSub"),act:selfAct,
       head:()=>[T("selfHead",SELF.tag),T("selfHeadSub",SELF.version)]});
-  if(PROPOSE&&!LATER&&!WARMING&&!RUN)r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:warmGo,head:()=>[T("wPropose",num(PROPOSE[0])),T("wProposeSub")]},
+  // Larp's count of shaders left, proposed only when Larp may start the game (named when the engine is asked at each start).
+  if(PROPOSE&&!LATER&&!WARMING&&!RUN&&warmEng()!=="vodka")r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,
+      head:()=>[T("wPropose",num(PROPOSE[0]))+(warmEng()?"":" · Larp"),T("wProposeSub")]},
     {id:"wlater",icon:"later",label:()=>T("wLater"),sub:()=>T("wLaterSub"),act:()=>{SND.back();LATER=true;rebuild();}});
   if(RECASK&&!RUN&&!WARMING&&recTodo().length)r.push({id:"recnow",icon:"sliders",label:()=>T("recNow"),sub:()=>T("recNowSub"),act:recApply,head:()=>[T("recPropose"),recList()]},
     {id:"reclater",icon:"later",label:()=>T("recLater"),sub:()=>T("recLaterSub"),act:()=>{SND.back();RECASK=false;rebuild();}});
   // The achievement nearest to being unlocked, when one is under way: its line opens the list.
   if(achNext())r.push({id:"achnext",icon:"trophy",label:()=>achName(achNext().id),sub:()=>T("achNextSub",achNext().percent),act:()=>{const i=SECS.findIndex(s=>s.id==="ach");if(i<0)return SND.no();go(i);}});
-  // Quit, or over a running game closing the game (asked twice), not the launcher, which stays while it runs.
-  r.push({id:"quit",icon:"power",label:()=>T(RUN?"gClose":"quit"),sub:()=>T(RUN?"gCloseSub":"subQuit"),
-    act:()=>{if(!RUN){SND.back();return post("quit");}ask(T("gClose"),T("gCloseSub"),T("gClose"),()=>{SND.back();post("stop_game");});}});
   // What is new, last: the panel at the bottom right, opening the whole window.
   if(!RUN)r.push({id:"news",icon:"trophy",label:()=>T("news"),sub:()=>T("verLine",SELF.version||VERSION),act:()=>{SND.open();newsOpen();}});return r;}
 // The home screen's lines drawn small, side by side under Play.
-const HSMALL=["achnext","quit"];
+const HSMALL=["achnext"];
+// Quitting is the home screen's B (Escape) and the key line's entry: asked first, because B is the way back from every other page;
+// over a running game it closes the game (asked), not the launcher, which stays while it runs.
+function homeQuit(){if(RUN)return ask(T("gClose"),T("gCloseSub"),T("gClose"),()=>{SND.back();post("stop_game");});
+  ask(T("quitAsk"),T("quitAskSub"),T("quit"),()=>{SND.back();post("quit");});}
 // Whether the home screen shows the engine control (the pad's X then changes the engine there, not the sound).
 function homeEng(){return !!S&&!!SECS[sec]&&SECS[sec].id==="home"&&SECS[sec].rows.some(r=>r.eng);}
 // The engine the game starts with, one step through asking each time, Larp and Vodka; saved at once, like Système's line.
@@ -1233,7 +1255,7 @@ function engStep(d){if(!bothEngines()||RUN)return SND.no();const o=["","larp","v
   S.display.engine_run=o[(i+d+o.length)%o.length];post("save");SND.move();draw();}
 // The home screen's state: its key and the colour of its dot (none: ready or running, warn: something to do first, off: cannot start).
 function homeState(){if(RUN)return ["hsRun",""];if(!ENG.installed)return ["hsNoEngine","off"];if(GAME&&!GAME.ok)return ["hsNoGame","off"];
-  if(WARMING)return ["hsWarm","warn"];if(PROPOSE)return ["hsShaders","warn"];
+  if(WARMING)return ["hsWarm","warn"];if(PROPOSE&&warmEng()!=="vodka")return ["hsShaders","warn"];
   if(SELF.newer||SELF.done||(LATEST&&!LATEST.error&&!eSame())||(vod().installed&&vNew()))return ["hsUpdate","warn"];return ["hsReady",""];}
 // The three cards of the "what's new" panel: the first three points of the version's notes, each its title (before the
 // first colon) over the rest.
@@ -1471,9 +1493,9 @@ function kbNav(k){const dir=["up","down","left","right"].includes(k);
     if(k==="left"||k==="right"){const c=POP.c+(k==="right"?1:-1);if(c<0||c>=R[POP.r].items.length)return SND.no();POP.c=c;SND.move();return draw();}
     if(k==="a")return kbPick();if(k==="b")return kbClose();return;}
   const ch=kbChips();
-  if(KCH>=0){if(k==="left"||k==="right"){const c=KCH+(k==="right"?1:-1);if(c<0||c>=ch.length)return SND.no();KCH=c;SND.move();return draw();}
+  if(KCH>=0){if(k==="left"||k==="right"){const c=KCH+(k==="right"?1:-1);if(c<0&&SECS[sec].tab==="set"){zone="groups";SND.move();return draw();}if(c<0||c>=ch.length)return SND.no();KCH=c;SND.move();return draw();}
     if(k==="up"){zone="tabs";SND.move();return draw();}if(k==="down"){KCH=-1;SND.move();return draw();}if(k==="a")return kbChipAct(ch[KCH],KCH);return;}
-  if(dir){const j=kbStep(KC,k);if(j>=0){KC=j;SND.move();return draw();}if(k!=="up")return SND.no();KCH=Math.min(ch.length-1,Math.floor(KEYS[KC].x/860*ch.length));SND.move();return draw();}
+  if(dir){const j=kbStep(KC,k);if(j>=0){KC=j;SND.move();return draw();}if(k==="left"&&SECS[sec].tab==="set"){zone="groups";SND.move();return draw();}if(k!=="up")return SND.no();KCH=Math.min(ch.length-1,Math.floor(KEYS[KC].x/860*ch.length));SND.move();return draw();}
   if(k==="a")return kbPopKey(KC);}
 // What the line under the drawing says: the choice's line under its cursor, the switch, or the key and what it does.
 function kbInfo(){const ax=c=>KBAX.includes(c)&&!kbOnly()?" "+T("kbAxisNote"):"";
@@ -1517,7 +1539,7 @@ function kbDraw(){const ch=kbChips(),d=lget("darner_mouse");if(KCH>=ch.length)KC
   pop.innerHTML=`<div class="kp-h"><b>${kesc(POP.title)}</b><span>${kesc(POP.sub)}</span></div>`+POP.rows.map((r,ri)=>`<div class="kp-r${r.head==null?" nh":""}">${r.head!=null?`<i style="color:${r.items[0].c||"var(--dim)"}">${kesc(r.head)}</i>`:""}<div>`+
     r.items.map((o,ci)=>`<span class="kp-o${o.cur?" cur":""}${o.off?" off":""}${ri===POP.r&&ci===POP.c?" on":""}" style="--c:${o.c||"var(--lagoon)"}" data-r="${ri}" data-c="${ci}"><b>${kesc(o.b)}</b>${o.s?`<small>${kesc(o.s)}</small>`:""}</span>`).join("")+"</div></div>").join("");
   // Under the key or switch it is about, else over it, inside the section; the line under the cursor in sight.
-  const a=POP.at!=null?$("kboard").querySelector(`[data-i="${POP.at}"]`):$("kbar").children[POP.chip],pr=$("page").getBoundingClientRect();
+  const a=POP.at!=null?$("kboard").querySelector(`[data-i="${POP.at}"]`):$("kbar").children[POP.chip],pr=($("kbwrap")||$("page")).getBoundingClientRect();
   const r=a?a.getBoundingClientRect():pr,w=pop.offsetWidth,h=pop.offsetHeight;let top=r.bottom-pr.top+8;if(top+h>pr.height)top=r.top-pr.top-h-8;if(top<0)top=Math.max(0,pr.height-h);
   pop.style.left=Math.min(Math.max(0,r.left+r.width/2-pr.left-w/2),Math.max(0,pr.width-w))+"px";pop.style.top=top+"px";
   const on=pop.querySelector(".kp-o.on");if(on)on.scrollIntoView({block:"nearest"});}
@@ -1567,7 +1589,7 @@ const recRows=()=>REC?[{id:"recapply",label:T("recRow"),about:()=>T("recRowAbout
 function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>keys.map(lget).filter(Boolean).map(lrow);
   return [
    {id:"home",name:T("secHome"),rows:homeRows()},
-   {id:"image",name:T("secImage"),rows:memHead(xessRows(pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)).map(lrow)))},
+   {id:"image",name:T("secImage"),rows:memHead((pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)).map(lrow)))},
    {id:"perf",name:T("secPerf"),rows:recRows().concat([
      {id:"console",label:T("console"),about:T("consoleAbout"),
        val:()=>S.console==="series-x"?"Series X":"Series S",isSet:()=>true,opts:()=>[["series-s","Series S",T("consoleS"),false,recOf("console")==="series-s"],["series-x","Series X",T("consoleX"),false,recOf("console")==="series-x"]],
@@ -1577,17 +1599,42 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        opts:()=>[["default",lv("default"),T("gameDefault")],["low",T("rtsLow"),T("rtsLowSub")],["high",T("rtsHigh"),T("rtsHighSub")],["ultra",T("rtsUltra"),T("rtsUltraSub")]],get:rtGet,set:rtSet}]:[]).concat(by(RTALL).map(r=>Object.assign(r,{about:r.about+" "+T("rtTest")})))},
    {id:"game",name:T("secGame"),rows:by(INGAME).concat([
      {id:"intro",label:T("intro"),about:T("introAbout"),val:()=>T(S.display.larp_intro==="1"?"introShown":"introSkipped"),isSet:()=>true,
-       opts:()=>[["0",T("introSkipped"),T("introFast")],["1",T("introShown"),""]],get:()=>S.display.larp_intro==="1"?"1":"0",set:v=>{S.display.larp_intro=v;post("save");}}])},
-   {id:"kb",name:T("secKb"),rows:kbRows()},
+       opts:()=>[["0",T("introSkipped"),T("introFast")],["1",T("introShown"),""]],get:()=>S.display.larp_intro==="1"?"1":"0",set:v=>{S.display.larp_intro=v;post("save");}},
+     {id:"gdir",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
+       now:()=>GAME&&GAME.exe||T("gdirNone"),act:pickGame}])},
+   {id:"kb",name:T("gKb"),rows:kbRows()},
    {id:"adv",name:T("secAdv"),rows:LSET.filter(s=>s.section!=="picture"&&!RTALL.includes(s.key)).map(lrow)},
-   ...(ENG.installed?[{id:"mods",name:T("secMods"),rows:[
-     {id:"modsall",label:T("modsAll"),about:T("modsAllAbout"),val:()=>T(S.display.larp_mods==="off"?"modsOff":"modsOn"),isSet:()=>S.display.larp_mods==="off",
-       opts:()=>[["",T("modsOn"),MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone")],["off",T("modsOff"),""]],get:()=>S.display.larp_mods||"",set:v=>{S.display.larp_mods=v;post("save");}},
-     ...MODS.map(m=>({id:"mod:"+m[0],label:m[0],about:()=>T("modAbout")+modInfo(m[0]),val:()=>T(m[1]?"modOn":"modOff"),isSet:()=>!m[1],
-       act:()=>{if(RUN){SND.no();return setStatus("modsRun");}SND.pick();post("mod_toggle",{name:m[0]});}})),
-     {id:"modsdir",label:T("modsDir"),about:T("modsDirAbout"),val:()=>MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone"),act:()=>{SND.pick();post("open",{what:"mods"});}}]}]:[]),
-   ...svSec(),...achSec(),...shotSec(),
-   {id:"sys",name:T("secSys"),rows:[
+   // Moteurs: which engine starts the game, then Larp's lines, then Vodka's, each under its name.
+   {id:"eng",name:T("grpEng"),rows:[
+     warmRow(),
+     ...(bothEngines()?[{id:"engrun",label:T("engRun"),about:T("engRunAbout"),val:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engRunAsk"),isSet:()=>!!S.display.engine_run,
+       opts:()=>[["",T("engRunAsk"),""],["larp",T("engRunLarp"),""],["vodka",T("engRunVodka"),""]],get:()=>S.display.engine_run||"",set:v=>{S.display.engine_run=v;PLAYENG="";WPICK="";post("save");}}]:[]),
+     // Which engine runs the game: our fork in the build for this PC's card (it goes over the LarpCity it starts from, installed first), that LarpCity as it is published, and the one installed if it is neither.
+     {id:"engine",grp:"grpLarp",label:T("eng"),about:()=>T("engAbout")+(eCard()==="city-arc"?"\n\n"+T("engArcWarn"):""),val:()=>eName(esrc()),
+       opts:()=>[[eFork(),T("engFork"),ENG.source===eFork()?ENG.tag:eCard()==="city-arc"?T("engArcShort"):T("engSuggest")],[eCard(),T("engOfficial"),ENG.source===eCard()?ENG.tag:""]]
+         .concat([ENG.source,S.display.larp_source].filter((k,i,a)=>k&&ENGN[k]&&k!==eFork()&&k!==eCard()&&a.indexOf(k)===i).map(k=>[k,T(ENGN[k]),ENG.source===k?ENG.tag:""])),get:esrc,
+       set:v=>{S.display.larp_source=v;post("save");echeck();}},
+     {id:"engup",label:T("engUp"),about:T("engUpAbout"),val:()=>EST?T(EST):!LATEST?T("engChecking"):LATEST.error?T("engNone"):eSame()?T("engSame",LATEST.tag):T("engNew",LATEST.tag)+(LATEST.test?" · "+T("engTest"):""),isSet:()=>!!LATEST&&!LATEST.error&&!eSame(),
+       act:()=>{if(EST)return SND.no();if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}if(!LATEST||LATEST.error||eSame()){SND.no();return echeck();}
+         const src=esrc();ask(T("engUp"),T("askEng",LATEST.tag),"",()=>{EST="engDl";SND.pick();post("engine_update",{source:src});draw();});}},
+     // The engine the last update kept, put back (and the newer one kept in its turn).
+     ...(ENG.before?[{id:"engback",label:T("engBack"),about:T("engBackAbout"),val:()=>ENG.before_tag||T("engBackOld"),
+       act:()=>{if(EST)return SND.no();if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}
+         ask(T("engBack"),T("askEngBack",ENG.before_tag||T("engBackOld")),"",()=>{EST="engBacking";SND.pick();post("engine_back");draw();});}}]:[]),
+     ...xessRows([]),
+     ...(ENG.city?[]:[{id:"wk",label:T("wk"),about:T("wkAbout"),val:()=>T({low:"wkLow",medium:"wkMed",high:"wkHigh",max:"wkMax"}[S.display.larp_workers]||"wkAuto"),isSet:()=>!!S.display.larp_workers,
+       opts:()=>[["",T("wkAuto"),""],["low",T("wkLow"),""],["medium",T("wkMed"),""],["high",T("wkHigh"),""],["max",T("wkMax"),""]],get:()=>S.display.larp_workers||"",set:v=>{S.display.larp_workers=v;post("save");}},
+     {id:"hold",label:T("hold"),about:T("holdAbout"),val:()=>T(S.display.larp_hold==="drawn"?"holdDrawn":"holdAll"),isSet:()=>S.display.larp_hold==="drawn",
+       opts:()=>[["",T("holdAll"),""],["drawn",T("holdDrawn"),""]],get:()=>S.display.larp_hold||"",set:v=>{S.display.larp_hold=v;post("save");}}]),
+     {id:"cc",label:()=>T("cc"),about:T("ccAbout"),val:()=>T("ccGo"),act:()=>{if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}ask(T("cc"),T("ccAbout"),"",()=>{SND.pick();post("larp_clear_cache");draw();});}},
+     {id:"logs",label:T("logs"),about:T("logsAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"file",path:ROOT+"\\larp\\logs"});}},
+     // Vodka: installed or updated from its own releases, its shaders prepared, its vendor files, and its removal.
+     {id:"vodka",grp:"grpVodka",label:T("vodka"),about:T("vodkaAbout"),val:()=>VST?T(VST):!vod().installed?T("vodNone"):vNew()?T("engNew",VLATEST.tag):vod().tag||T("vodHand"),isSet:()=>vod().installed,
+       act:()=>{if(VST||EST)return SND.no();if(RUN||WARMING)return busyNo();if(!VLATEST||VLATEST.error){SND.no();vcheck();return draw();}if(vod().installed&&!vNew())return SND.no();
+         ask(T("vodka"),T("askVodka",VLATEST.tag,Math.round(VLATEST.size/1048576)),"",()=>{VST="engDl";SND.pick();post("vodka_install");draw();});}},
+     ...(vod().installed?VRT.map(vrtRow):[]),
+     ...(vod().installed?[vrmRow("vodkarm")]:[])]},
+   {id:"sys",name:T("grpLauncher"),rows:[
      {id:"win",label:T("win"),about:T("winAbout"),val:()=>T(winMode()?"winWin":"winFull"),opts:()=>[["",T("winFull"),""],["windowed",T("winWin"),""]],get:()=>winMode()?"windowed":"",
        set:v=>{S.display.launcher_window=v;post("save");post("window_mode",{windowed:!!v});}},
      {id:"mpause",label:T("mPause"),about:T("mPauseAbout"),val:()=>T(menuPause()?"mPauseOn":"mPauseOff"),isSet:()=>!menuPause(),opts:()=>[["",T("mPauseOn"),""],["0",T("mPauseOff"),""]],get:()=>menuPause()?"":"0",
@@ -1614,41 +1661,22 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
 {id:"covr",label:T("covReset"),about:T("covResetAbout"),val:()=>"",act:()=>{if(!COVOWN)return SND.no();SND.pick();post("reset_cover");}},
      {id:"vid",label:T("vid"),about:T("vidAbout"),val:()=>T(!VID?"vidNone":VBAD?"vidBad":"vidOwn"),isSet:()=>!!VID,act:()=>{SND.pick();setStatus("vidWait");post("pick_video");}},
      {id:"vidr",label:T("vidReset"),about:T("vidResetAbout"),val:()=>T(VID?"vidDrop":"vidNone"),act:()=>{if(!VID)return SND.no();SND.pick();post("reset_video");}},
-{id:"gdir",grp:"grpGame",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
-       now:()=>GAME&&GAME.exe||T("gdirNone"),act:pickGame},
-     // Which engine runs the game: our fork in the build for this PC's card (it goes over the LarpCity it starts from, installed first), that LarpCity as it is published, and the one installed if it is neither.
-     {id:"engine",label:T("eng"),about:()=>T("engAbout")+(eCard()==="city-arc"?"\n\n"+T("engArcWarn"):""),val:()=>eName(esrc()),
-       opts:()=>[[eFork(),T("engFork"),ENG.source===eFork()?ENG.tag:eCard()==="city-arc"?T("engArcShort"):T("engSuggest")],[eCard(),T("engOfficial"),ENG.source===eCard()?ENG.tag:""]]
-         .concat([ENG.source,S.display.larp_source].filter((k,i,a)=>k&&ENGN[k]&&k!==eFork()&&k!==eCard()&&a.indexOf(k)===i).map(k=>[k,T(ENGN[k]),ENG.source===k?ENG.tag:""])),get:esrc,
-       set:v=>{S.display.larp_source=v;post("save");echeck();}},
-     {id:"engup",label:T("engUp"),about:T("engUpAbout"),val:()=>EST?T(EST):!LATEST?T("engChecking"):LATEST.error?T("engNone"):eSame()?T("engSame",LATEST.tag):T("engNew",LATEST.tag)+(LATEST.test?" · "+T("engTest"):""),isSet:()=>!!LATEST&&!LATEST.error&&!eSame(),
-       act:()=>{if(EST)return SND.no();if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}if(!LATEST||LATEST.error||eSame()){SND.no();return echeck();}
-         const src=esrc();ask(T("engUp"),T("askEng",LATEST.tag),"",()=>{EST="engDl";SND.pick();post("engine_update",{source:src});draw();});}},
-     // The engine the last update kept, put back (and the newer one kept in its turn).
-     ...(ENG.before?[{id:"engback",label:T("engBack"),about:T("engBackAbout"),val:()=>ENG.before_tag||T("engBackOld"),
-       act:()=>{if(EST)return SND.no();if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}
-         ask(T("engBack"),T("askEngBack",ENG.before_tag||T("engBackOld")),"",()=>{EST="engBacking";SND.pick();post("engine_back");draw();});}}]:[]),
-     // Vodka: installed or updated from its own releases; with both engines, which one starts the game and the saves carried from one to the other.
-     {id:"vodka",label:T("vodka"),about:T("vodkaAbout"),val:()=>VST?T(VST):!vod().installed?T("vodNone"):vNew()?T("engNew",VLATEST.tag):vod().tag||T("vodHand"),isSet:()=>vod().installed,
-       act:()=>{if(VST||EST)return SND.no();if(RUN||WARMING)return busyNo();if(!VLATEST||VLATEST.error){SND.no();vcheck();return draw();}if(vod().installed&&!vNew())return SND.no();
-         ask(T("vodka"),T("askVodka",VLATEST.tag,Math.round(VLATEST.size/1048576)),"",()=>{VST="engDl";SND.pick();post("vodka_install");draw();});}},
-     ...(vod().installed?VRT.map(vrtRow):[]),
-     ...(bothEngines()?[{id:"engrun",label:T("engRun"),about:T("engRunAbout"),val:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engRunAsk"),isSet:()=>!!S.display.engine_run,
-       opts:()=>[["",T("engRunAsk"),""],["larp",T("engRunLarp"),""],["vodka",T("engRunVodka"),""]],get:()=>S.display.engine_run||"",set:v=>{S.display.engine_run=v;post("save");}},
-      {id:"trflv",label:T("trfLV"),about:T("trfAbout"),val:()=>ENG.larp_saves?"":T("trfNone"),act:()=>trf("larp","vodka")},
-      {id:"trfvl",label:T("trfVL"),about:T("trfAbout"),val:()=>vod().saves?"":T("trfNone"),act:()=>trf("vodka","larp")}]:[]),
-     ...(ENG.city?[]:[{id:"wk",label:T("wk"),about:T("wkAbout"),val:()=>T({low:"wkLow",medium:"wkMed",high:"wkHigh",max:"wkMax"}[S.display.larp_workers]||"wkAuto"),isSet:()=>!!S.display.larp_workers,
-       opts:()=>[["",T("wkAuto"),""],["low",T("wkLow"),""],["medium",T("wkMed"),""],["high",T("wkHigh"),""],["max",T("wkMax"),""]],get:()=>S.display.larp_workers||"",set:v=>{S.display.larp_workers=v;post("save");}},
-     {id:"hold",label:T("hold"),about:T("holdAbout"),val:()=>T(S.display.larp_hold==="drawn"?"holdDrawn":"holdAll"),isSet:()=>S.display.larp_hold==="drawn",
-       opts:()=>[["",T("holdAll"),""],["drawn",T("holdDrawn"),""]],get:()=>S.display.larp_hold||"",set:v=>{S.display.larp_hold=v;post("save");}}]),
-     {id:"warm",label:()=>T(WARMING?"warmStop":"warm"),about:T("warmAbout"),val:()=>!ENG.warm?T("warmNo"):WARMING?(WM[1]?num(WM[0])+" / "+num(WM[1]):"…"):T("warmGo"),isSet:()=>WARMING,
-       act:()=>WARMING?warmStop():warmGo()},
-     {id:"cc",label:()=>T("cc"),about:T("ccAbout"),val:()=>T("ccGo"),act:()=>{if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"ccRun");}ask(T("cc"),T("ccAbout"),"",()=>{SND.pick();post("larp_clear_cache");draw();});}},
-     ...stRows(),
-     {id:"logs",label:T("logs"),about:T("logsAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"file",path:ROOT+"\\larp\\logs"});}},
-     {id:"root",label:T("root"),about:T("rootAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"root"});}},
      {id:"quit2",label:T("quit2"),about:T("quit2About"),val:()=>"",act:()=>{SND.back();post("quit");}}]},
-  ].filter(s=>s.rows.length);}
+   ...svSec(),...achSec(),...shotSec(),
+   ...(ENG.installed?[{id:"mods",name:T("secMods"),rows:[
+     {id:"modsall",grp:"modsLarp",label:T("modsAll"),about:T("modsAllAbout"),val:()=>T(S.display.larp_mods==="off"?"modsOff":"modsOn"),isSet:()=>S.display.larp_mods==="off",
+       opts:()=>[["",T("modsOn"),MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone")],["off",T("modsOff"),""]],get:()=>S.display.larp_mods||"",set:v=>{S.display.larp_mods=v;post("save");}},
+     ...MODS.map(m=>({id:"mod:"+m[0],label:m[0],about:()=>T("modAbout")+modInfo(m[0]),val:()=>T(m[1]?"modOn":"modOff"),isSet:()=>!m[1],
+       act:()=>{if(RUN){SND.no();return setStatus("modsRun");}SND.pick();post("mod_toggle",{name:m[0]});}})),
+     {id:"modsdir",label:T("modsDir"),about:T("modsDirAbout"),val:()=>MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone"),act:()=>{SND.pick();post("open",{what:"mods"});}},
+     // Vodka keeps its own folder of mods: said only when Vodka is installed, with the way to that folder.
+     ...(vod().installed?[{id:"vmods",grp:"modsVodka",label:T("vmods"),about:T("vmodsAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"file",path:ROOT+"\\vodka\\mods"});}}]:[])]}]:[]),
+   {id:"store",name:T("tabStore"),rows:stRows().concat([
+     {id:"root",label:T("root"),about:T("rootAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"root"});}}])},
+  ].filter(s=>s.rows.length).map(s=>Object.assign(s,{tab:TABOF[s.id]||"set"}));}
+// The seven tabs in their order; each section belongs to one, the settings' groups (every section not named here) to Réglages.
+const TABS=["home","set","saves","ach","shot","mods","store"],TABOF={home:"home",saves:"saves",ach:"ach",shot:"shot",mods:"mods",store:"store"},
+  TABN={home:"tabHome",set:"tabSet",saves:"tabSaves",ach:"tabAch",shot:"tabShot",mods:"tabMods",store:"tabStore"};
 // The quick menu's first level. Each line's `when` keeps it out while it does not apply.
 const GUIDE=[
  {id:"resume",icon:"resume",name:()=>T("gResume"),act:()=>{SND.back();post("overlay",{mode:"none"});}},
@@ -1811,11 +1839,15 @@ const stErr=e=>String(e).replace(/^Suppression refusée :/,T("stRefused")).repla
 // The lines of Système: the engine, each cache (the ones the engine reads only shown), then what is old or made by hand, each removed by two presses, and all the old ones at once.
 function stRows(){if(!STORE){if(!STASK&&ROOT){STASK=true;post("storage");}return [{id:"st_wait",grp:"stHead",info:true,label:T("stScan"),about:T("stAbout"),val:()=>"…"}];}
   const old=STORE.items.filter(i=>i.state==="old"),sum=old.reduce((a,i)=>a+i.size,0),tag={current:"stCurrent",old:"stOld",other:"stOther"};
-  return [{id:"st_engine",grp:"stHead",info:true,label:T("stEngine"),about:T("stEngineAbout"),val:()=>(ENG.source?eName(ENG.source)+" "+ENG.tag:T("engBy"))+" · "+fsize(STORE.engine)},
-    ...STORE.items.map(it=>{const id="st:"+it.id,cur=it.state==="current";return {id,info:cur,label:()=>stName(it),
-      about:T(cur?"stCurAbout":it.state==="other"&&!["captures","reports"].includes(it.kind)?"stA_other":"stA_"+it.kind)+(cur?"":"\n\n"+T("stPress"))+"\n\n"+it.id,val:()=>fsize(it.size)+" · "+T(tag[it.state]),isSet:()=>it.state==="old",
-      ...(cur?{}:{act:()=>stDel(id,{ids:[it.id]},stName(it),T("askStDel",fsize(it.size))+"\n\n"+it.id)})};}),
-    {id:"st_all",label:()=>T("stAll"),about:T("stAllAbout"),val:()=>STBUSY?T("stBusy"):old.length?fsize(sum):T("stNone"),isSet:()=>!!old.length,
+  // Each engine's lines under its name (its engine, then its caches and what its updates left), then the launcher's and the rest.
+  const by=e=>STORE.items.filter(i=>(i.engine||"")===e),first=(list,g)=>list.map((r,i)=>i?r:Object.assign(r,{grp:g})),
+    line=it=>{const id="st:"+it.id,cur=it.state==="current";return {id,info:cur,whose:it.engine||"",label:()=>stName(it),
+      about:T(cur?"stCurAbout":it.state==="other"&&!["captures","reports","logs"].includes(it.kind)?"stA_other":"stA_"+it.kind)+(cur?"":"\n\n"+T("stPress"))+"\n\n"+it.id,val:()=>fsize(it.size)+" · "+T(tag[it.state]),isSet:()=>it.state==="old",
+      ...(cur?{}:{act:()=>stDel(id,{ids:[it.id]},stName(it),T("askStDel",fsize(it.size))+"\n\n"+it.id)})};};
+  return [...first([{id:"st_engine",whose:"larp",info:true,label:T("stEngine"),about:T("stEngineAbout"),val:()=>(ENG.source?eName(ENG.source)+" "+ENG.tag:T("engBy"))+" · "+fsize(STORE.engine)},...by("larp").map(line)],"grpLarp"),
+    ...(STORE.vodka!=null||by("vodka").length?first([...(STORE.vodka!=null?[{id:"st_vodka",whose:"vodka",info:true,label:T("stVodka"),about:T("stVodkaAbout"),val:()=>(vod().tag?"Vodka "+vod().tag+" · ":"")+fsize(STORE.vodka)}]:[]),...by("vodka").map(line)],"grpVodka"):[]),
+    ...first(by("").map(line),"stShared"),
+    {id:"st_all",grp:"stOldHead",label:()=>T("stAll"),about:T("stAllAbout"),val:()=>STBUSY?T("stBusy"):old.length?fsize(sum):T("stNone"),isSet:()=>!!old.length,
       act:()=>old.length?stDel("st_all",{all:true},T("stAll"),T("askStAll",old.length,fsize(sum))):SND.no()}];}
 
 // --- The screens: which section, where the focus is (the sections' names, the list, or a line's values) ---
@@ -1823,15 +1855,32 @@ let SECS=[],sec=0,zone="list",rcur=0,ocur=0,shown="",ROWEL=[];
 const txt=x=>typeof x==="function"?x():x;
 function build(){SECS=sections();if(sec>=SECS.length)sec=0;shown="";
   const tb=$("tabs");tb.innerHTML='<kbd id="t-l">LB</kbd>';
-  SECS.forEach((s,i)=>{const d=document.createElement("div");d.className="tab";d.textContent=s.name;d.onclick=()=>{POP=null;go(i);};tb.appendChild(d);});
+  tabsShown().forEach(t=>{const d=document.createElement("div");d.className="tab";d.tabId=t;d.textContent=T(TABN[t]);d.onclick=()=>{POP=null;goTab(t);};tb.appendChild(d);});
   tb.insertAdjacentHTML("beforeend",'<kbd id="t-r">RB</kbd>');signs();}
+// The tabs shown (those with a section) and the one the current section belongs to.
+const tabsShown=()=>TABS.filter(t=>SECS.some(s=>s.tab===t)),tabNow=()=>(SECS[sec]||{}).tab||"home";
+// The settings' group seen last, where Réglages opens again; the groups column's elements ([section, element]).
+let LASTSET="",GEL=[];
+function tabSec(t){if(t==="set"){const i=SECS.findIndex(s=>s.id===LASTSET&&s.tab==="set");if(i>=0)return i;}return SECS.findIndex(s=>s.tab===t);}
+// A tab opened: the tab bar keeps the focus when it had it, Réglages opens on its groups, the other pages on their lines.
+function goTab(t){const i=tabSec(t);if(i<0||(i===sec&&zone!=="opts"))return SND.no();sec=i;zone=zone==="tabs"?"tabs":t==="set"?"groups":"list";rcur=0;SND.move();draw();}
+function tabStep(d){const v=tabsShown(),j=v.indexOf(tabNow())+d;if(j<0||j>=v.length)return SND.no();goTab(v[j]);}
+// The groups column of Réglages: each group's name, the current one marked, a click opening it.
+function groupsFill(){const g=$("groups");GEL=[];SECS.forEach((x,i)=>{if(x.tab!=="set")return;const d=document.createElement("div");d.className="gitem";d.textContent=x.name;
+  d.onclick=()=>{POP=null;if(sec!==i){sec=i;rcur=0;}zone="groups";SND.move();draw();};g.appendChild(d);GEL.push([i,d]);});}
+const LISTPANEL='<div class="list" id="rows"></div><div class="panel" id="panel"><h2 id="p-title"></h2><p id="p-text"></p><div class="now" id="p-cur"></div><div class="vals" id="vals"></div></div>';
 // What a section shows: its id, the Clavier section drawn apart from its list.
 const sid=()=>SECS[sec].id+(kbBoard()?"+":"");
-function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard();shown=sid();pg.className="page "+(s.id==="home"?"home":kb?"kbp":"set");pg.onmousedown=null;if(!still){void pg.offsetWidth;pg.classList.add("swap");}
-  if(kb)return kbPage(pg);
-  if(s.id==="home"){pg.innerHTML='<div class="start" id="rows"></div><div class="hside" id="hside"></div>';}
-  else pg.innerHTML='<div class="list" id="rows"></div><div class="panel" id="panel"><h2 id="p-title"></h2><p id="p-text"></p><div class="now" id="p-cur"></div><div class="vals" id="vals"></div></div>';
-  const box=$("rows");ROWEL=[];let more=null;
+function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard(),g3=s.tab==="set";shown=sid();GEL=[];
+  pg.className="page "+(s.id==="home"?"home":kb?"kbp":"set")+(g3?" g3":"")+(s.tab==="saves"?" svp":"");pg.onmousedown=null;if(!still){void pg.offsetWidth;pg.classList.add("swap");}
+  // Réglages: the groups on the left, then the chosen group's lines and the panel (or the keyboard drawn).
+  if(g3){pg.innerHTML='<div class="groups" id="groups"></div>'+(kb?'<div class="kbwrap" id="kbwrap"></div>':LISTPANEL);groupsFill();if(kb)return kbPage($("kbwrap"));}
+  else if(kb)return kbPage(pg);
+  else if(s.id==="home"){pg.innerHTML='<div class="start" id="rows"></div><div class="hside" id="hside"></div>';}
+  // Sauvegardes: the engines' cards side by side over the list, the transfer between them.
+  else if(s.tab==="saves")pg.innerHTML='<div class="svmain"><div class="engines" id="engs"></div><div class="list" id="rows"></div></div>'+LISTPANEL.replace('<div class="list" id="rows"></div>',"");
+  else pg.innerHTML=LISTPANEL;
+  const box=$("rows");ROWEL=[];let more=null,swap=null;
   s.rows.forEach((r,i)=>{const d=document.createElement("div");ROWEL.push(d);let at=null;
     if(r.grp){const h=document.createElement("div");h.className="grp";h.textContent=T(r.grp);box.appendChild(h);}
     if(r.head){d.note=document.createElement("div");d.note.className="note";d.note.innerHTML="<b></b><span></span>"+(r.bar?'<div class="meter"><i></i></div>':"");box.appendChild(d.note);}
@@ -1840,19 +1889,22 @@ function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard();shown=sid();pg.
       d.innerHTML=news?'<h2><span class="l"></span><small id="ver"></small></h2><div class="cards">'+newsCards()+'</div>':r.eng?'<span class="l"></span><small></small><i class="arr"></i>':`<svg><use href="#i-${r.icon}"/></svg><div><span class="l"></span><small></small></div>`;
       if(news)at=$("hside");else if(r.main){at=document.createElement("div");at.className="playline";box.appendChild(at);}
       else if(HSMALL.includes(r.id)){if(!more){more=document.createElement("div");more.className="more";box.appendChild(more);}at=more;}}
-    else{d.className="row"+(r.info?" info":"");d.innerHTML='<span class="l"></span><span class="c"></span><span class="v"></span><svg class="go"><use href="#i-go"/></svg>';}
+    else{d.className="row"+(r.info?" info":"")+(r.card?" card":"");d.innerHTML='<span class="l"></span><span class="c"></span><span class="v"></span><svg class="go"><use href="#i-go"/></svg>';
+      // A card in the engines' strip; the two transfers together between the cards.
+      if(r.card==="swap"){if(!swap){swap=document.createElement("div");swap.className="trfs";$("engs").appendChild(swap);}at=swap;}else if(r.card)at=$("engs");}
     d.onmouseenter=()=>{if(!CAP&&zone!=="opts"&&(rcur!==i||zone!=="list")){zone="list";rcur=i;SND.move();draw();}};
     d.onclick=()=>{if(zone==="opts")back(true);zone="list";rcur=i;draw();enter();};(at||box).appendChild(d);
     if(at&&r.main)at.insertAdjacentHTML("beforeend",'<div class="hstate"><p class="st"><i class="hs-dot" id="hs-d"></i><span id="hs-t"></span></p><p class="sum" id="sum"></p><p class="played" id="played"></p><p class="pc" id="pcline"></p></div>');});}
 function vals(){const r=SECS[sec].rows[rcur],box=$("vals");if(!box)return;box.innerHTML="";if(zone!=="opts"||!r.opts)return;const now=r.get();
   r.opts().forEach(([v,l,sub,off,rec],i)=>{const d=document.createElement("div");d.className="opt"+(v===now?" cur":"")+(off?" off":"");d.innerHTML=`<i class="dot"></i><div><b></b>${rec?'<em class="tag"></em>':""}${sub?"<small></small>":""}</div>`;
-    d.querySelector("b").textContent=l;if(rec)d.querySelector(".tag").textContent=T("recTag");if(sub)d.querySelector("small").textContent=sub;
+    d.querySelector("b").textContent=l;if(rec)d.querySelector(".tag").textContent=typeof rec==="string"?rec:T("recTag");if(sub)d.querySelector("small").textContent=sub;
     d.onmouseenter=()=>{if(ocur!==i){ocur=i;SND.move();draw();}};d.onclick=()=>{ocur=i;choose();};box.appendChild(d);});}
-function draw(){fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(EARM&&(zone!=="list"||(s.rows[rcur]||{}).id!=="engup"))EARM=false;if(QARM&&(!RUN||zone!=="list"||(s.rows[rcur]||{}).id!=="quit"))QARM=false;if(shown!==sid())page();
-  [...$("tabs").querySelectorAll(".tab")].forEach((d,i)=>d.classList.toggle("cur",i===sec));$("tabs").classList.toggle("focus",zone==="tabs");
+function draw(){fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(s.tab==="set")LASTSET=s.id;if(EARM&&(zone!=="list"||(s.rows[rcur]||{}).id!=="engup"))EARM=false;if(shown!==sid())page();
+  [...$("tabs").querySelectorAll(".tab")].forEach(d=>d.classList.toggle("cur",d.tabId===s.tab));$("tabs").classList.toggle("focus",zone==="tabs");
+  GEL.forEach(([i,d])=>{d.classList.toggle("cur",i===sec);d.classList.toggle("on",i===sec&&zone==="groups");});
   if(rcur>=s.rows.length)rcur=s.rows.length-1;
   $("h-min").style.display=RUN?"none":"";if(kbBoard())return kbDraw();
-  ROWEL.forEach((d,i)=>{const r=s.rows[i],on=i===rcur&&zone!=="tabs";d.classList.toggle("on",on);d.querySelector(".l").textContent=txt(r.label);
+  ROWEL.forEach((d,i)=>{const r=s.rows[i],on=i===rcur&&zone!=="tabs"&&zone!=="groups";d.classList.toggle("on",on);d.querySelector(".l").textContent=txt(r.label);
     if(d.note){const [b,t]=r.head();d.note.querySelector("b").textContent=b;d.note.querySelector("span").textContent=t;if(r.bar)d.note.querySelector("i").style.width=(r.bar()*100).toFixed(1)+"%";}
     if(s.id==="home"){d.querySelector("small").textContent=txt(r.sub)||"";d.classList.toggle("off",!!(r.off&&r.off()));}
     else{const v=d.querySelector(".v"),c=d.querySelector(".c");if(c){c.textContent=costTag(r);c.className="c"+(costOf(r)&&costOf(r)[1]?" l"+costOf(r)[1]:"");}v.textContent=r.val?r.val():"";v.classList.toggle("set",!!(r.isSet&&r.isSet()&&!r.info));d.classList.toggle("wait",!!CAP&&r.id==="kb_"+CAP.c);}
@@ -1860,7 +1912,7 @@ function draw(){fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(EARM&&(z
   if(s.id==="home"){const vr=$("ver"),sm=$("sum"),ht=$("hs-t"),hd=$("hs-d"),[hk,hc]=homeState();if(vr)vr.textContent=T("verLine",SELF.version||VERSION);homeInfo();
     if(sm){sm.innerHTML="";summary().forEach((x,i)=>{const b=document.createElement(i?"span":"b");b.textContent=(i?", ":"")+x;sm.appendChild(b);});}
     if(ht)ht.textContent=T(hk,PROPOSE?num(PROPOSE[0]):"");if(hd)hd.className="hs-dot"+(hc?" "+hc:"");}
-  else{const r=s.rows[rcur];$("rows").classList.toggle("dim",zone==="opts");$("p-title").textContent=txt(r.label);$("p-text").textContent=(txt(r.about)||"")+costLine(r)+recLine(r)+(RUN&&!r.info&&!["home","sys","shot"].includes(s.id)?"\n\n"+T(r.closed?"larpRun":"nextStart"):"");
+  else{const r=s.rows[rcur];$("rows").classList.toggle("dim",zone==="opts");$("p-title").textContent=txt(r.label);$("p-text").textContent=(txt(r.about)||"")+costLine(r)+recLine(r)+(RUN&&!r.info&&!["home","sys","eng","store","shot"].includes(s.id)?"\n\n"+T(r.closed?"larpRun":"nextStart"):"");
     $("p-cur").textContent=CAP?T(CAP.msg,...CAP.args):r.opts&&r.val?T("now",r.val()):r.now?T("now",r.now()):"";$("panel").classList.toggle("open",zone==="opts");$("panel").classList.toggle("cap",!!CAP);
     if(zone==="opts"){let o=[...$("vals").children];if(!o.length){vals();o=[...$("vals").children];if(!o.length){zone="list";return draw();}}o.forEach((d,i)=>{d.classList.toggle("on",i===ocur);if(i===ocur)d.scrollIntoView({block:"nearest"});});}
     else $("vals").innerHTML="";}}
@@ -1880,23 +1932,32 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
   if(k==="mute"&&homeEng())return engStep(1);
   if(k==="mute"){MUTE=!MUTE;$("h-snd").textContent=T(MUTE?"hUnmute":"hMute");if(S){S.display.dash_mute=MUTE?"1":"0";post("save");}if(!MUTE)SND.pick();return draw();}
   if(k==="min")return mini();
-  if(k==="lb"||k==="rb"){if(zone==="opts")zone="list";POP=null;return go(sec+(k==="rb"?1:-1));}
+  if(k==="lb"||k==="rb"){if(zone==="opts")zone="list";POP=null;return tabStep(k==="rb"?1:-1);}
   const s=SECS[sec];
   // The drawn Clavier section has its own moves; B without a choice open goes back as from any section.
-  if(kbBoard()&&zone!=="tabs"&&(k!=="b"||POP))return kbNav(k);
+  if(kbBoard()&&zone!=="tabs"&&zone!=="groups"&&(k!=="b"||POP))return kbNav(k);
+  // Réglages' groups: up and down from one to the next (above the first, the tabs), right or A into its lines, B home.
+  if(zone==="groups"){const G=SECS.map((x,i)=>x.tab==="set"?i:-1).filter(i=>i>=0),j=G.indexOf(sec);
+    if(k==="up"||k==="down"){const n=j+(k==="down"?1:-1);if(n<0){zone="tabs";SND.move();return draw();}if(n>=G.length)return SND.no();sec=G[n];rcur=0;SND.move();return draw();}
+    if(k==="right"||k==="a"){zone="list";SND.move();return draw();}
+    if(k==="b"){sec=0;rcur=0;zone="list";SND.back();return draw();}return SND.no();}
   if(zone==="opts"){const n=s.rows[rcur].opts().length;
     if(k==="up"||k==="down"){const o=Math.min(n-1,Math.max(0,ocur+(k==="down"?1:-1)));if(o===ocur)return SND.no();ocur=o;SND.move();return draw();}
     if(k==="a")return choose();if(k==="b"||k==="left")return back();return;}
-  if(zone==="tabs"){if(k==="left"||k==="right")return go(sec+(k==="right"?1:-1));if(k==="down"||k==="a"){zone="list";SND.move();return draw();}
-    if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;zone="list";rcur=0;SND.back();return draw();}}return;}
+  if(zone==="tabs"){if(k==="left"||k==="right")return tabStep(k==="right"?1:-1);if(k==="down"||k==="a"){zone=s.tab==="set"?"groups":"list";SND.move();return draw();}
+    if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;zone="list";rcur=0;SND.back();return draw();}return homeQuit();}return;}
   if(k==="up"){if(rcur===0){zone="tabs";SND.move();return draw();}rcur--;SND.move();return draw();}
   if(k==="down"){if(rcur>=s.rows.length-1)return SND.no();rcur++;SND.move();return draw();}
   // Home: ◀ ▶ step the engine on its control, and go from one small action to the next, the last one leading to what is new.
   if(s.id==="home"&&(k==="left"||k==="right")){const r=s.rows[rcur],n=rcur+(k==="right"?1:-1),to=s.rows[n],sm=x=>!!x&&HSMALL.includes(x.id);
     if(r.eng)return engStep(k==="right"?1:-1);if(to&&(sm(r)&&sm(to)||k==="right"&&sm(r)&&to.id==="news"||k==="left"&&r.id==="news"&&sm(to))){rcur=n;SND.move();return draw();}return SND.no();}
+  // The engines' cards and the transfers between them: ◀ ▶ from one to the next.
+  if(s.rows[rcur].card&&(k==="left"||k==="right")){const n=rcur+(k==="right"?1:-1);if(!s.rows[n]||!s.rows[n].card)return SND.no();rcur=n;SND.move();return draw();}
   if(k==="a"||(k==="right"&&s.rows[rcur].opts))return enter();
+  if(k==="left"&&s.tab==="set"){zone="groups";SND.move();return draw();}
   if(k==="b"&&s.id==="kb"&&KBVIEW==="list"){KBVIEW="board";SND.back();return draw();}
-  if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;rcur=0;SND.back();return draw();}}
+  if(k==="b"&&s.tab==="set"){zone="groups";SND.back();return draw();}
+  if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;rcur=0;SND.back();return draw();}return homeQuit();}
 }
 // --- The opening: played once when the page starts, over it, while the page asks the host for everything underneath ---
 // Not played when turned off (the host writes `display.dash_intro` on the page's root before it starts), when the system
@@ -2137,9 +2198,9 @@ function svDo(cmd,extra){if(RUN||WARMING){SND.no();return setStatus(WARMING?"war
 function svPick(b,row,what){if(what==="export")return svDo("save_export",{id:b.id});if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"svRun");}
   if(SVBUSY||EST)return SND.no();const back=what==="restore";
   ask(T(back?"svRestore":"svDelete"),back?T("askSvRestore",svWhen(SAVES.current.modified)):T("askSvDelete",fsize(b.size)),T(back?"svRestore":"askDelete"),()=>svDo(back?"save_restore":"save_delete",{id:b.id}));}
-function svRows(){if(!SAVES){if(!SVASK&&ROOT){SVASK=true;post("saves");}return [{id:"sv_wait",info:true,label:T("svScan"),about:T("svScanAbout"),val:()=>"…"}];}
+function svRows(){if(!SAVES){if(!SVASK&&ROOT){SVASK=true;post("saves");}return [...svCards(),{id:"sv_wait",info:true,label:T("svScan"),about:T("svScanAbout"),val:()=>"…"}];}
   const c=SAVES.current,list=SAVES.backups||[];
-  return [{id:"sv_all",grp:"svNow",info:true,label:T("svAll"),about:c.size?T("svAllAbout"):T("svNoneAbout"),val:()=>c.size?svWhen(c.modified)+" · "+fsize(c.size):T("svNone")},
+  return [...svCards(),{id:"sv_all",grp:"svNow",info:true,label:T("svAll"),about:c.size?T("svAllAbout"):T("svNoneAbout"),val:()=>c.size?svWhen(c.modified)+" · "+fsize(c.size):T("svNone")},
     ...c.containers.filter(x=>x.name).map(x=>({id:"sv:"+x.name,info:true,label:svName(x.name),about:T("svCont",x.name),val:()=>svWhen(x.modified)+" · "+fsize(x.size)})),
     {id:"sv_backup",label:T("svBackup"),about:T("svBackupAbout"),val:()=>SVBUSY==="save_backup"?T("svBusy"):list.length?T("svBackupVal",svWhen(list[0].made)):T("svBackupNo"),
       opts:()=>[["",T("svLblNone"),""]].concat(["mission","update","mods","keep"].map(k=>[k,T("svL_"+k),""])),get:()=>null,set:v=>svDo("save_backup",{label:v})},
@@ -2155,6 +2216,14 @@ function svRows(){if(!SAVES){if(!SVASK&&ROOT){SVASK=true;post("saves");}return [
     {id:"sv_import",label:T("svImport"),about:T("svImportAbout"),val:()=>SVBUSY==="save_import"?T("svBusy"):"",act:()=>{SND.pick();svDo("save_import");}},
     {id:"sv_opensaves",label:T("svOpenSaves"),about:T("svOpenSavesAbout"),val:()=>T("open"),act:()=>{SND.pick();post("save_open",{what:"saves"});}},
     {id:"sv_opencopies",label:T("svOpenCopies"),about:T("svOpenCopiesAbout"),val:()=>T("open"),act:()=>{SND.pick();post("save_open",{what:"backups"});}}];}
+// The engines' cards (Larp's, Vodka's when installed) and, with both, the transfers between them; none from a host that does not tell.
+function svCards(){const E=SAVES&&SAVES.engines,card=e=>{const x=E[e]||{};return {id:"svc_"+e,card:e,info:true,label:vname(e),
+    about:()=>T(x.held?"svCardAbout":"svCardNone",vname(e))+"\n\n"+e+"\\data\\7952987A\\saves",
+    val:()=>x.held?svWhen(x.modified)+" · "+fsize(x.size):T("svNone")};};
+  return [...(E&&ENG.installed?[card("larp")]:[]),
+    ...(bothEngines()?[{id:"trflv",card:"swap",label:T("trfLV"),about:T("trfAbout"),val:()=>ENG.larp_saves?"":T("trfNone"),act:()=>trf("larp","vodka")},
+      {id:"trfvl",card:"swap",label:T("trfVL"),about:T("trfAbout"),val:()=>vod().saves?"":T("trfNone"),act:()=>trf("vodka","larp")}]:[]),
+    ...(E&&vod().installed?[card("vodka")]:[])];}
 const svSec=()=>ENG.installed?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[];
 // The host's answers; the list asked again at the start, when an engine appears and after a run (the game saved).
 {const h=window.host;window.host=m=>{h(m);
@@ -2216,7 +2285,7 @@ function glide(box,el){if(!box||!box.classList)return;let g=box._fx;
   g.classList.toggle("wait",el.classList.contains("wait"));g.style.opacity="1";g._on=true;
   if(fresh||back){void g.offsetWidth;g.classList.remove("snap","pos");}}
 // The sections' underline under the current name, its width by scale (only transform moves).
-function tabGlide(){const tb=$("tabs");if(!tb||!tb.querySelectorAll||typeof getComputedStyle!=="function")return;const t=[...tb.querySelectorAll(".tab")][sec];
+function tabGlide(){const tb=$("tabs");if(!tb||!tb.querySelectorAll||typeof getComputedStyle!=="function")return;const t=[...tb.querySelectorAll(".tab")].find(d=>d.tabId===tabNow());
   if(!t||typeof t.offsetLeft!=="number")return;let u=tb._fx;const fresh=!u||u.parentNode!==tb;
   if(fresh){u=tb._fx=document.createElement("div");u.className="tfx snap";tb.appendChild(u);tb.classList.add("glide");}
   const pad=parseFloat(getComputedStyle(t).paddingLeft)||0,rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16,
@@ -2226,7 +2295,7 @@ function tabGlide(){const tb=$("tabs");if(!tb||!tb.querySelectorAll||typeof getC
 let MV={sec:-1,key:"",zone:"",psec:-1};
 // After each drawing: the highlights, the description cross-fading to another line, a line's values entering.
 function motionDraw(){if(!S||!SECS.length)return;const home=SECS[sec].id==="home";tabGlide();if(kbBoard()){MV.sec=sec;MV.zone=zone;return;}
-  if(!home){const p=$("p-text"),vb=$("vals");glide($("rows"),zone!=="tabs"?ROWEL[rcur]:null);glide(vb,zone==="opts"&&vb&&vb.children?vb.children[ocur]:null);
+  if(!home){const p=$("p-text"),vb=$("vals");glide($("rows"),zone!=="tabs"&&zone!=="groups"&&!(SECS[sec].rows[rcur]||{}).card?ROWEL[rcur]:null);glide(vb,zone==="opts"&&vb&&vb.children?vb.children[ocur]:null);
     const key=sec+":"+rcur;if(MV.sec===sec&&key!==MV.key&&zone!=="tabs")fade([$("p-title"),p,$("p-cur")],[{opacity:0,transform:"translateY(.4rem)"},{opacity:1,transform:"none"}],"med");
     if(MV.zone!=="opts"&&zone==="opts")fade(vb,[{opacity:0,transform:"translateX(-1.6rem)"},{opacity:1,transform:"none"}],"slow");
     else if(MV.zone==="opts"&&zone!=="opts")fade($("p-cur"),[{opacity:0},{opacity:1}],"fast");
@@ -2270,7 +2339,7 @@ Object.assign(I18N.es,{forkOnly:"Disponible con el motor CTA Larp fork: se elige
 // Our fork installed: larp-amd's (`cta`) or one over LarpCity (`city-*-cta`).
 const eIsFork=()=>/(^|-)cta$/.test(ENG.source||"");
 // The lines that need it: the warm-up (Système) and the home screen's proposal of one, both `larp warm`, which only our fork has.
-const FORKONLY={warm:()=>!ENG.warm&&!WARMING,wnow:()=>!ENG.warm&&!WARMING},forkOff=r=>!!r&&!!FORKONLY[r.id]&&FORKONLY[r.id](),
+const FORKONLY={warm:()=>warmEng()==="larp"&&!ENG.warm&&!WARMING,wnow:()=>!ENG.warm&&!WARMING},forkOff=r=>!!r&&!!FORKONLY[r.id]&&FORKONLY[r.id](),
   // Lines that stay usable but whose fix is our fork's: LarpCity's frame generation.
   forkNote=r=>forkOff(r)?T("forkOnly"):r.id==="frame_generation"&&ENG.city&&!eIsFork()?T("forkFg"):"";
 // After each drawing: those lines greyed (on the home screen their second line says why), the panel's line under the description.
@@ -2292,8 +2361,11 @@ Object.assign(I18N.es,{aboutRow:"Acerca de",aboutText:"El launcher de Claude The
 // where it does nothing (the home screen, but over a running game where it goes back to it); X changes the engine where
 // the home screen shows it, and the sound everywhere else.
 function keyLine(){const s=S&&SECS[sec],home=!!s&&s.id==="home",r=s&&s.rows[rcur]||{},set=(id,t)=>{const e=$(id);if(e)e.textContent=t;};
-  set("h-a",home&&zone==="list"&&r.main?txt(r.label):T("hChoose"));set("h-b",home&&OVER==="home"?T("resume"):T("hBack"));set("h-y",T("hMin"));
-  const b=$("h-bk");if(b&&b.style)b.style.display=!home||OVER==="home"?"":"none";set("h-snd",homeEng()?T("hEngine"):T(MUTE?"hUnmute":"hMute"));}
+  // A says what it does on the line in focus: Play's own words, open a group, turn a mod on or off, change a value, else choose.
+  set("h-a",home&&zone==="list"&&r.main?txt(r.label):zone==="groups"?T("hOpen"):zone==="opts"?T("hChoose"):/^mod:/.test(r.id||"")?T("hToggle"):r.opts?T("hChange"):T("hChoose"));
+  // B goes back, on the home screen it quits (over a running game it closes the game; over the quick menu it resumes).
+  set("h-b",home&&OVER==="home"?T("resume"):home&&zone!=="opts"?T(RUN?"gClose":"quit"):T("hBack"));set("h-y",T("hMin"));
+  const b=$("h-bk");if(b&&b.style)b.style.display="";set("h-snd",homeEng()?T("hEngine"):T(MUTE?"hUnmute":"hMute"));}
 {const draw3=draw;draw=function(){draw3.apply(this,arguments);keyLine();};}
 // "About", after the launcher's update in Système: its version and who made it.
 {const sections1=sections;sections=function(){const all=sections1(),sys=all.find(s=>s.id==="sys");
@@ -2367,8 +2439,8 @@ function tourSteps(){const has=id=>SECS.some(s=>s.id===id),open=r=>!!r&&!!r.opts
     {id:"perf",sec:"perf",el:()=>$("rows")},
     {id:"kb",sec:"kb",el:()=>$("page")},
     {id:"mods",sec:"mods",el:()=>$("rows")},
-    {id:"up",sec:"sys",row:r=>r.id==="engup",el:at},
-    {id:"st",sec:"sys",row:r=>/^st[_:]/.test(r.id),el:at},
+    {id:"up",sec:"eng",row:r=>r.id==="engup",el:at},
+    {id:"st",sec:"store",row:r=>/^st[_:]/.test(r.id),el:at},
     {id:"keys",sec:"home",el:()=>document.querySelector&&document.querySelector(".hints")},
     {id:"end",sec:"home"}].filter(s=>s&&(!s.sec||has(s.sec)));}
 function tourStart(first){if(!S||RUN||TOUR||NEWS||!SECS.length)return SND.no();TOUR={i:0,steps:tourSteps(),first:!!first};
@@ -2697,6 +2769,113 @@ relang();setInterval(clock,10000);requestAnimationFrame(pads);
 post("init");
 // A question shown takes every press until it is answered.
 {const n=nav;nav=function(k){return ASK?askNav(k):SHOTV>=0?shotNav(k):n(k);};}
+
+// --- The pages of 0.9: the seven tabs' names, Réglages' groups, the engines' warm-up and Vodka's removal ---
+Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegardes",tabAch:"Succès",tabShot:"Captures",tabMods:"Mods",tabStore:"Stockage",
+  gKb:"Clavier et souris",grpEng:"Moteurs",grpLauncher:"Launcher",grpRun:"Au lancement",grpLarp:"Larp",grpVodka:"Vodka",
+  modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Dossier des mods de Vodka",vmodsAbout:"Vodka a son propre dossier de mods (vodka\\mods), à part de celui de Larp : les mods de Larp ne s'y chargent pas, et le launcher ne liste pas ceux de Vodka. Ouvre-le pour y poser ou retirer les siens.",
+  stVodka:"Moteur Vodka",stVodkaAbout:"La place que prend le moteur Vodka installé, à côté de Larp.",stShared:"Launcher et autres",stOldHead:"Ce qui ne sert plus",stK_logs:"Journaux",stA_logs:"Les journaux que le moteur écrit à chaque lancement. Ils servent à comprendre un plantage ; les supprimer ne change rien au jeu.",
+  svCardAbout:"Les sauvegardes de {0}, telles que le jeu les a écrites : quand elles ont changé pour la dernière fois et la place qu'elles prennent.",svCardNone:"{0} n'a pas encore de sauvegardes de ce jeu.",
+  hOpen:"Ouvrir",hToggle:"Activer ou couper",hChange:"Changer",quitAsk:"Quitter le launcher ?",quitAskSub:"Le launcher se ferme. Tes réglages sont déjà enregistrés.",
+  warmAboutAsk:"Prépare d'avance les shaders du moteur qui va lancer le jeu. Larp et Vodka sont installés et le moteur est demandé à chaque lancement : le launcher te demande d'abord lequel.",
+  vwAbout:"Prépare d'avance, sans lancer le jeu, les shaders de Vodka (le moteur qui lancera le jeu), dans le mode choisi. C'est long ; tu peux l'arrêter quand tu veux.\n\nComplet (recommandé) : traduit les shaders et prépare aussi les pipelines du GPU de chacun. Le plus long, mais il reste le moins de pipelines à compiler pendant la partie ; c'est le mode par défaut du launcher de Vodka.\nÉquilibré : traduit les shaders et ne vérifie que les pipelines que le jeu a déjà utilisés avec les mêmes réglages graphiques.\nRapide : traduit seulement les shaders. Le plus court, mais les pipelines se compileront pendant la partie.",
+  vw_full:"Complet",vw_fullSub:"Traduit les shaders et prépare aussi les pipelines de chacun : le plus long, mais il reste le moins à compiler pendant la partie.",
+  vw_balanced:"Équilibré",vw_balancedSub:"Traduit les shaders et ne vérifie que les pipelines déjà utilisés en jeu avec les mêmes réglages graphiques.",
+  vw_fast:"Rapide",vw_fastSub:"Traduit seulement les shaders : le plus court, mais les pipelines se compileront pendant la partie.",vwRec:"Recommandé",
+  vwAskT:"Préparer les shaders de Vodka",vwAsk:"Mode {0}. Cela peut durer longtemps ; tu peux l'arrêter quand tu veux, et tu ne peux pas jouer pendant ce temps.",
+  vwRun:"Préparation des shaders de Vodka",vwDone:"Shaders de Vodka préparés.",vwFail:"La préparation des shaders de Vodka s'est arrêtée (code {0}) : voir ses journaux.",vwStopped:"Préparation des shaders de Vodka arrêtée.",
+  vwWhich:"Larp et Vodka sont installés et le moteur est demandé à chaque lancement : pour lequel préparer les shaders ?",
+  vrm:"Retirer Vodka",vrmAbout:"Retire Vodka de ce PC : son moteur, son cache de shaders, ses journaux, ses réglages et ses sauvegardes, après en avoir gardé une copie si tu le veux. Larp n'est pas touché.",
+  vrmAskT:"Retirer Vodka ?",vrmAsk:"Le moteur Vodka, son cache de shaders, ses journaux, ses réglages et ses sauvegardes seront supprimés. Larp n'est pas touché : ni son moteur, ni ses réglages, ni ses sauvegardes.",vrmGo:"Retirer",
+  vrmKeepT:"Garder ses sauvegardes ?",vrmKeepX:"Le launcher peut d'abord copier les sauvegardes de Vodka parmi les copies de la page Sauvegardes, d'où tu pourras les remettre.",vrmKeep:"Garder une copie",vrmNoKeep:"Ne pas garder",
+  vrmBusy:"Retrait…",vrmDone:"Vodka retiré.",vrmDoneKept:"Vodka retiré ; ses sauvegardes sont parmi les copies.",
+  trTabsX:"Tout est rangé en pages, nommées ici en haut : Accueil d'abord, puis Réglages, Sauvegardes, Succès, Captures, Mods et Stockage.",
+  trUpX:"Dans Réglages, Moteurs, le moteur vérifie s'il existe une version plus récente et l'installe d'ici ; tes sauvegardes et tes réglages sont gardés.",
+  trEndX:"Ce tour se revoit quand tu veux dans Réglages, Launcher, ligne « Revoir le tutoriel »."});
+Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:"Achievements",tabShot:"Captures",tabMods:"Mods",tabStore:"Storage",
+  gKb:"Keyboard and mouse",grpEng:"Engines",grpLauncher:"Launcher",grpRun:"At start",grpLarp:"Larp",grpVodka:"Vodka",
+  modsLarp:"Larp's mods",modsVodka:"Vodka's mods",vmods:"Vodka's mods folder",vmodsAbout:"Vodka has its own mods folder (vodka\\mods), apart from Larp's: Larp's mods are not loaded from it, and the launcher does not list Vodka's. Open it to add or take away its mods.",
+  stVodka:"Vodka engine",stVodkaAbout:"The space taken by the Vodka engine installed beside Larp.",stShared:"Launcher and others",stOldHead:"No longer used",stK_logs:"Logs",stA_logs:"The logs the engine writes at each start. They help understand a crash; deleting them changes nothing in the game.",
+  svCardAbout:"{0}'s saves, as the game wrote them: when they last changed and the space they take.",svCardNone:"{0} has no saves of this game yet.",
+  hOpen:"Open",hToggle:"Turn on or off",hChange:"Change",quitAsk:"Quit the launcher?",quitAskSub:"The launcher closes. Your settings are already saved.",
+  warmAboutAsk:"Prepares ahead of time the shaders of the engine that will start the game. Larp and Vodka are installed and the engine is asked at each start: the launcher asks you which one first.",
+  vwAbout:"Prepares ahead of time, without starting the game, the shaders of Vodka (the engine that will start the game), in the mode chosen. It is long; you can stop it whenever you like.\n\nFull (recommended): translates the shaders and also prepares each one's GPU pipelines. The longest, but it leaves the fewest pipelines to compile while you play; it is Vodka's own launcher's default.\nBalanced: translates the shaders and only checks the pipelines the game has already used with the same graphics settings.\nFast: only translates the shaders. The shortest, but the pipelines will compile while you play.",
+  vw_full:"Full",vw_fullSub:"Translates the shaders and also prepares each one's pipelines: the longest, but it leaves the least to compile while you play.",
+  vw_balanced:"Balanced",vw_balancedSub:"Translates the shaders and only checks the pipelines already used in game with the same graphics settings.",
+  vw_fast:"Fast",vw_fastSub:"Only translates the shaders: the shortest, but the pipelines will compile while you play.",vwRec:"Recommended",
+  vwAskT:"Prepare Vodka's shaders",vwAsk:"{0} mode. It can take a long time; you can stop it whenever you like, and you cannot play meanwhile.",
+  vwRun:"Preparing Vodka's shaders",vwDone:"Vodka's shaders prepared.",vwFail:"Vodka's shader preparation stopped (code {0}): see its logs.",vwStopped:"Vodka's shader preparation stopped.",
+  vwWhich:"Larp and Vodka are installed and the engine is asked at each start: which one should the shaders be prepared for?",
+  vrm:"Remove Vodka",vrmAbout:"Removes Vodka from this PC: its engine, its shader cache, its logs, its settings and its saves, after keeping a copy of them if you want. Larp is not touched.",
+  vrmAskT:"Remove Vodka?",vrmAsk:"The Vodka engine, its shader cache, its logs, its settings and its saves will be deleted. Larp is not touched: neither its engine, nor its settings, nor its saves.",vrmGo:"Remove",
+  vrmKeepT:"Keep its saves?",vrmKeepX:"The launcher can first copy Vodka's saves among the copies of the Saves page, from where you can put them back.",vrmKeep:"Keep a copy",vrmNoKeep:"Don't keep",
+  vrmBusy:"Removing…",vrmDone:"Vodka removed.",vrmDoneKept:"Vodka removed; its saves are among the copies.",
+  trTabsX:"Everything is sorted into pages, named up here: Home first, then Settings, Saves, Achievements, Captures, Mods and Storage.",
+  trUpX:"In Settings, Engines, the engine checks whether a newer version exists and installs it from here; your saves and settings are kept.",
+  trEndX:"You can take this tour again whenever you like in Settings, Launcher, “Replay the tutorial”."});
+Object.assign(I18N.es,{tabHome:"Inicio",tabSet:"Ajustes",tabSaves:"Partidas",tabAch:"Logros",tabShot:"Capturas",tabMods:"Mods",tabStore:"Almacenamiento",
+  gKb:"Teclado y ratón",grpEng:"Motores",grpLauncher:"Launcher",grpRun:"Al iniciar",grpLarp:"Larp",grpVodka:"Vodka",
+  modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Carpeta de mods de Vodka",vmodsAbout:"Vodka tiene su propia carpeta de mods (vodka\\mods), aparte de la de Larp: los mods de Larp no se cargan desde ella y el launcher no lista los de Vodka. Ábrela para poner o quitar sus mods.",
+  stVodka:"Motor Vodka",stVodkaAbout:"El espacio que ocupa el motor Vodka instalado junto a Larp.",stShared:"Launcher y otros",stOldHead:"Lo que ya no sirve",stK_logs:"Registros",stA_logs:"Los registros que el motor escribe en cada inicio. Sirven para entender un cierre; borrarlos no cambia nada en el juego.",
+  svCardAbout:"Las partidas de {0}, tal como las escribió el juego: cuándo cambiaron por última vez y el espacio que ocupan.",svCardNone:"{0} todavía no tiene partidas de este juego.",
+  hOpen:"Abrir",hToggle:"Activar o desactivar",hChange:"Cambiar",quitAsk:"¿Salir del launcher?",quitAskSub:"El launcher se cierra. Tus ajustes ya están guardados.",
+  warmAboutAsk:"Prepara por adelantado los shaders del motor que va a iniciar el juego. Larp y Vodka están instalados y el motor se pregunta en cada inicio: el launcher te pregunta primero cuál.",
+  vwAbout:"Prepara por adelantado, sin iniciar el juego, los shaders de Vodka (el motor que iniciará el juego), en el modo elegido. Es largo; puedes detenerlo cuando quieras.\n\nCompleto (recomendado): traduce los shaders y además prepara los pipelines de la GPU de cada uno. El más largo, pero deja la menor cantidad de pipelines por compilar durante la partida; es el modo por defecto del launcher de Vodka.\nEquilibrado: traduce los shaders y solo comprueba los pipelines que el juego ya usó con los mismos ajustes gráficos.\nRápido: solo traduce los shaders. El más corto, pero los pipelines se compilarán durante la partida.",
+  vw_full:"Completo",vw_fullSub:"Traduce los shaders y además prepara los pipelines de cada uno: el más largo, pero deja lo mínimo por compilar durante la partida.",
+  vw_balanced:"Equilibrado",vw_balancedSub:"Traduce los shaders y solo comprueba los pipelines ya usados en el juego con los mismos ajustes gráficos.",
+  vw_fast:"Rápido",vw_fastSub:"Solo traduce los shaders: el más corto, pero los pipelines se compilarán durante la partida.",vwRec:"Recomendado",
+  vwAskT:"Preparar los shaders de Vodka",vwAsk:"Modo {0}. Puede tardar mucho; puedes detenerlo cuando quieras y no puedes jugar mientras tanto.",
+  vwRun:"Preparando los shaders de Vodka",vwDone:"Shaders de Vodka preparados.",vwFail:"La preparación de los shaders de Vodka se detuvo (código {0}): mira sus registros.",vwStopped:"Preparación de los shaders de Vodka detenida.",
+  vwWhich:"Larp y Vodka están instalados y el motor se pregunta en cada inicio: ¿para cuál preparar los shaders?",
+  vrm:"Quitar Vodka",vrmAbout:"Quita Vodka de este PC: su motor, su caché de shaders, sus registros, sus ajustes y sus partidas, tras guardar una copia de ellas si quieres. Larp no se toca.",
+  vrmAskT:"¿Quitar Vodka?",vrmAsk:"Se borrarán el motor Vodka, su caché de shaders, sus registros, sus ajustes y sus partidas. Larp no se toca: ni su motor, ni sus ajustes, ni sus partidas.",vrmGo:"Quitar",
+  vrmKeepT:"¿Conservar sus partidas?",vrmKeepX:"El launcher puede copiar antes las partidas de Vodka entre las copias de la página Partidas, desde donde podrás restaurarlas.",vrmKeep:"Conservar una copia",vrmNoKeep:"No conservar",
+  vrmBusy:"Quitando…",vrmDone:"Vodka quitado.",vrmDoneKept:"Vodka quitado; sus partidas están entre las copias.",
+  trTabsX:"Todo está ordenado en páginas, nombradas aquí arriba: Inicio primero, luego Ajustes, Partidas, Logros, Capturas, Mods y Almacenamiento.",
+  trUpX:"En Ajustes, Motores, el motor comprueba si hay una versión más reciente y la instala desde aquí; tus partidas guardadas y tus ajustes se conservan.",
+  trEndX:"Puedes repetir este recorrido cuando quieras en Ajustes, Launcher, “Ver el tutorial de nuevo”."});
+ERRS.push(["Mode de préparation inconnu : ","Unknown preparation mode: ","Modo de preparación desconocido: "],["Préparation des shaders impossible : ","Shader preparation failed: ","No se pudieron preparar los shaders: "],
+  ["Vodka non retiré, ferme ce qui utilise ses fichiers : ","Vodka not removed, close whatever is using its files: ","Vodka no eliminado, cierra lo que esté usando sus archivos: "],
+  ["Suppression refusée : ","Deletion refused: ","Eliminación rechazada: "]);
+// The warm-up belongs to the engine that will start the game: the one answered for a warm-up or a start, else the one the settings
+// fix, else the only one installed; "" when both are installed and the engine is asked at each start.
+let VWARM="",VWL="",VWGOT=false,VRMB=false,WPICK="";
+const VWMODES=["full","balanced","fast"],vwMode=()=>VWMODES.includes(S.display.vodka_prep)?S.display.vodka_prep:"full",
+  engOk=e=>e==="larp"?!!ENG.installed:e==="vodka"?!!vod().installed:false,
+  warmEng=()=>[WPICK,PLAYENG,S&&S.display.engine_run].find(engOk)||(vod().installed&&!ENG.installed?"vodka":ENG.installed&&vod().installed?"":"larp");
+// The line of Réglages, Moteurs: Larp's warm-up started at once, Vodka's by its mode (the remembered one, else full, preselected).
+function warmRow(){const e=warmEng(),name=()=>bothEngines()&&warmEng()?" · "+vname(warmEng()):"";
+  const base={id:"warm",grp:bothEngines()?"grpRun":"",label:()=>T(WARMING?"warmStop":"warm")+name(),isSet:()=>WARMING,
+    about:()=>warmEng()==="vodka"?T("vwAbout"):warmEng()?T("warmAbout"):T("warmAboutAsk")};
+  if(WARMING)return Object.assign(base,{val:()=>VWARM?(VWL||"…"):WM[1]?num(WM[0])+" / "+num(WM[1]):"…",act:()=>VWARM?vwarmStop():warmStop()});
+  if(e==="vodka")return Object.assign(base,{val:()=>T("vw_"+vwMode()),opts:()=>VWMODES.map(m=>[m,T("vw_"+m),T("vw_"+m+"Sub"),false,m==="full"?T("vwRec"):""]),get:vwMode,set:v=>vwarmGo(v)});
+  return Object.assign(base,{val:()=>e==="larp"&&!ENG.warm?T("warmNo"):T("warmGo"),act:startWarm});}
+// A warm-up asked from anywhere: the engine asked first when it is asked at each start; Vodka's modes opened on its line.
+function startWarm(){if(RUN)return SND.no();if(WARMING)return busyNo();const e=warmEng();if(e==="larp")return warmGo();if(e==="vodka")return vwarmOpen();
+  ask(T("engPick"),T("vwWhich"),"Vodka",()=>{WPICK="vodka";vwarmOpen();},"Larp",()=>{WPICK="larp";rebuild();warmGo();});}
+function vwarmOpen(){rebuild();const i=SECS.findIndex(s=>s.id==="eng");if(i<0)return SND.no();sec=i;zone="list";rcur=Math.max(0,SECS[i].rows.findIndex(r=>r.id==="warm"));draw();enter();}
+function vwarmGo(m){if(VST||EST||VRTBUSY||VRMB)return SND.no();if(RUN||WARMING)return busyNo();
+  ask(T("vwAskT"),T("vwAsk",T("vw_"+m))+"\n\n"+T("vw_"+m+"Sub"),T("warmGo"),()=>{S.display.vodka_prep=m;post("save");SND.pick();VWARM=m;WARMING=true;VWL="";VWGOT=false;PROPOSE=null;setStatus("");
+    post("vodka_warm",{mode:m});if(SECS[sec].id==="home")rcur=0;rebuild();});}
+function vwarmStop(){SND.back();post("vodka_warm_stop");}
+// Vodka's removal: asked, then whether to keep a copy of its saves (kept unless the player says not to; B cancels both).
+function vrmRow(){return {id:"vodkarm",label:T("vrm"),about:T("vrmAbout"),val:()=>VRMB?T("vrmBusy"):"",
+  act:()=>{if(VST||EST||VRTBUSY||VRMB)return SND.no();if(RUN||WARMING)return busyNo();
+    ask(T("vrmAskT"),T("vrmAsk"),T("vrmGo"),()=>ask(T("vrmKeepT"),T("vrmKeepX"),T("vrmKeep"),()=>vrmGo(true),T("vrmNoKeep"),()=>vrmGo(false),0));}};}
+function vrmGo(keep){SND.pick();VRMB=true;post("vodka_remove",{keep_saves:keep});draw();}
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="vodka_warm_line"){VWL=String(m.line==null?"":m.line).trim().slice(0,120);VWGOT=true;draw();}
+  if(m.type==="vodka_warm_done"){VWARM="";WARMING=false;VWGOT=false;STK=null;const bad=!!m.error||(!m.stopped&&m.code!==0);
+    $("status").textContent=m.error?said(m.error):m.stopped?T("vwStopped"):m.code===0?T("vwDone"):T("vwFail",m.code==null?"?":m.code);bad?SND.no():SND.pick();
+    if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();post("storage");}
+  // Refused before it started (the game or another job running): nothing to wait for.
+  if(m.type==="error"&&VWARM&&!VWGOT){VWARM="";WARMING=false;rebuild();}
+  if(m.type==="error"&&VRMB){VRMB=false;draw();}
+  if(m.type==="vodka_removed"){VRMB=false;STK=null;$("status").textContent=m.error?said(m.error):T(m.kept?"vrmDoneKept":"vrmDone");m.error?SND.no():SND.pick();post("saves");post("storage");draw();}
+  if(m.type==="running")WPICK="";
+  if(m.type==="transfer_done")post("saves");};}
+// The key line's B for the mouse: back, or on the home screen quit.
+{const e=$("h-bk");if(e){if(e.classList)e.classList.add("click");e.onclick=()=>{if(ASK||NEWS||TOUR)return;nav("b");};}}
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

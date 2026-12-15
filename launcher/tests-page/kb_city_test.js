@@ -30,7 +30,7 @@ layout=new Map([["KeyW","z"],["KeyA","q"],["KeyQ","a"],["KeyZ","w"],["KeyS","s"]
 host({type:"larp_bindings",data:FIX.default});R("kmap()");
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);
 // The board, LarpCity's switches in place of larp-amd's, its five mouse buttons.
-ok(ids.page.className==="page kbp"&&!ids.kboard.classList.contains("off"),"board shown, not faded by larp-amd's switch");
+ok(ids.page.className==="page kbp g3"&&!ids.kboard.classList.contains("off"),"board shown, not faded by larp-amd's switch");
 ok(R("kbChips().map(r=>r.id).join()")==="kcprofile,kcdrive,kbreset,kbview","chips: "+R("kbChips().map(r=>r.id).join()"));
 ok(R("KEYS.filter(k=>k.mouse).map(k=>k.name).join()")==="Mouse1,Mouse2,Mouse3,Mouse5,Mouse4","mouse buttons");
 // Letters by the layout's key: the AZERTY key printed Z is W's place and moves forward (move_up = W, Z is not bound... see below).

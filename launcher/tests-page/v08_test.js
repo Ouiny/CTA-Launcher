@@ -21,12 +21,12 @@ for(const lang of ["fr","en","es"]){
   host({type:"init",settings:{console:"series-s",display:{lang,larp_source:"city-amd-cta"},overrides:{}},root:"C:\\g",running:false});
   host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-2",city:true,warm:true,suggest:"city-amd"});
   // --- the engine before: no line without one kept; with one, asked, then told ---
-  ok(R(`!${row("sys","engback")}`),lang+" no way back without a kept engine");
+  ok(R(`!${row("eng","engback")}`),lang+" no way back without a kept engine");
   host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-2",city:true,warm:true,suggest:"city-amd",before:true,before_tag:"city-1.3.1-1"});
-  ok(txt(row("sys","engback")+".val")==="city-1.3.1-1",lang+" the kept engine's tag");
-  sent.length=0;R(row("sys","engback")+".act()");ok(ask()&&ask()[1].includes("city-1.3.1-1")&&!sent.some(m=>m.cmd==="engine_back"),lang+" asked first: "+JSON.stringify(ask()));
+  ok(txt(row("eng","engback")+".val")==="city-1.3.1-1",lang+" the kept engine's tag");
+  sent.length=0;R(row("eng","engback")+".act()");ok(ask()&&ask()[1].includes("city-1.3.1-1")&&!sent.some(m=>m.cmd==="engine_back"),lang+" asked first: "+JSON.stringify(ask()));
   R("nav('a')");ok(!sent.some(m=>m.cmd==="engine_back")&&!ask(),lang+" cancel is where the focus starts");
-  R(row("sys","engback")+".act()");R("nav('left');nav('a')");ok(sent.some(m=>m.cmd==="engine_back"),lang+" confirmed: "+JSON.stringify(sent));
+  R(row("eng","engback")+".act()");R("nav('left');nav('a')");ok(sent.some(m=>m.cmd==="engine_back"),lang+" confirmed: "+JSON.stringify(sent));
   host({type:"engine_done",tag:"city-1.3.1-1",back:true});ok(st().includes("city-1.3.1-1")&&st()!==R(`T("engDone","city-1.3.1-1")`),lang+" told: "+st());
   host({type:"engine_done",error:"Aucun moteur précédent n'est gardé.",back:true});ok(lang==="fr"||!/moteur/.test(st()),lang+" its refusal in the language: "+st());
   // --- the run's summary ---

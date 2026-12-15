@@ -18,6 +18,7 @@ const key=(code,keyCode,k)=>fire("keydown",{code,keyCode,key:k||""});
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const last=()=>sent[sent.length-1]||{},clear=()=>{sent.length=0;},J=x=>JSON.stringify(x);
 const sec=()=>R(`sections().find(s=>s.rows.some(r=>r.id==="vodka")).id`),ids_=()=>R(`sections().find(s=>s.rows.some(r=>r.id==="vodka")).rows.map(r=>r.id)`);
+const anyRow=id=>`sections().flatMap(s=>s.rows).find(r=>r.id==="${id}")`,allIds=()=>R(`sections().flatMap(s=>s.rows).map(r=>r.id)`);
 const row=id=>`sections().find(s=>s.rows.some(r=>r.id==="vodka")).rows.find(r=>r.id==="${id}")`,val=id=>R(`${row(id)}.val()`);
 const E=(vodka,more)=>Object.assign({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-4",warm:true,installed:true,city:true,suggest:"city-amd",xess:{engine:false,installed:false,ultrawide:false,size:1},vodka,larp_saves:true},more||{});
 const WANT={fr:["Non installé","Nouvelle version","Quel moteur ?","Demander à chaque fois"],en:["Not installed","New version","Which engine?","Ask every time"],es:["No instalado","Nueva versión","¿Qué motor?","Preguntar cada vez"]};
@@ -25,7 +26,7 @@ for(const lang of ["fr","en","es"]){
   host({type:"init",settings:{console:"series-x",display:{lang},overrides:{}},root:"C:\\g",running:false});
   // Not installed: the row says so, the other three are not there, and a start asks nothing.
   host(E({installed:false,tag:"",saves:false}));
-  ok(ids_().includes("vodka")&&!["engrun","trflv","trfvl"].some(i=>ids_().includes(i)),lang+" rows without vodka "+J(ids_()));
+  ok(ids_().includes("vodka")&&!["engrun","trflv","trfvl"].some(i=>allIds().includes(i)),lang+" rows without vodka "+J(ids_()));
   ok(val("vodka")===WANT[lang][0],lang+" not installed: "+val("vodka"));
   clear();R(`play()`);ok(!R(`!!ASK`)&&last().cmd==="launch"&&last().engine==="",lang+" one engine starts without a question "+J(last()));
   host({type:"idle"});R(`RUN=false`);
@@ -56,7 +57,7 @@ for(const lang of ["fr","en","es"]){
   host({type:"vodka_runtime_done",id:"FSR",error:null});ok(ids["status"].textContent.includes("AMD FidelityFX"),lang+" set done "+ids["status"].textContent);
   host({type:"vodka_runtime_done",id:"SDL3",error:"Fichier téléchargé différent de celui attendu, rien n'a été installé : SDL3 3.4.20"});ok((lang==="fr"||!ids["status"].textContent.startsWith("Fichier"))&&ids["status"].textContent.endsWith(": SDL3 3.4.20"),lang+" set error in the language "+ids["status"].textContent);
   // Both engines: the three rows, and a start asks which one. B leaves the question without starting.
-  ok(["engrun","trflv","trfvl"].every(i=>ids_().includes(i)),lang+" rows with both "+J(ids_()));
+  ok(["engrun"].every(i=>ids_().includes(i))&&["trflv","trfvl"].every(i=>R(`sections().find(s=>s.id==="saves").rows.some(r=>r.id==="${i}")`)),lang+" rows with both "+J(ids_()));
   ok(val("engrun")===WANT[lang][3],lang+" asks by default: "+val("engrun"));
   clear();R(`play()`);ok(R(`!!ASK`)&&ids["a-title"].textContent===WANT[lang][2]&&!sent.some(m=>m.cmd==="launch"),lang+" asked which engine "+ids["a-title"].textContent);
   ok(ids["a-yes"].textContent==="Vodka"&&ids["a-no"].textContent==="Larp",lang+" the two answers");
@@ -72,12 +73,12 @@ for(const lang of ["fr","en","es"]){
   clear();R(`play()`);ok(!R(`!!ASK`)&&last().cmd==="launch",lang+" fixed: no question");
   host({type:"idle"});R(`RUN=false`);R(`${row("engrun")}.set("")`);
   // Saves: carried only from an engine that has some, after the question, never while the game runs.
-  clear();R(`${row("trfvl")}.act()`);ok(!R(`!!ASK`)&&!sent.length,lang+" vodka has no saves yet");
-  R(`${row("trflv")}.act()`);ok(R(`!!ASK`),lang+" larp to vodka asked");R(`askEnd(true,true)`);
+  clear();R(`${anyRow("trfvl")}.act()`);ok(!R(`!!ASK`)&&!sent.length,lang+" vodka has no saves yet");
+  R(`${anyRow("trflv")}.act()`);ok(R(`!!ASK`),lang+" larp to vodka asked");R(`askEnd(true,true)`);
   ok(last().cmd==="save_transfer"&&last().from==="larp"&&last().to==="vodka",lang+" transfer "+J(last()));
   host({type:"transfer_done",from:"larp",to:"vodka",undo:null});ok(ids["status"].textContent.includes("Larp")&&ids["status"].textContent.includes("Vodka"),lang+" told "+ids["status"].textContent);
   host({type:"transfer_done",from:"vodka",to:"larp",error:"Transfert non fait : x"});ok(lang==="fr"||!ids["status"].textContent.startsWith("Transfert"),lang+" error said in the language "+ids["status"].textContent);
-  R(`RUN=true`);clear();R(`${row("trflv")}.act()`);R(`${row("vodka")}.act()`);ok(!sent.some(m=>m.cmd==="save_transfer"||m.cmd==="vodka_install")&&!R(`!!ASK`),lang+" not while the game runs");R(`RUN=false`);
+  R(`RUN=true`);clear();R(`${anyRow("trflv")}.act()`);R(`${row("vodka")}.act()`);ok(!sent.some(m=>m.cmd==="save_transfer"||m.cmd==="vodka_install")&&!R(`!!ASK`),lang+" not while the game runs");R(`RUN=false`);
 }
 if(bad.length){console.log(bad.join("\n"));process.exit(1);}
 console.log("NO PROBLEMS");
