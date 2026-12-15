@@ -39,10 +39,10 @@ for(const L of ["fr","en","es"]){
     R(`padKind="xbox";NATS=[${JSON.stringify(Object.assign({kind:"xbox"},st))}];battery();`);chk(L+" batt",ids.batttext.textContent||"(empty)");}
   R(`hints("key")`);const keyname=ids.padname.textContent,keys=R("SIGNS.key").join(",");R(`hints("xbox")`);
   R(`setStatus("gdirPicking")`);
-  const row={lang:L,sections:secs.map(s=>s.name).join("/"),pad:keyname+" / "+ids.padname.textContent,keys,hints:["k-a","k-b","k-r","g-a","g-b"].map(i=>ids[i].nextSibling.nodeValue).join(","),
+  const row={lang:L,sections:secs.map(s=>s.name).join("/"),pad:keyname+" / "+ids.padname.textContent,keys,hints:["h-a","h-b","h-snd","h-y"].map(i=>ids[i].textContent).concat(["g-a","g-b"].map(i=>ids[i].nextSibling.nodeValue)).join(","),
     snd:ids["h-snd"].textContent,gsub:ids["g-sub"].textContent,status:ids.status.textContent,clock:ids.clock.textContent,summary:R("summary().join(', ')"),batt:ids.batttext.textContent,
     guide:ids["g-pad"].textContent,lrowUntested:R("SECS.find(s=>s.id==='adv').rows.filter(r=>r.id.startsWith('untested')).map(r=>r.label+': '+r.about).join(' ; ')")};
-  Object.values(row).forEach(v=>chk(L+" row",v));console.log(row);}
+  Object.values(row).forEach(v=>chk(L+" row",v));row.hints.split(",").forEach(v=>chk(L+" hint",v));console.log(row);}
 // status from host stays as received, page keys follow the language
 R(`window.host({type:"running"});S.display.lang="en";relang();`);console.log("running en:",ids.status.textContent,"|",ids["st-text"].textContent);
 R(`window.host({type:"status",text:"HOST TEXT"});S.display.lang="es";relang();`);console.log("host status es:",ids.status.textContent,"|",ids["st-text"].textContent);
