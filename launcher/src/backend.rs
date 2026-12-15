@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// The game executable `config.bat` names (`GAME_EXE`, with `%GAME_DIR%`
 /// expanded), and whether that file exists.
@@ -205,7 +205,7 @@ pub fn set_game_exe(root: &Path, exe: &Path) -> Result<(), String> {
 }
 
 const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-const ABOVE_NORMAL_PRIORITY_CLASS: u32 = 0x0000_8000;
+pub(crate) const ABOVE_NORMAL_PRIORITY_CLASS: u32 = 0x0000_8000;
 
 pub const BAT_PREFIX: &str = "Claude Theft Auto - ";
 
@@ -780,7 +780,7 @@ fn city_display_chosen(dir: &Path) -> bool {
 
 /// Keeps the logs of the four runs before this one beside `play.log`, which
 /// each start empties: `play.1.log` is the last run's, `play.4.log` the oldest.
-fn keep_logs(logs: &Path) {
+pub(crate) fn keep_logs(logs: &Path) {
     let at = |n: u32| logs.join(if n == 0 { "play.log".to_string() } else { format!("play.{n}.log") });
     if fs::metadata(at(0)).map(|m| m.len()).unwrap_or(0) == 0 {
         return;
@@ -2051,7 +2051,7 @@ pub fn engine_warms(root: &Path) -> bool {
 
 /// A program of Windows itself, by its full path: a file of the same name
 /// beside the launcher is never the one started.
-fn system32(name: &str) -> PathBuf {
+pub(crate) fn system32(name: &str) -> PathBuf {
     let at = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into())).join("System32").join(name);
     if at.is_file() { at } else { PathBuf::from(name) }
 }
@@ -2067,7 +2067,7 @@ fn curl() -> Command {
 /// Downloads `url` into `to`. A download that stalls (under 2 kB a second
 /// for 30 seconds) is given up instead of being waited on for ever, and
 /// when the release names the file's SHA-256 a file that differs is refused.
-fn fetch(url: &str, to: &Path, sha256: &str) -> Result<(), String> {
+pub(crate) fn fetch(url: &str, to: &Path, sha256: &str) -> Result<(), String> {
     fetch_watched(url, to, sha256, &mut |_| {}, None)
 }
 
@@ -2117,7 +2117,7 @@ fn check_sha256(file: &Path, sha256: &str) -> Result<(), String> {
 }
 
 /// A file's SHA-256 in hexadecimal, from Windows' own certutil.
-fn file_sha256(file: &Path) -> Option<String> {
+pub(crate) fn file_sha256(file: &Path) -> Option<String> {
     let out = Command::new(system32("certutil.exe")).arg("-hashfile").arg(file).arg("SHA256").creation_flags(CREATE_NO_WINDOW).output().ok()?;
     String::from_utf8_lossy(&out.stdout).lines().map(|l| l.replace(' ', "")).find(|l| l.len() == 64 && l.chars().all(|c| c.is_ascii_hexdigit()))
 }
@@ -2316,7 +2316,7 @@ fn base_version(tag: &str) -> &str {
 /// finished version that holds the archive, else the newest test version
 /// (LarpCity's Intel build has no other). With `version`, only the release
 /// of that very version.
-fn pick_release(all: &[serde_json::Value], start: &str, ending: &str, version: Option<&str>) -> Option<EngineRelease> {
+pub(crate) fn pick_release(all: &[serde_json::Value], start: &str, ending: &str, version: Option<&str>) -> Option<EngineRelease> {
     let with_archive = |test: bool| {
         all.iter().filter(|r| r["draft"] != true && (r["prerelease"] == true) == test).find_map(|r| {
             let tag = r["tag_name"].as_str().unwrap_or("");
@@ -2339,7 +2339,7 @@ fn pick_release(all: &[serde_json::Value], start: &str, ending: &str, version: O
 /// Every release of a repository, newest first: read a hundred at a time, up
 /// to three hundred (LarpCity publishes test versions almost daily, and its
 /// finished one must still be seen behind them).
-fn releases(repo: &str) -> Result<Vec<serde_json::Value>, String> {
+pub(crate) fn releases(repo: &str) -> Result<Vec<serde_json::Value>, String> {
     let mut all = Vec::new();
     for page in 1..=3 {
         let out = curl()
@@ -2385,7 +2385,7 @@ fn unpacked_root(at: &Path) -> Option<PathBuf> {
     fs::read_dir(at).ok()?.flatten().map(|e| e.path()).find(|p| p.join("bin").join("larp.exe").exists())
 }
 
-fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::create_dir_all(to)?;
     for e in fs::read_dir(from)?.flatten() {
         let (src, dst) = (e.path(), to.join(e.file_name()));

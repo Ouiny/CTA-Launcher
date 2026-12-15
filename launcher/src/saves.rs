@@ -40,9 +40,19 @@ const META: &str = "backup.json";
 /// Kept automatic copies when the settings say nothing.
 pub const KEEP_DEFAULT: usize = 5;
 
+/// The engines that keep saves, by the folder each has in the game's; the
+/// first is the one the copies are made for.
+pub const ENGINES: [&str; 2] = ["larp", "vodka"];
+
 /// The title's data folder (`larp\data\<title>`).
 pub fn title_dir(root: &Path) -> PathBuf {
-    root.join("larp").join("data").join(TITLE)
+    title_dir_of(root, ENGINES[0])
+}
+
+/// The title's data folder as an engine keeps it (`<engine>\data\<title>`):
+/// Vodka, derived from Larp, lays it out the same.
+fn title_dir_of(root: &Path, engine: &str) -> PathBuf {
+    root.join(engine).join("data").join(TITLE)
 }
 
 /// Where the game's saves are.
@@ -166,7 +176,7 @@ pub struct Container {
 }
 
 /// The saves as they are now.
-#[derive(Serialize, Debug, Default)]
+#[derive(Serialize, Debug, Default, Clone)]
 pub struct Current {
     pub containers: Vec<Container>,
     pub size: u64,
@@ -217,6 +227,19 @@ pub struct Saves {
     pub current: Current,
     /// Newest first.
     pub backups: Vec<Backup>,
+    /// The saves each engine of [`ENGINES`] keeps, by its name.
+    pub engines: std::collections::BTreeMap<&'static str, EngineSaves>,
+}
+
+/// The saves one engine keeps, as they are now.
+#[derive(Serialize, Debug, Default)]
+pub struct EngineSaves {
+    /// Whether the engine's data folder for the title exists.
+    pub there: bool,
+    /// Whether they are saves of this game, laid out as it writes them ([`held`]).
+    pub held: bool,
+    #[serde(flatten)]
+    pub current: Current,
 }
 
 /// The containers under a `saves` folder: the folders three levels down
@@ -253,9 +276,13 @@ fn containers(saves: &Path) -> Vec<Container> {
     out
 }
 
-/// What is there now. Reads only.
-pub fn scan(root: &Path) -> Saves {
-    let saves = saves_dir(root);
+/// The saves an engine keeps as they are now, unless their folder is outside
+/// the game's or reached through a link. Reads only.
+pub fn engine_saves(root: &Path, engine: &str) -> EngineSaves {
+    if !ENGINES.contains(&engine) {
+        return EngineSaves::default();
+    }
+    let saves = title_dir_of(root, engine).join("saves");
     let safe = inside(root, &saves).is_ok();
     let current = if safe && saves.is_dir() {
         let (size, modified, print) = measure(&saves);
@@ -267,7 +294,15 @@ pub fn scan(root: &Path) -> Saves {
     } else {
         Current::default()
     };
-    Saves { there: safe && title_dir(root).is_dir(), current, backups: backups(root) }
+    let held = safe && !current.print.is_empty() && looks_like_saves(&saves);
+    EngineSaves { there: safe && title_dir_of(root, engine).is_dir(), held, current }
+}
+
+/// What is there now: Larp's saves as `current`, and each engine's apart. Reads only.
+pub fn scan(root: &Path) -> Saves {
+    let engines: std::collections::BTreeMap<&'static str, EngineSaves> = ENGINES.iter().map(|e| (*e, engine_saves(root, e))).collect();
+    let larp = &engines[ENGINES[0]];
+    Saves { there: larp.there, current: larp.current.clone(), backups: backups(root), engines }
 }
 
 /// A copy's folder name: the date and time, and a number when two are made in the same second.
@@ -305,17 +340,19 @@ pub fn backups(root: &Path) -> Vec<Backup> {
 /// where they were when the new ones did not take their place, and the
 /// half-made folders removed.
 fn recover(root: &Path) {
-    let t = title_dir(root);
-    let (saves, old, new) = (t.join("saves"), t.join(".cta-saves-old"), t.join(".cta-saves-new"));
-    if old.is_dir() && inside(root, &old).is_ok() {
-        if !saves.exists() {
-            let _ = fs::rename(&old, &saves);
-        } else {
-            let _ = fs::remove_dir_all(&old);
+    for engine in ENGINES {
+        let t = title_dir_of(root, engine);
+        let (saves, old, new) = (t.join("saves"), t.join(".cta-saves-old"), t.join(".cta-saves-new"));
+        if old.is_dir() && inside(root, &old).is_ok() {
+            if !saves.exists() {
+                let _ = fs::rename(&old, &saves);
+            } else {
+                let _ = fs::remove_dir_all(&old);
+            }
         }
-    }
-    if new.is_dir() && inside(root, &new).is_ok() {
-        let _ = fs::remove_dir_all(&new);
+        if new.is_dir() && inside(root, &new).is_ok() {
+            let _ = fs::remove_dir_all(&new);
+        }
     }
     let dir = backups_dir(root);
     if inside(root, &dir).is_ok() {
@@ -388,16 +425,49 @@ fn rotate(root: &Path, keep: usize, spare: Option<&str>) {
 /// Before a start: a copy of the saves when no copy holds them as they are,
 /// then the automatic ones past `keep` removed. The new copy's id, `None`
 /// when there was nothing to copy or nothing new.
+#[cfg(test)]
 pub fn auto_backup(root: &Path, keep: usize) -> Result<Option<String>, String> {
+    auto_backup_of(root, ENGINES[0], keep)
+}
+
+/// The name of an engine as a copy's label says it.
+fn engine_name(engine: &str) -> &'static str {
+    if engine == "vodka" { "Vodka" } else { "Larp" }
+}
+
+/// [`auto_backup`] for the saves an engine keeps: the copy of another
+/// engine's than Larp says whose it is.
+pub fn auto_backup_of(root: &Path, engine: &str, keep: usize) -> Result<Option<String>, String> {
+    if !ENGINES.contains(&engine) {
+        return Err("Moteur inconnu".into());
+    }
     recover(root);
-    let saves = inside(root, &saves_dir(root))?;
+    let saves = inside(root, &title_dir_of(root, engine).join("saves"))?;
     let print = measure(&saves).2;
     if print.is_empty() || backups(root).iter().any(|b| b.meta.print == print) {
         return Ok(None);
     }
-    let id = store(root, &saves, "auto", "")?;
+    let id = store(root, &saves, "auto", if engine == ENGINES[0] { "" } else { engine_name(engine) })?;
     rotate(root, keep.max(1), None);
     Ok(Some(id))
+}
+
+/// A copy of the saves an engine keeps, before that engine is removed: made
+/// by hand's kind (`manual`), so that no number of automatic copies ever
+/// takes it away, and labelled with the engine. None is made when there is
+/// nothing to copy, or when a copy of that kind already holds them as they
+/// are. Its id, if one was made.
+pub fn keep_copy_of(root: &Path, engine: &str) -> Result<Option<String>, String> {
+    if !ENGINES.contains(&engine) {
+        return Err("Moteur inconnu".into());
+    }
+    recover(root);
+    let saves = inside(root, &title_dir_of(root, engine).join("saves"))?;
+    let print = measure(&saves).2;
+    if print.is_empty() || backups(root).iter().any(|b| b.meta.print == print && !b.meta.automatic()) {
+        return Ok(None);
+    }
+    store(root, &saves, "manual", engine_name(engine)).map(Some)
 }
 
 /// A listed copy's folder.
@@ -454,6 +524,64 @@ pub fn restore(root: &Path, id: &str, keep: usize) -> Result<Option<String>, Str
         }
     }
     rotate(root, keep.max(1), Some(id));
+    Ok(undo)
+}
+
+/// Whether an engine holds saves of this game (a file at least, laid out as the game's).
+pub fn held(root: &Path, engine: &str) -> bool {
+    ENGINES.contains(&engine) && inside(root, &title_dir_of(root, engine).join("saves")).is_ok_and(|s| !measure(&s).2.is_empty() && looks_like_saves(&s))
+}
+
+/// Puts the saves of engine `from` in place of engine `to`'s: both keep them
+/// the same way, so the whole `saves` folder is carried and nothing else
+/// (each engine's settings stay its own). The saves `to` had are first
+/// copied (kind `restore`, labelled with the engine) unless a copy already
+/// holds them as they are; `from` is left as it is. The id of that copy,
+/// if one was made.
+pub fn transfer(root: &Path, from: &str, to: &str) -> Result<Option<String>, String> {
+    if from == to || ![from, to].iter().all(|e| ENGINES.contains(e)) {
+        return Err("Moteur inconnu".into());
+    }
+    recover(root);
+    if !held(root, from) {
+        return Err(format!("Aucune sauvegarde à transférer depuis {}.", engine_name(from)));
+    }
+    let source = inside(root, &title_dir_of(root, from).join("saves"))?;
+    let t = inside(root, &title_dir_of(root, to))?;
+    let saves = inside(root, &t.join("saves"))?;
+    let print = measure(&saves).2;
+    if print == measure(&source).2 {
+        return Ok(None);
+    }
+    let undo = if !print.is_empty() && !backups(root).iter().any(|b| b.meta.print == print) {
+        Some(store(root, &saves, "restore", engine_name(to))?)
+    } else {
+        None
+    };
+    let failed = |e: std::io::Error| format!("Transfert non fait : {e}");
+    fs::create_dir_all(&t).map_err(failed)?;
+    let (new, old) = (t.join(".cta-saves-new"), t.join(".cta-saves-old"));
+    copy_tree(&source, &new).map_err(|e| {
+        let _ = fs::remove_dir_all(&new);
+        failed(e)
+    })?;
+    let had = saves.exists();
+    if had {
+        fs::rename(&saves, &old).map_err(|e| {
+            let _ = fs::remove_dir_all(&new);
+            failed(e)
+        })?;
+    }
+    if let Err(e) = fs::rename(&new, &saves) {
+        if had {
+            let _ = fs::rename(&old, &saves);
+        }
+        let _ = fs::remove_dir_all(&new);
+        return Err(failed(e));
+    }
+    if had {
+        let _ = fs::remove_dir_all(&old);
+    }
     Ok(undo)
 }
 
@@ -572,6 +700,87 @@ mod tests {
 
     fn slot(root: &Path) -> PathBuf {
         saves_dir(root).join(SCID).join("SARC0015~f3ad35e1a05a7da0\\v952\\0")
+    }
+
+    #[test]
+    fn saves_go_from_one_engine_to_the_other_and_what_was_there_is_kept_as_a_copy() {
+        let root = tree("transfer");
+        let vodka = root.join("vodka\\data\\7952987A");
+        assert!(held(&root, "larp") && !held(&root, "vodka") && !held(&root, "other"));
+        assert!(transfer(&root, "vodka", "larp").is_err(), "nothing to carry from an engine without saves");
+        assert!(transfer(&root, "larp", "larp").is_err() && transfer(&root, "larp", "other").is_err());
+        // To an engine that has none yet: carried whole, no copy to make.
+        assert_eq!(transfer(&root, "larp", "vodka"), Ok(None));
+        let there = vodka.join("saves").join(SCID).join("SARC0015~f3ad35e1a05a7da0\\v952\\0");
+        assert_eq!(fs::read_to_string(&there).unwrap(), "slot-1");
+        assert!(!vodka.join("settings.ini").exists(), "only the saves are carried");
+        assert_eq!(fs::read_to_string(slot(&root)).unwrap(), "slot-1", "the source is left as it is");
+        assert_eq!(transfer(&root, "larp", "vodka"), Ok(None), "the same saves on both sides: nothing to do");
+        // Played further with Vodka, then back: Larp's saves are kept as a copy named after it.
+        fs::write(&there, "slot-2 with vodka").unwrap();
+        fs::write(vodka.join("settings.ini"), "its own").unwrap();
+        let undo = transfer(&root, "vodka", "larp").unwrap().expect("the saves replaced are copied first");
+        assert_eq!(fs::read_to_string(slot(&root)).unwrap(), "slot-2 with vodka");
+        assert_eq!(fs::read_to_string(title_dir(&root).join("settings.ini")).unwrap(), "frame_rate = 60", "Larp's settings are not Vodka's");
+        let kept = backups(&root).into_iter().find(|b| b.id == undo).unwrap();
+        assert_eq!((kept.meta.kind.as_str(), kept.meta.label.as_str()), ("restore", "Larp"));
+        assert_eq!(fs::read_to_string(backups_dir(&root).join(&undo).join("saves").join(SCID).join("SARC0015~f3ad35e1a05a7da0\\v952\\0")).unwrap(), "slot-1");
+        assert!(!title_dir(&root).join(".cta-saves-old").exists() && !title_dir(&root).join(".cta-saves-new").exists());
+        // Before a start with Vodka its saves are copied as Larp's are, the copy saying whose it is.
+        fs::write(&there, "slot-3 with vodka").unwrap();
+        let auto = auto_backup_of(&root, "vodka", 5).unwrap().expect("saves no copy holds");
+        assert_eq!(backups(&root).into_iter().find(|b| b.id == auto).unwrap().meta.label, "Vodka");
+        assert_eq!(auto_backup_of(&root, "vodka", 5), Ok(None));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn each_engines_saves_are_told_apart_beside_the_current_ones() {
+        let root = tree("engines");
+        let s = scan(&root);
+        assert_eq!(s.engines.keys().copied().collect::<Vec<_>>(), ["larp", "vodka"]);
+        let (larp, vodka) = (&s.engines["larp"], &s.engines["vodka"]);
+        assert!(larp.there && larp.held);
+        assert_eq!((larp.current.size, larp.current.print.as_str()), (s.current.size, s.current.print.as_str()), "Larp's are the current ones");
+        assert_eq!(larp.current.containers, s.current.containers);
+        assert!(!vodka.there && !vodka.held && vodka.current.print.is_empty() && vodka.current.containers.is_empty());
+        // Carried to Vodka, then played further there: told on its own.
+        transfer(&root, "larp", "vodka").unwrap();
+        let there = root.join("vodka\\data\\7952987A\\saves").join(SCID).join("SARC0015~f3ad35e1a05a7da0\\v952\\0");
+        fs::write(&there, "slot-2 with vodka").unwrap();
+        let s = scan(&root);
+        let vodka = &s.engines["vodka"];
+        assert!(vodka.there && vodka.held);
+        assert_eq!(vodka.current.size, 9 + 18);
+        assert_eq!(vodka.current.containers.iter().map(|c| (c.name.as_str(), c.size)).collect::<Vec<_>>(), [("Player", 9), ("SARC0015", 18)]);
+        assert_ne!(vodka.current.print, s.engines["larp"].current.print);
+        // As the page receives it: the summary flattened, by engine.
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["engines"]["vodka"]["size"], 27);
+        assert!(v["engines"]["larp"]["containers"].is_array() && v["engines"]["vodka"]["held"] == true && v["current"]["size"] == 16);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_engines_saves_are_kept_as_a_copy_no_rotation_takes_away() {
+        let root = tree("keep");
+        assert!(keep_copy_of(&root, "other").is_err());
+        assert_eq!(keep_copy_of(&root, "vodka"), Ok(None), "no saves, no copy");
+        transfer(&root, "larp", "vodka").unwrap();
+        // An automatic copy holding them does not count: it would go with the next ones.
+        let auto = auto_backup_of(&root, "vodka", 1).unwrap().expect("saves no copy holds");
+        let id = keep_copy_of(&root, "vodka").unwrap().expect("only an automatic copy held them");
+        assert_ne!(id, auto);
+        let b = backups(&root).into_iter().find(|b| b.id == id).unwrap();
+        assert_eq!((b.meta.kind.as_str(), b.meta.label.as_str()), ("manual", "Vodka"));
+        assert_eq!(keep_copy_of(&root, "vodka"), Ok(None), "kept already");
+        for i in 0..3 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            fs::write(slot(&root), format!("slot-{i}")).unwrap();
+            auto_backup(&root, 1).unwrap();
+        }
+        assert!(backups(&root).iter().any(|b| b.id == id));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

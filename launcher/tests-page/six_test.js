@@ -23,7 +23,7 @@ const items=[{key:"frame_rate",section:"picture",value:"default",values:["defaul
 host({type:"larp_settings",items});host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});
 
 // 5. The Ray tracing section, between Performance and Game; nothing of it left in Performance or Advanced.
-ok(R("SECS.map(s=>s.id).join()")==="home,image,perf,rt,game,adv,mods,saves,shot,sys","sections order: "+R("SECS.map(s=>s.id).join()"));
+ok(R("SECS.map(s=>s.id).join()")==="home,image,perf,rt,game,adv,eng,sys,saves,shot,mods,store","sections order: "+R("SECS.map(s=>s.id).join()"));
 const rti=R("SECS.findIndex(s=>s.id==='rt')");R(`sec=${rti};zone="list";rcur=0;draw();`);
 ok(rows()==="rton,rts,rt_directional_shadows,rt_local_shadows,rt_lod_light_shadows,rt_dynamic_shadows,bvh_quality","rt rows: "+rows());
 ok(!R("SECS.find(s=>s.id==='perf').rows.some(r=>r.id==='rts')"),"rts still in perf");
@@ -38,40 +38,40 @@ ok(R("SECS[sec].rows[1].val()")==="Custom","preset not custom after one change: 
 R(`rcur=6;draw();`);console.log("bvh panel:",ids["p-title"].textContent,"|",ids["p-text"].textContent,"|",ids["p-cur"].textContent);
 
 // 6. Engine: the fork refused, nothing sent, still choosing.
-const sysi=R("SECS.findIndex(s=>s.id==='sys')");R(`sec=${sysi};zone="list";rcur=SECS[sec].rows.findIndex(r=>r.id==="engine");draw();enter();`);
+const sysi=R("SECS.findIndex(s=>s.id==='eng')");R(`sec=${sysi};zone="list";rcur=SECS[sec].rows.findIndex(r=>r.id==="engine");draw();enter();`);
 console.log("engine opts:",JSON.stringify(R("SECS[sec].rows[rcur].opts()")),"| vals classes:",R("[...$('vals').children].map(d=>d.className).join('/')"));
 // (The choice itself is in engine_test.js.)
 R(`zone="list";draw();`);
 
 // 4. Game folder: the row, the picker, not found on the home screen.
-R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="gdir");draw();`);console.log("gdir row:",R("SECS[sec].rows[rcur].val()"),"|",ids["p-cur"].textContent);
+R(`sec=SECS.findIndex(s=>s.id==="game");rcur=SECS[sec].rows.findIndex(r=>r.id==="gdir");draw();`);console.log("gdir row:",R("SECS[sec].rows[rcur].val()"),"|",ids["p-cur"].textContent);
 clear();R("enter()");ok(cmds().join()==="pick_game","pick_game not posted");console.log("picking status:",ids.status.textContent);
 host({type:"game",exe:"C:\\Gone\\game.exe",ok:false});ok(ids.status.textContent==="","picking status not cleared");
-ok(R("SECS[sec].id")==="sys","section lost on rebuild");console.log("gdir missing:",R("SECS[sec].rows[rcur].val()"),R("SECS[sec].rows[rcur].isSet()"));
-ok(home()==="pick,news,quit","home without game: "+home());
+ok(R("SECS[sec].id")==="game","section lost on rebuild");console.log("gdir missing:",R("SECS[sec].rows[rcur].val()"),R("SECS[sec].rows[rcur].isSet()"));
+ok(home()==="pick,news","home without game: "+home());
 console.log("home no game:",R("ROWEL[0].note.querySelector('b').textContent"),"|",R("ROWEL[0].note.querySelector('span').textContent"),"|",R("ROWEL[0].querySelector('.l').textContent"));
 host({type:"game",exe:null,ok:false});R("draw()");console.log("home no exe:",R("ROWEL[0].note.querySelector('span').textContent"));
 clear();R("rcur=0;nav('a')");ok(cmds().join()==="pick_game","home pick");
-host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});ok(home()==="play,news,quit","home with game: "+home());
+host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});ok(home()==="play,news","home with game: "+home());
 
 // 3. The proposal: only from PROPOSE_MIN, play kept first, later hides it.
-host({type:"larp_warm_check",missing:120,of:9000});ok(home()==="play,news,quit","proposal below the minimum");
-host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,wnow,wlater,news,quit","proposal: "+home());
+host({type:"larp_warm_check",missing:120,of:9000});ok(home()==="play,news","proposal below the minimum");
+host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,wnow,wlater,news","proposal: "+home());
 console.log("proposal:",R("ROWEL[1].note.querySelector('b').textContent"),"|",R("ROWEL[1].note.querySelector('span').textContent"));
-R("rcur=2;nav('a')");ok(home()==="play,news,quit"&&R("LATER"),"later");host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,news,quit","later did not stick");
+R("rcur=2;nav('a')");ok(home()==="play,news"&&R("LATER"),"later");host({type:"larp_warm_check",missing:12345,of:20000});ok(home()==="play,news","later did not stick");
 R("LATER=false");host({type:"larp_warm_check",missing:12345,of:20000});
 
 // 2. Warm-up from the proposal: bar, count, play refused and faded, Système row in step.
 clear();R("rcur=1;nav('a')");ok(cmds().join()==="larp_warm","warm not posted: "+cmds());
-ok(home()==="min,wstop,play,news,quit"&&R("rcur")===0,"warming home: "+home()+" rcur "+R("rcur"));
+ok(home()==="min,wstop,play,news"&&R("rcur")===0,"warming home: "+home()+" rcur "+R("rcur"));
 console.log("start:",R("ROWEL[0].note.querySelector('span').textContent"),R("ROWEL[0].note.querySelector('i').style.width"),"| play off:",R("ROWEL[2].classList.contains('off')"),R("ROWEL[2].querySelector('small').textContent"));
 host({type:"larp_warm",made:0,of:0});ok(R("ROWEL[0].note.querySelector('i').style.width")==="0.0%","of=0 width");
 host({type:"larp_warm",made:2500,of:10000});
 console.log("count:",R("ROWEL[0].note.querySelector('b').textContent"),"|",R("ROWEL[0].note.querySelector('span').textContent"),"|",R("ROWEL[0].note.querySelector('i').style.width"));
 ok(R("ROWEL[0].note.querySelector('i').style.width")==="25.0%","bar width");
-ok(R("SECS.find(s=>s.id==='sys').rows.find(r=>r.id==='warm').val()")==="2,500 / 10,000","sys warm row");
+ok(R("SECS.find(s=>s.id==='eng').rows.find(r=>r.id==='warm').val()")==="2,500 / 10,000","sys warm row");
 clear();R("rcur=2;nav('a')");ok(sent.length===0&&ids.status.textContent==="Warm-up running: stop it before you play.","play during warm: "+JSON.stringify(sent)+ids.status.textContent);
-host({type:"larp_warm_check",missing:5000,of:9000});ok(home()==="min,wstop,play,news,quit","proposal during warm");
+host({type:"larp_warm_check",missing:5000,of:9000});ok(home()==="min,wstop,play,news","proposal during warm");
 // 1. Minimise: the row, Y on the pad, R on the keyboard; nothing while unfocused or while the game runs.
 clear();R("rcur=0;nav('a')");ok(cmds().join()==="minimize","min row");
 clear();on.keydown({key:"r",preventDefault(){}});on.keydown({key:"R",preventDefault(){}});ok(cmds().join()==="minimize,minimize","R key: "+cmds());
@@ -82,13 +82,13 @@ pad=btn(-1);R("pads()");pad=null;
 console.log("hint:",ids["k-y"].textContent,ids["h-min"].style.display===""?"shown":"hidden");
 R("hints('ps')");console.log("ps hint:",ids["k-y"].textContent);R("hints('key')");console.log("key hint:",ids["k-y"].textContent);
 clear();R("rcur=1;nav('a')");ok(cmds().join()==="larp_warm_stop","stop from home");
-host({type:"larp_warm_done",made:2600,of:10000,stopped:true});ok(home()==="play,news,quit"&&R("rcur")===0,"after done: "+home());console.log("done status:",ids.status.textContent);
+host({type:"larp_warm_done",made:2600,of:10000,stopped:true});ok(home()==="play,news"&&R("rcur")===0,"after done: "+home());console.log("done status:",ids.status.textContent);
 R("RUN=true;draw()");ok(ids["h-min"].style.display==="none","hint shown while running");clear();R("mini()");ok(sent.length===0,"minimize while running");R("RUN=false;draw()");
 // Warm from Système keeps the section and the line, home follows.
 R(`sec=${sysi};zone="list";rcur=SECS[sec].rows.findIndex(r=>r.id==="warm");draw();`);const wr=R("rcur");clear();R("enter()");
-ok(cmds().join()==="larp_warm"&&R("SECS[sec].id")==="sys"&&R("rcur")===wr&&R("SECS[0].rows.map(r=>r.id).join()")==="min,wstop,play,news,quit","warm from sys");
+ok(cmds().join()==="larp_warm"&&R("SECS[sec].id")==="eng"&&R("rcur")===wr&&R("SECS[0].rows.map(r=>r.id).join()")==="min,wstop,play,news","warm from sys");
 console.log("sys row:",R("SECS[sec].rows[rcur].label()"),R("SECS[sec].rows[rcur].val()"));
-host({type:"larp_warm_done",error:"boom"});ok(R("!WARMING")&&R("SECS[sec].id")==="sys","done from sys");
+host({type:"larp_warm_done",error:"boom"});ok(R("!WARMING")&&R("SECS[sec].id")==="eng","done from Moteurs");
 
 // Every new text in the three languages, in every state shown.
 const chk=(w,v)=>{if(v==null||v===""||/undefined|NaN|\{\d\}/.test(String(v)))bad.push(w+" => "+v);};
@@ -100,7 +100,7 @@ for(const L of ["fr","en","es"]){R(`S.display.lang="${L}";relang();`);
       else{chk(L+" "+r.id+" sub",tx(r.sub));if(r.head)r.head().forEach(x=>chk(L+" "+r.id+" head",x));}}));}
   R("GAME={exe:'C:\\\\a\\\\b.exe',ok:true};PROPOSE=null;WARMING=false;rebuild()");
   console.log(L,"| rt:",R("SECS.find(s=>s.id==='rt').rows.map(r=>r.label).join(' / ')"),"\n   ",R("SECS.find(s=>s.id==='rt').rows.slice(2).map(r=>r.about).join('\\n    ')"),
-    "\n   hint:",ids["k-y"].nextSibling.nodeValue,"| engine:",R("SECS.find(s=>s.id==='sys').rows.find(r=>r.id==='engine').opts().map(o=>o[1]+(o[2]?' ('+o[2]+')':'')).join(', ')"),
+    "\n   hint:",ids["k-y"].nextSibling.nodeValue,"| engine:",R("SECS.find(s=>s.id==='eng').rows.find(r=>r.id==='engine').opts().map(o=>o[1]+(o[2]?' ('+o[2]+')':'')).join(', ')"),
     "| count:",R("WM=[1234,5678];T('warmCount',num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1]))"));}
 const I=R("I18N"),LT=R("LTXT"),LV=R("LVAL");
 for(const [n,o] of [["I18N",I],["LTXT",LT],["LVAL",LV]]){const fr=Object.keys(o.fr).sort().join();for(const l of ["en","es"])if(Object.keys(o[l]).sort().join()!==fr)bad.push(n+" keys differ in "+l);

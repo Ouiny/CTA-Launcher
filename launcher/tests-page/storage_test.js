@@ -13,12 +13,12 @@ const ctx={document,navigator:nav,window:{ipc:{postMessage:m=>sent.push(JSON.par
 ctx.window.document=document;vm.createContext(ctx);ctx.globalThis=ctx;vm.runInContext(code,ctx);
 const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
-const ITEMS=[{id:"larp\\cache\\shaders",kind:"shaders",state:"current",size:4237706747},{id:"larp\\cache\\pipelines",kind:"pipelines",state:"current",size:406898208},
-  {id:"larp\\cache\\later",kind:"cache",state:"current",size:2048},
-  {id:"larp\\cache\\pipelines\\blobs",kind:"blobs",state:"old",size:169880898},{id:"larp\\bin_avant_maj",kind:"engine",state:"old",size:265697074},
-  {id:"Claude Theft Auto Launcher (avant mods).exe",kind:"launcher",state:"old",size:3943936},{id:"sauvegarde_avant_1.3.1",kind:"backup",state:"other",size:65011916}];
-const sys=()=>R(`sections().find(s=>s.id==="sys").rows.filter(r=>/^st/.test(r.id)).map(r=>[r.id,typeof r.label==="function"?r.label():r.label,r.val(),!!r.act,typeof r.about==="function"?r.about():r.about])`);
-const at=id=>R(`(()=>{const i=SECS.findIndex(s=>s.id==="sys");sec=i;zone="list";rcur=SECS[i].rows.findIndex(r=>r.id===${JSON.stringify(id)});draw();return rcur;})()`);
+const ITEMS=[{id:"larp\\cache\\shaders",kind:"shaders",state:"current",size:4237706747,engine:"larp"},{id:"larp\\cache\\pipelines",kind:"pipelines",state:"current",size:406898208,engine:"larp"},
+  {id:"larp\\cache\\later",kind:"cache",state:"current",size:2048,engine:"larp"},
+  {id:"larp\\cache\\pipelines\\blobs",kind:"blobs",state:"old",size:169880898,engine:"larp"},{id:"larp\\bin_avant_maj",kind:"engine",state:"old",size:265697074,engine:"larp"},
+  {id:"Claude Theft Auto Launcher (avant mods).exe",kind:"launcher",state:"old",size:3943936,engine:""},{id:"sauvegarde_avant_1.3.1",kind:"backup",state:"other",size:65011916,engine:""}];
+const sys=()=>R(`sections().find(s=>s.id==="store").rows.filter(r=>/^st/.test(r.id)).map(r=>[r.id,typeof r.label==="function"?r.label():r.label,r.val(),!!r.act,typeof r.about==="function"?r.about():r.about])`);
+const at=id=>R(`(()=>{const i=SECS.findIndex(s=>s.id==="store");sec=i;zone="list";rcur=SECS[i].rows.findIndex(r=>r.id===${JSON.stringify(id)});draw();return rcur;})()`);
 const press=id=>{at(id);R(`SECS[sec].rows[rcur].act()`);};
 for(const lang of ["fr","en","es"]){
   sent.length=0;R("STORE=null;STASK=false;");

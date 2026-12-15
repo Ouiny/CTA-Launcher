@@ -27,7 +27,7 @@ host({type:"larp_settings",items:[{key:"frame_rate",section:"picture",value:"60"
 layout=new Map([["KeyW","z"],["KeyA","q"],["KeyQ","a"],["KeyZ","w"],["KeyS","s"],["KeyD","d"],["KeyR","r"],["KeyF","f"],["KeyG","g"],["KeyM",","],["Semicolon","m"],["Digit1","&"],["Digit2","é"],["Minus",")"],["BracketLeft","^"],["Quote","ù"]]);
 host({type:"larp_bindings",data:REAL});R("kmap()");
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);
-ok(ids.page.className==="page kbp","board not the main view: "+ids.page.className);
+ok(ids.page.className==="page kbp g3","board not the main view: "+ids.page.className);
 ok(R("kbChips().map(r=>r.id).join()")==="kbdarner,kbonly,kbreset,kbview","chips: "+R("kbChips().map(r=>r.id).join()"));
 ok(R("KEYS.length")===R("KPHYS.length")+3,"keys count");
 console.log("keys:",R("KEYS.length"),"| AZERTY:",["KeyW","KeyQ","KeyA","KeyM","Semicolon","Digit1","Minus","BracketLeft","BracketRight","ShiftRight","Enter","Space","Backspace","F6","MetaLeft"].map(c=>c+"="+J(kk(c))).join(" "));
@@ -45,7 +45,7 @@ const seen=new Set([0]),todo=[0];while(todo.length){const i=todo.pop();for(const
 ok(seen.size===R("KEYS.length"),"reachable "+seen.size+"/"+R("KEYS.length"));
 at("KeyA");N("up");ok(R("KEYS[KC].code")==="KeyQ","up from A: "+R("KEYS[KC].code"));N("right");ok(R("KEYS[KC].code")==="KeyW","right");
 at("Escape");N("up");ok(R("KCH")===0,"up to the chips");N("right");N("right");ok(R("KCH")===2,"chips right");N("down");ok(R("KCH")===-1&&R("KEYS[KC].code")==="Escape","down back to the key");
-N("up");N("up");ok(R("zone")==="tabs","chips up to tabs");N("down");ok(R("zone")==="list","tabs down");
+N("up");N("up");ok(R("zone")==="tabs","chips up to tabs");N("down");ok(R("zone")==="groups","tabs down to the groups");N("right");ok(R("zone")==="list","groups right to the drawing");
 console.log("nav sample:",["Space","Enter","PageUp","ArrowUp"].map(c=>{const r={};for(const d of ["up","down","left","right"])r[d]=R(`(j=>j<0?"-":KEYS[j].code)(kbStep(${K(c)},"${d}"))`);return c+J(r);}).join(" "));
 
 // A free key: the choice opens on "none"; picking Jump adds the key to X's.
@@ -66,7 +66,7 @@ at("KeyM");clear();N("a");popAt("View");N("a");ok(J(last().changes)==='[{"contro
 for(const c of ["F6","Minus","MetaLeft"]){at(c);clear();N("a");ok(!R("POP")&&sent.length===0,c+" opened");console.log(c,"info:",info().join(" | "));}
 R(`KCH=-1;KC=KEYS.length-3;zone="list";draw();`);N("a");ok(!R("POP"),"mouse opened");console.log("mouse info:",info().join(" | "));
 at("KeyG");N("a");N("b");ok(!R("POP")&&R("SECS[sec].id")==="kb","B closes");N("a");N("lb");ok(!R("POP")&&R("SECS[sec].id")!=="kb","LB with the choice");
-R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);at("KeyG");N("b");ok(R("sec")===0,"B back");R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);
+R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);at("KeyG");N("b");ok(R("zone")==="groups"&&R("SECS[sec].id")==="kb","B to the groups");N("b");ok(R("sec")===0,"B back");R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);
 // The keyboard drives it too: arrows, Enter, Escape; the place's virtual key learned.
 at("KeyG");key("ArrowRight",39,"ArrowRight");ok(R("KEYS[KC].code")==="KeyH","arrow key");key("Enter",13,"Enter");ok(R("!!POP"),"Enter opens");key("Escape",27,"Escape");ok(!R("POP"),"Escape closes");
 key("Period",191,":");R("draw()");ok(R("CODEVK.Period")===191&&kk("Period").name==="0xBF","learned virtual key: "+kk("Period").name);
@@ -74,7 +74,7 @@ key("Period",191,":");R("draw()");ok(R("CODEVK.Period")===191&&kk("Period").name
 R(`KCH=1;zone="list";draw();`);clear();N("a");ok(R("POP&&POP.chip")===1&&R("POP.rows.length")===2,"switch choice");N("down");N("a");
 ok(R("S.overrides.LARP_BINDINGS_ONLY")==="1"&&last().cmd==="save","file only on");
 R(`KCH=2;zone="list";draw();`);clear();N("a");ok(sent.length===0&&R("!!ASK"),"reset asked");N("left");N("a");ok(last().cmd==="larp_bind_reset","reset");
-R(`KCH=3;zone="list";draw();`);N("a");ok(R("KBVIEW")==="list"&&ids.page.className==="page set","to the list");N("b");ok(R("KBVIEW")==="board"&&ids.page.className==="page kbp","back to the drawing");
+R(`KCH=3;zone="list";draw();`);N("a");ok(R("KBVIEW")==="list"&&ids.page.className==="page set g3","to the list");N("b");ok(R("KBVIEW")==="board"&&ids.page.className==="page kbp g3","back to the drawing");
 // A refused file, a key not drawn, and changes refused while the game runs.
 const items=JSON.parse(JSON.stringify(REAL.items));items.find(b=>b.control==="MoveUp").keys.push("0x68","WheelUp");
 host({type:"larp_bindings",data:{items,file:true,problem:"14 : B = Pause"}});

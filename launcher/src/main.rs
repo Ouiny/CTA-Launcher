@@ -6,6 +6,8 @@ mod achievements;
 mod analyze;
 mod backend;
 mod capture;
+mod discord;
+mod friends;
 
 mod ingame;
 mod notice;
@@ -17,6 +19,7 @@ mod saves;
 mod session;
 mod storage;
 mod toast;
+mod vodka;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -71,6 +74,27 @@ fn page_word(root: &Path, key: &str) -> String {
     backend::display_setting(root, key).filter(|w| w.len() <= 16 && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).unwrap_or_default()
 }
 
+/// The page's sounds (the opening's and the menu's), by name: too large for the
+/// page's own text, they are asked through the video's scheme as `/snd/<name>.mp3`.
+/// Built in with the `sons` feature only, from files that are not in the
+/// repository; without it there are none and the page plays its own tones.
+#[cfg(not(feature = "sons"))]
+const SOUNDS: [(&str, &[u8]); 0] = [];
+#[cfg(feature = "sons")]
+const SOUNDS: [(&str, &[u8]); 11] = [
+    ("moteur", include_bytes!("../ui/sons/moteur.mp3")),
+    ("impact", include_bytes!("../ui/sons/impact.mp3")),
+    ("sirene", include_bytes!("../ui/sons/sirene.mp3")),
+    ("ouverture", include_bytes!("../ui/sons/ouverture.mp3")),
+    ("signature", include_bytes!("../ui/sons/signature.mp3")),
+    ("lancer-jeu", include_bytes!("../ui/sons/lancer-jeu.mp3")),
+    ("menu-deplacer", include_bytes!("../ui/sons/menu-deplacer.mp3")),
+    ("menu-ouvrir", include_bytes!("../ui/sons/menu-ouvrir.mp3")),
+    ("menu-retour", include_bytes!("../ui/sons/menu-retour.mp3")),
+    ("menu-choisir", include_bytes!("../ui/sons/menu-choisir.mp3")),
+    ("menu-refus", include_bytes!("../ui/sons/menu-refus.mp3")),
+];
+
 /// The scheme the page asks the background video through: too large for the
 /// page's own text, the file is served from the launcher's data, a piece per
 /// request. The web view reaches it as `http://<scheme>.localhost/<name>`.
@@ -95,6 +119,13 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
     let none = |status: u16| reply(status).body(std::borrow::Cow::Borrowed(&[][..])).unwrap();
     // An achievement's picture from the player's folder (`/ach/7.png`), whole.
     // A picture of the game the launcher took (`/shot/<name>.jpg`), whole.
+    // One of the page's sounds, whole; read by the page's script, which another origin's answer must allow.
+    if let Some(name) = path.strip_prefix("/snd/") {
+        return match SOUNDS.iter().find(|(n, _)| name.strip_suffix(".mp3") == Some(*n)) {
+            Some((_, bytes)) => wry::http::Response::builder().status(200).header("Content-Type", "audio/mpeg").header("Access-Control-Allow-Origin", "*").body(std::borrow::Cow::Borrowed(*bytes)).unwrap(),
+            None => none(404),
+        };
+    }
     if let Some(name) = path.strip_prefix("/shot/") {
         return match capture::picture(root, name) {
             Some(bytes) => reply(200).header("Content-Type", "image/jpeg").body(std::borrow::Cow::Owned(bytes)).unwrap(),
@@ -209,6 +240,11 @@ fn achievements_info(root: &Path) -> Value {
         "base": format!("http://{VIDEO_SCHEME}.localhost/ach/")})
 }
 
+/// How many achievements the engine has kept as unlocked (at 100 %).
+fn achievements_unlocked(root: &Path) -> u32 {
+    achievements::list(root).iter().filter(|a| a.percent >= 100).count() as u32
+}
+
 fn base64(bytes: &[u8]) -> String {
     const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -244,13 +280,14 @@ fn whole_or_window(window: &tao::window::Window) {
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
-    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root)})
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
+        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root)}, "larp_saves": saves::held(root, "larp")})
 }
 
 /// The sizes on disk as the UI shows them.
 fn storage_info(root: &Path) -> Value {
     let found = storage::scan(root, std::env::current_exe().ok().as_deref());
-    json!({"type": "storage", "engine": found.engine, "items": found.items})
+    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "items": found.items})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -312,6 +349,8 @@ static WINDOWED: AtomicBool = AtomicBool::new(false);
 /// which may come after the window took the front).
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The shader preparation this launcher started with Vodka (`vodka.exe prepare-shaders`), 0 with none.
+static VODKA_WARM_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// The game is held still while the launcher or the quick menu is shown over
 /// it (`display.menu_pause`, on unless "0").
@@ -501,6 +540,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     "history": history,
                     "running": RUNNING.load(Ordering::Relaxed),
                     "larp": backend::larp_dir(&root).is_some(),
+                    "vodka": vodka::dir(&root).is_some(),
                     "played": stats::played(&root),
                     "focused": ACTIVE.load(Ordering::SeqCst),
                 }));
@@ -562,6 +602,120 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 match res {
                     Ok(tag) => send(&proxy, json!({"type": "engine_done", "tag": tag})),
                     Err(e) => send(&proxy, json!({"type": "engine_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // Vodka, the second engine: its newest release, then its install or update on the player's click.
+        "vodka_check" => {
+            std::thread::spawn(move || match vodka::latest() {
+                Ok((tag, size)) => send(&proxy, json!({"type": "vodka_latest", "tag": tag, "size": size})),
+                Err(e) => send(&proxy, json!({"type": "vodka_latest", "error": e})),
+            });
+        }
+        "vodka_install" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = vodka::install(&root, |step| send(&proxy, json!({"type": "vodka_step", "step": step})));
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(tag) => send(&proxy, json!({"type": "vodka_done", "tag": tag})),
+                    Err(e) => send(&proxy, json!({"type": "vodka_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // The vendor files Vodka's release lists for this PC's card, and one set of them downloaded on the player's click.
+        "vodka_runtimes" => {
+            std::thread::spawn(move || send(&proxy, json!({"type": "vodka_runtimes", "items": vodka::runtimes(&root, vodka::card_of(backend::engine_for_gpu()))})));
+        }
+        "vodka_runtime_get" => {
+            let id = v["id"].as_str().unwrap_or("").to_string();
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let card = vodka::card_of(backend::engine_for_gpu());
+                let res = vodka::runtime_get(&root, card, &id, |_| {});
+                RUNNING.store(false, Ordering::SeqCst);
+                send(&proxy, json!({"type": "vodka_runtime_done", "id": id, "error": res.err()}));
+                send(&proxy, json!({"type": "vodka_runtimes", "items": vodka::runtimes(&root, card)}));
+            });
+        }
+        // Vodka's shaders prepared ahead of a run, in the mode asked (`full`, `fast`, `balanced`), its
+        // output told line by line; held as a warm-up of Larp's is, and stopped the same way.
+        "vodka_warm" => {
+            let mode = v["mode"].as_str().unwrap_or("").to_string();
+            let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                // Its count as it goes, and what it says it did at the end, kept when it ends well.
+                let mut did = None;
+                discord::warming(true);
+                let res = vodka::prepare(&root, &s, &mode, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| {
+                    if let Some((done, total)) = vodka::progress(line) {
+                        send(&proxy, json!({"type": "vodka_warm_progress", "done": done, "of": total}));
+                    }
+                    did = vodka::summary(line).or(did);
+                    send(&proxy, json!({"type": "vodka_warm_line", "line": line}));
+                });
+                if let (Ok(Some(0)), Some(did)) = (&res, did) {
+                    vodka::prepared_keep(&root, &mode, did);
+                }
+                // Stopped by the player when its id was taken back first.
+                let stopped = VODKA_WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                discord::warming(false);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(code) => send(&proxy, json!({"type": "vodka_warm_done", "mode": mode, "code": code, "error": Value::Null, "stopped": stopped})),
+                    Err(e) => send(&proxy, json!({"type": "vodka_warm_done", "mode": mode, "code": Value::Null, "error": e, "stopped": false})),
+                }
+                send(&proxy, engine_info(&root));
+                let _ = proxy.send_event(UserEvent::Attention);
+            });
+        }
+        "vodka_warm_stop" => {
+            let pid = VODKA_WARM_PID.swap(0, Ordering::SeqCst);
+            if pid != 0 {
+                use std::os::windows::process::CommandExt;
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/PID", &pid.to_string(), "/T", "/F"])
+                    .creation_flags(0x0800_0000)
+                    .spawn();
+            }
+        }
+        // Vodka taken off the game's folder, its saves first kept as a copy when asked (`keep_saves`).
+        "vodka_remove" => {
+            let keep = v["keep_saves"].as_bool().unwrap_or(true);
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = vodka::remove(&root, keep);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(kept) => send(&proxy, json!({"type": "vodka_removed", "error": Value::Null, "kept": kept})),
+                    Err(e) => send(&proxy, json!({"type": "vodka_removed", "error": e, "kept": Value::Null})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // The saves of one engine put in place of the other's (what was there is copied first).
+        "save_transfer" => {
+            let (from, to) = (v["from"].as_str().unwrap_or("").to_string(), v["to"].as_str().unwrap_or("").to_string());
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = saves::transfer(&root, &from, &to);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(undo) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "undo": undo})),
+                    Err(e) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "error": e})),
                 }
                 send(&proxy, engine_info(&root));
             });
@@ -708,6 +862,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             if let Ok(exe) = std::env::current_exe() {
                 let _ = std::process::Command::new(exe).args(std::env::args().skip(1)).spawn();
             }
+            discord::shutdown();
             std::process::exit(0);
         }
         "toast" => {
@@ -733,7 +888,32 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 if let Err(e) = backend::save_settings(&root, &s) {
                     error(&proxy, e);
                 }
+                // The language, the presence switch, its application id or its art may have changed.
+                discord::configure(&s.display);
             }
+        }
+        // Discord Rich Presence turned on or off (`display.discord`), saved with the
+        // settings the page sends (those on disk without them); its status told back.
+        "discord_set" => {
+            let mut s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            s.display.insert("discord".into(), if v["on"].as_bool() == Some(true) { "1" } else { "0" }.into());
+            if let Err(e) = backend::save_settings(&root, &s) {
+                error(&proxy, e);
+            }
+            discord::configure(&s.display);
+            send(&proxy, discord::status());
+            // The Friends panel follows the switch: shown or not, and in which state.
+            send(&proxy, friends::current(&s.display));
+        }
+        "discord_status" => {
+            send(&proxy, discord::status());
+        }
+        // The Friends panel of the home screen. `friends_link` is the panel's "link my
+        // Discord" button: there is nothing to link with until the Social SDK is in the
+        // launcher, so for now it answers the same message, its state unchanged.
+        "friends" | "friends_link" => {
+            let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            send(&proxy, friends::current(&s.display));
         }
         "larp_warm" => {
             let Some(s) = settings else { return };
@@ -741,6 +921,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
+                discord::warming(true);
                 let res = backend::warm_larp(
                     &root,
                     &s,
@@ -749,6 +930,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 );
                 // Stopped by the player when its id was taken back first.
                 let stopped = WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                discord::warming(false);
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok((made, of)) => send(&proxy, json!({"type": "larp_warm_done", "made": made, "of": of, "stopped": stopped})),
@@ -822,7 +1004,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // change holds `RUNNING`, so none is made while the game, a warm-up or an update runs, and none starts meanwhile.
         // The achievements our engine has kept, read off the interface's thread.
         "achievements" => {
-            std::thread::spawn(move || send(&proxy, achievements_info(&root)));
+            std::thread::spawn(move || {
+                discord::unlocked(achievements_unlocked(&root));
+                send(&proxy, achievements_info(&root))
+            });
         }
         // The achievements' pictures brought in from a folder the player names:
         // cut square, made small and kept beside the engine.
@@ -944,9 +1129,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 error(&proxy, "Le jeu tourne déjà.");
                 return;
             }
+            let engine = v["engine"].as_str().unwrap_or("").to_string();
             std::thread::spawn(move || {
                 let after = s.clone();
-                run_game(&root, &proxy, s);
+                run_game(&root, &proxy, s, &engine);
                 RUNNING.store(false, Ordering::SeqCst);
                 // The run is over however it ended (a start that failed sends no "finished").
                 send(&proxy, json!({"type": "idle"}));
@@ -1022,6 +1208,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let mut again = std::process::Command::new(exe);
                 again.arg(if v["to"].as_str() == Some("console") { "--console" } else { "--classic" });
                 if again.spawn().is_ok() {
+                    discord::shutdown();
                     std::process::exit(0);
                 }
             }
@@ -1059,6 +1246,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 error(&proxy, "Le jeu tourne encore.");
                 return;
             }
+            discord::shutdown();
             std::process::exit(0);
         }
         "forget" => {
@@ -1100,6 +1288,14 @@ fn warm_text(line: &str) -> String {
 
 /// Warms the pipelines for `s`, telling the interface as it goes.
 fn warm(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Captured, env: &BTreeMap<String, String>, kind: &str) -> bool {
+    discord::warming(true);
+    let done = warm_told(root, proxy, cap, env, kind);
+    discord::warming(false);
+    done
+}
+
+/// The warm-up itself, its lines told to the interface.
+fn warm_told(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Captured, env: &BTreeMap<String, String>, kind: &str) -> bool {
     send(proxy, json!({"type": kind, "text": "Préchauffage des shaders…"}));
     let res = backend::warm(root, cap, env, |line| {
         let text = warm_text(line);
@@ -1156,10 +1352,16 @@ fn saves_job(root: &Path, proxy: &EventLoopProxy<UserEvent>, did: &str, job: imp
 /// copy, the automatic ones past the number kept removed. Unless turned off (`display.save_auto`);
 /// a copy that fails is told and the game starts all the same.
 fn saves_before_start(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
-    if s.display.get("save_auto").map(String::as_str) == Some("0") || backend::larp_dir(root).is_none() {
+    saves_before_start_of(root, proxy, s, "larp")
+}
+
+/// [`saves_before_start`] for the saves of the engine about to run.
+fn saves_before_start_of(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str) {
+    let there = if engine == "vodka" { vodka::dir(root).is_some() } else { backend::larp_dir(root).is_some() };
+    if s.display.get("save_auto").map(String::as_str) == Some("0") || !there {
         return;
     }
-    match saves::auto_backup(root, saves_keep(Some(s))) {
+    match saves::auto_backup_of(root, engine, saves_keep(Some(s))) {
         Ok(None) => {}
         Ok(Some(id)) => send(proxy, json!({"type": "saves_done", "did": "save_auto", "id": id})),
         Err(e) => send(proxy, json!({"type": "saves_done", "did": "save_auto", "error": e})),
@@ -1169,14 +1371,64 @@ fn saves_before_start(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settin
 /// The game has ended: its log no longer read, and the settings the quick
 /// menu changed meanwhile written for the next start.
 fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
+    discord::game_over();
     quick::set_log(None);
     send(proxy, quick::flush(root));
 }
 
-fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
+/// The engine a start uses: the one asked for (`asked`, by the page for this
+/// start), else the one the settings name (`display.engine_run`), when it is
+/// installed; Larp otherwise, and Vodka where it is the only one.
+fn engine_for_run(asked: &str, s: &Settings, larp: bool, vodka: bool) -> &'static str {
+    let named = [asked, s.display.get("engine_run").map_or("", String::as_str)].into_iter().find(|e| !e.is_empty()).unwrap_or("");
+    match named {
+        "vodka" if vodka => "vodka",
+        "larp" if larp => "larp",
+        _ if vodka && !larp => "vodka",
+        _ => "larp",
+    }
+}
+
+/// A run with Vodka: started, waited for, and its end told to the page. The
+/// launcher's menu over the game, its pictures and its achievements read
+/// what our Larp build writes: none of them here.
+fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
+    let (mut child, log) = match vodka::launch(root, s) {
+        Ok(c) => c,
+        Err(e) => return error(proxy, e),
+    };
+    send(proxy, json!({
+        "type": "running",
+        "exe": "vodka.exe",
+        "variant": "Vodka",
+        "started": chrono::Local::now().to_rfc3339(),
+    }));
+    // Vodka keeps no achievements the launcher reads: none counted on Discord.
+    discord::playing("Vodka", &s.console, None);
+    quick::set_log(None);
+    LIVE_SET.store(false, Ordering::SeqCst);
+    RUN_BEHIND.store(false, Ordering::SeqCst);
+    GAME_PID.store(child.id(), Ordering::SeqCst);
+    STOP_ASKED.store(false, Ordering::SeqCst);
+    let began = std::time::Instant::now();
+    let code = child.wait().ok().and_then(|s| s.code());
+    GAME_PID.store(0, Ordering::SeqCst);
+    game_ended(root, proxy);
+    let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+    let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
+    let seconds = began.elapsed().as_secs();
+    send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string(),
+        "summary": Value::Null, "why": Value::Null, "engine": "vodka"}));
+}
+
+fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine: &str) {
     let _ = backend::save_settings(root, &s);
     if !ensure_game(root, proxy) {
         return;
+    }
+    if engine_for_run(engine, &s, backend::larp_dir(root).is_some(), vodka::dir(root).is_some()) == "vodka" {
+        saves_before_start_of(root, proxy, &s, "vodka");
+        return run_vodka(root, proxy, &s);
     }
     saves_before_start(root, proxy, &s);
     if backend::larp_chosen(root, &s) {
@@ -1190,6 +1442,9 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
             "variant": "Larp",
             "started": chrono::Local::now().to_rfc3339(),
         }));
+        // The achievements are counted on Discord when this run keeps them, as the engine is told.
+        let counted = backend::achievements_run(s.display.get("larp_achievements").map(String::as_str) == Some("1"), s.display.get("larp_mods").map(String::as_str) == Some("off"), &backend::mods(root));
+        discord::playing("Larp", &s.console, counted.then(|| achievements_unlocked(root)));
         quick::set_log(Some(log.clone()));
         LIVE_SET.store(backend::engine_rereads(root), Ordering::SeqCst);
         RUN_BEHIND.store(false, Ordering::SeqCst);
@@ -1232,6 +1487,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings) {
         "variant": cap.variant,
         "started": started.to_rfc3339(),
     }));
+    discord::playing("", &s.console, None);
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     let began = std::time::Instant::now();
@@ -1409,6 +1665,12 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     }));
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    // Discord Rich Presence: its thread starts only once the player turned it on; each
+    // change of its status is told to the page.
+    {
+        let told = proxy.clone();
+        discord::init(&backend::load_settings(&root, &backend::profiles(&root)).display, move |v| send(&told, v));
+    }
     let window = WindowBuilder::new()
         .with_title("Claude Theft Auto")
         .with_window_icon(tao::window::Icon::from_rgba(icon(&root), 64, 64).ok())
@@ -1475,7 +1737,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     let video_root = root.clone();
     let mut shown = true;
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")).replace("__INTRO__", &page_word(&root, "dash_intro")))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")).replace("__INTRO__", &page_word(&root, "dash_intro")).replace("__MUTE__", &page_word(&root, "dash_mute")))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))
@@ -1671,9 +1933,13 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 ingame::resume();
+                discord::shutdown();
                 *control_flow = ControlFlow::Exit;
             }
-            Event::LoopDestroyed => ingame::resume(),
+            Event::LoopDestroyed => {
+                ingame::resume();
+                discord::shutdown();
+            }
             _ => {}
         }
     });
@@ -1681,6 +1947,32 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_engine_of_a_start_is_the_one_asked_then_the_one_fixed_among_those_installed() {
+        use super::{engine_for_run, BTreeMap, Settings};
+        let s = |fixed: &str| Settings {
+            profile: String::new(),
+            framegen: false,
+            safe: false,
+            cpu_path: String::new(),
+            console: "series-x".into(),
+            overrides: BTreeMap::new(),
+            display: [("engine_run".to_string(), fixed.to_string())].into_iter().filter(|(_, v)| !v.is_empty()).collect(),
+        };
+        // Nothing said: Larp, as before Vodka was there; Vodka where it is the only one.
+        assert_eq!(engine_for_run("", &s(""), true, true), "larp");
+        assert_eq!(engine_for_run("", &s(""), true, false), "larp");
+        assert_eq!(engine_for_run("", &s(""), false, true), "vodka");
+        // Fixed in the settings, and the answer to the question going before it.
+        assert_eq!(engine_for_run("", &s("vodka"), true, true), "vodka");
+        assert_eq!(engine_for_run("larp", &s("vodka"), true, true), "larp");
+        assert_eq!(engine_for_run("vodka", &s("larp"), true, true), "vodka");
+        // Never an engine that is not installed, nor a name that is no engine.
+        assert_eq!(engine_for_run("vodka", &s("vodka"), true, false), "larp");
+        assert_eq!(engine_for_run("larp", &s(""), false, true), "vodka");
+        assert_eq!(engine_for_run("other", &s("other"), true, true), "larp");
+    }
+
     #[test]
     fn base64_pads() {
         assert_eq!(super::base64(b""), "");
@@ -1722,6 +2014,15 @@ mod tests {
         assert_eq!((r.status().as_u16(), &r.body()[..]), (206, &b"789"[..]));
         assert_eq!(super::video_reply(&root, "/background.mp4", None).status(), 200);
         assert_eq!(super::video_reply(&root, "/background.mp4", Some("bytes=10-")).status(), 416);
+        // A sound built in is served; without the sounds built in it is not there, and the page plays its own tones.
+        let r = super::video_reply(&root, "/snd/impact.mp3", None);
+        if cfg!(feature = "sons") {
+            assert!(r.status() == 200 && r.headers()["Access-Control-Allow-Origin"] == "*" && r.body().len() > 1000);
+        } else {
+            assert_eq!(r.status(), 404);
+        }
+        assert_eq!(super::video_reply(&root, "/snd/../main.rs", None).status(), 404);
+        assert!(super::DASH_HTML.contains("data-mute=\"__MUTE__\"") && super::SOUNDS.iter().all(|(n, _)| super::DASH_HTML.contains(n)));
         assert_eq!(super::video_reply(&root, "/settings.json", None).status(), 404);
         assert_eq!(super::video_reply(&root, "/../../mine.MP4", None).status(), 404);
         // An answer carries at most a piece; the last bytes, a range past the end, a range that is none.

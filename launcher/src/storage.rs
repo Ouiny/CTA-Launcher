@@ -37,23 +37,28 @@ pub struct Item {
     /// left), `launcher` (a launcher from before), `backup` and `folder`
     /// (made by hand), `captures` (the pictures of the game the launcher
     /// keeps) and `reports` (the archives it made for whoever helps).
+    /// For Vodka's items, `logs` too (its engine's logs, made by hand's state).
     pub kind: &'static str,
     pub state: State,
     pub size: u64,
+    /// The engine whose folder holds it, `larp` or `vodka`; empty for what is beside them.
+    pub engine: &'static str,
 }
 
-/// The installed engine's size (`larp\bin` without the backups listed apart)
-/// and the list.
+/// The installed engine's size (`larp\bin` without the backups listed apart),
+/// Vodka's (`vodka\bin`, none when it is not installed) and the list.
 #[derive(Serialize, Debug)]
 pub struct Storage {
     pub engine: u64,
+    pub vodka: Option<u64>,
     pub items: Vec<Item>,
 }
 
 /// What is never removed, nor anything holding it: the saves and the
-/// launcher's copies of them, the mods, the logs of the engine and of the
-/// launcher (its settings are among them), the engine itself and its settings.
-const KEPT: [&str; 12] = [
+/// launcher's copies of them, the mods, the logs of Larp and of the launcher
+/// (its settings are among them), each engine itself and its settings.
+/// Vodka's logs may go: they hold its runs' output only.
+const KEPT: [&str; 16] = [
     "larp\\data",
     "larp\\save-backups",
     "larp\\mods",
@@ -64,6 +69,10 @@ const KEPT: [&str; 12] = [
     "larp\\options.ini",
     "larp\\bindings.ini",
     "larp\\controls.ini",
+    "vodka\\data",
+    "vodka\\mods",
+    "vodka\\bin\\vodka.exe",
+    "vodka\\engine.txt",
     "logs",
     "config.bat",
 ];
@@ -157,45 +166,18 @@ fn launcher_before(name: &str) -> bool {
 pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
     let mut items = Vec::new();
     let mut add = |rel: &[&str], kind: &'static str, state: State, size: u64| {
-        items.push(Item { id: rel.join("\\"), kind, state, size });
+        let engine = match rel.first() {
+            Some(&"larp") => "larp",
+            Some(&"vodka") => "vodka",
+            _ => "",
+        };
+        items.push(Item { id: rel.join("\\"), kind, state, size, engine });
     };
     let larp = root.join("larp");
     let installed = larp.join("bin").join("larp.exe").is_file();
 
     // The installed engine's caches.
-    let cache = larp.join("cache");
-    for (name, dir) in entries(&cache) {
-        if !(dir && name == "pipelines") {
-            let kind = ["shaders", "images", "dstorage"].into_iter().find(|k| dir && *k == name).unwrap_or("cache");
-            add(&["larp", "cache", &name], kind, State::Current, measure(&cache.join(&name)).0);
-            continue;
-        }
-        let pipelines = cache.join(&name);
-        let (mut rest, mut blobs) = (0, Vec::new());
-        for (n, d) in entries(&pipelines) {
-            let (size, newest) = measure(&pipelines.join(&n));
-            if d && blobs_dir(&n) {
-                blobs.push((n, size, newest));
-            } else {
-                rest += size;
-            }
-        }
-        // The folder written last is the one in use; when none holds a file, none is told apart.
-        let last = blobs.iter().filter_map(|b| b.2).max();
-        let in_use = blobs.iter().position(|b| b.2 == last);
-        let mut old = Vec::new();
-        for (i, (n, size, _)) in blobs.into_iter().enumerate() {
-            if last.is_none() || Some(i) == in_use {
-                rest += size;
-            } else {
-                old.push((n, size));
-            }
-        }
-        add(&["larp", "cache", &name], "pipelines", State::Current, rest);
-        for (n, size) in old {
-            add(&["larp", "cache", &name, &n], "blobs", State::Old, size);
-        }
-    }
+    caches(root, "larp", State::Current, &mut add);
 
     // The engine, and what its updates and hands left beside it.
     let bin = larp.join("bin");
@@ -213,6 +195,28 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
         if entries(&larp).iter().any(|(n, d)| *d && n == name) {
             add(&["larp", name], kind, State::Old, measure(&larp.join(name)).0);
         }
+    }
+
+    // Vodka, the second engine, laid out as Larp is: its caches (read by it
+    // while it is installed, left behind otherwise), the engine its update
+    // replaced and what an interrupted one left (old), and its logs, which
+    // only the player removes. Its saves, settings and mods are never listed.
+    let vodka = root.join("vodka");
+    let mut vodka_engine = None;
+    if fs::symlink_metadata(&vodka).is_ok_and(|md| md.is_dir() && !link(&md)) {
+        let bin = vodka.join("bin");
+        let here = bin.join("vodka.exe").is_file();
+        caches(root, "vodka", if here { State::Current } else { State::Old }, &mut add);
+        let found = entries(&vodka);
+        for (name, kind, state) in [("bin_avant_maj", "engine", State::Old), ("update", "update", State::Old), ("logs", "logs", State::Other)] {
+            if found.iter().any(|(n, d)| *d && n == name) {
+                let size = measure(&vodka.join(name)).0;
+                if size > 0 || state == State::Old {
+                    add(&["vodka", name], kind, state, size);
+                }
+            }
+        }
+        vodka_engine = here.then(|| measure(&bin).0);
     }
 
     // Beside the launcher: the engine family from before, launchers from before, backups made by hand.
@@ -247,7 +251,48 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
             }
         }
     }
-    Storage { engine, items }
+    Storage { engine, vodka: vodka_engine, items }
+}
+
+/// An engine's caches (`<engine>\cache`): each folder as what it is, in
+/// `pipelines` every folder of compiled pipelines but the one written last
+/// apart and old (the engine names that folder after the graphics card and its
+/// driver, and reads no other). `state` is what the rest is: current for the
+/// installed engine.
+fn caches(root: &Path, engine: &str, state: State, add: &mut impl FnMut(&[&str], &'static str, State, u64)) {
+    let cache = root.join(engine).join("cache");
+    for (name, dir) in entries(&cache) {
+        if !(dir && name == "pipelines") {
+            let kind = ["shaders", "images", "dstorage"].into_iter().find(|k| dir && *k == name).unwrap_or("cache");
+            add(&[engine, "cache", &name], kind, state, measure(&cache.join(&name)).0);
+            continue;
+        }
+        let pipelines = cache.join(&name);
+        let (mut rest, mut blobs) = (0, Vec::new());
+        for (n, d) in entries(&pipelines) {
+            let (size, newest) = measure(&pipelines.join(&n));
+            if d && blobs_dir(&n) {
+                blobs.push((n, size, newest));
+            } else {
+                rest += size;
+            }
+        }
+        // The folder written last is the one in use; when none holds a file, none is told apart.
+        let last = blobs.iter().filter_map(|b| b.2).max();
+        let in_use = blobs.iter().position(|b| b.2 == last);
+        let mut old = Vec::new();
+        for (i, (n, size, _)) in blobs.into_iter().enumerate() {
+            if last.is_none() || Some(i) == in_use {
+                rest += size;
+            } else {
+                old.push((n, size));
+            }
+        }
+        add(&[engine, "cache", &name], "pipelines", state, rest);
+        for (n, size) in old {
+            add(&[engine, "cache", &name, &n], "blobs", State::Old, size);
+        }
+    }
 }
 
 /// Whether two paths name the same file.
@@ -402,6 +447,89 @@ mod tests {
         );
         // Nothing of the saves, the mods, the logs, the settings, nor the launcher that runs.
         assert!(s.items.iter().all(|i| !kept(&i.id) && i.id != "Claude Theft Auto Launcher.exe"));
+        // Without Vodka, nothing of it.
+        assert_eq!(s.vodka, None);
+        assert!(s.items.iter().all(|i| i.engine != "vodka" && (i.engine == "larp") == i.id.starts_with("larp\\")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The same folder with Vodka installed beside Larp, and updated once.
+    fn with_vodka(name: &str) -> PathBuf {
+        let root = tree(name);
+        let put = |rel: &str, bytes: usize| {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, vec![0u8; bytes]).unwrap();
+        };
+        put("vodka\\engine.txt", 10);
+        put("vodka\\bin\\vodka.exe", 2000);
+        put("vodka\\bin\\shader-replace\\a", 100);
+        put("vodka\\bin_avant_maj\\vodka.exe", 1900);
+        put("vodka\\update\\vodka.zip", 300);
+        put("vodka\\data\\7952987A\\saves\\s", 60);
+        put("vodka\\data\\7952987A\\settings.ini", 6);
+        put("vodka\\mods\\m.dll", 7);
+        put("vodka\\logs\\play.log", 41);
+        put("vodka\\cache\\shaders\\00\\a", 42);
+        put("vodka\\cache\\pipelines\\list.bin", 43);
+        put("vodka\\cache\\pipelines\\blobs-windows-v1-bb-0001-plain\\a", 44);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        put("vodka\\cache\\pipelines\\blobs-windows-v1-bb-0002-plain\\a", 45);
+        root
+    }
+
+    #[test]
+    fn vodkas_caches_its_old_engine_and_its_logs_are_listed_beside_larps() {
+        let root = with_vodka("vodka");
+        let s = scan(&root, None);
+        use State::*;
+        assert_eq!(s.engine, 1500, "Larp's engine is still Larp's alone");
+        assert_eq!(s.vodka, Some(2100));
+        let of_vodka: Vec<_> = s.items.iter().filter(|i| i.engine == "vodka").map(|i| (i.id.as_str(), i.kind, i.state, i.size)).collect();
+        assert_eq!(
+            of_vodka,
+            [
+                ("vodka\\cache\\pipelines", "pipelines", Current, 43 + 45),
+                ("vodka\\cache\\pipelines\\blobs-windows-v1-bb-0001-plain", "blobs", Old, 44),
+                ("vodka\\cache\\shaders", "shaders", Current, 42),
+                ("vodka\\bin_avant_maj", "engine", Old, 1900),
+                ("vodka\\update", "update", Old, 300),
+                ("vodka\\logs", "logs", Other, 41),
+            ]
+        );
+        // Larp's list is what it was without Vodka.
+        assert_eq!(s.items.iter().filter(|i| i.engine == "larp").count(), 10);
+        // Its saves, settings, mods and engine are never listed nor removed.
+        assert!(s.items.iter().all(|i| !kept(&i.id)));
+        for bad in ["vodka", "vodka\\bin", "vodka\\bin\\vodka.exe", "vodka\\data", "vodka\\data\\7952987A", "vodka\\mods", "vodka\\engine.txt"] {
+            assert!(checked(&root, bad).is_err(), "{bad}");
+        }
+        let ids = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(remove(&root, None, &ids(&["vodka\\cache\\shaders"]), false).is_err(), "what the installed Vodka reads stays");
+        // Its logs one by one, then every old item of both engines.
+        assert_eq!(remove(&root, None, &ids(&["vodka\\logs"]), false), Ok(41));
+        let freed = remove(&root, None, &[], true).unwrap();
+        assert_eq!(freed, 15 + 16 + 900 + 700 + 600 + 21 + 22 + 23 + 44 + 1900 + 300);
+        for gone in ["vodka\\logs", "vodka\\bin_avant_maj", "vodka\\update", "vodka\\cache\\pipelines\\blobs-windows-v1-bb-0001-plain", "larp\\bin_avant_maj"] {
+            assert!(!root.join(gone).exists(), "{gone}");
+        }
+        for stays in ["vodka\\bin\\vodka.exe", "vodka\\engine.txt", "vodka\\data\\7952987A\\saves\\s", "vodka\\data\\7952987A\\settings.ini", "vodka\\mods\\m.dll", "vodka\\cache\\shaders\\00\\a", "vodka\\cache\\pipelines\\list.bin", "vodka\\cache\\pipelines\\blobs-windows-v1-bb-0002-plain\\a", "larp\\bin\\larp.exe", "larp\\cache\\shaders\\00\\a"] {
+            assert!(root.join(stays).is_file(), "{stays}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn vodkas_caches_are_old_once_its_engine_is_gone() {
+        let root = with_vodka("vodka-gone");
+        fs::remove_dir_all(root.join("vodka\\bin")).unwrap();
+        let s = scan(&root, None);
+        assert_eq!(s.vodka, None);
+        let of = |id: &str| s.items.iter().find(|i| i.id == id).map(|i| i.state);
+        assert_eq!((of("vodka\\cache\\shaders"), of("vodka\\cache\\pipelines")), (Some(State::Old), Some(State::Old)));
+        remove(&root, None, &[], true).unwrap();
+        assert!(!root.join("vodka\\cache\\shaders").exists() && !root.join("vodka\\cache\\pipelines").exists());
+        assert!(root.join("vodka\\data\\7952987A\\saves\\s").is_file() && root.join("vodka\\mods\\m.dll").is_file());
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -59,7 +59,7 @@ ok(/prefers-reduced-motion:reduce\)\{\.tspot,\.tcard\{transition:none\}\.tspot::
   p.R(`nav("b")`);ok(step(p)==="panel"&&p.R("zone")==="opts","B goes back (the list opened again)");p.R(`nav("b")`);p.run();
   const out=p.fire("click",{target:p.ids.page});ok(out.stopped,"a click outside the card is taken");
   const inn=p.fire("click",{target:p.ids["t-card"]});ok(!inn.stopped,"a click on the card reaches it");
-  p.R(`nav("a")`);ok(step(p)==="up"&&secId(p)==="sys"&&p.R("SECS[sec].rows[rcur].id")==="engup","updates: Système, its line");
+  p.R(`nav("a")`);ok(step(p)==="up"&&secId(p)==="eng"&&p.R("SECS[sec].rows[rcur].id")==="engup","updates: Moteurs, its line");
   p.R(`nav("a")`);ok(step(p)==="st"&&/^st[_:]/.test(p.R("SECS[sec].rows[rcur].id")),"storage line");
   p.R(`nav("a")`);ok(step(p)==="keys"&&/F1/.test(p.ids["t-text"].innerHTML)&&/F2/.test(p.ids["t-text"].innerHTML)&&/Home/.test(p.ids["t-text"].innerHTML),"in-game keys");
   p.R(`nav("a")`);ok(step(p)==="end"&&/Terminer/.test(p.ids["t-next"].innerHTML),"last step: Terminer");

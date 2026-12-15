@@ -45,7 +45,7 @@ ok(/:root\{--t-fast:\d+ms;--t-glide:\d+ms;--t-med:\d+ms;--t-slow:\d+ms\}/.test(h
 // --- Our fork's lines ---
 for(const L of ["fr","en","es"]){
   const p=page({display:{lang:L}});p.host(ORIG);
-  p.R(at("sys","warm"));const i=p.R("rcur"),row=p.R(`ROWEL[${i}]`);
+  p.R(at("eng","warm"));const i=p.R("rcur"),row=p.R(`ROWEL[${i}]`);
   ok(row.classList.contains("xfork"),L+" warm-up greyed with the original engine");
   ok(p.ids["p-text"].textContent.endsWith("\n\n"+p.R(`T("forkOnly")`))&&/CTA Larp fork/.test(p.R(`T("forkOnly")`)),L+" the panel says it: "+p.ids["p-text"].textContent);
   p.sent.length=0;p.R("nav('a')");ok(!p.sent.some(m=>m.cmd==="larp_warm")&&p.ids.status.textContent===p.R(`T("forkShort")`)&&p.R("zone")==="list",L+" not acted on, said: "+JSON.stringify(p.sent)+" "+p.ids.status.textContent);
@@ -58,13 +58,13 @@ for(const L of ["fr","en","es"]){
   p.sent.length=0;p.R("nav('a')");ok(!p.sent.some(m=>m.cmd==="larp_warm"),L+" proposal not acted on");
   p.R("nav('down');nav('a')");ok(p.R("LATER")===true,L+" later still puts it off");
   // Our fork installed: as any other line.
-  p.host(FORK);p.R(at("sys","warm"));ok(!p.R("ROWEL[rcur]").classList.contains("xfork")&&!p.ids["p-text"].textContent.includes(p.R(`T("forkOnly")`)),L+" normal with our fork");
+  p.host(FORK);p.R(at("eng","warm"));ok(!p.R("ROWEL[rcur]").classList.contains("xfork")&&!p.ids["p-text"].textContent.includes(p.R(`T("forkOnly")`)),L+" normal with our fork");
   p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="larp_warm"),L+" warm-up started with our fork");
   p.R("WARMING=false");p.R(at("perf","frame_generation"));ok(!p.ids["p-text"].textContent.includes(p.R(`T("forkFg")`)),L+" no note with our fork");
   for(const k of ["forkOnly","forkShort","forkFg","motion","motionAbout","motionFull","motionReduced","motionNone"])ok(p.R(`I18N.${L}.${k}`),L+" text "+k);}
 // larp-amd's fork counts as ours; nothing installed greys the warm-up (the host says it cannot).
 {const p=page();p.host({type:"engine",source:"cta",tag:"v1",warm:true,installed:true,city:false,suggest:"larp"});ok(p.R("eIsFork()"),"larp-amd's fork");
-  p.host({type:"engine",source:"",tag:"",warm:false,installed:false,suggest:"city-amd"});p.R(at("sys","warm"));ok(p.R("ROWEL[rcur]").classList.contains("xfork"),"no engine: greyed");}
+  p.host({type:"engine",source:"",tag:"",warm:false,installed:false,suggest:"city-amd"});p.R(at("eng","warm"));ok(p.R("ROWEL[rcur]").classList.contains("xfork"),"no engine: greyed");}
 
 // --- The quick menu keeps its lines from one move to the next ---
 {const p=page();p.R("RUN=true");p.host({type:"overlay",mode:"guide"});const b=p.ids["g-opts"],first=b.children.slice(0,4);
