@@ -22,4 +22,8 @@ sent.length=0;R(`${row("crowd_density")}.set("10%")`);ok(sent.filter(m=>m.cmd===
 sent.length=0;R(`${row("engrun")}.set("larp")`);ok(sent.some(m=>m.cmd==="settings_engine"&&m.engine==="larp"),"the first engine follows the engine at start");
 H({type:"larp_settings",engine:"larp",items:[item("resolution","default",["default","1280x720"],"larp"),item("crowd_density","10%",["default","10%","100%"])],queued:{},live:false});
 ok(R("SENG")==="larp"&&all().some(r=>r.id==="resolution")&&!all().some(r=>r.id==="first_person_fov"),"the list is made again");
+// The options the engines describe in English only read in French, under either engine's name of them.
+H({type:"larp_settings",engine:"vodka",items:[item("crowd_density","default",["default","10%"],"vodka"),item("tex_lod_scale_global","default",["default","1"],"","untested"),item("display_mode","borderless",["default","borderless","windowed"],"vodka")],queued:{},live:false});
+ok(label("crowd_density")==="Densité des piétons (Vodka)"&&label("tex_lod_scale_global")==="Distance des textures, toutes"&&R(`${row("display_mode")}.val()`)==="Sans bordure","French: "+[label("crowd_density"),label("tex_lod_scale_global"),R(`${row("display_mode")}.val()`)].join(" | "));
+R(`S.display.lang="en";relang();rebuild()`);ok(label("crowd_density")==="crowd_density (Vodka)","English keeps the engine's text: "+label("crowd_density"));
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");
