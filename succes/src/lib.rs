@@ -18,9 +18,9 @@
 //!
 //! 3. The game's own photos (its photo and studio modes ask the console for
 //!    a screenshot): an engine that takes none answers that capture is
-//!    unavailable. The game's request is ours instead: it is said in the log
-//!    (`photo: asked by the game`), where a launcher reads it and takes the
-//!    picture itself, and the game is answered that the screenshot was taken.
+//!    unavailable. The game's request is ours instead: an event is set
+//!    (`Local\CTA-Game-Photo-<process id>`), on which a launcher waits to
+//!    take the picture itself, it is said in the log, and the game is answered that the screenshot was taken.
 //!    Not with `CTA_PHOTO_GAME=0`.
 //!
 //! All of it is tied to one build of the game (1.0.2.1): its size, its date
@@ -71,6 +71,11 @@ pub const PHOTO_ASKED: &str = "photo: asked by the game";
 /// the game sees its own entry whatever it makes of them.
 type Entry = unsafe extern "system" fn(usize, usize, usize, usize, usize, usize) -> usize;
 
+/// The event set when the game asks for a photo (`Local\CTA-Game-Photo-<process id>`):
+/// a launcher waits on it and takes the picture at once, while the game
+/// still shows the frame it wanted kept.
+static PHOTO_EVENT: AtomicUsize = AtomicUsize::new(0);
+
 /// The game's own entry, once ours is in its place.
 static GAME_ENTRY: AtomicUsize = AtomicUsize::new(0);
 
@@ -93,6 +98,9 @@ extern "system" {
     fn FlushInstructionCache(process: *mut c_void, address: *const c_void, size: usize) -> i32;
     fn GetCurrentProcess() -> *mut c_void;
     fn DisableThreadLibraryCalls(module: *mut c_void) -> i32;
+    fn CreateEventW(security: *const c_void, manual: i32, set: i32, name: *const u16) -> *mut c_void;
+    fn SetEvent(event: *mut c_void) -> i32;
+    fn GetCurrentProcessId() -> u32;
 }
 
 const COMMITTED: u32 = 0x1000;
@@ -230,6 +238,8 @@ unsafe fn settle() -> State {
         // In the request's place: a jump to ours (mov rax, ours; jmp rax).
         let mut jump = [0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0];
         jump[2..10].copy_from_slice(&(on_photo as *const () as usize).to_le_bytes());
+        let name: Vec<u16> = format!("Local\\CTA-Game-Photo-{}", GetCurrentProcessId()).encode_utf16().chain([0]).collect();
+        PHOTO_EVENT.store(CreateEventW(std::ptr::null(), 0, 0, name.as_ptr()) as usize, Ordering::SeqCst);
         let there = bytes(base + PHOTO_RVA, HINT_WAS.len()).is_some_and(|b| b == HINT_WAS);
         if !there || !write(base + PHOTO_RVA, &jump, EXECUTE_READ_WRITE) {
             said("the game's photo request is not where this file knows it: its photos are not seen");
@@ -254,6 +264,12 @@ unsafe extern "system" fn on_achievement(this: usize, player: usize, id: usize, 
 /// the console does once it has one (a local id, then the formats there
 /// are: 1, SDR), the public API's 256 bytes.
 unsafe extern "system" fn on_photo(_user: usize, result: *mut u8) -> i32 {
+    match PHOTO_EVENT.load(Ordering::SeqCst) {
+        0 => {}
+        event => {
+            SetEvent(event as *mut c_void);
+        }
+    }
     said(PHOTO_ASKED);
     if !result.is_null() {
         const ID: &[u8] = b"cta-photo\0";

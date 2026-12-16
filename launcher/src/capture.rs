@@ -70,6 +70,55 @@ extern "system" {
     fn OpenEventW(access: u32, inherit: i32, name: *const u16) -> Handle;
     fn SetEvent(event: Handle) -> i32;
     fn CloseHandle(handle: Handle) -> i32;
+    fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
+}
+
+/// Waits for the photos the game asks for with an engine that takes none:
+/// our file in the engine's mods folder sets an event at each
+/// (`Local\CTA-Game-Photo-<pid>`, see `succes`). `on` is called at each one,
+/// as long as `running` says the game is there.
+pub fn game_photos(pid: u32, running: impl Fn() -> bool, mut on: impl FnMut()) {
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    let name: Vec<u16> = format!("Local\\CTA-Game-Photo-{pid}").encode_utf16().chain([0]).collect();
+    // SAFETY: plain calls; the name is a terminated string that outlives them, the handle is closed here.
+    unsafe {
+        // The event is there once our file has found the game, some seconds after the start.
+        let mut event: Handle = std::ptr::null_mut();
+        while running() && event.is_null() {
+            event = OpenEventW(SYNCHRONIZE, 0, name.as_ptr());
+            if event.is_null() {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+        }
+        while !event.is_null() && running() {
+            if WaitForSingleObject(event, 250) == 0 {
+                on();
+            }
+        }
+        if !event.is_null() {
+            CloseHandle(event);
+        }
+    }
+}
+
+/// The screen copied at each of `delays` (milliseconds from now, rising),
+/// each kept as a picture named for `why`. Their names, or why not.
+pub fn take_at(root: &Path, why: &str, delays: &[u64]) -> Vec<Result<String, String>> {
+    let began = std::time::Instant::now();
+    let copies: Vec<_> = delays.iter().map(|d| {
+        std::thread::sleep(std::time::Duration::from_millis(*d).saturating_sub(began.elapsed()));
+        screen()
+    }).collect();
+    copies.into_iter().map(|c| {
+        let (bytes, ..) = c.map_err(|e| format!("Capture non faite : {e}"))?;
+        let to = dir(root);
+        fs::create_dir_all(&to).map_err(|e| format!("Capture non faite : {e}"))?;
+        let name = free_name(&to, why);
+        let bmp = to.join(format!(".{name}.bmp"));
+        fs::write(&bmp, bytes).map_err(|e| format!("Capture non faite : {e}"))?;
+        to_jpeg(&bmp, &to.join(&name)).map_err(|e| format!("Capture non faite : {e}"))?;
+        Ok(name)
+    }).collect()
 }
 
 /// Asks the engine running as process `pid` for a photo: the game's own
