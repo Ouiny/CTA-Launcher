@@ -1020,8 +1020,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return;
             }
             std::thread::spawn(move || {
-                // `larp recommend` speaks of Larp's file: nothing of it beside Vodka's options.
-                let rec = if backend::settings_engine(&root) == "vodka" { None } else { backend::larp_recommended(&root) };
+                let rec = backend::larp_recommended(&root);
                 ASKING.store(false, Ordering::SeqCst);
                 send(&proxy, json!({"type": "larp_recommend", "can": rec.is_some(), "rec": rec.unwrap_or_default()}));
             });
@@ -1112,11 +1111,12 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "larp_settings" => {
             send(&proxy, settings_msg(&root));
         }
-        // Whose settings the page shows and writes, Larp's or Vodka's. While a game
-        // runs it stays the running engine's: the quick menu changes that game.
+        // The engine whose options come first in the one list of both (the one the
+        // next start uses). While a game runs it stays the running engine.
         "settings_engine" => {
             if GAME_PID.load(Ordering::SeqCst) == 0 {
                 backend::settings_engine_ask(v["engine"].as_str().unwrap_or(""));
+                backend::share_settings_once(&root);
             }
             send(&proxy, settings_msg(&root));
         }
@@ -1432,6 +1432,23 @@ fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
     discord::game_over();
     quick::set_log(None);
     send(proxy, quick::flush(root));
+    // What the engine's own menu (F10) changed during this run goes to the other engine's file too.
+    if let Some((engine, before)) = RUN_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        let changed: Vec<String> = backend::settings_values(root, engine).into_iter().filter(|(k, v)| before.get(k).is_some_and(|b| b != v)).map(|(k, _)| k).collect();
+        if !changed.is_empty() {
+            backend::share_settings(root, engine, Some(&changed));
+        }
+    }
+    backend::share_settings_once(root);
+}
+
+/// The engine of the run and its settings file's values when it started.
+static RUN_SETTINGS: std::sync::Mutex<Option<(&'static str, std::collections::HashMap<String, String>)>> = std::sync::Mutex::new(None);
+
+/// A run of `engine` starts: its options are the first of the list, and its file's values are kept to tell what F10 changes.
+fn run_settings(root: &Path, engine: &'static str) {
+    backend::settings_engine_ask(engine);
+    *RUN_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some((engine, backend::settings_values(root, engine)));
 }
 
 /// The engine a start uses: the one asked for (`asked`, by the page for this
@@ -1464,7 +1481,7 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     // Vodka keeps no achievements the launcher reads: none counted on Discord.
     discord::playing("Vodka", &s.console, None);
     quick::set_log(None);
-    backend::settings_engine_ask("vodka");
+    run_settings(root, "vodka");
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
@@ -1512,7 +1529,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         let counted = backend::achievements_run(s.display.get("larp_achievements").map(String::as_str) == Some("1"), s.display.get("larp_mods").map(String::as_str) == Some("off"), &backend::mods(root));
         discord::playing("Larp", &s.console, counted.then(|| achievements_unlocked(root)));
         quick::set_log(Some(log.clone()));
-        backend::settings_engine_ask("larp");
+        run_settings(root, "larp");
         LIVE_SET.store(backend::engine_rereads(root), Ordering::SeqCst);
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);

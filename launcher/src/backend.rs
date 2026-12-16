@@ -890,6 +890,10 @@ pub struct LarpSetting {
     /// the comment does not say.
     #[serde(default)]
     pub when: String,
+    /// The one engine that has this option (`larp`, `vodka`) when both are
+    /// installed and the other does not know it; empty for one they share.
+    #[serde(default)]
+    pub only: String,
 }
 
 /// When a change takes effect, as the comment above a key says it.
@@ -989,8 +993,79 @@ fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
 
 /// The options of the file as it describes them itself: the comment above
 /// each key gives its label, what it does, and its values.
+///
+/// With both engines installed they are one list: Vodka is a Larp, most
+/// options are the same ones, and a change is written to both files
+/// ([`set_larp_setting`]). The list is the first engine's (the one that runs
+/// or will, [`settings_engine`]), then what only the other has, at the end of
+/// its section; an option only one of them has says whose it is (`only`).
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
-    engine_settings(root, settings_engine(root))
+    let first = settings_engine(root);
+    let mut out = engine_settings(root, first);
+    let second = other_engine(first);
+    if engine_settings_file(root, second).is_none() {
+        return out;
+    }
+    let more = engine_settings(root, second);
+    if more.is_empty() || out.is_empty() {
+        return if out.is_empty() { more } else { out };
+    }
+    for s in out.iter_mut().filter(|s| !more.iter().any(|m| m.key == s.key)) {
+        s.only = first.into();
+    }
+    for mut s in more {
+        if out.iter().any(|o| o.key == s.key) {
+            continue;
+        }
+        s.only = second.into();
+        let at = out.iter().rposition(|o| o.section == s.section).map_or(out.len(), |i| i + 1);
+        out.insert(at, s);
+    }
+    out
+}
+
+fn other_engine(engine: &str) -> &'static str {
+    if engine == "vodka" { "larp" } else { "vodka" }
+}
+
+/// Copies into the other engine's file the options both have, from `from`'s
+/// file: all of them, or only `keys`. An option keeps its value where the
+/// other engine does not list `from`'s. The keys written.
+pub fn share_settings(root: &Path, from: &str, keys: Option<&[String]>) -> Vec<String> {
+    let (to, mut written) = (other_engine(from), Vec::new());
+    let (have, theirs) = (engine_settings(root, from), engine_settings(root, to));
+    for s in have.iter().filter(|s| keys.is_none_or(|k| k.contains(&s.key))) {
+        let Some(t) = theirs.iter().find(|t| t.key == s.key) else { continue };
+        if t.value != s.value && t.values.contains(&s.value) && set_engine_setting(root, to, &s.key, &s.value).is_ok() {
+            written.push(s.key.clone());
+        }
+    }
+    written
+}
+
+/// The first time both engines have their settings file: the one already set
+/// up (more options off `default`; Larp when equal) gives its values to the
+/// other, whose file is kept beside as `settings.ini.avant_partage`. Noted in
+/// the launcher's folder, so it happens once. `(from, keys written)`.
+pub fn share_settings_once(root: &Path) -> Option<(&'static str, Vec<String>)> {
+    let note = store_dir(root).join("settings_shared.txt");
+    let files = ["larp", "vodka"].map(|e| engine_settings_file(root, e).filter(|p| p.is_file()));
+    if note.exists() || files.iter().any(Option::is_none) {
+        return None;
+    }
+    let set = |e: &str| engine_settings(root, e).iter().filter(|s| s.value != "default").count();
+    let from = if set("vodka") > set("larp") { "vodka" } else { "larp" };
+    let kept = files[usize::from(from == "larp")].clone()?;
+    let _ = fs::copy(&kept, kept.with_extension("ini.avant_partage"));
+    let written = share_settings(root, from, None);
+    let _ = fs::write(&note, format!("{from} {}\n", written.join(" ")));
+    Some((from, written))
+}
+
+/// The values of `engine`'s file by key: what a run starts from, to tell at
+/// its end what the engine's own menu (F10) changed.
+pub fn settings_values(root: &Path, engine: &str) -> HashMap<String, String> {
+    engine_settings(root, engine).into_iter().map(|s| (s.key, s.value)).collect()
 }
 
 /// The options of `engine`'s file. Vodka's is taken as it is written (the
@@ -1041,6 +1116,7 @@ fn engine_more(out: &mut Vec<LarpSetting>, words: EngineWords) {
                 values: ["default", "off", "on"].map(String::from).to_vec(),
                 value: "default".into(),
                 when: "start".into(),
+                only: String::new(),
             };
             out.insert(after + 1, s);
         }
@@ -1072,7 +1148,7 @@ fn city_more(out: &mut Vec<LarpSetting>) {
     let section = out[at].section.clone();
     for (i, (key, label, about, values)) in CITY_KEYS.iter().enumerate() {
         if !out.iter().any(|s| s.key == *key) {
-            let s = LarpSetting { key: key.to_string(), section: section.clone(), label: label.to_string(), about: about.to_string(), values: values.iter().map(|v| v.to_string()).collect(), value: "default".into(), when: "start".into() };
+            let s = LarpSetting { key: key.to_string(), section: section.clone(), label: label.to_string(), about: about.to_string(), values: values.iter().map(|v| v.to_string()).collect(), value: "default".into(), when: "start".into(), only: String::new() };
             out.insert((at + 1 + i).min(out.len()), s);
         }
     }
@@ -1114,7 +1190,7 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
             let (label, about) = first.split_once(". ").map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((first.clone(), String::new()));
             let values = notes.get(at).map(|_| setting_values(notes[at..].join(" ").trim_start_matches("Values:"))).unwrap_or_default();
             let when = setting_when(&notes.join(" ")).to_string();
-            out.push(LarpSetting { key: k.trim().to_string(), section: section.clone(), label, about, values, value: v.trim().to_string(), when });
+            out.push(LarpSetting { key: k.trim().to_string(), section: section.clone(), label, about, values, value: v.trim().to_string(), when, only: String::new() });
             notes.clear();
         } else {
             notes.clear();
@@ -1125,8 +1201,14 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
 
 /// Sets one option in the file, its comments kept; only a value the file
 /// lists for that key is written.
+///
+/// With both engines installed, in both files: each engine that has the
+/// option and lists the value takes it; refused when neither does.
 pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
-    set_engine_setting(root, settings_engine(root), key, value)
+    let first = settings_engine(root);
+    let one = set_engine_setting(root, first, key, value);
+    let two = set_engine_setting(root, other_engine(first), key, value);
+    one.or_else(|e| two.map_err(|_| e))
 }
 
 /// The same in `engine`'s file.
@@ -3312,6 +3394,29 @@ fn each_engine_keeps_its_own_settings_file() {
     assert!(set_engine_setting(&root, "vodka", "crowd_density", "12%").is_err());
     // Whose file: the one asked for when it is installed, else Larp, else Vodka alone.
     assert_eq!([settings_engine_of(0, true, true), settings_engine_of(2, true, true), settings_engine_of(1, true, true)], ["larp", "vodka", "larp"]);
+    // One list of both: Larp's first, what only one has marked as its own; a change goes to both files.
+    fs::write(file("larp"), "[picture]\n; Frame-rate cap. Frames a second.\n; Values: default, 30, 60. Takes effect at once.\nframe_rate = 30\n; Crowd density. People.\n; Values: default, 10%, 100%. Takes effect at once.\ncrowd_density = 100%\n").unwrap();
+    settings_engine_ask("");
+    let all = larp_settings(&root);
+    assert_eq!(all.iter().map(|s| (s.key.as_str(), s.only.as_str(), s.value.as_str())).collect::<Vec<_>>(),
+        [("frame_rate", "larp", "30"), ("crowd_density", "", "100%"), ("first_person_fov", "vodka", "default"), ("reflection_quality", "vodka", "default")]);
+    set_larp_setting(&root, "crowd_density", "default").unwrap();
+    set_larp_setting(&root, "first_person_fov", "90").unwrap();
+    set_larp_setting(&root, "frame_rate", "60").unwrap();
+    assert!(set_larp_setting(&root, "crowd_density", "12%").is_err() && set_larp_setting(&root, "nothing", "on").is_err());
+    let (l, v) = (settings_values(&root, "larp"), settings_values(&root, "vodka"));
+    assert_eq!((l["crowd_density"].as_str(), v["crowd_density"].as_str(), v["first_person_fov"].as_str(), l["frame_rate"].as_str()), ("default", "default", "90", "60"));
+    // The first time, the engine already set up gives its values to the other, once, the other's file kept beside.
+    set_engine_setting(&root, "larp", "crowd_density", "10%").unwrap();
+    assert_eq!(share_settings_once(&root), Some(("larp", vec!["crowd_density".to_string()])));
+    assert_eq!(settings_values(&root, "vodka")["crowd_density"], "10%");
+    assert!(file("vodka").with_extension("ini.avant_partage").is_file() && share_settings_once(&root).is_none());
+    // What a run's own menu changed goes to the other: only those keys, and only a value the other lists.
+    set_engine_setting(&root, "vodka", "crowd_density", "0%").unwrap();
+    assert!(share_settings(&root, "vodka", Some(&["crowd_density".to_string()])).is_empty());
+    set_engine_setting(&root, "vodka", "crowd_density", "100%").unwrap();
+    assert_eq!(share_settings(&root, "vodka", Some(&["crowd_density".to_string()])), ["crowd_density"]);
+    assert_eq!(settings_values(&root, "larp")["crowd_density"], "100%");
     assert_eq!([settings_engine_of(2, true, false), settings_engine_of(1, false, true), settings_engine_of(0, false, true), settings_engine_of(0, false, false)], ["larp", "vodka", "vodka", "larp"]);
     let _ = fs::remove_dir_all(&root);
 }

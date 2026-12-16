@@ -1221,8 +1221,8 @@ const gb=mb=>(mb/1024).toFixed(1).replace(".",lang()==="en"?".":","),
 // the line says it, and choosing such a value moves the generator to it.
 const fgPast=v=>v==="3x"||v==="4x",fgGen=()=>(lget("frame_generator")||{value:"",values:[]}),
   fgNeeds=v=>{const g=fgGen();return fgPast(v)&&g.values.includes("mvfg")&&(g.value==="fsr"||g.value==="xess"||(g.value==="default"&&ENG.suggest!=="city-nv"));};
-function lrow(s){const t=LTXT[lang()][s.key];if(!s.values.length)return{id:s.key,label:t?t[0]:(s.label||s.key),about:T("noValues"),info:true,val:()=>lshow(s.key,(lget(s.key)||s).value)};
-  return{id:s.key,label:t?t[0]:(s.label||s.key),about:t?t[1]:(s.about||T("untested")),closed:()=>RUN,
+function lrow(s){const t=LTXT[lang()][s.key],own=s.only?" ("+vname(s.only)+")":"";if(!s.values.length)return{id:s.key,label:(t?t[0]:(s.label||s.key))+own,about:T("noValues"),info:true,val:()=>lshow(s.key,(lget(s.key)||s).value)};
+  return{id:s.key,label:(t?t[0]:(s.label||s.key))+own,about:t?t[1]:(s.about||T("untested")),closed:()=>RUN,
   val:()=>lshow(s.key,(lget(s.key)||s).value),isSet:()=>(lget(s.key)||s).value!=="default",
   opts:()=>s.values.map(v=>[v,lshow(s.key,v),v==="xess"?xessSub(s.key):v==="default"?T("gameDefault"):s.key==="frame_generation"&&fgNeeds(v)?T("fgMvfg"):"",s.key==="frame_generation"&&fgNeeds(v),recOf(s.key)===v]),get:()=>(lget(s.key)||s).value,
   set:v=>{const c=lget(s.key);if(s.key==="frame_generation"&&fgNeeds(v))return;if(v==="xess"&&!xessHas())return xessAsk({key:s.key,value:v});if(c)c.value=v;post("larp_set",{key:s.key,value:v});}};}
@@ -1300,7 +1300,6 @@ function selfAct(){if(SELF.busy)return SND.no();if(SELF.done){if(RUN)return SND.
   if(!SELF.newer){SND.pick();SELF={version:SELF.version};post("self_check");return draw();}SND.pick();SELF.busy=true;post("self_update");rebuild();}
 Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dérivé de Larp et publié par d'autres (skuza-oss/vodka). Il s'installe à côté de Larp, avec ses propres réglages et son propre cache de shaders ; ses réglages se changent dans son menu en jeu. Son auteur annonce le support AMD comme expérimental.",
   vodNone:"Non installé",vodHand:"Installé",vodRuntime:"Fichier Direct3D…",vodDone:"Vodka {0} installé.",askVodka:"Télécharge Vodka {0} ({1} Mo) depuis GitHub (skuza-oss/vodka) et l'installe à côté de Larp. Larp n'est pas touché.",
-  setEng:"Réglages du moteur",setEngAbout:"Chaque moteur garde ses propres réglages de jeu. Choisis ici ceux que ces pages affichent et modifient : ceux de Larp ou ceux de Vodka. Pendant une partie, ce sont toujours ceux du moteur qui tourne.",
   engRun:"Moteur au lancement",engRunAbout:"Le moteur qui démarre le jeu quand Larp et Vodka sont installés tous les deux.",engRunAsk:"Demander à chaque fois",engRunLarp:"Larp",engRunVodka:"Vodka",
   trfLV:"Sauvegardes : de Larp vers Vodka",trfVL:"Sauvegardes : de Vodka vers Larp",trfAbout:"Remplace les sauvegardes du moteur d'arrivée par celles du moteur de départ. Celles qui étaient en place sont copiées avant (page Sauvegardes). Les réglages ne sont pas transférés.",
   trfNone:"Aucune sauvegarde",askTrf:"Les sauvegardes de {1} seront remplacées par celles de {0}. Celles de {1} sont copiées avant.",trfDone:"Sauvegardes de {0} copiées vers {1}.",trfDoneKept:"Sauvegardes de {0} copiées vers {1}. Celles d'avant sont dans les copies.",
@@ -1310,7 +1309,6 @@ Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dériv
   engPick:"Quel moteur ?",engPickText:"Larp et Vodka sont installés. Ce choix peut être fixé dans Réglages, Moteur au lancement."});
 Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived from Larp and published by other people (skuza-oss/vodka). It installs beside Larp, with its own settings and its own shader cache; its settings are changed from its in-game menu. Its author calls AMD support experimental.",
   vodNone:"Not installed",vodHand:"Installed",vodRuntime:"Direct3D file…",vodDone:"Vodka {0} installed.",askVodka:"Downloads Vodka {0} ({1} MB) from GitHub (skuza-oss/vodka) and installs it beside Larp. Larp is not touched.",
-  setEng:"Engine settings",setEngAbout:"Each engine keeps its own game settings. Choose here the ones these pages show and change: Larp's or Vodka's. During a game, they are always those of the engine that runs.",
   engRun:"Engine at start",engRunAbout:"The engine that starts the game when both Larp and Vodka are installed.",engRunAsk:"Ask every time",engRunLarp:"Larp",engRunVodka:"Vodka",
   trfLV:"Saves: from Larp to Vodka",trfVL:"Saves: from Vodka to Larp",trfAbout:"Replaces the saves of the engine they go to with those of the engine they come from. The ones in place are copied first (Saves page). Settings are not carried.",
   trfNone:"No saves",askTrf:"{1}'s saves will be replaced by {0}'s. {1}'s are copied first.",trfDone:"{0}'s saves copied to {1}.",trfDoneKept:"{0}'s saves copied to {1}. The ones before are in the copies.",
@@ -1320,7 +1318,6 @@ Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived
   engPick:"Which engine?",engPickText:"Larp and Vodka are installed. This choice can be fixed in Settings, Engine at start."});
 Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivado de Larp y publicado por otras personas (skuza-oss/vodka). Se instala junto a Larp, con sus propios ajustes y su propia caché de shaders; sus ajustes se cambian desde su menú en el juego. Su autor considera experimental el soporte de AMD.",
   vodNone:"No instalado",vodHand:"Instalado",vodRuntime:"Archivo de Direct3D…",vodDone:"Vodka {0} instalado.",askVodka:"Descarga Vodka {0} ({1} MB) desde GitHub (skuza-oss/vodka) y lo instala junto a Larp. Larp no se toca.",
-  setEng:"Ajustes del motor",setEngAbout:"Cada motor guarda sus propios ajustes de juego. Elige aquí los que estas páginas muestran y cambian: los de Larp o los de Vodka. Durante una partida, son siempre los del motor en marcha.",
   engRun:"Motor al iniciar",engRunAbout:"El motor que inicia el juego cuando Larp y Vodka están instalados.",engRunAsk:"Preguntar cada vez",engRunLarp:"Larp",engRunVodka:"Vodka",
   trfLV:"Partidas: de Larp a Vodka",trfVL:"Partidas: de Vodka a Larp",trfAbout:"Sustituye las partidas del motor de destino por las del motor de origen. Las que había se copian antes (página Partidas). Los ajustes no se transfieren.",
   trfNone:"Sin partidas",askTrf:"Las partidas de {1} se sustituirán por las de {0}. Las de {1} se copian antes.",trfDone:"Partidas de {0} copiadas a {1}.",trfDoneKept:"Partidas de {0} copiadas a {1}. Las anteriores están en las copias.",
@@ -1729,15 +1726,11 @@ const recRows=()=>REC?[{id:"recapply",label:T("recRow"),about:()=>T("recRowAbout
   ovlGet=()=>{const v=S.display.larp_overlay;return v==="full"||(v==="mini"&&!ENG.city)?"full":v==="mini"?"mini":"";},
   ovlRow=()=>[{id:"ovl",label:T("ovl"),about:T("ovlAbout"),val:()=>T({mini:"ovlMini",full:"ovlFull"}[ovlGet()]||"ovlOff"),isSet:()=>!!ovlGet(),
     opts:()=>[["",T("ovlOff"),""]].concat(ENG.city?[["mini",T("ovlMini"),T("ovlMiniSub")]]:[],[["full",T("ovlFull"),T("ovlFullSub")]]),get:ovlGet,set:v=>{S.display.larp_overlay=v;post("save");}}];
-// Whose options these pages show, when both engines are there: each keeps its own file.
-const setEngRow=id=>bothEngines()?[{id,label:T("setEng"),about:T("setEngAbout"),val:()=>vname(SENG),isSet:()=>true,
-  opts:()=>[["larp","Larp",ENG.tag||""],["vodka","Vodka",vod().tag||""]],get:()=>SENG,
-  set:v=>{if(v===SENG)return;if(RUN)return busyNo();S.display.settings_engine=v;post("save");post("settings_engine",{engine:v});}}]:[];
 function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>keys.map(lget).filter(Boolean).map(lrow);
   return [
    {id:"home",name:T("secHome"),rows:homeRows()},
-   {id:"image",name:T("secImage"),rows:setEngRow("seteng").concat(memHead((pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)).map(lrow))))},
-   {id:"perf",name:T("secPerf"),rows:setEngRow("seteng2").concat(recRows(),[
+   {id:"image",name:T("secImage"),rows:memHead((pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)).map(lrow)))},
+   {id:"perf",name:T("secPerf"),rows:recRows().concat([
      {id:"console",label:T("console"),about:T("consoleAbout"),
        val:()=>S.console==="series-x"?"Series X":"Series S",isSet:()=>true,opts:()=>[["series-s","Series S",T("consoleS"),false,recOf("console")==="series-s"],["series-x","Series X",T("consoleX"),false,recOf("console")==="series-x"]],
        get:()=>S.console,set:v=>{S.console=v;post("save");}}],by(PERF),ovlRow())},
@@ -1755,7 +1748,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
    {id:"eng",name:T("grpEng"),rows:[
      warmRow(),
      ...(bothEngines()?[{id:"engrun",label:T("engRun"),about:T("engRunAbout"),val:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engRunAsk"),isSet:()=>!!S.display.engine_run,
-       opts:()=>[["",T("engRunAsk"),""],["larp",T("engRunLarp"),""],["vodka",T("engRunVodka"),""]],get:()=>S.display.engine_run||"",set:v=>{S.display.engine_run=v;PLAYENG="";WPICK="";post("save");}}]:[]),
+       opts:()=>[["",T("engRunAsk"),""],["larp",T("engRunLarp"),""],["vodka",T("engRunVodka"),""]],get:()=>S.display.engine_run||"",set:v=>{S.display.engine_run=v;PLAYENG="";WPICK="";post("settings_engine",{engine:v});post("save");}}]:[]),
      // Which engine runs the game: our fork in the build for this PC's card (it goes over the LarpCity it starts from, installed first), that LarpCity as it is published, and the one installed if it is neither.
      {id:"engine",grp:"grpLarp",label:T("eng"),about:()=>T("engAbout")+(eCard()==="city-arc"?"\n\n"+T("engArcWarn"):""),val:()=>eName(esrc()),
        opts:()=>[[eFork(),T("engFork"),ENG.source===eFork()?ENG.tag:eCard()==="city-arc"?T("engArcShort"):T("engSuggest")],[eCard(),T("engOfficial"),ENG.source===eCard()?ENG.tag:""]]
@@ -2239,10 +2232,10 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;ptrApply();post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
     theme();vidSet(m.video);musSet(m.music);
-    RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("settings_engine",{engine:S.display.settings_engine||S.display.engine_run||""});post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");if(!INTRO)SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
+    RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("settings_engine",{engine:S.display.engine_run||""});post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");if(!INTRO)SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "sysinfo":SYSINFO=m.info;rebuild();break;
-  case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG,ask=RECASK;if((m.engine||"larp")!==SENG){SENG=m.engine||"larp";REC=null;post("larp_recommend");}LSET=m.items||[];recOffer();if(first||ask!==RECASK)rebuild();else draw();break;}
+  case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.items||[]).length!==LSET.length,ask=RECASK;SENG=m.engine||"larp";LSET=m.items||[];recOffer();if(first||ask!==RECASK)rebuild();else draw();break;}
   case "larp_recommend":REC=m.can?m.rec:null;recOffer();rebuild();break;
   // The keys as the file now has them, after a change or a restore when one was asked (the host's refusal said here).
   case "larp_bindings":BIND=m.data;if(m.error){STK=null;$("status").textContent=said(m.error);SND.no();}else if(m.done)setStatus(kbCity()?m.reset?"kcResetDone":"kcSaved":m.reset?"kbResetDone":"kbSaved");rebuild();break;
