@@ -1010,11 +1010,12 @@ pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
     if more.is_empty() || out.is_empty() {
         return if out.is_empty() { more } else { out };
     }
-    for s in out.iter_mut().filter(|s| !more.iter().any(|m| m.key == s.key)) {
+    let mine = out.clone();
+    for s in out.iter_mut().filter(|s| twin(&s.key, &mine, &more).is_none()) {
         s.only = first.into();
     }
-    for mut s in more {
-        if out.iter().any(|o| o.key == s.key) {
+    for mut s in more.clone() {
+        if twin(&s.key, &more, &mine).is_some() {
             continue;
         }
         s.only = second.into();
@@ -1022,6 +1023,18 @@ pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
         out.insert(at, s);
     }
     out
+}
+
+/// The same option in the other engine's list (`theirs`): the one of that
+/// key, else the one the other engine renamed, told by the same label
+/// and values (the section may differ) where neither key exists on the other side (Vodka's
+/// `tex_lod_scale_global` is Larp's `texture_distance_all`).
+fn twin<'a>(key: &str, mine: &[LarpSetting], theirs: &'a [LarpSetting]) -> Option<&'a LarpSetting> {
+    if let Some(t) = theirs.iter().find(|t| t.key == key) {
+        return Some(t);
+    }
+    let s = mine.iter().find(|s| s.key == key).filter(|s| !s.label.is_empty() && !s.values.is_empty())?;
+    theirs.iter().find(|t| t.label == s.label && t.values == s.values && !mine.iter().any(|m| m.key == t.key))
 }
 
 fn other_engine(engine: &str) -> &'static str {
@@ -1035,8 +1048,8 @@ pub fn share_settings(root: &Path, from: &str, keys: Option<&[String]>) -> Vec<S
     let (to, mut written) = (other_engine(from), Vec::new());
     let (have, theirs) = (engine_settings(root, from), engine_settings(root, to));
     for s in have.iter().filter(|s| keys.is_none_or(|k| k.contains(&s.key))) {
-        let Some(t) = theirs.iter().find(|t| t.key == s.key) else { continue };
-        if t.value != s.value && t.values.contains(&s.value) && set_engine_setting(root, to, &s.key, &s.value).is_ok() {
+        let Some(t) = twin(&s.key, &have, &theirs) else { continue };
+        if t.value != s.value && t.values.contains(&s.value) && set_engine_setting(root, to, &t.key, &s.value).is_ok() {
             written.push(s.key.clone());
         }
     }
@@ -1206,8 +1219,12 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
 /// option and lists the value takes it; refused when neither does.
 pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
     let first = settings_engine(root);
-    let one = set_engine_setting(root, first, key, value);
-    let two = set_engine_setting(root, other_engine(first), key, value);
+    let second = other_engine(first);
+    let (mine, theirs) = (engine_settings(root, first), engine_settings(root, second));
+    // The page names an option by the first engine's key, or by the second's for one only it has.
+    let (a, b) = if mine.iter().any(|s| s.key == key) { (Some(key.to_string()), twin(key, &mine, &theirs).map(|t| t.key.clone())) } else { (twin(key, &theirs, &mine).map(|t| t.key.clone()), Some(key.to_string())) };
+    let one = a.map_or(Err("Réglage inconnu".to_string()), |k| set_engine_setting(root, first, &k, value));
+    let two = b.map_or(Err("Réglage inconnu".to_string()), |k| set_engine_setting(root, second, &k, value));
     one.or_else(|e| two.map_err(|_| e))
 }
 
@@ -3406,6 +3423,22 @@ fn each_engine_keeps_its_own_settings_file() {
     assert!(set_larp_setting(&root, "crowd_density", "12%").is_err() && set_larp_setting(&root, "nothing", "on").is_err());
     let (l, v) = (settings_values(&root, "larp"), settings_values(&root, "vodka"));
     assert_eq!((l["crowd_density"].as_str(), v["crowd_density"].as_str(), v["first_person_fov"].as_str(), l["frame_rate"].as_str()), ("default", "default", "90", "60"));
+    // An option one engine renamed is one line, written under each engine's own key.
+    let add = |e: &str, key: &str| fs::write(file(e), fs::read_to_string(file(e)).unwrap() + &format!("; Texture distance, all. Scale.\n; Values: default, 0.5, 1, 2. Takes effect at once.\n{key} = default\n")).unwrap();
+    add("larp", "texture_distance_all");
+    add("vodka", "tex_lod_scale_global");
+    let all = larp_settings(&root);
+    assert_eq!(all.iter().filter(|s| s.label == "Texture distance, all").map(|s| (s.key.as_str(), s.only.as_str())).collect::<Vec<_>>(), [("texture_distance_all", "")]);
+    set_larp_setting(&root, "texture_distance_all", "2").unwrap();
+    assert_eq!((settings_values(&root, "larp")["texture_distance_all"].as_str(), settings_values(&root, "vodka")["tex_lod_scale_global"].as_str()), ("2", "2"));
+    settings_engine_ask("vodka");
+    assert!(larp_settings(&root).iter().any(|s| s.key == "tex_lod_scale_global" && s.only.is_empty()) && !larp_settings(&root).iter().any(|s| s.key == "texture_distance_all"));
+    set_larp_setting(&root, "tex_lod_scale_global", "0.5").unwrap();
+    settings_engine_ask("");
+    assert_eq!((settings_values(&root, "larp")["texture_distance_all"].as_str(), settings_values(&root, "vodka")["tex_lod_scale_global"].as_str()), ("0.5", "0.5"));
+    set_engine_setting(&root, "vodka", "tex_lod_scale_global", "1").unwrap();
+    assert_eq!(share_settings(&root, "vodka", Some(&["tex_lod_scale_global".to_string()])), ["tex_lod_scale_global"]);
+    assert_eq!(settings_values(&root, "larp")["texture_distance_all"], "1");
     // The first time, the engine already set up gives its values to the other, once, the other's file kept beside.
     set_engine_setting(&root, "larp", "crowd_density", "10%").unwrap();
     assert_eq!(share_settings_once(&root), Some(("larp", vec!["crowd_density".to_string()])));
