@@ -210,7 +210,7 @@ fn shots_info(root: &Path) -> Value {
 /// and the photos the engine writes, which it says in its log: the game's
 /// own (its photo mode) and the ones [`shot`] asked for. Looked at four times
 /// a second, by the achievements file's time and the log's size.
-fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_ach: bool) {
+fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_ach: bool, asks: bool) {
     use std::io::{Read, Seek, SeekFrom};
     let (root, proxy) = (root.to_path_buf(), proxy.clone());
     std::thread::spawn(move || {
@@ -234,9 +234,16 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
             if len > read {
                 let mut new = Vec::new();
                 let ok = fs::File::open(&log).and_then(|mut f| f.seek(SeekFrom::Start(read)).and_then(|_| f.read_to_end(&mut new))).is_ok();
-                if ok && String::from_utf8_lossy(&new).contains(capture::SAVED) {
+                let said = String::from_utf8_lossy(&new).into_owned();
+                if ok && said.contains(capture::SAVED) {
                     for (why, kept) in capture::keep_photos(&root) {
                         send(&proxy, shot_said(kept, why));
+                    }
+                }
+                // An engine that takes no photo (`asks`): our file says the game asks, the launcher takes it.
+                if ok && asks {
+                    for _ in said.matches(succes::PHOTO_ASKED) {
+                        shot(&root, &proxy, "game");
                     }
                 }
             }
@@ -1490,7 +1497,7 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     STOP_ASKED.store(false, Ordering::SeqCst);
     if counted {
         let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
-        watch_shots(root, proxy, log.clone(), wants("shot_ach"));
+        watch_shots(root, proxy, succes::log(root), wants("shot_ach"), true);
     }
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
@@ -1540,7 +1547,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
         let wants = |key: &str, default: bool| s.display.get(key).map_or(default, |v| v == "1");
-        watch_shots(root, proxy, log.clone(), wants("shot_ach", false));
+        watch_shots(root, proxy, log.clone(), wants("shot_ach", false), false);
         STOP_ASKED.store(false, Ordering::SeqCst);
         let began = std::time::Instant::now();
         let code = child.wait().ok().and_then(|s| s.code());

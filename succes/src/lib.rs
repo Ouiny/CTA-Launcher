@@ -16,6 +16,13 @@
 //!    `id <tab> percent <tab> when (Unix seconds)`, the file the launcher
 //!    reads; then the game's own entry runs as it would have.
 //!
+//! 3. The game's own photos (its photo and studio modes ask the console for
+//!    a screenshot): an engine that takes none answers that capture is
+//!    unavailable. The game's request is ours instead: it is said in the log
+//!    (`photo: asked by the game`), where a launcher reads it and takes the
+//!    picture itself, and the game is answered that the screenshot was taken.
+//!    Not with `CTA_PHOTO_GAME=0`.
+//!
 //! All of it is tied to one build of the game (1.0.2.1): its size, its date
 //! and the bytes at both places are checked first, and anything else is left
 //! untouched.
@@ -51,6 +58,12 @@ const HINT_NOW: [u8; 30] = [
 const SLOT_RVA: usize = 0x0654_d860;
 const ENTRY_RVA: usize = 0x03db_9940;
 const ENTRY_WAS: [u8; 6] = [0x48, 0x8b, 0x4c, 0x24, 0x28, 0xe9];
+
+/// The game's `XGameScreenshot` request `(user, result*)`: it starts as the
+/// hint's function does.
+const PHOTO_RVA: usize = 0x055d_e988;
+/// What a launcher looks for in the log.
+pub const PHOTO_ASKED: &str = "photo: asked by the game";
 
 /// The entry as the game calls it: the object, the player's index, the
 /// achievement's number, the percentage, where the outcome goes; one more
@@ -213,6 +226,15 @@ unsafe fn settle() -> State {
         return State::Other;
     }
     said(&format!("game 1.0.2.1 found at {base:#x}: achievements are kept in {}", file().display()));
+    if std::env::var("CTA_PHOTO_GAME").map_or(true, |v| v.trim() != "0") {
+        // In the request's place: a jump to ours (mov rax, ours; jmp rax).
+        let mut jump = [0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0];
+        jump[2..10].copy_from_slice(&(on_photo as *const () as usize).to_le_bytes());
+        let there = bytes(base + PHOTO_RVA, HINT_WAS.len()).is_some_and(|b| b == HINT_WAS);
+        if !there || !write(base + PHOTO_RVA, &jump, EXECUTE_READ_WRITE) {
+            said("the game's photo request is not where this file knows it: its photos are not seen");
+        }
+    }
     State::Done
 }
 
@@ -225,6 +247,20 @@ unsafe extern "system" fn on_achievement(this: usize, player: usize, id: usize, 
         0 => 0,
         entry => std::mem::transmute::<usize, Entry>(entry)(this, player, id, percent, outcome, more),
     }
+}
+
+/// In the game's place when it asks the console for a screenshot: said in
+/// the log for a launcher to take the picture, and the game is answered as
+/// the console does once it has one (a local id, then the formats there
+/// are: 1, SDR), the public API's 256 bytes.
+unsafe extern "system" fn on_photo(_user: usize, result: *mut u8) -> i32 {
+    said(PHOTO_ASKED);
+    if !result.is_null() {
+        const ID: &[u8] = b"cta-photo\0";
+        std::ptr::copy_nonoverlapping(ID.as_ptr(), result, ID.len());
+        result.add(252).cast::<u32>().write_unaligned(1);
+    }
+    0
 }
 
 /// The file of the achievements.

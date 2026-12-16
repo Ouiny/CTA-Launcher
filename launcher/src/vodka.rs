@@ -535,6 +535,10 @@ fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
     // in the one file both engines share; taken out of the folder otherwise.
     if let Some(file) = crate::succes::ready(root, s)? {
         cmd.env(crate::succes::WHERE, file);
+        // The game's own photos (its photo and studio modes), taken by the launcher when our file says the game asks.
+        if s.display.get("shot_game").map(String::as_str) == Some("0") {
+            cmd.env(crate::succes::PHOTO_GAME, "0");
+        }
     }
     Ok(cmd)
 }
