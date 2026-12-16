@@ -10,7 +10,7 @@ No game file and no game artwork is part of this project: you need your own copy
 
 1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Launcher/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
-3. Give it an engine. If you already have Larp or Vodka on this PC, choose **I already have an engine's files** and name its folder (the one that holds `bin`): its program files are copied beside the launcher, nothing is downloaded. Otherwise install Vodka from **System**.
+3. Give it an engine. If you already have Larp or Vodka on this PC, choose **I already have an engine's files** and name its folder (the one that holds `bin`): its program files are copied beside the launcher, nothing is downloaded. Otherwise choose **Install Vodka** on the home screen.
 4. Choose **Pick the game's exe** and point it at your game.
 5. Play.
 

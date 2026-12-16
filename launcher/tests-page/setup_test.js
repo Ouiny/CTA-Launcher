@@ -93,4 +93,14 @@ ok(/\.setup\{[^}]*rgba\(var\(--shade\)/.test(html)&&/\.setup \.box\{[^}]*var\(--
 for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"done",news_seen:"0.6.0"});p.run();const t=text(p);
   ok(open(p)&&!/undefined|\{\d\}|\bsu[A-Z0-9]/.test(t+p.ids["su-title"].textContent+p.ids["su-sub"].textContent),l+" texts: "+t.slice(0,300));
   ok(p.ids["su-title"].textContent===(l==="en"?"First setup":"Primera configuración"),l+" title");}
+// Our Larp build not offered for download: Vodka or an engine already there, no choice of a source, no update line.
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{offer:false});p.run();
+  ok(open(p)&&items(p)==="game,vinstall,attach,later,end"&&focus(p)==="vinstall","not offered: items "+items(p)+" focus "+focus(p));
+  ok(/Installer Vodka/.test(text(p))&&!/LarpCity d'origine/.test(text(p)),"not offered: texts");
+  p.R(`nav("b")`);const home=p.R("SECS[0].rows.map(r=>r.id).join()");ok(/vinst/.test(home)&&/eatt/.test(home)&&!/einst/.test(home),"not offered: home "+home);
+  const sys=','+p.R("SECS.flatMap(s=>s.rows.map(r=>r.id)).join()")+',';ok(/engatt/.test(sys)&&!/engup|engbeta|,engine,/.test(sys)&&/vodka/.test(sys),"not offered: system "+sys);
+  p.sent.length=0;p.R("SECS[0].rows.find(r=>r.id==='vinst').act()");p.R("ASK&&ASK.yes&&ASK.yes()");
+  // With Vodka there, nothing more to install.
+  p.host({type:"engine",installed:false,offer:false,source:"",tag:"",suggest:"city-nv",vodka:{installed:true,tag:"v0.7",saves:false}});
+  const h2=p.R("SECS[0].rows.map(r=>r.id).join()");ok(!/vinst|eatt|einst/.test(h2),"Vodka there: home "+h2);}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

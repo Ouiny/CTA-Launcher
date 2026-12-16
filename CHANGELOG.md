@@ -1,5 +1,11 @@
 # Changelog
 
+## Launcher 0.9.1
+
+- **No engine yet.** The home screen and the first-start window no longer offer the download of the CTA Larp fork, which is not published at the moment and failed: they offer **Install Vodka** (from Vodka's own releases) and **I already have an engine's files**. The source, test versions and update lines of that fork are hidden in System meanwhile.
+- **Achievements with a Larp engine that does not keep them itself** (LarpCity as published, taken from a folder): the same small file as for Vodka is put in its mods folder, unless mods are turned off for the run. It is not counted as one of the player's mods. Not tried in a real game with that engine.
+- **Discord.** The message about the missing component now says what it is: the Friends panel needs Discord's `discord_partner_sdk.dll`, which does not come with the launcher; the Discord activity works without it.
+
 ## Launcher 0.9.0
 
 The launcher only. The CTA Larp fork is not offered for download at the moment: the launcher works with an engine already on the PC, or with Vodka.

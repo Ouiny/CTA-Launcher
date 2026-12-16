@@ -667,6 +667,8 @@ pub fn mods(root: &Path) -> Vec<(String, bool)> {
         .flatten()
         .filter(|e| e.path().is_file())
         .filter_map(|e| mod_name(&e.file_name().to_string_lossy()).map(|(n, on)| (n.to_string(), on)))
+        // Our own file for the achievements is no mod of the player's: neither listed nor counted.
+        .filter(|(n, _)| !n.eq_ignore_ascii_case(crate::succes::NAME))
         .collect();
     out.sort_by_key(|(n, _)| n.to_lowercase());
     // A mod present both ways counts once, as on (the engine loads it).
@@ -792,8 +794,16 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     // The achievements kept on this PC by our engine, when the player asked for them:
     // the title is then told it is online, and still reaches nothing.
     // Not with a mod loaded: an achievement then says nothing of the game as it is.
-    if achievements_run(get("larp_achievements", "") == "1", get("larp_mods", "") == "off", &mods(root)) {
+    let kept = achievements_run(get("larp_achievements", "") == "1", get("larp_mods", "") == "off", &mods(root));
+    if kept {
         cmd.env("LARP_ACHIEVEMENTS", "1");
+    }
+    // An engine that does not keep them itself (LarpCity as published): our file in its mods folder does,
+    // unless the folder is left alone for this run; with one of our builds the file is taken out.
+    let ours = kept && !engine_words(root).achievements && get("larp_mods", "") != "off";
+    if let Some(file) = crate::succes::ready_in(&mods_dir(root), ours, root)? {
+        // The game's photos stay the engine's business here: our file only keeps the achievements and the progress.
+        cmd.env(crate::succes::WHERE, file).env(crate::succes::PHOTO_GAME, "0");
     }
     // The engine keeps its photos where the launcher's pictures are: the ones the launcher asks
     // for (its key, an achievement) and, unless turned off, the game's own (its photo mode).
@@ -929,6 +939,8 @@ pub struct EngineWords {
     pub xess: bool,
     /// The interface laid out on the whole ultrawide screen (`ultrawide_interface`).
     pub ultrawide: bool,
+    /// Achievements kept by the engine itself (`LARP_ACHIEVEMENTS`, our builds only).
+    pub achievements: bool,
 }
 
 /// What the installed engine's exe names, read once for each exe (its size
@@ -954,6 +966,7 @@ fn engine_words(root: &Path) -> EngineWords {
             mvfg: has(&b, b"MVFG, the layer's own"),
             xess: has(&b, b"LARP_XESS_PATH"),
             ultrawide: has(&b, b"LARP_ULTRAWIDE_INTERFACE"),
+            achievements: has(&b, b"LARP_ACHIEVEMENTS"),
         })
         .unwrap_or_default();
     *seen = Some((exe, key.0, key.1, found));
@@ -2233,6 +2246,10 @@ fn engine_for_card(name: &str) -> &'static str {
         "larp"
     }
 }
+
+/// Whether our Larp build is offered for download. Not at the moment: its releases are not published,
+/// so the launcher proposes Vodka or an engine already on the PC instead of a download that would fail.
+pub const FORK_OFFERED: bool = false;
 
 /// The engine an update of ours installed, as (source, release tag); empty
 /// strings for one put there by hand. Kept in `larp\engine.txt`.

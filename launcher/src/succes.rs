@@ -49,15 +49,20 @@ pub fn kept(root: &Path, s: &Settings) -> bool {
 /// when missing or of another build of ours) when achievements are kept, and
 /// then the file they go to; taken out otherwise.
 pub fn ready(root: &Path, s: &Settings) -> Result<Option<PathBuf>, String> {
-    let file = mods(root).join(NAME);
-    if !kept(root, s) {
+    ready_in(&mods(root), kept(root, s), root)
+}
+
+/// The same for any engine's mods `folder`: our file there when `keep`, taken out otherwise.
+pub fn ready_in(folder: &Path, keep: bool, root: &Path) -> Result<Option<PathBuf>, String> {
+    let file = folder.join(NAME);
+    if !keep {
         if file.is_file() {
             std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         }
         return Ok(None);
     }
     if std::fs::read(&file).map_or(true, |had| had != BYTES) {
-        std::fs::create_dir_all(mods(root)).and_then(|()| std::fs::write(&file, BYTES)).map_err(|e| format!("{}: {e}", file.display()))?;
+        std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&file, BYTES)).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     Ok(Some(crate::saves::title_dir(root).join(crate::achievements::FILE)))
 }
@@ -86,5 +91,17 @@ fn our_file_is_in_vodkas_mods_only_when_achievements_are_kept() {
     // Not asked: taken out too, and nothing said of it when it was never there.
     ready(&root, &on).unwrap();
     assert!(file.is_file() && ready(&root, &off).unwrap().is_none() && !file.exists() && ready(&root, &off).unwrap().is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn our_file_goes_to_larps_mods_too_and_is_not_one_of_the_players_mods() {
+    let root = std::env::temp_dir().join(format!("cta-succes-larp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let folder = crate::backend::mods_dir(&root);
+    assert!(ready_in(&folder, true, &root).unwrap().is_some() && folder.join(NAME).is_file());
+    // Not listed among the mods, so it does not turn the achievements off by itself.
+    assert!(crate::backend::mods(&root).is_empty() && crate::backend::achievements_run(true, false, &crate::backend::mods(&root)));
+    assert!(ready_in(&folder, false, &root).unwrap().is_none() && !folder.join(NAME).exists());
     let _ = std::fs::remove_dir_all(&root);
 }

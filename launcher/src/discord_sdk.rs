@@ -48,7 +48,7 @@ use std::time::{Duration, Instant};
 
 /// The French texts the page may show as an error of the linking; the page
 /// has their English and Spanish (`ERRS`).
-pub const E_MISSING: &str = "Le composant Discord n'est pas encore installé.";
+pub const E_MISSING: &str = "Le panneau Amis a besoin d'un fichier de Discord (discord_partner_sdk.dll) qui n'est pas fourni avec le launcher. L'activité Discord marche sans lui.";
 pub const E_BROKEN: &str = "Composant Discord illisible : liaison impossible.";
 pub const E_OFF: &str = "Active d'abord l'activité Discord.";
 pub const E_REFUSED: &str = "Liaison Discord refusée ou annulée.";
@@ -1855,7 +1855,7 @@ mod tests {
         });
         assert_eq!((spawned, h.tx.is_none()), (0, true));
         assert_eq!(friends::message(true, &*h.snap.lock().unwrap())["state"], "unlinked");
-        assert_eq!(step("error", Some(E_MISSING)), json!({"type": "friends_link", "step": "error", "error": "Le composant Discord n'est pas encore installé."}));
+        assert_eq!(step("error", Some(E_MISSING)), json!({"type": "friends_link", "step": "error", "error": "Le panneau Amis a besoin d'un fichier de Discord (discord_partner_sdk.dll) qui n'est pas fourni avec le launcher. L'activité Discord marche sans lui."}));
     }
 
     #[test]
