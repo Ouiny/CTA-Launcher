@@ -170,6 +170,64 @@ pub fn set_video(root: &Path, picked: Option<&Path>) -> Result<(), String> {
     fs::rename(&tmp, store.join(name)).map_err(|e| format!("Vidéo non copiée : {e}"))
 }
 
+/// The names the player's own launcher music has in the launcher's data,
+/// with the type of each: a copy of the file picked.
+pub const MUSICS: [(&str, &str); 5] =
+    [("music.mp3", "audio/mpeg"), ("music.ogg", "audio/ogg"), ("music.wav", "audio/wav"), ("music.m4a", "audio/mp4"), ("music.flac", "audio/flac")];
+
+/// The launcher music there is, with its type and its size.
+pub fn music_file(root: &Path) -> Option<(PathBuf, &'static str, u64)> {
+    MUSICS.iter().find_map(|(name, kind)| {
+        let p = store_dir(root).join(name);
+        let len = fs::metadata(&p).ok().filter(|m| m.is_file())?.len();
+        Some((p, *kind, len))
+    })
+}
+
+/// A file dialog for the player's own music; `None` when cancelled.
+pub fn pick_music() -> Option<PathBuf> {
+    let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; \
+         $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; \
+         $d=New-Object System.Windows.Forms.OpenFileDialog; \
+         $d.Title='Claude Theft Auto : musique'; \
+         $d.Filter='Musiques (*.mp3;*.ogg;*.wav;*.m4a;*.flac)|*.mp3;*.ogg;*.wav;*.m4a;*.flac'; \
+         if($d.ShowDialog($o) -eq 'OK'){$d.FileName}";
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-STA", "-Command", script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!p.is_empty()).then(|| PathBuf::from(p))
+}
+
+/// Makes `picked` the launcher's music (copied into the launcher's data under
+/// the name of its type, the one there was replaced only once the copy is
+/// whole), or with `None` removes it. The player's own file is never touched.
+pub fn set_music(root: &Path, picked: Option<&Path>) -> Result<(), String> {
+    let store = store_dir(root);
+    let Some(p) = picked else {
+        for (old, _) in MUSICS {
+            let _ = fs::remove_file(store.join(old));
+        }
+        return Ok(());
+    };
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let Some((name, _)) = MUSICS.iter().find(|(n, _)| n.strip_prefix("music.") == Some(ext.as_str())) else {
+        return Err("Musique refusée : mp3, ogg, wav, m4a ou flac.".into());
+    };
+    let _ = fs::create_dir_all(&store);
+    let tmp = store.join("music.tmp");
+    if let Err(e) = fs::copy(p, &tmp) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("Musique non copiée : {e}"));
+    }
+    for (old, _) in MUSICS {
+        let _ = fs::remove_file(store.join(old));
+    }
+    fs::rename(&tmp, store.join(name)).map_err(|e| format!("Musique non copiée : {e}"))
+}
+
 /// The bytes of a file of `total` bytes to answer a request with, first and
 /// last, for its `Range` header (`bytes=a-b`, `bytes=a-`, `bytes=-n`; none:
 /// from the start), at most `most` of them: a player asks for the rest in
@@ -3157,4 +3215,28 @@ fn city_settings_gain_ultrawide() {
     let n = s.len();
     city_more(&mut s);
     assert_eq!((s.len(), s[0].values.len()), (n, 7));
+}
+
+#[cfg(test)]
+#[test]
+fn the_launcher_music_is_copied_under_its_type_replaced_and_removed() {
+    let root = std::env::temp_dir().join(format!("cta-music-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    assert!(music_file(&root).is_none());
+    let picked = root.join("Ma Chanson.MP3");
+    fs::write(&picked, b"0123456789").unwrap();
+    set_music(&root, Some(&picked)).unwrap();
+    let (file, kind, len) = music_file(&root).unwrap();
+    assert!(file.ends_with("music.mp3") && kind == "audio/mpeg" && len == 10 && picked.exists());
+    let other = root.join("b.flac");
+    fs::write(&other, b"abc").unwrap();
+    set_music(&root, Some(&other)).unwrap();
+    let (file, kind, len) = music_file(&root).unwrap();
+    assert!(file.ends_with("music.flac") && kind == "audio/flac" && len == 3 && !store_dir(&root).join("music.mp3").exists());
+    assert_eq!(set_music(&root, Some(&root.join("x.exe"))).unwrap_err(), "Musique refusée : mp3, ogg, wav, m4a ou flac.");
+    assert!(music_file(&root).is_some());
+    set_music(&root, None).unwrap();
+    assert!(music_file(&root).is_none() && other.exists());
+    let _ = fs::remove_dir_all(&root);
 }

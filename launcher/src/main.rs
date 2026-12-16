@@ -111,6 +111,13 @@ fn video_url(root: &Path) -> Option<String> {
     Some(format!("http://{VIDEO_SCHEME}.localhost/{}?v={stamp}-{len}", path.file_name()?.to_str()?))
 }
 
+/// The address of the launcher's music for the page, or none.
+fn music_url(root: &Path) -> Option<String> {
+    let (path, _, len) = backend::music_file(root)?;
+    let stamp = fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+    Some(format!("http://{VIDEO_SCHEME}.localhost/{}?v={stamp}-{len}", path.file_name()?.to_str()?))
+}
+
 /// The answer to a request for the background video: the piece of the file
 /// its `Range` asks for (206), a refusal for a range the file does not have
 /// (416), nothing for any other name or without a video (404).
@@ -139,7 +146,9 @@ fn video_reply(root: &Path, path: &str, range: Option<&str>) -> wry::http::Respo
             None => none(404),
         };
     }
-    let Some((file, kind, total)) = backend::video_file(root).filter(|(p, _, _)| p.file_name().and_then(|n| n.to_str()) == Some(path.trim_start_matches('/'))) else {
+    // The background video or the launcher's music, each under its own name.
+    let named = |f: &(std::path::PathBuf, &'static str, u64)| f.0.file_name().and_then(|n| n.to_str()) == Some(path.trim_start_matches('/'));
+    let Some((file, kind, total)) = backend::video_file(root).filter(named).or_else(|| backend::music_file(root).filter(named)) else {
         return none(404);
     };
     let Some((first, last)) = backend::video_range(range, total, VIDEO_PIECE) else {
@@ -535,6 +544,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     "version": env!("CARGO_PKG_VERSION"),
                     "cover_own": backend::COVERS.iter().any(|(n, _)| root.join(n).exists()),
                     "video": video_url(&root),
+                    "music": music_url(&root),
                     "root": root.display().to_string(),
                     "profiles": profiles,
                     "settings": settings,
@@ -841,6 +851,19 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     }
                 }
                 send(&proxy, json!({"type": "video", "url": video_url(&root)}));
+            });
+        }
+        // The player's own music for the launcher: picked and copied, or removed.
+        "pick_music" | "reset_music" => {
+            let reset = cmd == "reset_music";
+            std::thread::spawn(move || {
+                let picked = if reset { None } else { backend::pick_music() };
+                if reset || picked.is_some() {
+                    if let Err(e) = backend::set_music(&root, picked.as_deref()) {
+                        error(&proxy, e);
+                    }
+                }
+                send(&proxy, json!({"type": "music", "url": music_url(&root)}));
             });
         }
         "window_mode" => {
@@ -2023,6 +2046,22 @@ mod tests {
         std::fs::write(&file, r#"{"display":{"dash_theme":"neon","bad":"a\"><b"}}"#).unwrap();
         assert_eq!(super::page_word(&root, "dash_theme"), "neon");
         assert_eq!(super::page_word(&root, "bad"), "");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_launcher_music_is_served_by_pieces_under_its_own_name() {
+        let root = std::env::temp_dir().join(format!("cta-music-served-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(super::music_url(&root).is_none());
+        assert_eq!(super::video_reply(&root, "/music.mp3", None).status(), 404);
+        let picked = root.join("a.mp3");
+        std::fs::write(&picked, b"0123456789").unwrap();
+        super::backend::set_music(&root, Some(&picked)).unwrap();
+        assert!(super::music_url(&root).unwrap().starts_with("http://ctavideo.localhost/music.mp3?v="));
+        let r = super::video_reply(&root, "/music.mp3", Some("bytes=2-5"));
+        assert_eq!((r.status().as_u16(), r.headers()["Content-Type"].to_str().unwrap(), &r.body()[..]), (206, "audio/mpeg", &b"2345"[..]));
+        assert_eq!(super::video_reply(&root, "/music.ogg", None).status(), 404);
         let _ = std::fs::remove_dir_all(&root);
     }
 

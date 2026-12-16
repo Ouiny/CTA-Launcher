@@ -940,7 +940,10 @@ const I18N={
   hChoose:"Elegir",hBack:"Atrás",hSections:"Secciones",hResume:"Continuar",hMute:"Silenciar",hUnmute:"Activar sonido",kEnter:"Intro",kEsc:"Esc",
   padXbox:"Mando de Xbox",padKey:"Teclado",pct:"{0} %",battLow:"menos del 10 %",battChargingPct:"{0}, cargando",battCharging:"Cargando",battFull:"Cargado, conectado",battWiredPct:"{0}, conectado",battWired:"Conectado"}};
 // The appearance texts (Système: the colour themes, the opening, the background video), added here per language.
-Object.assign(I18N.fr,{vid:"Vidéo d'arrière-plan",vidNone:"Aucune",vidOwn:"La tienne",vidBad:"Illisible : l'image reste",vidDrop:"Retirer la vidéo",vidReset:"Revenir à l'image",
+Object.assign(I18N.fr,{mus:"Musique du launcher",musOwn:"La tienne",musBad:"Illisible",musDrop:"Retirer la musique",musReset:"Retirer la musique",musVol:"Volume de la musique",musMute:"Coupée",
+  musAbout:"Une musique à toi (mp3, ogg, wav, m4a ou flac) jouée en boucle derrière les menus. Elle est copiée dans les données du launcher. Elle se tait pendant que le jeu tourne et quand le launcher est réduit.",
+  musVolAbout:"Le volume de la musique du launcher. Les sons des menus ne changent pas.",musResetAbout:"Retire la musique du launcher. Ton fichier d'origine n'est pas touché.",musWait:"Choisis la musique dans la fenêtre.",
+  vid:"Vidéo d'arrière-plan",vidNone:"Aucune",vidOwn:"La tienne",vidBad:"Illisible : l'image reste",vidDrop:"Retirer la vidéo",vidReset:"Revenir à l'image",
   vidAbout:"Une vidéo à toi (mp4 ou webm) jouée en boucle et sans son derrière les menus, à la place de l'image d'accueil, assombrie pour que les textes restent lisibles. Elle est copiée dans les données du launcher. Elle s'arrête pendant que le jeu tourne et quand le launcher est réduit. Si elle manque ou ne peut pas être lue, l'image d'accueil reste.",
   vidResetAbout:"Retire la vidéo d'arrière-plan : l'image d'accueil revient. Ton fichier d'origine n'est pas touché.",vidWait:"Choisis la vidéo dans la fenêtre. Une grosse vidéo met un moment à être copiée.",
   anim:"Animation de démarrage",animOn:"Jouée",animOff:"Passée",ptr:"Pointeur de la souris",ptrOwn:"Celui du launcher",ptrWin:"Celui de Windows",
@@ -954,7 +957,10 @@ Object.assign(I18N.fr,{vid:"Vidéo d'arrière-plan",vidNone:"Aucune",vidOwn:"La 
   themeAbout:"Les couleurs du launcher : l'accent des boutons et de la ligne choisie, la teinte de la nuit derrière. Le thème change tout de suite et reste aux prochains démarrages.",
   th_bay:"Baie au couchant",ths_bay:"Rose et orange sur nuit indigo, celui d'origine",th_neon:"Néon de minuit",ths_neon:"Cyan et violet sur nuit bleue",th_palm:"Palmeraie",ths_palm:"Vert et citron sur nuit de jungle",
   th_gold:"Lingot",ths_gold:"Or sur nuit brune",th_heat:"Alerte rouge",ths_heat:"Rouge et orange sur nuit bordeaux",th_chrome:"Chrome",ths_chrome:"Acier clair sur nuit grise"});
-Object.assign(I18N.en,{vid:"Background video",vidNone:"None",vidOwn:"Your own",vidBad:"Can't be played: the picture stays",vidDrop:"Remove the video",vidReset:"Back to the picture",
+Object.assign(I18N.en,{mus:"Launcher music",musOwn:"Your own",musBad:"Can't be played",musDrop:"Remove the music",musReset:"Remove the music",musVol:"Music volume",musMute:"Off",
+  musAbout:"A music file of your own (mp3, ogg, wav, m4a or flac) played in a loop behind the menus. It is copied into the launcher's data. It goes silent while the game runs and when the launcher is minimised.",
+  musVolAbout:"The volume of the launcher's music. The menu sounds do not change.",musResetAbout:"Removes the launcher's music. Your original file is not touched.",musWait:"Choose the music in the window.",
+  vid:"Background video",vidNone:"None",vidOwn:"Your own",vidBad:"Can't be played: the picture stays",vidDrop:"Remove the video",vidReset:"Back to the picture",
   vidAbout:"A video of your own (mp4 or webm) played in a loop, without sound, behind the menus in place of the home picture, darkened so that the texts stay readable. It is copied into the launcher's data. It stops while the game runs and when the launcher is minimised. If it is missing or can't be played, the home picture stays.",
   vidResetAbout:"Removes the background video: the home picture is back. Your original file is not touched.",vidWait:"Choose the video in the window. A large video takes a moment to be copied.",
   anim:"Startup animation",animOn:"Played",animOff:"Skipped",ptr:"Mouse pointer",ptrOwn:"The launcher's",ptrWin:"Windows'",
@@ -968,7 +974,10 @@ Object.assign(I18N.en,{vid:"Background video",vidNone:"None",vidOwn:"Your own",v
   themeAbout:"The launcher's colours: the accent of the buttons and of the chosen line, the tint of the night behind. The theme changes right away and stays for the next starts.",
   th_bay:"Sunset bay",ths_bay:"Pink and orange on an indigo night, the original",th_neon:"Midnight neon",ths_neon:"Cyan and violet on a blue night",th_palm:"Palm grove",ths_palm:"Green and lime on a jungle night",
   th_gold:"Gold bar",ths_gold:"Gold on a brown night",th_heat:"Red alert",ths_heat:"Red and orange on a burgundy night",th_chrome:"Chrome",ths_chrome:"Pale steel on a grey night"});
-Object.assign(I18N.es,{vid:"Vídeo de fondo",vidNone:"Ninguno",vidOwn:"El tuyo",vidBad:"No se puede reproducir: se queda la imagen",vidDrop:"Quitar el vídeo",vidReset:"Volver a la imagen",
+Object.assign(I18N.es,{mus:"Música del launcher",musOwn:"La tuya",musBad:"No se puede reproducir",musDrop:"Quitar la música",musReset:"Quitar la música",musVol:"Volumen de la música",musMute:"Apagada",
+  musAbout:"Una música tuya (mp3, ogg, wav, m4a o flac) reproducida en bucle detrás de los menús. Se copia en los datos del launcher. Se calla mientras el juego está en marcha y cuando el launcher está minimizado.",
+  musVolAbout:"El volumen de la música del launcher. Los sonidos de los menús no cambian.",musResetAbout:"Quita la música del launcher. Tu archivo original no se toca.",musWait:"Elige la música en la ventana.",
+  vid:"Vídeo de fondo",vidNone:"Ninguno",vidOwn:"El tuyo",vidBad:"No se puede reproducir: se queda la imagen",vidDrop:"Quitar el vídeo",vidReset:"Volver a la imagen",
   vidAbout:"Un vídeo tuyo (mp4 o webm) reproducido en bucle y sin sonido detrás de los menús, en lugar de la imagen de inicio, oscurecido para que los textos se lean bien. Se copia en los datos del launcher. Se detiene mientras el juego está en marcha y cuando el launcher está minimizado. Si falta o no se puede reproducir, se queda la imagen de inicio.",
   vidResetAbout:"Quita el vídeo de fondo: vuelve la imagen de inicio. Tu archivo original no se toca.",vidWait:"Elige el vídeo en la ventana. Un vídeo grande tarda un momento en copiarse.",
   anim:"Animación de inicio",animOn:"Se reproduce",animOff:"Se salta",ptr:"Puntero del ratón",ptrOwn:"El del launcher",ptrWin:"El de Windows",
@@ -997,6 +1006,21 @@ function vidSync(){const v=$("vid"),on=!!VID&&!VBAD&&!RUN;if(!on)vidOff();docume
   if(!SHOWN||document.hidden)v.pause();else if(v.paused!==false){const p=v.play();if(p&&p.catch)p.catch(()=>{});}}
 function vidSet(url){url=url||"";if(url!==VID){vidOff();VID=url;VBAD=false;}vidSync();}
 if(document.addEventListener)document.addEventListener("visibilitychange",vidSync);
+// --- The launcher's music: the player's own file, at the address the host serves its copy from ("" without one) ---
+// Played in a loop behind the menus at the volume chosen (`display.music_vol`, 0 to 100, 40 when none; 0: silent), faded in
+// and out. Silent during the opening, while the game runs, while the window is down or the page hidden; a file that
+// cannot be played is given up and told on its line.
+let MUS="",MBAD=false,MEL=null,MFT=0,MGOAL=-1;
+const musVol=()=>{const n=S&&S.display?parseInt(S.display.music_vol,10):NaN;return isFinite(n)?Math.min(100,Math.max(0,n)):40;};
+function musFade(to){if(!MEL||MGOAL===to)return;MGOAL=to;clearInterval(MFT);MFT=setInterval(()=>{if(!MEL)return clearInterval(MFT);const d=to-MEL.volume;
+  if(Math.abs(d)<.02){MEL.volume=to;clearInterval(MFT);if(to===0)MEL.pause();return;}MEL.volume=Math.min(1,Math.max(0,MEL.volume+Math.sign(d)*Math.max(.02,Math.abs(d)*.12)));},40);}
+function musOff(){clearInterval(MFT);MGOAL=-1;if(MEL){MEL.onerror=null;MEL.pause();MEL.removeAttribute("src");MEL.load();MEL=null;}}
+function musSync(){if(typeof Audio!=="function")return;if(!MUS||MBAD)return musOff();
+  const on=!RUN&&!INTRO&&SHOWN&&!document.hidden&&musVol()>0;
+  if(!MEL){if(!on)return;MEL=new Audio();MEL.loop=true;MEL.volume=0;MEL.onerror=()=>{MBAD=true;musOff();draw();};MEL.src=MUS;}
+  if(on){if(MEL.paused){const p=MEL.play();if(p&&p.catch)p.catch(()=>{});}musFade(musVol()/100*.6);}else if(!MEL.paused)musFade(0);}
+function musSet(url){url=url||"";if(url!==MUS){musOff();MUS=url;MBAD=false;}musSync();}
+if(document.addEventListener)document.addEventListener("visibilitychange",musSync);
 // The language: the one chosen in the launcher, else the system's (French, Spanish, or English for any other).
 function lang(){const l=S&&S.display&&S.display.lang;if(l==="fr"||l==="en"||l==="es")return l;
   const n=(navigator.language||"").toLowerCase();return n.startsWith("fr")?"fr":n.startsWith("es")?"es":"en";}
@@ -1249,6 +1273,7 @@ ERRS.push(["Vodka non installé : ","Vodka not installed: ","Vodka no instalado:
   ["Moteur Vodka introuvable (vodka\\bin\\vodka.exe)","Vodka engine not found (vodka\\bin\\vodka.exe)","Motor Vodka no encontrado (vodka\\bin\\vodka.exe)"],["Dossier shader-replace de Vodka introuvable : réinstalle Vodka.","Vodka's shader-replace folder not found: install Vodka again.","No se encontró la carpeta shader-replace de Vodka: reinstala Vodka."],
   ["Fichiers inconnus de cette version de Vodka.","Files unknown to this version of Vodka.","Archivos desconocidos para esta versión de Vodka."],["Fichier téléchargé différent de celui attendu, rien n'a été installé : ","The downloaded file differs from the expected one, nothing was installed: ","El archivo descargado no es el esperado, no se instaló nada: "],["Fichiers non installés : ","Files not installed: ","Archivos no instalados: "],
   ["Aucune sauvegarde à transférer depuis ","No saves to carry from ","No hay partidas que transferir desde "],["Transfert non fait : ","Transfer not done: ","Transferencia no realizada: "]);
+ERRS.push(["Musique refusée : mp3, ogg, wav, m4a ou flac.","Music refused: mp3, ogg, wav, m4a or flac.","Música rechazada: mp3, ogg, wav, m4a o flac."],["Musique non copiée : ","Music not copied: ","Música no copiada: "]);
 ERRS.push(["Vidéo refusée : mp4 ou webm.","Video refused: mp4 or webm.","Vídeo rechazado: mp4 o webm."],["Vidéo non copiée : ","Video not copied: ","Vídeo no copiado: "]);
 function said(m){m=String(m==null?"":m);const l=lang()==="en"?1:lang()==="es"?2:0;if(!l)return m;if(ERRBASE[0].test(m))return m.replace(ERRBASE[0],ERRBASE[l]);
   const e=ERRS.find(e=>m.startsWith(e[0]));return e?e[l]+m.slice(e[0].length).replace(/^ :/,":"):m;}
@@ -1331,7 +1356,7 @@ function pickGame(){SND.pick();setStatus("gdirPicking");post("pick_game");}
 // The home screen's lines: a warm-up running and its two actions first, play (or, without the game, choosing it), the engine it starts
 // with, an update or a warm-up proposed, the achievement under way, quit, then what is new.
 function homeRows(){const r=[];
-  if(WARMING)r.push({id:"min",icon:"min",label:()=>T("wMin"),sub:()=>T("wMinSub"),act:mini,bar:()=>!VWARM&&WM[1]?WM[0]/WM[1]:0,
+  if(WARMING)r.push({id:"min",icon:"min",label:()=>T("wMin"),sub:()=>T("wMinSub"),act:mini,bar:()=>VWARM?(VWP[1]?VWP[0]/VWP[1]:0):WM[1]?WM[0]/WM[1]:0,
       head:()=>VWARM?[T("vwRun"),VWP[1]?T("warmCount",num(VWP[0]),num(VWP[1]),Math.floor(VWP[0]*100/VWP[1])):VWL||T("warmStart")]:[T("warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):T("warmStart")]},
     {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:()=>VWARM?vwarmStop():warmStop()});
   if(!ENG.installed)r.push({id:"einst",main:true,icon:"folder",off:()=>!!EST,label:()=>T(EST||"engInstall"),sub:()=>T("engInstallSub",T("engFork"))+(eCard()==="city-arc"?" · "+T("engArcShort"):""),
@@ -1786,6 +1811,10 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
 {id:"covr",label:T("covReset"),about:T("covResetAbout"),val:()=>"",act:()=>{if(!COVOWN)return SND.no();SND.pick();post("reset_cover");}},
      {id:"vid",label:T("vid"),about:T("vidAbout"),val:()=>T(!VID?"vidNone":VBAD?"vidBad":"vidOwn"),isSet:()=>!!VID,act:()=>{SND.pick();setStatus("vidWait");post("pick_video");}},
      {id:"vidr",label:T("vidReset"),about:T("vidResetAbout"),val:()=>T(VID?"vidDrop":"vidNone"),act:()=>{if(!VID)return SND.no();SND.pick();post("reset_video");}},
+     {id:"mus",label:T("mus"),about:T("musAbout"),val:()=>T(!MUS?"vidNone":MBAD?"musBad":"musOwn"),isSet:()=>!!MUS,act:()=>{SND.pick();setStatus("musWait");post("pick_music");}},
+     {id:"musv",label:T("musVol"),about:T("musVolAbout"),val:()=>musVol()?musVol()+" %":T("musMute"),isSet:()=>true,
+       opts:()=>[["0",T("musMute"),""],["20","20 %",""],["40","40 %",""],["60","60 %",""],["80","80 %",""],["100","100 %",""]],get:()=>String(Math.round(musVol()/20)*20),set:v=>{S.display.music_vol=v;post("save");musSync();}},
+     {id:"musr",label:T("musReset"),about:T("musResetAbout"),val:()=>T(MUS?"musDrop":"vidNone"),act:()=>{if(!MUS)return SND.no();SND.pick();post("reset_music");}},
      {id:"quit2",label:T("quit2"),about:T("quit2About"),val:()=>"",act:()=>{SND.back();post("quit");}}]},
    ...svSec(),...achSec(),...shotSec(),
    ...(ENG.installed?[{id:"mods",name:T("secMods"),rows:[
@@ -2022,7 +2051,7 @@ function vals(){const r=SECS[sec].rows[rcur],box=$("vals");if(!box)return;box.in
   r.opts().forEach(([v,l,sub,off,rec],i)=>{const d=document.createElement("div");d.className="opt"+(v===now?" cur":"")+(off?" off":"");d.innerHTML=`<i class="dot"></i><div><b></b>${rec?'<em class="tag"></em>':""}${sub?"<small></small>":""}</div>`;
     d.querySelector("b").textContent=l;if(rec)d.querySelector(".tag").textContent=typeof rec==="string"?rec:T("recTag");if(sub)d.querySelector("small").textContent=sub;
     d.onmouseenter=()=>{if(ocur!==i){ocur=i;SND.move();draw();}};d.onclick=()=>{ocur=i;choose();};box.appendChild(d);});}
-function draw(){fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(s.tab==="set")LASTSET=s.id;if(EARM&&(zone!=="list"||(s.rows[rcur]||{}).id!=="engup"))EARM=false;if(shown!==sid())page();
+function draw(){musSync();fkeys();if(!S||!SECS.length)return;const s=SECS[sec];if(s.tab==="set")LASTSET=s.id;if(EARM&&(zone!=="list"||(s.rows[rcur]||{}).id!=="engup"))EARM=false;if(shown!==sid())page();
   [...$("tabs").querySelectorAll(".tab")].forEach(d=>d.classList.toggle("cur",d.tabId===s.tab));$("tabs").classList.toggle("focus",zone==="tabs");
   GEL.forEach(([i,d])=>{d.classList.toggle("cur",i===sec);d.classList.toggle("on",i===sec&&zone==="groups");});
   if(rcur>=s.rows.length)rcur=s.rows.length-1;
@@ -2091,7 +2120,7 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
 let INTRO=false,INTROT=[],INTROG=null;
 // Its sounds: when each starts, how loud, where in its file, and after how long it fades (0: to its end).
 const ISND={moteur:[0,1.5,.25,0],impact:[1.1,1.1,0,0],sirene:[1.4,.3,0,1.7],ouverture:[2.55,2.4,0,0],signature:[3.05,1.35,0,0]};
-function introEnd(fast){if(!INTRO)return;INTRO=false;INTROT.forEach(clearTimeout);INTROT=[];const b=$("intro");b.classList.add("out");
+function introEnd(fast){if(!INTRO)return;INTRO=false;musSync();INTROT.forEach(clearTimeout);INTROT=[];const b=$("intro");b.classList.add("out");
   if(fast===true){b.classList.add("fast");try{if(INTROG)INTROG.gain.setTargetAtTime(0,AC.currentTime,.06);}catch(e){}}
   setTimeout(()=>b.classList.add("gone"),fast===true?260:650);}
 // The town on the horizon (the same every time) and the name cut into letters, which come one after the other.
@@ -2202,7 +2231,7 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;ptrApply();post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
-    theme();vidSet(m.video);
+    theme();vidSet(m.video);musSet(m.music);
     RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");if(!INTRO)SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];rebuild();break;
   case "sysinfo":SYSINFO=m.info;rebuild();break;
@@ -2231,8 +2260,9 @@ window.host=m=>{switch(m.type){
     else{setStatus(m.removed?"xessGone":"xessDone");SND.pick();if(p&&!m.removed){const c=lget(p.key);if(c)c.value=p.value;post("larp_set",p);}}rebuild();break;}
   case "engine_done":EST="";STK="";$("status").textContent=m.error?said(m.error):T("engDone",m.tag);m.error?SND.no():SND.pick();echeck();break;
   // The background video as it now is (picked, removed, or the dialog closed); the window down in the taskbar or back.
+  case "music":musSet(m.url);if(STK==="musWait")setStatus(null);draw();break;
   case "video":vidSet(m.url);if(STK==="vidWait")setStatus(null);draw();break;
-  case "shown":SHOWN=!!m.on;vidSync();break;
+  case "shown":SHOWN=!!m.on;vidSync();musSync();break;
   case "cover":COVOWN=m.own;document.body.style.setProperty("--cover","url("+m.url+")");draw();break;
   case "storage":STORE=m;STBUSY=false;rebuild();break;
   case "storage_deleted":STK="";$("status").textContent=m.error?stErr(m.error):T("stDone",fsize(m.freed));m.error?SND.no():SND.pick();break;
