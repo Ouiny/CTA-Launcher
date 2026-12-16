@@ -31,6 +31,8 @@
 //! else `achievements.txt` in the title's folder of `LARP_DATA_DIR`. What
 //! happened is said in `achievements-plugin.log` beside it.
 
+mod photo;
+
 use std::collections::BTreeMap;
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
@@ -106,7 +108,7 @@ extern "system" {
 const COMMITTED: u32 = 0x1000;
 const NO_ACCESS: u32 = 0x01;
 const GUARD: u32 = 0x100;
-const READ_WRITE: u32 = 0x04;
+pub(crate) const READ_WRITE: u32 = 0x04;
 const EXECUTE_READ_WRITE: u32 = 0x40;
 
 /// Whether `length` bytes at `address` can be read now.
@@ -163,7 +165,7 @@ unsafe fn game_base() -> Option<usize> {
 }
 
 /// Writes `new` at `address`, the page made writable for the time of it.
-unsafe fn write(address: usize, new: &[u8], writable: u32) -> bool {
+pub(crate) unsafe fn write(address: usize, new: &[u8], writable: u32) -> bool {
     let mut old = 0u32;
     if VirtualProtect(address as *mut c_void, new.len(), writable, &mut old) == 0 {
         return false;
@@ -243,6 +245,8 @@ unsafe fn settle() -> State {
         let there = bytes(base + PHOTO_RVA, HINT_WAS.len()).is_some_and(|b| b == HINT_WAS);
         if !there || !write(base + PHOTO_RVA, &jump, EXECUTE_READ_WRITE) {
             said("the game's photo request is not where this file knows it: its photos are not seen");
+        } else if let Err(e) = photo::hook() {
+            said(&format!("the frames shown cannot be read ({e}): the game's photos are left to a launcher"));
         }
     }
     State::Done
@@ -270,6 +274,7 @@ unsafe extern "system" fn on_photo(_user: usize, result: *mut u8) -> i32 {
             SetEvent(event as *mut c_void);
         }
     }
+    photo::ask();
     said(PHOTO_ASKED);
     if !result.is_null() {
         const ID: &[u8] = b"cta-photo\0";
@@ -289,7 +294,7 @@ fn file() -> PathBuf {
 }
 
 /// Says `what` in the log beside the achievements' file (kept under 256 KiB).
-fn said(what: &str) {
+pub(crate) fn said(what: &str) {
     use std::io::Write;
     let log = file().with_file_name("achievements-plugin.log");
     if std::fs::metadata(&log).is_ok_and(|m| m.len() > 256 * 1024) {

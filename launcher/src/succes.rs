@@ -16,6 +16,8 @@ pub const NAME: &str = "cta-succes.asi";
 /// The variable that names the achievements' file to it.
 pub const WHERE: &str = "CTA_ACHIEVEMENTS_FILE";
 
+/// The variable that names the pictures' folder to it.
+pub const PHOTO_DIR: &str = "CTA_PHOTO_DIR";
 /// The variable that turns the game's own photos off (`0`).
 pub const PHOTO_GAME: &str = "CTA_PHOTO_GAME";
 /// Our file's log, beside the achievements' file.

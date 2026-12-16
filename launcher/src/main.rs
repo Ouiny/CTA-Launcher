@@ -1493,20 +1493,6 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     if counted {
         let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
         watch_shots(root, proxy, succes::log(root), wants("shot_ach"));
-        // The game's own photos (its photo and studio modes): our file sets an event at each, and the
-        // screen is copied at once, while the game shows the frame it wanted kept (`shot_game_ms`:
-        // how long after, several to keep several).
-        if s.display.get("shot_game").map(String::as_str) != Some("0") {
-            let delays: Vec<u64> = s.display.get("shot_game_ms").map_or("0,35,70,110,160", String::as_str).split(',').filter_map(|d| d.trim().parse().ok()).collect();
-            let (root, proxy, pid) = (root.to_path_buf(), proxy.clone(), child.id());
-            std::thread::spawn(move || {
-                capture::game_photos(pid, || GAME_PID.load(Ordering::SeqCst) == pid, || {
-                    for kept in capture::take_at(&root, "game", &delays) {
-                        send(&proxy, shot_said(kept, "game"));
-                    }
-                })
-            });
-        }
     }
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
