@@ -148,7 +148,7 @@ html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .fl{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:1rem;align-items:start;height:6.1rem;padding:.95rem .6rem 0;border-radius:.7rem;position:relative}
 .fl+.fl::before{content:"";position:absolute;left:.6rem;right:.6rem;top:0;border-top:1px solid var(--edge)}
 .hfr.on .fl.cur{background:rgba(255,255,255,.09)}.hfr.on .fl.cur::before,.hfr.on .fl.cur+.fl::before{display:none}
-.fav{width:3rem;height:3rem;border-radius:50%;background:linear-gradient(135deg,#5b3a8a,#2a1846);display:grid;place-items:center;font:700 1.2rem/1 var(--display);font-style:normal;color:var(--foam)}
+.fav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fav{position:relative;overflow:hidden;width:3rem;height:3rem;border-radius:50%;background:linear-gradient(135deg,#5b3a8a,#2a1846);display:grid;place-items:center;font:700 1.2rem/1 var(--display);font-style:normal;color:var(--foam)}
 .fl b{display:flex;align-items:center;gap:.55rem;font:600 1.2rem/1.2 var(--display);min-width:0}
 .fl b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fd{width:.62rem;height:.62rem;border-radius:50%;flex:none;background:var(--lagoon);box-shadow:0 0 .8rem var(--lagoon)}.fd.off{background:var(--red);box-shadow:none}
@@ -2298,12 +2298,14 @@ function frLine(it){if(!it.online)return it.last_seen!=null?T("frOffSeen",frDur(
 function frItem(x){const n=v=>typeof v==="number"&&isFinite(v)?v:null,t=v=>typeof v==="string"&&v.trim()?v.trim():null,id=String(x.id==null?"":x.id);
   return {id,name:t(x.name)||id,avatar:t(x.avatar),online:!!x.online,playing:!!x.playing,since:n(x.since),details:t(x.details),
     achievements:n(x.achievements),achievements_total:n(x.achievements_total),last_seen:n(x.last_seen)};}
+// A friend's picture: only from Discord's own image server, and nothing that could leave the attribute; else his initial stays.
+function frPic(u){return typeof u==="string"&&u.startsWith("https://cdn.discordapp.com/")&&u.length<=512&&!/["'<> ]/.test(u)?u:"";}
 // What the panel holds under its title, as markup (every text from the host escaped).
 function frBody(){if(FR.state==="unlinked")return '<p class="fsay">'+kesc(T("frUnlinked"))+'</p><span class="fbtn">'+kesc(T("frLink"))+'</span>';
   if(FR.state==="unavailable")return '<p class="fsay">'+kesc(T("frUnavail"))+'</p>';
   if(!FR.items.length)return '<p class="fsay">'+kesc(T("frNone"))+'</p>';
   return '<div class="flist">'+FR.items.map((it,i)=>{const a=it.achievements,t=it.achievements_total,has=a!=null&&t>0;
-    return '<div class="fl'+(it.online?"":" away")+(i===FRC?" cur":"")+'" data-i="'+i+'"><i class="fav">'+kesc(([...it.name][0]||"?").toUpperCase())+'</i><div>'+
+    return '<div class="fl'+(it.online?"":" away")+(i===FRC?" cur":"")+'" data-i="'+i+'"><i class="fav">'+kesc(([...it.name][0]||"?").toUpperCase())+(frPic(it.avatar)?'<img src="'+kesc(frPic(it.avatar))+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':"")+'</i><div>'+
       '<b><span>'+kesc(it.name)+'</span><i class="fd'+(it.online?"":" off")+'"></i></b><p>'+kesc(frLine(it))+'</p>'+
       (has?'<div class="fbar"><u style="width:'+Math.min(100,Math.max(0,a*100/t)).toFixed(1)+'%"></u></div><p class="fnum">'+kesc(T("frAch",a,t))+'</p>':"")+'</div></div>';}).join("")+'</div>';}
 // The panel filled: anew only when what it says changed, keeping where its list was scrolled; the line in focus kept in view.

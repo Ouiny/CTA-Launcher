@@ -20,7 +20,7 @@ const KA=el("ka-span");document.getElementById("k-a").parentNode=KA;const aShown
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const J=x=>JSON.stringify(x),rows=()=>R(`SECS[0].rows.map(r=>r.id).join()`),at=id=>R(`SECS[0].rows.findIndex(r=>r.id==="${id}")`);
 const panel=()=>R(`ROWEL[SECS[0].rows.findIndex(r=>r.id==="friends")]`),body=()=>panel().querySelector(".fbody").innerHTML;
-const lines=()=>[...body().matchAll(/<div class="fl[^"]*" data-i="\d+"><i class="fav">([^<]*)<\/i><div><b><span>([^<]*)<\/span><i class="fd( off)?"><\/i><\/b><p>([^<]*)<\/p>(?:<div class="fbar"><u style="width:([\d.]+)%"><\/u><\/div><p class="fnum">([^<]*)<\/p>)?/g)]
+const lines=()=>[...body().matchAll(/<div class="fl[^"]*" data-i="\d+"><i class="fav">([^<]*)(?:<img [^>]*>)?<\/i><div><b><span>([^<]*)<\/span><i class="fd( off)?"><\/i><\/b><p>([^<]*)<\/p>(?:<div class="fbar"><u style="width:([\d.]+)%"><\/u><\/div><p class="fnum">([^<]*)<\/p>)?/g)]
   .map(m=>({init:m[1],name:m[2],off:!!m[3],line:m[4],bar:m[5],ach:m[6]}));
 const cur=()=>(/class="fl[^"]* cur" data-i="(\d+)"/.exec(body())||[])[1];
 const NOW=1_765_900_000;R(`FRNOW=()=>${NOW}`);const clock=t=>R(`FRNOW=()=>${t}`);
@@ -83,7 +83,7 @@ for(const lang of ["fr","en","es"]){const w=W[lang];
   host({type:"friends",state:"ok",items:LIST});const L=lines();
   ok(J(L.map(x=>x.name))===J(["Mathis","kaylan","Léa","Sofiane","Zoé","&lt;b&gt;Ugo&lt;/b&gt;"]),lang+" order kept, names escaped: "+J(L.map(x=>x.name)));
   ok(J(L.map(x=>x.init))===J(["M","K","L","S","Z","&lt;"]),lang+" initials: "+J(L.map(x=>x.init)));
-  ok(!body().includes("cdn.discordapp.com")&&!/<img/.test(body()),lang+" no remote picture loaded");
+  ok((body().match(/<img/g)||[]).length===1&&body().includes('<img src="https://cdn.discordapp.com/avatars/6/x.png"'),lang+" only a friend with a Discord picture gets one");
   ok(panel().querySelector("small").textContent===w.n,lang+" count: "+panel().querySelector("small").textContent);
   ok(L[0].line===w.l1&&L[1].line===w.l2,lang+" since: "+L[0].line+" | "+L[1].line);
   ok(L[2].line==="En el launcher"&&!L[2].off,lang+" online, his own launcher's words: "+L[2].line);

@@ -960,6 +960,10 @@ mod ffi {
         times_start = "Discord_ActivityTimestamps_Start": fn(*mut Opaque) -> u64;
         result_drop = "Discord_ClientResult_Drop": fn(*mut Opaque);
         result_ok = "Discord_ClientResult_Successful": fn(*mut Opaque) -> bool;
+        result_type = "Discord_ClientResult_Type": fn(*mut Opaque) -> i32;
+        result_code = "Discord_ClientResult_ErrorCode": fn(*mut Opaque) -> i32;
+        result_status = "Discord_ClientResult_Status": fn(*mut Opaque) -> i32;
+        result_error = "Discord_ClientResult_Error": fn(*mut Opaque, *mut DString);
     }
 
     #[link(name = "kernel32", kind = "raw-dylib")]
@@ -1065,6 +1069,9 @@ mod ffi {
             Ok(api) => {
                 let l: &'static Library = Box::leak(Box::new(Library { api }));
                 let _ = LOADED.set(l);
+                if let Some(dir) = path.parent() {
+                    let _ = NOTES.set(dir.join("liaison.log"));
+                }
                 Ok(l)
             }
             Err(name) => {
@@ -1101,13 +1108,38 @@ mod ffi {
     ///
     /// # Safety
     /// `r` must be the result pointer a callback received, used only here.
-    unsafe fn outcome(api: &Api, r: *mut Opaque) -> bool {
+    unsafe fn outcome(api: &Api, what: &str, r: *mut Opaque) -> bool {
         if r.is_null() {
+            note(&format!("{what}: no result"));
             return false;
         }
         let ok = (api.result_ok)(r);
+        if !ok {
+            // The reason the SDK gives (its kind, its code, the HTTP status and a short
+            // text): never the response body, which could hold a token.
+            let mut s = DString { ptr: std::ptr::null_mut(), size: 0 };
+            (api.result_error)(r, &mut s);
+            let text = take(api, s);
+            note(&format!("{what}: type={} code={} status={} error={text}", (api.result_type)(r), (api.result_code)(r), (api.result_status)(r)));
+        }
         (api.result_drop)(r);
         ok
+    }
+
+    /// Where the reasons of failed steps are written: beside the SDK.
+    static NOTES: OnceLock<std::path::PathBuf> = OnceLock::new();
+
+    /// Appends one line to the linking journal; the file is kept small.
+    fn note(line: &str) {
+        use std::io::Write;
+        let Some(p) = NOTES.get() else { return };
+        if std::fs::metadata(p).is_ok_and(|m| m.len() > 64 * 1024) {
+            let _ = std::fs::remove_file(p);
+        }
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+            let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let _ = writeln!(f, "{t} {line}");
+        }
     }
 
     /// A callback's user data: a sender of events to the SDK thread, boxed.
@@ -1137,7 +1169,7 @@ mod ffi {
         let Some(api) = api() else { return };
         // Sound: the result and both strings are this callback's to drop and free
         // (as `Client::Authorize` in discordpp.h does), and each is used once.
-        let ok = outcome(api, result);
+        let ok = outcome(api, "authorize", result);
         let (code, redirect) = (take(api, code), take(api, redirect));
         tell(ud, Event::Authorized((ok && !code.is_empty()).then_some((code, redirect))));
     }
@@ -1146,7 +1178,7 @@ mod ffi {
         let Some(api) = api() else { return };
         // Sound: as in `Client::GetToken` of discordpp.h, the result is dropped and the three
         // strings are freed by the callback; the token texts go only into the event.
-        let ok = outcome(api, result);
+        let ok = outcome(api, "token", result);
         let (access, refresh) = (take(api, access), take(api, refresh));
         let _ = take(api, scopes);
         tell(ud, Event::Granted((ok && !access.is_empty()).then_some(Granted { access, refresh, expires_in })));
@@ -1155,11 +1187,14 @@ mod ffi {
     unsafe extern "C" fn on_token_set(result: *mut Opaque, ud: *mut c_void) {
         let Some(api) = api() else { return };
         // Sound: the result is this callback's to drop (`Client::UpdateToken` in discordpp.h).
-        let ok = outcome(api, result);
+        let ok = outcome(api, "update_token", result);
         tell(ud, Event::TokenSet(ok));
     }
 
     unsafe extern "C" fn on_status(status: i32, _error: i32, _detail: i32, ud: *mut c_void) {
+        if _error != 0 || status == CLIENT_DISCONNECTED {
+            note(&format!("status: status={status} error={_error} detail={_detail}"));
+        }
         let c = match status {
             CLIENT_READY => Conn::Ready,
             CLIENT_DISCONNECTED => Conn::Down,
