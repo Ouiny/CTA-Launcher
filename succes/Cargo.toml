@@ -1,0 +1,14 @@
+[package]
+name = "cta-succes"
+version = "0.1.0"
+edition = "2021"
+description = "Keeps the game's achievements on this PC, with any engine that loads the mods folder"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
