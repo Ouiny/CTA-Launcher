@@ -22,6 +22,7 @@ mod storage;
 mod succes;
 mod toast;
 mod vodka;
+mod vodka_keys;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -1165,21 +1166,41 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // engine reads the file once a run (LarpCity's menu then writes back what it read), so a change is
         // refused while the game runs: it would only count at the next start, if it survived.
         "larp_bindings" | "larp_bind" | "larp_bind_reset" => {
+            // One list for both engines: LarpCity's actions. With both installed, a change goes to Larp's file
+            // and Vodka's follows it; Vodka's own controls go to its file alone. With Vodka alone, its file is
+            // shown and changed under the same actions.
+            let vod = vodka::dir(&root).is_some();
+            let (both, alone) = (vod && backend::city_engine(&root), vod && backend::larp_dir(&root).is_none());
+            let follow = || if both { vodka_keys::follow(&root, &backend::larp_bindings(&root)) } else { Ok(()) };
             let res = match cmd.as_str() {
                 "larp_bindings" => Ok(()),
                 _ if GAME_PID.load(Ordering::SeqCst) != 0 => Err("Ferme le jeu avant de changer les touches.".to_string()),
-                "larp_bind_reset" => backend::reset_larp_bindings(&root, v["profile"].as_str().unwrap_or("classic")),
-                _ if v["driving"].is_boolean() => backend::set_city_driving(&root, v["driving"] == true),
+                "larp_bind_reset" if alone => vodka_keys::reset(&root),
+                "larp_bind_reset" => backend::reset_larp_bindings(&root, v["profile"].as_str().unwrap_or("classic"))
+                    .and_then(|()| if both { vodka_keys::reset(&root) } else { Ok(()) })
+                    .and_then(|()| follow()),
+                _ if v["driving"].is_boolean() && alone => vodka_keys::set_driving(&root, v["driving"] == true),
+                _ if v["driving"].is_boolean() => backend::set_city_driving(&root, v["driving"] == true).and_then(|()| follow()),
                 _ => {
                     let changes: Vec<(String, Vec<String>)> = v["changes"]
                         .as_array()
                         .map(|a| a.iter().map(|c| (c["control"].as_str().unwrap_or("").to_string(), serde_json::from_value(c["keys"].clone()).unwrap_or_default())).collect())
                         .unwrap_or_default();
-                    backend::set_larp_binding(&root, &changes)
+                    if alone {
+                        vodka_keys::set_actions(&root, &changes)
+                    } else {
+                        let (own, larp): (Vec<_>, Vec<_>) = changes.into_iter().partition(|c| vod && c.0.starts_with(vodka_keys::OWN));
+                        let done = if larp.is_empty() { Ok(()) } else { backend::set_larp_binding(&root, &larp).and_then(|()| follow()) };
+                        done.and_then(|()| if own.is_empty() { Ok(()) } else { vodka_keys::set_actions(&root, &own) })
+                    }
                 }
             };
+            let mut data = if alone { vodka_keys::as_actions(&root) } else { backend::larp_bindings(&root) };
+            if both {
+                data.items.extend(vodka_keys::extras(&root));
+            }
             // The refusal in the list's own message: an `error` would tell the page the game stopped.
-            send(&proxy, json!({"type": "larp_bindings", "data": backend::larp_bindings(&root), "done": cmd != "larp_bindings" && res.is_ok(),
+            send(&proxy, json!({"type": "larp_bindings", "data": data, "done": cmd != "larp_bindings" && res.is_ok(), "both": both, "alone": alone,
                                 "reset": cmd == "larp_bind_reset", "error": res.err()}));
         }
         "launch" => {
