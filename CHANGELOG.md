@@ -1,5 +1,19 @@
 # Changelog
 
+## Launcher 0.9.0
+
+The launcher only. The CTA Larp fork is not offered for download at the moment: the launcher works with an engine already on the PC, or with Vodka.
+
+- **Vodka, a second engine.** Installed and updated from System (from Vodka's own releases), with the vendor files its release lists for the PC's card and the preparation of its shaders (quick or complete, with a progress bar). Removed from the same place, saves kept on request.
+- **Which engine to start.** With both Larp and Vodka installed, the launcher asks before starting the game.
+- **One set of settings and keys.** The settings both engines understand are one list, written for both; a setting or an action only one engine has carries its name in brackets. The Keys section is one list too: a key changed there is written to Larp's `controls.ini` and Vodka's `bindings.ini` follows (its former file kept as `bindings.ini.bak`).
+- **Saves from one engine to the other**, from the Saves page, a copy of the destination's saves kept first.
+- **Achievements and game photos with Vodka.** A small file put in Vodka's mods folder (only when no other mod is there) keeps the achievements the game reports, in the same file as Larp's, and the game's photo and studio mode pictures in Captures. Made for game 1.0.2.1.
+- **"I already have an engine's files".** In the first-start window, on the home screen when no engine is there, and in System: the folder named is recognised as Larp or Vodka and its program files are copied, nothing downloaded; the engine in place is kept as `bin.bak_<date>`.
+- **Discord, off by default.** What the launcher is doing (in the launcher, playing with which engine, how long), the story's percentage and the achievements' count; a Friends panel through Discord's Social SDK, whose files are not in this archive. No file path, user name or PC name is ever sent.
+- **Look and sound.** A new opening, recorded sounds, a music file of the player's choice on the home screen, a key to close the launcher from the home screen, pages (Captures, Storage, Achievements, Mods, Saves) laid out again.
+- **Engine test versions** can be asked for in System.
+
 ## Launcher 0.8.1, with CTA Larp fork city-1.3.1-3
 
 ### Engine (CTA Larp fork, LarpCity 1.3.1)

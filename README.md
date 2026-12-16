@@ -1,8 +1,8 @@
 # CTA Launcher
 
-A launcher for the Larp engine, with a console-style interface for pad, keyboard and mouse. It installs the engine, sets it up, starts the game and stays one button away while you play. French, English and Spanish.
+A launcher for the Larp and Vodka engines, with a console-style interface for pad, keyboard and mouse. It sets the engine up, starts the game and stays one button away while you play. French, English and Spanish.
 
-The engine it installs is the [CTA Larp fork](https://github.com/Ouiny/CTA-Engine), our build of [LarpCity](https://github.com/larpcity/larp), in the version made for your graphics card: NVIDIA, AMD or Intel Arc.
+It works with two engines: Larp (our CTA Larp fork, or the engine you already have) and [Vodka](https://github.com/skuza-oss/vodka). The CTA Larp fork is not offered for download at the moment: if you already have a Larp engine on your PC, the launcher takes it from its folder; Vodka is installed from the launcher.
 
 No game file and no game artwork is part of this project: you need your own copy of the game.
 
@@ -10,7 +10,7 @@ No game file and no game artwork is part of this project: you need your own copy
 
 1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Launcher/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
-3. On the home screen, choose **Install the engine**. The launcher downloads the engine beside itself (about 130 MB): first the LarpCity release the fork starts from, then the fork's build for your card. There is nothing to install beforehand.
+3. Give it an engine. If you already have Larp or Vodka on this PC, choose **I already have an engine's files** and name its folder (the one that holds `bin`): its program files are copied beside the launcher, nothing is downloaded. Otherwise install Vodka from **System**.
 4. Choose **Pick the game's exe** and point it at your game.
 5. Play.
 
@@ -41,7 +41,9 @@ The launcher checks at each start whether a newer launcher or engine exists, and
 - **Captures.** F4 during the game, at each achievement if you want, and the photos of the game's photo mode, kept in a folder on your PC and shown in a gallery.
 - **Achievements.** What the game unlocks is kept on the PC, listed, and announced by a card over the game. No achievement picture is part of this project; the launcher uses yours if you have them.
 - **Mods.** The engine's mods listed and turned on or off; a start without any.
-- **Keyboard.** A drawn keyboard and mouse: pick a key, choose what it does.
+- **Keyboard.** A drawn keyboard and mouse: pick a key, choose what it does. One list for both engines.
+- **Two engines.** With Larp and Vodka installed, the launcher asks which one to start; settings and keys are shared, and saves move from one to the other from the Saves page.
+- **Discord**, off by default: what you are doing, the story's percentage, your friends.
 
 ### The launcher itself
 
@@ -61,7 +63,9 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 ## Build
 
 ```
-cd launcher
+cd succes
+cargo build --release
+cd ../launcher
 cargo build --release --locked
 ```
 
