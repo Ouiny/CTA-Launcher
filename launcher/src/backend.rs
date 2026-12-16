@@ -36,6 +36,20 @@ pub fn game_exe(root: &Path) -> (Option<String>, bool) {
     (exe, ok)
 }
 
+/// A Windows file dialog, in front of the launcher, for an engine's program
+/// (`larp.exe` or `vodka.exe`); `None` when cancelled.
+pub fn pick_engine_exe() -> Option<PathBuf> {
+    let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; \
+         $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; \
+         $d=New-Object System.Windows.Forms.OpenFileDialog; \
+         $d.Title='Claude Theft Auto : choisis larp.exe ou vodka.exe, dans le dossier du moteur'; \
+         $d.Filter='Moteur (larp.exe, vodka.exe)|larp.exe;vodka.exe'; \
+         if($d.ShowDialog($o) -eq 'OK'){$d.FileName}";
+    let out = Command::new("powershell").args(["-NoProfile", "-STA", "-Command", script]).creation_flags(CREATE_NO_WINDOW).output().ok()?;
+    let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!p.is_empty()).then(|| PathBuf::from(p))
+}
+
 /// A Windows file dialog, in front of the launcher, for the game's
 /// executable; `None` when cancelled.
 pub fn pick_game_exe(start: Option<&str>) -> Option<PathBuf> {

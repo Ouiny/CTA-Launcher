@@ -1,5 +1,10 @@
 # Changelog
 
+## Launcher 0.9.2
+
+- **I already have an engine's files** finds the engine by itself: a Vodka installed by its own installer (in the user's local application data) is offered by name and taken on a yes. Otherwise the normal Windows file window opens, to show `larp.exe` or `vodka.exe`, instead of the small folder tree.
+- An engine whose program sits beside its other files, as Vodka's own install has it, is now recognised (only a `bin` folder was).
+
 ## Launcher 0.9.1
 
 - **No engine yet.** The home screen and the first-start window no longer offer the download of the CTA Larp fork, which is not published at the moment and failed: they offer **Install Vodka** (from Vodka's own releases) and **I already have an engine's files**. The source, test versions and update lines of that fork are hidden in System meanwhile.

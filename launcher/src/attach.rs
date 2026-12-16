@@ -11,35 +11,58 @@ use std::path::{Path, PathBuf};
 /// The engines by the launcher's folder for each and the program inside `bin`.
 const ENGINES: [(&str, &str); 2] = [("larp", "larp.exe"), ("vodka", "vodka.exe")];
 
-/// The engine in the folder named: the folder itself, the one above it (when
-/// `bin` was named) or one just inside it (an archive unpacked as it came).
-pub fn find(named: &Path) -> Option<(&'static str, PathBuf)> {
-    let inside = fs::read_dir(named).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir());
-    let places: Vec<PathBuf> = [named.to_path_buf()].into_iter().chain(named.parent().map(Path::to_path_buf)).chain(inside).collect();
-    places.iter().find_map(|p| ENGINES.iter().find(|(_, exe)| p.join("bin").join(exe).is_file()).map(|(engine, _)| (*engine, p.clone())))
+/// An engine found: which one, the folder of its program files, and the folder that may hold `engine.txt`.
+#[derive(Debug, PartialEq, Clone)]
+pub struct Found {
+    pub engine: &'static str,
+    pub bin: PathBuf,
+    pub home: PathBuf,
 }
 
-/// Takes the engine of the folder named as the launcher's: its `bin` copied to
-/// `<root>\<engine>\bin`, the one that was there kept beside it as `bin.bak_<date>`,
-/// and `engine.txt` (which build it is) copied when the folder has one, removed
-/// otherwise: the launcher then shows an engine put there by hand. Which engine.
+/// The engine at what was named: the program itself (`larp.exe`, `vodka.exe`), its folder, the folder
+/// above (when `bin` was named) or one just inside (an archive unpacked as it came). The program is
+/// either in a `bin` folder, as the launcher keeps it, or beside the rest, as Vodka's own install has it.
+pub fn find(named: &Path) -> Option<Found> {
+    let named = if named.is_file() { named.parent()? } else { named };
+    let inside = fs::read_dir(named).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir());
+    let places: Vec<PathBuf> = [named.to_path_buf()].into_iter().chain(named.parent().map(Path::to_path_buf)).chain(inside).collect();
+    let in_bin = places.iter().find_map(|p| ENGINES.iter().find(|(_, exe)| p.join("bin").join(exe).is_file()).map(|(engine, _)| Found { engine, bin: p.join("bin"), home: p.clone() }));
+    // Beside the rest: only the folder named or one just inside, never the one above (it would take a folder of anything).
+    let beside = || places.iter().filter(|p| Some(p.as_path()) != named.parent()).find_map(|p| ENGINES.iter().find(|(_, exe)| p.join(exe).is_file()).map(|(engine, _)| Found { engine, bin: p.clone(), home: p.clone() }));
+    in_bin.or_else(beside)
+}
+
+/// The engines installed on this PC by their own installer, where those put them, that the launcher has
+/// not yet: offered before any question about a folder.
+pub fn known(root: &Path) -> Vec<Found> {
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    known_in(root, local.iter().flat_map(|l| [l.join("VODKA"), l.join("Programs").join("VODKA")]).collect())
+}
+
+fn known_in(root: &Path, places: Vec<PathBuf>) -> Vec<Found> {
+    places.iter().filter_map(|p| find(p)).filter(|f| !root.join(f.engine).join("bin").join(ENGINES.iter().find(|e| e.0 == f.engine).map_or("", |e| e.1)).is_file()).collect()
+}
+
+/// Takes the engine named as the launcher's: its program files copied to `<root>\<engine>\bin`, the ones
+/// that were there kept beside as `bin.bak_<date>`, and `engine.txt` (which build it is) copied when
+/// there is one, removed otherwise: the launcher then shows an engine put there by hand. Which engine.
 pub fn attach(root: &Path, named: &Path) -> Result<&'static str, String> {
-    let (engine, from) = find(named).ok_or("Aucun moteur dans ce dossier : il faut celui qui contient bin\\larp.exe ou bin\\vodka.exe.")?;
+    let Found { engine, bin: from, home } = find(named).ok_or("Aucun moteur ici : il faut larp.exe ou vodka.exe, ou le dossier qui le contient.")?;
     let to = root.join(engine);
     let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
-    if same(&from, &to) {
+    let bin = to.join("bin");
+    if same(&from, &bin) {
         return Err("Ce dossier est déjà celui du launcher pour ce moteur.".into());
     }
-    let bin = to.join("bin");
     if bin.exists() {
         let aside = to.join(format!("bin.bak_{}", chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")));
         fs::rename(&bin, &aside).map_err(|e| format!("Le moteur déjà là n'a pas pu être mis de côté : {e}"))?;
     }
-    backend::copy_dir(&from.join("bin"), &bin).map_err(|e| format!("Copie du moteur : {e}"))?;
+    backend::copy_dir(&from, &bin).map_err(|e| format!("Copie du moteur : {e}"))?;
     let note = to.join("engine.txt");
-    match fs::read(from.join("engine.txt")) {
-        Ok(text) => fs::write(&note, text).map_err(|e| format!("engine.txt : {e}"))?,
-        Err(_) => {
+    match fs::read(home.join("engine.txt")).ok().filter(|_| home != from) {
+        Some(text) => fs::write(&note, text).map_err(|e| format!("engine.txt : {e}"))?,
+        None => {
             let _ = fs::remove_file(&note);
         }
     }
@@ -62,9 +85,12 @@ mod tests {
         let d = folder("find");
         fs::create_dir_all(d.join("vodka-win64").join("bin")).unwrap();
         fs::write(d.join("vodka-win64").join("bin").join("vodka.exe"), b"v").unwrap();
-        assert_eq!(find(&d), Some(("vodka", d.join("vodka-win64"))));
-        assert_eq!(find(&d.join("vodka-win64")), Some(("vodka", d.join("vodka-win64"))));
-        assert_eq!(find(&d.join("vodka-win64").join("bin")), Some(("vodka", d.join("vodka-win64"))));
+        let there = Some(Found { engine: "vodka", bin: d.join("vodka-win64").join("bin"), home: d.join("vodka-win64") });
+        assert_eq!(find(&d), there);
+        assert_eq!(find(&d.join("vodka-win64")), there);
+        assert_eq!(find(&d.join("vodka-win64").join("bin")), there);
+        // The program itself named, as a file dialog gives it.
+        assert_eq!(find(&d.join("vodka-win64").join("bin").join("vodka.exe")), there);
         assert_eq!(find(&std::env::temp_dir().join("cta-attach-nothing-there")), None);
         let _ = fs::remove_dir_all(&d);
     }
@@ -91,5 +117,22 @@ mod tests {
         // The launcher's own folder named: refused; a folder with no engine: refused.
         assert!(attach(&root, &root.join("larp")).is_err() && attach(&root, &mine.join("data")).is_err());
         let _ = (fs::remove_dir_all(&root), fs::remove_dir_all(&mine));
+    }
+
+    #[test]
+    fn vodkas_own_install_is_taken_with_its_program_beside_the_rest_and_offered_until_it_is() {
+        let (root, own) = (folder("root-v"), folder("own-v"));
+        fs::create_dir_all(own.join("shader-replace")).unwrap();
+        fs::write(own.join("vodka.exe"), b"v").unwrap();
+        fs::write(own.join("shader-replace").join("a"), b"s").unwrap();
+        let there = Found { engine: "vodka", bin: own.clone(), home: own.clone() };
+        assert_eq!((find(&own), find(&own.join("vodka.exe"))), (Some(there.clone()), Some(there.clone())));
+        // A folder above is never taken for the engine's.
+        assert_eq!(find(&own.join("shader-replace")), None);
+        assert_eq!(known_in(&root, vec![own.clone(), root.join("nothing")]), [there]);
+        assert_eq!(attach(&root, &own), Ok("vodka"));
+        assert!(root.join("vodka").join("bin").join("vodka.exe").is_file() && root.join("vodka").join("bin").join("shader-replace").join("a").is_file());
+        assert!(known_in(&root, vec![own.clone()]).is_empty());
+        let _ = (fs::remove_dir_all(&root), fs::remove_dir_all(&own));
     }
 }

@@ -630,9 +630,21 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
-                let res = match saves::pick_folder("Claude Theft Auto : dossier du moteur que tu as déjà (Larp ou Vodka)") {
-                    Some(named) => attach::attach(&root, &named).map(Some),
-                    None => Ok(None),
+                // An install the launcher knows where to find is offered first; the page then names it back, or asks for the dialog.
+                let known = attach::known(&root);
+                let asked = v["path"].as_str().map(PathBuf::from);
+                if let (true, None, Some(f)) = (v["look"] == true, &asked, known.first()) {
+                    RUNNING.store(false, Ordering::SeqCst);
+                    return send(&proxy, json!({"type": "engine_found", "engine": f.engine, "path": f.home.display().to_string()}));
+                }
+                let res = match asked {
+                    // Only a place the launcher itself offered is taken from the page.
+                    Some(p) if known.iter().any(|f| f.home == p) => attach::attach(&root, &p).map(Some),
+                    Some(_) => Err("Ce dossier n'est pas un de ceux proposés.".to_string()),
+                    None => match backend::pick_engine_exe() {
+                        Some(named) => attach::attach(&root, &named).map(Some),
+                        None => Ok(None),
+                    },
                 };
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {

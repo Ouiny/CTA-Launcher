@@ -103,4 +103,11 @@ for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"don
   // With Vodka there, nothing more to install.
   p.host({type:"engine",installed:false,offer:false,source:"",tag:"",suggest:"city-nv",vodka:{installed:true,tag:"v0.7",saves:false}});
   const h2=p.R("SECS[0].rows.map(r=>r.id).join()");ok(!/vinst|eatt|einst/.test(h2),"Vodka there: home "+h2);}
+// An engine found where its installer puts it: offered by name, taken on a yes, the file window on a no.
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{offer:false});p.run();p.R(`nav("b")`);p.sent.length=0;
+  const last=()=>{const m=p.sent.pop()||{};return [m.cmd,m.look,m.path].join("|");};
+  p.R("engAttach()");ok(last()==="engine_attach|true|","looks first");
+  p.host({type:"engine_found",engine:"vodka",path:"C:\\x\\VODKA"});ok(p.R("!!ASK")&&/Vodka/.test(p.ids["a-text"].textContent)&&/VODKA/.test(p.ids["a-text"].textContent),"found: asked "+p.ids["a-text"].textContent);
+  p.R("ASK.go()");ok(last()==="engine_attach||C:\\x\\VODKA","yes: that folder");
+  p.host({type:"engine_found",engine:"vodka",path:"C:\\x\\VODKA"});p.R("ASK.nogo()");ok(last()==="engine_attach||","no: the file window");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
