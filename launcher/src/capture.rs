@@ -206,14 +206,15 @@ fn free_name(to: &Path, why: &str) -> String {
     (1..).map(|n| if n == 1 { format!("{base}.jpg") } else { format!("{base}_{n}.jpg") }).find(|n| !to.join(n).exists()).unwrap_or_default()
 }
 
-/// The photos the engine left in the pictures' folder (`.photo_<n>.png`, the
+/// The photos the engine left in the pictures' folder (`.photo_<n>.png`, or
+/// `.photo_<n>.bmp` from our file in another engine's mods folder: the
 /// game's own picture without the engine's panel), each made a JPEG named as
 /// the launcher's own (`…_game.jpg`, or `…_key.jpg` and `…_ach.jpg` when the
 /// launcher asked for it). Why each was taken, its name or what went wrong.
 pub fn keep_photos(root: &Path) -> Vec<(&'static str, Result<String, String>)> {
     let to = dir(root);
     let mut found: Vec<PathBuf> = fs::read_dir(&to).into_iter().flatten().flatten().map(|e| e.path())
-        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(".photo_") && n.ends_with(".png"))).collect();
+        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(".photo_") && (n.ends_with(".png") || n.ends_with(".bmp")))).collect();
     found.sort();
     found.iter().map(|png| {
         let why = came();

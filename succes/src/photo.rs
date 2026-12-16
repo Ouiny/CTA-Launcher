@@ -12,11 +12,14 @@
 //! `Present`, once the card has copied them) and written as BMP
 //! files in the folder `CTA_PHOTO_DIR` names.
 //!
-//! For now a trial: the frames of the six tenths of a second after a request
-//! (twenty-four at most) are each kept, at a
-//! quarter of their size, in `.essai-studio` there, named with their rank
-//! and the milliseconds since the request, to see which of them the game
-//! shows without its interface.
+//! Which frame: seen in a real game (2026-12-16, 24 frames of two requests),
+//! the interface fades out over the first frame or two after the request,
+//! the picture stays clean for three of the game's frames, then the screen
+//! goes black (the shutter) and the interface comes back. The frame kept is
+//! the one two before the screen goes black: counted in frames of the game
+//! or in milliseconds it would be another one at another frame rate, or with
+//! frames made in between. It is written whole as `.photo_<n>.bmp`, and said
+//! in the log (`photo: saved`), where the launcher looks for it.
 
 use std::ffi::c_void;
 use std::path::PathBuf;
@@ -32,7 +35,7 @@ use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WI
 use crate::said;
 
 /// The frames kept after a request.
-const FRAMES: u32 = 24;
+const FRAMES: u32 = 90;
 /// For how long after it (milliseconds).
 const WITHIN: u64 = 600;
 
@@ -116,6 +119,7 @@ unsafe extern "system" fn on_present1(this: *mut c_void, sync: u32, flags: u32, 
 }
 
 /// A copy asked of the graphics card and not yet read.
+#[derive(Clone)]
 struct Copy {
     back: ID3D12Resource,
     fence: ID3D12Fence,
@@ -128,11 +132,27 @@ struct Copy {
     _work: (ID3D12CommandAllocator, ID3D12GraphicsCommandList),
 }
 
+// SAFETY: Direct3D 12's interfaces may be used from any thread.
+unsafe impl Send for Copy {}
+
+/// What is known of the request in hand, from its frames read so far.
+struct Choice {
+    request: u32,
+    /// The lightest frame's light, the two last frames that were not black,
+    /// the first one a tenth of a second after the request, and whether a
+    /// picture was written.
+    light: u64,
+    recent: Vec<Copy>,
+    later: Option<Copy>,
+    done: bool,
+}
+
 /// What is ours on the engine's device: a queue, and the copies under way.
 struct Ours {
     device: usize,
     queue: Option<ID3D12CommandQueue>,
     copies: Vec<Copy>,
+    choice: Choice,
     /// The swap chain and the buffer it presented last.
     last: (usize, u32),
 }
@@ -140,7 +160,7 @@ struct Ours {
 // SAFETY: Direct3D 12's interfaces may be used from any thread; all of it is behind the one lock.
 unsafe impl Send for Ours {}
 
-static OURS: std::sync::Mutex<Ours> = std::sync::Mutex::new(Ours { device: 0, queue: None, copies: Vec::new(), last: (0, 0) });
+static OURS: std::sync::Mutex<Ours> = std::sync::Mutex::new(Ours { device: 0, queue: None, copies: Vec::new(), choice: Choice { request: 0, light: 0, recent: Vec::new(), later: None, done: true }, last: (0, 0) });
 
 /// A frame is about to be shown: the copies the card has finished are
 /// written, and the frame shown just before is copied when one is waited for.
@@ -167,10 +187,17 @@ unsafe fn seen(this: *mut c_void, flags: u32) {
         }
     }
     for copy in done {
-        let what = format!("photo {}: frame {}, {} ms after the request", copy.request, copy.rank, copy.after);
-        match written(&copy) {
-            Ok(name) => said(&format!("{what}, kept as {name}")),
-            Err(e) => said(&format!("{what}, not kept: {e}")),
+        if weigh(&mut ours.choice, copy) {
+            LEFT.store(0, Ordering::SeqCst);
+        }
+    }
+    // No black screen came in time: the frame of a tenth of a second after the request, or the last one.
+    if LEFT.load(Ordering::SeqCst) == 0 && ours.copies.is_empty() && !ours.choice.done {
+        ours.choice.done = true;
+        let all = std::mem::take(&mut ours.choice.recent);
+        match ours.choice.later.take().or_else(|| all.into_iter().last()) {
+            Some(copy) => write_aside(copy, "no black screen seen after it"),
+            None => said(&format!("photo {}: no frame read", ours.choice.request)),
         }
     }
     let left = LEFT.load(Ordering::SeqCst);
@@ -178,7 +205,6 @@ unsafe fn seen(this: *mut c_void, flags: u32) {
         return;
     }
     let (rank, after) = (FRAMES - left + 1, clock().saturating_sub(ASKED.load(Ordering::SeqCst)));
-    // The first one after a request is only noted: the frame before it was drawn before the request.
     if after > WITHIN || before.0 != this as usize {
         if after > WITHIN {
             LEFT.store(0, Ordering::SeqCst);
@@ -244,20 +270,89 @@ unsafe fn copy(ours: &mut Ours, this: *mut c_void, index: u32, rank: u32, after:
     Ok(())
 }
 
-/// Writes a copy the card has finished. The file's name.
-unsafe fn written(copy: &Copy) -> Result<String, String> {
-    let to = dir().ok_or("no folder named (CTA_PHOTO_DIR)")?.join(".essai-studio");
+/// A frame of the request was read: whether the picture is chosen with it
+/// (the screen went black: the frame two before is the one).
+unsafe fn weigh(choice: &mut Choice, copy: Copy) -> bool {
+    if copy.request != choice.request {
+        *choice = Choice { request: copy.request, light: 0, recent: Vec::new(), later: None, done: false };
+    }
+    if choice.done {
+        return true;
+    }
+    let Some(light) = light(&copy) else {
+        choice.done = true;
+        said(&format!("photo {}: frames of format {} are not read", copy.request, copy.format.0));
+        return true;
+    };
+    choice.light = choice.light.max(light);
+    if dark(light, choice.light) && !choice.recent.is_empty() {
+        choice.done = true;
+        choice.later = None;
+        let kept = choice.recent.remove(0);
+        choice.recent.clear();
+        write_aside(kept, &format!("the screen went black at frame {}, {} ms", copy.rank, copy.after));
+        return true;
+    }
+    if choice.later.is_none() && copy.after >= 100 {
+        choice.later = Some(copy.clone());
+    }
+    choice.recent.push(copy);
+    if choice.recent.len() > 2 {
+        choice.recent.remove(0);
+    }
+    false
+}
+
+/// Whether a frame of that light is the black screen, the lightest frame of
+/// the request being of light `most`.
+pub fn dark(light: u64, most: u64) -> bool {
+    most > 0 && light * 100 < most * 35
+}
+
+/// How light a frame is: the mean of one pixel in sixteen each way, 0 to 255.
+unsafe fn light(copy: &Copy) -> Option<u64> {
+    let (rows, width, height, pitch) = map(copy)?;
+    let light = picture(rows, width, height, pitch, copy.format, 16).map(|bmp| bmp[54..].iter().map(|b| *b as u64).sum::<u64>() / (bmp.len() as u64 - 54).max(1));
+    copy.back.Unmap(0, None);
+    light
+}
+
+/// The bytes of a copy the card has finished, with the frame's width, height and bytes a row.
+unsafe fn map<'a>(copy: &Copy) -> Option<(&'a [u8], usize, usize, usize)> {
     let place = &copy.place;
     let (width, height, pitch) = (place.Footprint.Width as usize, place.Footprint.Height as usize, place.Footprint.RowPitch as usize);
     let mut data = std::ptr::null_mut();
-    copy.back.Map(0, None, Some(&mut data)).map_err(|e| format!("map: {e}"))?;
-    let rows = std::slice::from_raw_parts((data as *const u8).add(place.Offset as usize), pitch * (height - 1) + width * 4);
-    let bmp = picture(rows, width, height, pitch, copy.format, 4);
+    copy.back.Map(0, None, Some(&mut data)).ok()?;
+    Some((std::slice::from_raw_parts((data as *const u8).add(place.Offset as usize), pitch * (height - 1) + width * 4), width, height, pitch))
+}
+
+/// Writes the frame chosen as the request's picture, whole, from a thread of
+/// its own (some twenty megabytes): no frame waits for it.
+fn write_aside(copy: Copy, why: &str) {
+    let why = why.to_string();
+    std::thread::spawn(move || {
+        let what = format!("photo {}: frame {}, {} ms after the request ({why})", copy.request, copy.rank, copy.after);
+        // SAFETY: the copy is finished and its buffer is ours alone.
+        match unsafe { written(&copy) } {
+            // The launcher looks for the words `photo: saved`.
+            Ok(name) => said(&format!("photo: saved {name}; {what}")),
+            Err(e) => said(&format!("{what}, not kept: {e}")),
+        }
+    });
+}
+
+/// Writes a copy the card has finished: under another name first, so that
+/// nobody reads half a file. The file's name.
+unsafe fn written(copy: &Copy) -> Result<String, String> {
+    let to = dir().ok_or("no folder named (CTA_PHOTO_DIR)")?;
+    let (rows, width, height, pitch) = map(copy).ok_or("the copy cannot be read")?;
+    let bmp = picture(rows, width, height, pitch, copy.format, 1);
     copy.back.Unmap(0, None);
     let bmp = bmp.ok_or_else(|| format!("{width}x{height}, format {} not read", copy.format.0))?;
     std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
-    let name = format!("p{:02}_f{:02}_{:04}ms.bmp", copy.request, copy.rank, copy.after);
-    std::fs::write(to.join(&name), bmp).map_err(|e| e.to_string())?;
+    let name = format!(".photo_{}.bmp", copy.request);
+    let new = to.join(format!("{name}.new"));
+    std::fs::write(&new, bmp).and_then(|()| std::fs::rename(&new, to.join(&name))).map_err(|e| e.to_string())?;
     Ok(format!("{name} ({width}x{height}, format {})", copy.format.0))
 }
 
@@ -315,6 +410,8 @@ fn a_frame_is_written_as_a_bmp_whatever_its_format() {
     // One pixel in two each way; a format not known.
     assert_eq!(picture(&rgba[..24], 2, 2, 16, DXGI_FORMAT_R8G8B8A8_UNORM, 2).unwrap()[54..57], [0, 0, 255]);
     assert!(picture(&rgba[..24], 2, 2, 16, DXGI_FORMAT_R16G16B16A16_FLOAT, 1).is_none());
+    // The black screen: far darker than the lightest frame seen; a dark scene's own frames are not.
+    assert!(dark(8, 90) && dark(30, 90) && !dark(40, 90) && !dark(90, 90) && !dark(0, 0) && !dark(5, 6));
 }
 
 /// On this PC's graphics card, with a window never shown: a swap chain like
@@ -340,22 +437,23 @@ fn frames_presented_after_a_request_are_kept() {
         hook().unwrap();
         // Nothing asked: nothing kept.
         chain.Present(0, DXGI_PRESENT(0)).ok().unwrap();
-        assert!(!dir.join(".essai-studio").exists());
+        assert!(!dir.join(".photo_1.bmp").exists());
         ask();
-        for _ in 0..FRAMES + 3 {
-            chain.Present(0, DXGI_PRESENT(0)).ok().unwrap();
-        }
-        // The last copies are read at the presents that follow.
-        for _ in 0..20 {
+        // A frame every hundredth of a second, until the window after the request is over and its copies read.
+        for _ in 0..80 {
             std::thread::sleep(std::time::Duration::from_millis(10));
             chain.Present(0, DXGI_PRESENT(0)).ok().unwrap();
         }
         let _ = DestroyWindow(window);
     }
     println!("{}", std::fs::read_to_string(dir.join("achievements-plugin.log")).unwrap_or_default());
-    let kept: Vec<_> = std::fs::read_dir(dir.join(".essai-studio")).unwrap().flatten().map(|e| (e.file_name().into_string().unwrap(), e.metadata().unwrap().len())).collect();
-    println!("{kept:?}\n{}", std::fs::read_to_string(dir.join("achievements-plugin.log")).unwrap());
-    assert!(kept.len() >= 12 && kept.len() <= FRAMES as usize);
-    assert!(kept.iter().all(|(n, len)| n.starts_with("p01_f") && *len == 54 + 160 * 3 * 90));
+    // The window's frames are all alike (nothing is drawn): no black screen, the frame of a tenth of a second
+    // after the request is the picture, whole, once the window is over.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let log = std::fs::read_to_string(dir.join("achievements-plugin.log")).unwrap_or_default();
+    println!("{log}");
+    assert!(log.contains("photo: saved .photo_1.bmp (640x360, format 24)") && log.contains("no black screen seen"), "{log}");
+    assert_eq!(std::fs::metadata(dir.join(".photo_1.bmp")).unwrap().len(), 54 + 640 * 3 * 360);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
