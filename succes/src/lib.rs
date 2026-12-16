@@ -32,6 +32,7 @@
 //! happened is said in `achievements-plugin.log` beside it.
 
 mod photo;
+mod progress;
 
 use std::collections::BTreeMap;
 use std::ffi::c_void;
@@ -124,7 +125,7 @@ unsafe fn readable(address: usize, length: usize) -> bool {
     true
 }
 
-unsafe fn bytes<'a>(address: usize, length: usize) -> Option<&'a [u8]> {
+pub(crate) unsafe fn bytes<'a>(address: usize, length: usize) -> Option<&'a [u8]> {
     readable(address, length).then(|| std::slice::from_raw_parts(address as *const u8, length))
 }
 
@@ -236,6 +237,11 @@ unsafe fn settle() -> State {
         return State::Other;
     }
     said(&format!("game 1.0.2.1 found at {base:#x}: achievements are kept in {}", file().display()));
+    if std::env::var("CTA_PROGRESS").map_or(true, |v| v.trim() != "0") {
+        if let Err(e) = progress::hook(base) {
+            said(&format!("progress: {e}: the game's activity is not seen"));
+        }
+    }
     if std::env::var("CTA_PHOTO_GAME").map_or(true, |v| v.trim() != "0") {
         // In the request's place: a jump to ours (mov rax, ours; jmp rax).
         let mut jump = [0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0];
@@ -285,7 +291,7 @@ unsafe extern "system" fn on_photo(_user: usize, result: *mut u8) -> i32 {
 }
 
 /// The file of the achievements.
-fn file() -> PathBuf {
+pub(crate) fn file() -> PathBuf {
     if let Some(named) = std::env::var_os("CTA_ACHIEVEMENTS_FILE").filter(|v| !v.is_empty()) {
         return PathBuf::from(named);
     }
@@ -308,7 +314,7 @@ pub(crate) fn said(what: &str) {
     }
 }
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
