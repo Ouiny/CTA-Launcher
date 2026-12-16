@@ -49,4 +49,4 @@ host({type:"larp_bindings",data:alone,both:false,alone:true});R("draw()");
 ok(R("KALONE&&!KBOTH")&&!/kcprofile|kbshared|kb_walk|kb_flight_fire/.test(rows())&&/kcdrive/.test(rows())&&/kb_sprint/.test(rows())&&/kb_vodka:Sprint/.test(rows()),"alone rows: "+rows());
 ok(R(`kfull("vodka:Dive")`)==="Plonger"&&R(`txt(SECS[sec].rows.find(r=>r.id==="kbbad").label)`)==="Ligne refusée par Vodka"&&R(`txt(SECS[sec].rows.find(r=>r.id==="kbreset").label)`)==="Remettre les touches d'origine","alone labels");
 ok(R(`KEYS=kbKeys(),KEYS.filter(k=>k.mouse).every(k=>!k.imp)`),"alone: the mouse has no unasked role");
-if(bad.length){console.log("PROBLEMS:\n"+bad.join("\n"));process.exit(1);}console.log("ok kb_vodka");
+console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");

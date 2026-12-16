@@ -23,6 +23,7 @@ mod succes;
 mod toast;
 mod vodka;
 mod vodka_keys;
+mod attach;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -619,6 +620,24 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 match res {
                     Ok(tag) => send(&proxy, json!({"type": "engine_done", "tag": tag})),
                     Err(e) => send(&proxy, json!({"type": "engine_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // An engine the player already has: the folder they name, its program files copied as the launcher's.
+        "engine_attach" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = match saves::pick_folder("Claude Theft Auto : dossier du moteur que tu as déjà (Larp ou Vodka)") {
+                    Some(named) => attach::attach(&root, &named).map(Some),
+                    None => Ok(None),
+                };
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(engine) => send(&proxy, json!({"type": "engine_attached", "engine": engine})),
+                    Err(e) => send(&proxy, json!({"type": "engine_attached", "error": e})),
                 }
                 send(&proxy, engine_info(&root));
             });

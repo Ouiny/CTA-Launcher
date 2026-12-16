@@ -47,7 +47,7 @@ ok(/\.setup\{[^}]*rgba\(var\(--shade\)/.test(html)&&/\.setup \.box\{[^}]*var\(--
   const t=text(p);ok(/Carte graphique détectée : NVIDIA GeForce RTX 4070/.test(t)&&/Version préparée pour elle : LarpCity NVIDIA/.test(t),"the card with the most memory and its build: "+t.slice(0,400));
   ok(/Installer CTA Larp fork/.test(t)&&/Conseillé pour ta carte/.test(t)&&/LarpCity d'origine/.test(t)&&/game_scarlett_master/.test(t),"the install and the choice");
   ok(/Dossier : C:\\g/.test(t),"the game's folder shown");
-  ok(items(p)==="game,install,src:city-nv,src:city-nv-cta,later,end","items "+items(p));
+  ok(items(p)==="game,install,attach,src:city-nv,src:city-nv-cta,later,end","items "+items(p));
   // Terminer before it is ready: refused, the focus on what is to do.
   p.R(`SUF=SUI.findIndex(x=>x.id==="end")`);p.R(`nav("a")`);ok(open(p)&&focus(p)==="install","Terminer refused while the engine is missing");
   // The choice: the original, saved as the engine line of Système does, then installed by step 2.
