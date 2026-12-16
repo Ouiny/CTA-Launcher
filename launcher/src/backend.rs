@@ -956,14 +956,51 @@ fn engine_words(root: &Path) -> EngineWords {
     found
 }
 
-fn larp_settings_file(root: &Path) -> Option<PathBuf> {
-    Some(larp_dir(root)?.join("data").join("7952987A").join("settings.ini"))
+/// The engine whose settings file the page asked for (0 none asked, 1 Larp,
+/// 2 Vodka): the one that runs while a game runs, else the one chosen there.
+static SETTINGS_WISH: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Asks for `engine`'s settings file from now on (anything else: no wish).
+pub fn settings_engine_ask(engine: &str) {
+    SETTINGS_WISH.store(match engine { "larp" => 1, "vodka" => 2, _ => 0 }, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// The engine whose settings file is read and written: the one asked for when
+/// it is installed, else Larp, else Vodka when it is the only one there.
+pub fn settings_engine(root: &Path) -> &'static str {
+    settings_engine_of(SETTINGS_WISH.load(std::sync::atomic::Ordering::SeqCst), larp_dir(root).is_some(), crate::vodka::dir(root).is_some())
+}
+
+fn settings_engine_of(wish: u8, larp: bool, vodka: bool) -> &'static str {
+    match wish {
+        2 if vodka => "vodka",
+        1 if larp => "larp",
+        _ if vodka && !larp => "vodka",
+        _ => "larp",
+    }
+}
+
+/// An engine's settings file: both keep it under their own data folder, at
+/// the same place in it (the keys differ, so the two never share one file).
+fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
+    let home = if engine == "vodka" { crate::vodka::dir(root)? } else { larp_dir(root)? };
+    Some(home.join("data").join("7952987A").join("settings.ini"))
 }
 
 /// The options of the file as it describes them itself: the comment above
 /// each key gives its label, what it does, and its values.
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
-    let mut out = larp_settings_file(root).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
+    engine_settings(root, settings_engine(root))
+}
+
+/// The options of `engine`'s file. Vodka's is taken as it is written (the
+/// engine lists every option it has); what an older Larp file does not say
+/// is added from what its exe names.
+pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
+    let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
+    if engine == "vodka" {
+        return out;
+    }
     if city_engine(root) {
         city_more(&mut out);
     }
@@ -1089,12 +1126,17 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
 /// Sets one option in the file, its comments kept; only a value the file
 /// lists for that key is written.
 pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
-    let known = larp_settings(root);
+    set_engine_setting(root, settings_engine(root), key, value)
+}
+
+/// The same in `engine`'s file.
+pub fn set_engine_setting(root: &Path, engine: &str, key: &str, value: &str) -> Result<(), String> {
+    let known = engine_settings(root, engine);
     let s = known.iter().find(|s| s.key == key).ok_or("Réglage inconnu")?;
     if !s.values.iter().any(|v| v == value) {
         return Err(format!("Valeur refusée pour {key} : {value}"));
     }
-    let path = larp_settings_file(root).ok_or("Moteur Larp introuvable")?;
+    let path = engine_settings_file(root, engine).ok_or("Moteur Larp introuvable")?;
     let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let is = |l: &str, key: &str| !l.trim_start().starts_with(';') && l.split_once('=').is_some_and(|(k, _)| k.trim() == key);
@@ -3239,4 +3281,50 @@ fn the_launcher_music_is_copied_under_its_type_replaced_and_removed() {
     set_music(&root, None).unwrap();
     assert!(music_file(&root).is_none() && other.exists());
     let _ = fs::remove_dir_all(&root);
+}
+
+#[cfg(test)]
+#[test]
+fn each_engine_keeps_its_own_settings_file() {
+    let root = std::env::temp_dir().join(format!("cta-seteng-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    for (engine, exe) in [("larp", "larp.exe"), ("vodka", "vodka.exe")] {
+        fs::create_dir_all(root.join(engine).join("bin")).unwrap();
+        fs::write(root.join(engine).join("bin").join(exe), b"x").unwrap();
+        fs::create_dir_all(root.join(engine).join("data").join("7952987A")).unwrap();
+    }
+    let file = |e: &str| root.join(e).join("data").join("7952987A").join("settings.ini");
+    fs::write(file("larp"), "[picture]\n; Frame-rate cap. Frames a second.\n; Values: default, 30, 60. Takes effect at once.\nframe_rate = 30\n").unwrap();
+    // As Vodka 0.7.6 writes it: the same shape, its own options.
+    let vodka = "; The compatibility layer's settings for this title.\r\n\r\n[picture]\r\n\r\n; Crowd density. Scales ambient pedestrian and scenario spawn density live (0% to 150%) to cut CPU AI and draw load (1.0.2.1).\r\n; Values: default, 0%, 10%, 100%, 150%. Takes effect at once. LARP_CROWD_DENSITY wins over it.\r\ncrowd_density = default\r\n\r\n; First-person FOV. Base horizontal field of view at 16:9. Zoom still works.\r\n; Values: default, 70 to 120. Takes effect at once.\r\nfirst_person_fov = default\r\n\r\n[untested]\r\n\r\n; Reflection quality. Quality of reflections.\r\n; Values: default, low, medium, high, ultra. Takes effect at the next start (a crash was reported after changing reflections during play).\r\nreflection_quality = default\r\n";
+    fs::write(file("vodka"), vodka).unwrap();
+    let v = engine_settings(&root, "vodka");
+    assert_eq!(v.iter().map(|s| (s.key.as_str(), s.section.as_str(), s.when.as_str())).collect::<Vec<_>>(), [("crowd_density", "picture", "now"), ("first_person_fov", "picture", "now"), ("reflection_quality", "untested", "start")]);
+    assert_eq!((v[0].label.as_str(), v[0].values.as_slice()), ("Crowd density", &["default", "0%", "10%", "100%", "150%"].map(String::from)[..]));
+    assert_eq!(v[1].values.len(), 52);
+    set_engine_setting(&root, "vodka", "crowd_density", "10%").unwrap();
+    let after = fs::read_to_string(file("vodka")).unwrap();
+    assert_eq!(after, vodka.replace("crowd_density = default", "crowd_density = 10%"));
+    assert!(fs::read_to_string(file("larp")).unwrap().contains("frame_rate = 30"));
+    // Larp's keys are not Vodka's, and the other way round.
+    assert!(set_engine_setting(&root, "vodka", "frame_rate", "60").is_err());
+    assert!(set_engine_setting(&root, "larp", "crowd_density", "10%").is_err());
+    assert!(set_engine_setting(&root, "vodka", "crowd_density", "12%").is_err());
+    // Whose file: the one asked for when it is installed, else Larp, else Vodka alone.
+    assert_eq!([settings_engine_of(0, true, true), settings_engine_of(2, true, true), settings_engine_of(1, true, true)], ["larp", "vodka", "larp"]);
+    assert_eq!([settings_engine_of(2, true, false), settings_engine_of(1, false, true), settings_engine_of(0, false, true), settings_engine_of(0, false, false)], ["larp", "vodka", "vodka", "larp"]);
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A real settings file (`CTA_TEST_SETTINGS_INI=<file>`): every option has
+/// its label, its values with `default` first, and its own value among them.
+#[cfg(test)]
+#[test]
+#[ignore]
+fn a_real_settings_file_is_read_whole() {
+    let text = fs::read_to_string(std::env::var("CTA_TEST_SETTINGS_INI").unwrap()).unwrap();
+    let all = parse_larp_settings(&text);
+    let odd: Vec<_> = all.iter().filter(|s| s.label.is_empty() || s.values.first().map(String::as_str) != Some("default") || !s.values.contains(&s.value) || s.when.is_empty()).map(|s| s.key.clone()).collect();
+    println!("{} options, {} in picture, odd: {odd:?}", all.len(), all.iter().filter(|s| s.section == "picture").count());
+    assert!(all.len() > 20 && odd.is_empty());
 }

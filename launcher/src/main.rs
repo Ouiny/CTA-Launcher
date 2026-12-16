@@ -757,7 +757,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 Err(e) => send(&proxy, json!({"type": "xess_done", "removed": true, "error": e})),
             }
             send(&proxy, engine_info(&root));
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": false}));
+            send(&proxy, settings_msg(&root));
         }
         // The engine the last update kept, put back.
         "engine_back" => {
@@ -1020,7 +1020,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return;
             }
             std::thread::spawn(move || {
-                let rec = backend::larp_recommended(&root);
+                // `larp recommend` speaks of Larp's file: nothing of it beside Vodka's options.
+                let rec = if backend::settings_engine(&root) == "vodka" { None } else { backend::larp_recommended(&root) };
                 ASKING.store(false, Ordering::SeqCst);
                 send(&proxy, json!({"type": "larp_recommend", "can": rec.is_some(), "rec": rec.unwrap_or_default()}));
             });
@@ -1109,7 +1110,15 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             }
         }
         "larp_settings" => {
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)}));
+            send(&proxy, settings_msg(&root));
+        }
+        // Whose settings the page shows and writes, Larp's or Vodka's. While a game
+        // runs it stays the running engine's: the quick menu changes that game.
+        "settings_engine" => {
+            if GAME_PID.load(Ordering::SeqCst) == 0 {
+                backend::settings_engine_ask(v["engine"].as_str().unwrap_or(""));
+            }
+            send(&proxy, settings_msg(&root));
         }
         // Not written while the game runs: its own menu (F10) then saves the whole
         // file from what it read at the start, and the change would be lost. Kept
@@ -1122,7 +1131,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             if let Err(e) = done {
                 error(&proxy, e);
             }
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)}));
+            send(&proxy, settings_msg(&root));
         }
         // The last frame rate and card memory the running game's log gives.
         "run_now" => send(&proxy, quick::figures()),
@@ -1147,7 +1156,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             if let Err(e) = backend::set_larp_setting(&root, v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {
                 error(&proxy, e);
             }
-            send(&proxy, json!({"type": "larp_settings", "items": backend::larp_settings(&root), "queued": quick::queued(), "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)}));
+            send(&proxy, settings_msg(&root));
         }
         // The engine's mouse and keyboard keys (larp-amd's `bindings.ini`, LarpCity's `controls.ini`). The
         // engine reads the file once a run (LarpCity's menu then writes back what it read), so a change is
@@ -1455,6 +1464,7 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     // Vodka keeps no achievements the launcher reads: none counted on Discord.
     discord::playing("Vodka", &s.console, None);
     quick::set_log(None);
+    backend::settings_engine_ask("vodka");
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
@@ -1468,6 +1478,13 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     let seconds = began.elapsed().as_secs();
     send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string(),
         "summary": Value::Null, "why": Value::Null, "engine": "vodka"}));
+}
+
+/// The engine's options for the page: whose they are, the changes waiting
+/// for the game's end, and whether the running engine takes one at once.
+fn settings_msg(root: &Path) -> Value {
+    json!({"type": "larp_settings", "engine": backend::settings_engine(root), "items": backend::larp_settings(root), "queued": quick::queued(),
+        "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)})
 }
 
 fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine: &str) {
@@ -1495,6 +1512,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         let counted = backend::achievements_run(s.display.get("larp_achievements").map(String::as_str) == Some("1"), s.display.get("larp_mods").map(String::as_str) == Some("off"), &backend::mods(root));
         discord::playing("Larp", &s.console, counted.then(|| achievements_unlocked(root)));
         quick::set_log(Some(log.clone()));
+        backend::settings_engine_ask("larp");
         LIVE_SET.store(backend::engine_rereads(root), Ordering::SeqCst);
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
