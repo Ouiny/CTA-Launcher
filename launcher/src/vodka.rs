@@ -218,7 +218,7 @@ pub fn installed(root: &Path) -> String {
 }
 
 fn release() -> Result<backend::EngineRelease, String> {
-    backend::pick_release(&backend::releases(REPO)?, ARCHIVE.0, ARCHIVE.1, None).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
+    backend::pick_release(&backend::releases(REPO)?, ARCHIVE.0, ARCHIVE.1, None, false).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
 }
 
 /// The newest release: its tag and the size of its archive.

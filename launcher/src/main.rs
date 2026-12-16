@@ -585,20 +585,22 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         }
         "engine_check" => {
             let source = v["source"].as_str().unwrap_or("").to_string();
-            std::thread::spawn(move || match backend::engine_latest(&source) {
+            let beta = settings.as_ref().map_or_else(|| backend::engine_beta(&root), |s| s.display.get("engine_beta").is_some_and(|v| v == "1"));
+            std::thread::spawn(move || match backend::engine_latest(&source, beta) {
                 Ok((tag, _, size, test)) => send(&proxy, json!({"type": "engine_latest", "source": source, "tag": tag, "size": size, "test": test})),
                 Err(e) => send(&proxy, json!({"type": "engine_latest", "source": source, "error": e})),
             });
         }
         "engine_update" => {
             let source = v["source"].as_str().unwrap_or("").to_string();
+            let beta = settings.as_ref().map_or_else(|| backend::engine_beta(&root), |s| s.display.get("engine_beta").is_some_and(|v| v == "1"));
             if RUNNING.swap(true, Ordering::SeqCst) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
                 // The saves as they are before another engine reads them.
                 saves_before_start(&root, &proxy, &backend::load_settings(&root, &backend::profiles(&root)));
-                let res = backend::engine_update(&root, &source, |step| send(&proxy, json!({"type": "engine_step", "step": step})));
+                let res = backend::engine_update(&root, &source, beta, |step| send(&proxy, json!({"type": "engine_step", "step": step})));
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok(tag) => send(&proxy, json!({"type": "engine_done", "tag": tag})),
@@ -1561,10 +1563,10 @@ fn main() -> wry::Result<()> {
     if let Some(i) = std::env::args().position(|a| a == "--test-engine") {
         // Check: the newest release of an engine, and with `--update` its install, to a file.
         let source = std::env::args().nth(i + 1).unwrap_or_default();
-        let mut lines = vec![format!("{:?} gpu={}", backend::engine_latest(&source), backend::engine_for_gpu())];
+        let mut lines = vec![format!("{:?} gpu={}", backend::engine_latest(&source, backend::engine_beta(&root)), backend::engine_for_gpu())];
         if std::env::args().any(|a| a == "--update") {
             let mut steps = Vec::new();
-            let res = backend::engine_update(&root, &source, |s| steps.push(s.to_string()));
+            let res = backend::engine_update(&root, &source, backend::engine_beta(&root), |s| steps.push(s.to_string()));
             lines.push(format!("{steps:?} {res:?} {:?} warm={}", backend::engine_installed(&root), backend::engine_warms(&root)));
         }
         let _ = fs::write(backend::store_dir(&root).join("test_engine.txt"), lines.join("\n"));

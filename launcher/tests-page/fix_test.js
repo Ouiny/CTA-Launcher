@@ -34,4 +34,11 @@ ok(R("SECS.some(s=>s.rows.some(r=>r.id==='wk'))&&SECS.some(s=>s.rows.some(r=>r.i
 H({type:"engine_latest",source:"larp",tag:"amd-9",size:1,test:false});find("engup");R("enter()");ok(R("!!ASK")&&/amd-9/.test(R(`$("a-text").textContent`)),"not asked");R("nav('b')");ok(R("!ASK")&&R("EST")==="","still asked after B");
 // the Intel build of ours is not proposed, unless installed
 find("engine");ok(!R("SECS[sec].rows[rcur].opts().some(o=>o[0]==='city-arc-cta')"),"arc fork proposed");
+// the engines' test versions: off by default, turned on it is kept, saved, and the newest version asked for again
+{const row=`SECS.flatMap(s=>s.rows).find(r=>r.id==="engbeta")`;ok(R(`!!${row}`)&&R(`${row}.get()`)==="0"&&R(`${row}.val()`)===R(`T("engBetaOff")`),"beta not off by default");
+ sent.length=0;R(`${row}.set("1")`);const cmds=sent.map(m=>m.cmd);
+ ok(cmds.includes("save")&&cmds.includes("engine_check")&&sent.every(m=>m.settings.display.engine_beta==="1"),"beta on not saved and checked "+JSON.stringify(cmds));
+ ok(R(`${row}.val()`)===R(`T("engBetaOn")`)&&R(`${row}.isSet()`),"beta on not shown");
+ H({type:"engine_latest",source:"larp",tag:"city-1.4-rc.1-1",size:1,test:true});ok(R(`SECS.flatMap(s=>s.rows).find(r=>r.id==="engup").val()`).includes(R(`T("engTest")`)),"test version not told");
+ R(`${row}.set("0")`);ok(R(`S.display.engine_beta`)==="0","beta not off again");}
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");

@@ -323,6 +323,11 @@ pub fn display_setting(root: &Path, key: &str) -> Option<String> {
     v["display"][key].as_str().map(str::to_string)
 }
 
+/// Whether the player asked for the engines' test versions (`display.engine_beta`).
+pub fn engine_beta(root: &Path) -> bool {
+    display_setting(root, "engine_beta").as_deref() == Some("1")
+}
+
 pub fn save_settings(root: &Path, s: &Settings) -> Result<(), String> {
     let t = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
     fs::write(store_dir(root).join("settings.json"), t).map_err(|e| e.to_string())
@@ -2315,10 +2320,12 @@ fn base_version(tag: &str) -> &str {
 /// The release to take among a repository's (newest first): the newest
 /// finished version that holds the archive, else the newest test version
 /// (LarpCity's Intel build has no other). With `version`, only the release
-/// of that very version.
-pub(crate) fn pick_release(all: &[serde_json::Value], start: &str, ending: &str, version: Option<&str>) -> Option<EngineRelease> {
-    let with_archive = |test: bool| {
-        all.iter().filter(|r| r["draft"] != true && (r["prerelease"] == true) == test).find_map(|r| {
+/// of that very version. With `beta` (the player asked for the test
+/// versions), the newest that holds the archive, finished or not.
+pub(crate) fn pick_release(all: &[serde_json::Value], start: &str, ending: &str, version: Option<&str>, beta: bool) -> Option<EngineRelease> {
+    let with_archive = |wanted: Option<bool>| {
+        all.iter().filter(|r| r["draft"] != true && wanted.is_none_or(|t| (r["prerelease"] == true) == t)).find_map(|r| {
+            let test = r["prerelease"] == true;
             let tag = r["tag_name"].as_str().unwrap_or("");
             if version.is_some_and(|v| tag_version(tag) != v) {
                 return None;
@@ -2333,7 +2340,10 @@ pub(crate) fn pick_release(all: &[serde_json::Value], start: &str, ending: &str,
             })
         })
     };
-    with_archive(false).or_else(|| with_archive(true))
+    if beta {
+        return with_archive(None);
+    }
+    with_archive(Some(false)).or_else(|| with_archive(Some(true)))
 }
 
 /// Every release of a repository, newest first: read a hundred at a time, up
@@ -2362,18 +2372,19 @@ pub(crate) fn releases(repo: &str) -> Result<Vec<serde_json::Value>, String> {
     Ok(all)
 }
 
-fn engine_release(source: &str, version: Option<&str>) -> Result<EngineRelease, String> {
+fn engine_release(source: &str, version: Option<&str>, beta: bool) -> Result<EngineRelease, String> {
     let (_, repo, start, ending) = ENGINES.iter().find(|e| e.0 == source).ok_or("Moteur inconnu")?;
-    pick_release(&releases(repo)?, start, ending, version).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
+    pick_release(&releases(repo)?, start, ending, version, beta).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
 }
 
 /// The newest release of an engine that holds its archive: the tag, the
 /// archive with its size, and whether it is a test version. A finished
 /// version is taken before a test one, which is taken when there is no
 /// other (LarpCity's Intel build). An error also when the releases cannot
-/// be seen (none yet, or a repository that is not public).
-pub fn engine_latest(source: &str) -> Result<(String, String, u64, bool), String> {
-    engine_release(source, None).map(|r| (r.tag, r.url, r.size, r.test))
+/// be seen (none yet, or a repository that is not public). With `beta`, the
+/// newest of all, test versions included.
+pub fn engine_latest(source: &str, beta: bool) -> Result<(String, String, u64, bool), String> {
+    engine_release(source, None, beta).map(|r| (r.tag, r.url, r.size, r.test))
 }
 
 /// The folder under `at` that holds `bin\larp.exe`: `at` itself or the one
@@ -2419,9 +2430,9 @@ fn base_fits(has: &[&str], source: &str, base: &str, version: &str) -> bool {
 /// it was built from, which is installed first when another one (or none)
 /// is there (its `larp.exe` kept as `larp.exe.bak_avant_maj`). `cache` and
 /// `data` are not touched. `said` is given each step: "download", "unpack",
-/// "install".
-pub fn engine_update(root: &Path, source: &str, mut said: impl FnMut(&str)) -> Result<String, String> {
-    let new = engine_release(source, None)?;
+/// "install". With `beta`, the newest release of all, test versions included.
+pub fn engine_update(root: &Path, source: &str, beta: bool, mut said: impl FnMut(&str)) -> Result<String, String> {
+    let new = engine_release(source, None, beta)?;
     let dir = root.join("larp");
     let Some(base) = engine_base(source) else {
         engine_put(root, source, &new, "", true, &mut said)?;
@@ -2437,7 +2448,7 @@ pub fn engine_update(root: &Path, source: &str, mut said: impl FnMut(&str)) -> R
         _ => format!("v{version}"),
     };
     if !(dir.join("bin").join("larp.exe").exists() && base_fits(&has, source, base, version)) {
-        let below = engine_release(base, Some(version)).map_err(|_| {
+        let below = engine_release(base, Some(version), false).map_err(|_| {
             format!("Cette version ({}) se pose sur le moteur {version}, qui n'est plus publié : rien n'a été changé. Prends le moteur officiel en attendant.", new.tag)
         })?;
         engine_put(root, base, &below, "", true, &mut said)?;
@@ -2730,18 +2741,23 @@ mod tests {
             rel("v1.3.0", false, &["larp-v1.3.0-windows-FULL.zip", "larp-v1.3.0-amd-windows-amd-FULL.zip"]),
             rel("v1.2.0", false, &["larp-v1.2.0-windows-FULL.zip"]),
         ];
-        let got = pick_release(&city, "", "-windows-FULL.zip", None).unwrap();
+        let got = pick_release(&city, "", "-windows-FULL.zip", None, false).unwrap();
         assert_eq!((got.tag.as_str(), got.test, got.sha256.as_str()), ("v1.3.0", false, "ab"));
-        assert_eq!(pick_release(&city, "", "-windows-amd-FULL.zip", None).unwrap().url, "u/larp-v1.3.0-amd-windows-amd-FULL.zip");
+        assert_eq!(pick_release(&city, "", "-windows-amd-FULL.zip", None, false).unwrap().url, "u/larp-v1.3.0-amd-windows-amd-FULL.zip");
         // Intel: only test versions hold its archive.
-        let arc = pick_release(&city, "", "-windows-arc-FULL.zip", None).unwrap();
+        let arc = pick_release(&city, "", "-windows-arc-FULL.zip", None, false).unwrap();
         assert_eq!((arc.tag.as_str(), arc.test), ("v1.3.1-arc-rc.4", true));
         // The engine under one of ours is the version ours names, or none.
         assert_eq!(base_version("city-1.3.0-1"), "1.3.0");
         assert_eq!(base_version("cta-4.6.1-1"), "4.6.1");
         assert_eq!(tag_version("amd-4.6.1"), "4.6.1");
-        assert_eq!(pick_release(&city, "", "-windows-FULL.zip", Some("1.2.0")).unwrap().tag, "v1.2.0");
-        assert_eq!(pick_release(&city, "", "-windows-arc-FULL.zip", Some("1.3.0")), None);
+        assert_eq!(pick_release(&city, "", "-windows-FULL.zip", Some("1.2.0"), false).unwrap().tag, "v1.2.0");
+        // Asked for the test versions: the newest that holds the archive, finished or not.
+        let beta = pick_release(&city, "", "-windows-FULL.zip", None, true).unwrap();
+        assert!(beta.tag == "v1.3.1-rc.4" && beta.test);
+        let amd = pick_release(&city, "", "-windows-amd-FULL.zip", None, true).unwrap();
+        assert!(amd.tag == "v1.3.0" && !amd.test);
+        assert_eq!(pick_release(&city, "", "-windows-arc-FULL.zip", Some("1.3.0"), false), None);
         assert!(base_fits(&["city-amd", "v1.3.0"], "city-amd-cta", "city-amd", "1.3.0"));
         assert!(!base_fits(&["city-amd", "v1.3.1"], "city-amd-cta", "city-amd", "1.3.0"));
         assert!(base_fits(&["city-amd-cta", "city-1.3.0-1"], "city-amd-cta", "city-amd", "1.3.0"));
