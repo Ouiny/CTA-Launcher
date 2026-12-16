@@ -3466,3 +3466,18 @@ fn a_real_settings_file_is_read_whole() {
     println!("{} options, {} in picture, odd: {odd:?}", all.len(), all.iter().filter(|s| s.section == "picture").count());
     assert!(all.len() > 20 && odd.is_empty());
 }
+
+/// Two real settings files (`CTA_TEST_SETTINGS_LARP`, `CTA_TEST_SETTINGS_VODKA`):
+/// how many options they share, renamed ones included, and what is left to each.
+#[cfg(test)]
+#[test]
+#[ignore]
+fn two_real_settings_files_are_one_list() {
+    let read = |v: &str| parse_larp_settings(&fs::read_to_string(std::env::var(v).unwrap()).unwrap());
+    let (l, v) = (read("CTA_TEST_SETTINGS_LARP"), read("CTA_TEST_SETTINGS_VODKA"));
+    let renamed: Vec<_> = l.iter().filter(|s| !v.iter().any(|t| t.key == s.key)).filter_map(|s| twin(&s.key, &l, &v).map(|t| format!("{}={}", s.key, t.key))).collect();
+    let back = v.iter().filter(|s| !l.iter().any(|t| t.key == s.key) && twin(&s.key, &v, &l).is_some()).count();
+    let own = |a: &[LarpSetting], b: &[LarpSetting]| a.iter().filter(|s| twin(&s.key, a, b).is_none()).map(|s| s.key.clone()).collect::<Vec<_>>();
+    println!("renamed {} (back {back}): {renamed:?}\nlarp only {:?}\nvodka only {:?}", renamed.len(), own(&l, &v), own(&v, &l));
+    assert_eq!(renamed.len(), back);
+}
