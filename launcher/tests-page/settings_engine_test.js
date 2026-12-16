@@ -26,4 +26,12 @@ ok(R("SENG")==="larp"&&all().some(r=>r.id==="resolution")&&!all().some(r=>r.id==
 H({type:"larp_settings",engine:"vodka",items:[item("crowd_density","default",["default","10%"],"vodka"),item("tex_lod_scale_global","default",["default","1"],"","untested"),item("display_mode","borderless",["default","borderless","windowed"],"vodka")],queued:{},live:false});
 ok(label("crowd_density")==="Densité des piétons (Vodka)"&&label("tex_lod_scale_global")==="Distance des textures, toutes"&&R(`${row("display_mode")}.val()`)==="Sans bordure","French: "+[label("crowd_density"),label("tex_lod_scale_global"),R(`${row("display_mode")}.val()`)].join(" | "));
 R(`S.display.lang="en";relang();rebuild()`);ok(label("crowd_density")==="crowd_density (Vodka)","English keeps the engine's text: "+label("crowd_density"));
+// The options under headings: each page's own, an option of either engine under the same one.
+R(`S.display.lang="fr";relang()`);
+H({type:"larp_settings",engine:"larp",items:[item("resolution","default",["default","1280x720"],"larp"),item("upscaler","fsr",["default","fsr"]),item("motion_blur","on",["default","on"]),item("frame_rate","60",["default","60"]),item("crowd_density","default",["default","10%"],"vodka"),
+  item("shadow_soft_shadows","default",["default","low"],"","untested"),item("water_quality","default",["default","low"],"","untested"),item("tex_lod_scale_global","default",["default","1"],"","untested"),item("lod_scale","default",["default","1"],"","untested"),item("vrs_enabled","default",["default","on"],"","untested")],queued:{},live:false});
+const heads=id=>R(`SECS.find(s=>s.id==="${id}").rows.filter(r=>r.grp).map(r=>T(r.grp)+":"+r.id)`).join(" | ");
+ok(heads("image")==="Écran:resolution | Mise à l'échelle et netteté:upscaler | Effets d'image:motion_blur","image: "+heads("image"));
+ok(heads("perf")==="Fluidité:frame_rate | Charge du PC:crowd_density | Panneau de performances:ovl","perf: "+heads("perf"));
+ok(heads("adv")==="Ombres:shadow_soft_shadows | Eau:water_quality | Textures:tex_lod_scale_global | Distance et détail:lod_scale | Technique:vrs_enabled","adv: "+heads("adv"));
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");

@@ -1247,7 +1247,22 @@ function xessAct(){if(XST)return ask(T("xessStop"),T("xessStopSub"),T("xessStopG
 // Its line in Image, under the upscaler's: installed or not, the download's progress.
 function xessRows(rows){if(!xessEng())return rows;const at=rows.findIndex(r=>r.id==="upscaler");
   rows.splice(at<0?rows.length:at+1,0,{id:"xess",label:T("xess"),about:T("xessAbout"),val:xessVal,isSet:xessHas,act:xessAct});return rows;}
-const PERF=["frame_rate","frame_generation","frame_generator","reflex","antilag2","texture_detail","sync_interval"],INGAME=["language","first_person","fov_third_on_foot","fov_third_vehicle","fov_first_on_foot","fov_first_vehicle","darner_mouse"];
+const PERF=["frame_rate","frame_generation","frame_generator","sync_interval","reflex","antilag2","frame_warp","frame_warp_reach","texture_detail","draw_scale","crowd_density","traffic_density","panel_scale"],
+  INGAME=["language","first_person","first_person_fov","fov_third_on_foot","fov_third_vehicle","fov_first_on_foot","fov_first_vehicle","darner_mouse","weather_fix","rain_fix"];
+// The headings inside a page of settings, [heading, the options under it: their keys, or a test of the key]. An option goes under the
+// first heading that names it, by its own key or by Larp's name of it (LTWIN); what none names goes last, under the page's own last heading.
+// ADVPIC: options an engine lists with its picture that belong with the advanced ones.
+const ADVPIC=["nvapi_cvv","texture_upgrades_a_frame","max_tex_upgrades_per_frame"],GIMG=[["grpDisp",["display_mode","resolution","ultrawide_interface","hud_placement","hud_scale","hdr","hdr_paper_white","hdr_peak_nits","gamma","exposure"]],
+    ["grpScale",["upscaler","upscaler_mode","upscaler_sharpening","upscaler_sharpener","scaling_mode","taa","ray_reconstruction","neural_rendering","neural_rendering_scale"]],
+    ["grpFx",["motion_blur","motion_blur_limit","motion_blur_scale","depth_of_field","vignette","aim_vignette","dark_edges","heat_haze","film_grain","lens_flares"]]],
+  GPERF=[["grpFlow",["frame_rate","frame_generation","frame_generator","sync_interval","reflex","antilag2","frame_warp","frame_warp_reach"]],
+    ["grpLoad",["texture_detail","draw_scale","crowd_density","traffic_density"]],["grpPanel",["ovl","panel_scale"]]],
+  GADV=[["grpShadow",k=>/shadow/.test(k)],["grpWater",k=>/^water_/.test(k)],["grpTex",k=>/textur|^tex_|mip_bias|decoration_/.test(k)],
+    ["grpDist",k=>/detail_distance|_lod|^lod_|cull|vehicle_hd|imposter|tessellation|^tree_|^pom_/.test(k)],
+    ["grpLight",k=>/lighting|illumination|reflection|mirror|ssro|volumetric|transmission|subsurface|timecycle|lens_flares/.test(k)],
+    ["grpChar",k=>/hair|fur_|particle|decal|deepsurface|damage/.test(k)]],
+  grouped=(rows,groups,rest)=>{const of=r=>{const k=LTWIN[r.id]||r.id,i=groups.findIndex(([,m])=>typeof m==="function"?m(k):m.includes(k));return i<0?groups.length:i;},out=[];
+    [...groups,[rest]].forEach(([g],i)=>{const rs=rows.filter(r=>of(r)===i);if(rs.length){Object.assign(rs[0],{grp:g});out.push(...rs);}});return out;};
 function play(eng){eng=typeof eng==="string"?eng:"";if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}
   if(!eng&&bothEngines()&&!S.display.engine_run)return ask(T("engPick"),T("engPickText"),"Vodka",()=>play("vodka"),"Larp",()=>play("larp"));SND.launch();
   $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");PLAYENG=eng;post("launch",{engine:eng});draw();}
@@ -1736,11 +1751,11 @@ const recRows=()=>REC?[{id:"recapply",label:T("recRow"),about:()=>T("recRowAbout
 function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>keys.map(lget).filter(Boolean).map(lrow);
   return [
    {id:"home",name:T("secHome"),rows:homeRows()},
-   {id:"image",name:T("secImage"),rows:memHead((pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)).map(lrow)))},
+   {id:"image",name:T("secImage"),rows:memHead(grouped(pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)&&!ADVPIC.includes(s.key)).map(lrow),GIMG,"grpOther"))},
    {id:"perf",name:T("secPerf"),rows:recRows().concat([
      {id:"console",label:T("console"),about:T("consoleAbout"),
        val:()=>S.console==="series-x"?"Series X":"Series S",isSet:()=>true,opts:()=>[["series-s","Series S",T("consoleS"),false,recOf("console")==="series-s"],["series-x","Series X",T("consoleX"),false,recOf("console")==="series-x"]],
-       get:()=>S.console,set:v=>{S.console=v;post("save");}}],by(PERF),ovlRow())},
+       get:()=>S.console,set:v=>{S.console=v;post("save");}}],grouped(ovlRow().concat(by(PERF)),GPERF,"grpOther"))},
    {id:"rt",name:T("secRt"),rows:[{id:"rton",info:true,label:T("rt"),about:T("rtAbout"),val:()=>T("rtVal")}].concat(lget("rt_directional_shadows")?[
      {id:"rts",label:T("rts"),about:T("rtsAbout"),val:()=>({default:lv("default"),low:T("rtsLow"),high:T("rtsHigh"),ultra:T("rtsUltra")})[rtGet()]||T("rtsOwn"),isSet:()=>rtGet()!=="default",
        opts:()=>[["default",lv("default"),T("gameDefault")],["low",T("rtsLow"),T("rtsLowSub")],["high",T("rtsHigh"),T("rtsHighSub")],["ultra",T("rtsUltra"),T("rtsUltraSub")]],get:rtGet,set:rtSet}]:[]).concat(by(RTALL).map(r=>Object.assign(r,{about:r.about+" "+T("rtTest")})))},
@@ -1750,7 +1765,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      {id:"gdir",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
        now:()=>GAME&&GAME.exe||T("gdirNone"),act:pickGame}])},
    {id:"kb",name:T("gKb"),rows:kbRows()},
-   {id:"adv",name:T("secAdv"),rows:LSET.filter(s=>s.section!=="picture"&&!RTALL.includes(s.key)).map(lrow)},
+   {id:"adv",name:T("secAdv"),rows:grouped(LSET.filter(s=>(s.section!=="picture"||ADVPIC.includes(s.key))&&!RTALL.includes(s.key)&&!PERF.includes(s.key)&&!INGAME.includes(s.key)).map(lrow),GADV,"grpTech")},
    // Moteurs: which engine starts the game, then Larp's lines, then Vodka's, each under its name.
    {id:"eng",name:T("grpEng"),rows:[
      warmRow(),
@@ -3035,7 +3050,7 @@ post("init");
 
 // --- The pages of 0.9: the seven tabs' names, Réglages' groups, the engines' warm-up and Vodka's removal ---
 Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegardes",tabAch:"Succès",tabShot:"Captures",tabMods:"Mods",tabStore:"Stockage",
-  gKb:"Clavier et souris",grpEng:"Moteurs",grpLauncher:"Launcher",grpRun:"Au lancement",grpLarp:"Larp",grpVodka:"Vodka",
+  gKb:"Clavier et souris",grpDisp:"Écran",grpScale:"Mise à l'échelle et netteté",grpFx:"Effets d'image",grpOther:"Autres",grpFlow:"Fluidité",grpLoad:"Charge du PC",grpPanel:"Panneau de performances",grpShadow:"Ombres",grpWater:"Eau",grpTex:"Textures",grpDist:"Distance et détail",grpLight:"Éclairage et reflets",grpChar:"Personnages et effets",grpTech:"Technique",grpEng:"Moteurs",grpLauncher:"Launcher",grpRun:"Au lancement",grpLarp:"Larp",grpVodka:"Vodka",
   modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Dossier des mods de Vodka",vmodsAbout:"Vodka a son propre dossier de mods (vodka\\mods), à part de celui de Larp : les mods de Larp ne s'y chargent pas, et le launcher ne liste pas ceux de Vodka. Ouvre-le pour y poser ou retirer les siens.",
   stVodka:"Moteur Vodka",stVodkaAbout:"La place que prend le moteur Vodka installé, à côté de Larp.",stShared:"Launcher et autres",stOldHead:"Ce qui ne sert plus",stK_logs:"Journaux",stA_logs:"Les journaux que le moteur écrit à chaque lancement. Ils servent à comprendre un plantage ; les supprimer ne change rien au jeu.",
   svCardAbout:"Les sauvegardes de {0}, telles que le jeu les a écrites : quand elles ont changé pour la dernière fois et la place qu'elles prennent.",svCardNone:"{0} n'a pas encore de sauvegardes de ce jeu.",
@@ -3056,7 +3071,7 @@ Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegarde
   trUpX:"Dans Réglages, Moteurs, le moteur vérifie s'il existe une version plus récente et l'installe d'ici ; tes sauvegardes et tes réglages sont gardés.",
   trEndX:"Ce tour se revoit quand tu veux dans Réglages, Launcher, ligne « Revoir le tutoriel »."});
 Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:"Achievements",tabShot:"Captures",tabMods:"Mods",tabStore:"Storage",
-  gKb:"Keyboard and mouse",grpEng:"Engines",grpLauncher:"Launcher",grpRun:"At start",grpLarp:"Larp",grpVodka:"Vodka",
+  gKb:"Keyboard and mouse",grpDisp:"Screen",grpScale:"Scaling and sharpness",grpFx:"Picture effects",grpOther:"Others",grpFlow:"Smoothness",grpLoad:"Load on the PC",grpPanel:"Performance panel",grpShadow:"Shadows",grpWater:"Water",grpTex:"Textures",grpDist:"Distance and detail",grpLight:"Lighting and reflections",grpChar:"Characters and effects",grpTech:"Technical",grpEng:"Engines",grpLauncher:"Launcher",grpRun:"At start",grpLarp:"Larp",grpVodka:"Vodka",
   modsLarp:"Larp's mods",modsVodka:"Vodka's mods",vmods:"Vodka's mods folder",vmodsAbout:"Vodka has its own mods folder (vodka\\mods), apart from Larp's: Larp's mods are not loaded from it, and the launcher does not list Vodka's. Open it to add or take away its mods.",
   stVodka:"Vodka engine",stVodkaAbout:"The space taken by the Vodka engine installed beside Larp.",stShared:"Launcher and others",stOldHead:"No longer used",stK_logs:"Logs",stA_logs:"The logs the engine writes at each start. They help understand a crash; deleting them changes nothing in the game.",
   svCardAbout:"{0}'s saves, as the game wrote them: when they last changed and the space they take.",svCardNone:"{0} has no saves of this game yet.",
@@ -3077,7 +3092,7 @@ Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:
   trUpX:"In Settings, Engines, the engine checks whether a newer version exists and installs it from here; your saves and settings are kept.",
   trEndX:"You can take this tour again whenever you like in Settings, Launcher, “Replay the tutorial”."});
 Object.assign(I18N.es,{tabHome:"Inicio",tabSet:"Ajustes",tabSaves:"Partidas",tabAch:"Logros",tabShot:"Capturas",tabMods:"Mods",tabStore:"Almacenamiento",
-  gKb:"Teclado y ratón",grpEng:"Motores",grpLauncher:"Launcher",grpRun:"Al iniciar",grpLarp:"Larp",grpVodka:"Vodka",
+  gKb:"Teclado y ratón",grpDisp:"Pantalla",grpScale:"Escalado y nitidez",grpFx:"Efectos de imagen",grpOther:"Otros",grpFlow:"Fluidez",grpLoad:"Carga del PC",grpPanel:"Panel de rendimiento",grpShadow:"Sombras",grpWater:"Agua",grpTex:"Texturas",grpDist:"Distancia y detalle",grpLight:"Iluminación y reflejos",grpChar:"Personajes y efectos",grpTech:"Técnico",grpEng:"Motores",grpLauncher:"Launcher",grpRun:"Al iniciar",grpLarp:"Larp",grpVodka:"Vodka",
   modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Carpeta de mods de Vodka",vmodsAbout:"Vodka tiene su propia carpeta de mods (vodka\\mods), aparte de la de Larp: los mods de Larp no se cargan desde ella y el launcher no lista los de Vodka. Ábrela para poner o quitar sus mods.",
   stVodka:"Motor Vodka",stVodkaAbout:"El espacio que ocupa el motor Vodka instalado junto a Larp.",stShared:"Launcher y otros",stOldHead:"Lo que ya no sirve",stK_logs:"Registros",stA_logs:"Los registros que el motor escribe en cada inicio. Sirven para entender un cierre; borrarlos no cambia nada en el juego.",
   svCardAbout:"Las partidas de {0}, tal como las escribió el juego: cuándo cambiaron por última vez y el espacio que ocupan.",svCardNone:"{0} todavía no tiene partidas de este juego.",

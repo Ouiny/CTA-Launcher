@@ -198,5 +198,5 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);const rm
 
 // 8. Every new text in the three languages.
 {const p=page(NOW),I=p.R("I18N");const keys=Object.keys(I.fr).filter(k=>/^(tab|grp|gKb|modsLarp|modsVodka|vmods|stVodka|stShared|stOldHead|stK_logs|stA_logs|svCard|hOpen|hToggle|hChange|quitAsk|warmAboutAsk|vw|vrm)/.test(k));
-  ok(keys.length>50,"new keys "+keys.length);for(const k of keys)for(const l of ["en","es"])ok(typeof I[l][k]==="string"&&I[l][k].length&&(I[l][k]!==I.fr[k]||/^(tabMods|tabShot|grpLarp|grpVodka|grpLauncher|modsLarp|modsVodka)$/.test(k)),l+" "+k);}
+  ok(keys.length>50,"new keys "+keys.length);for(const k of keys)for(const l of ["en","es"])ok(typeof I[l][k]==="string"&&I[l][k].length&&(I[l][k]!==I.fr[k]||/^(tabMods|tabShot|grpLarp|grpVodka|grpLauncher|grpTex|modsLarp|modsVodka)$/.test(k)),l+" "+k);}
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");
