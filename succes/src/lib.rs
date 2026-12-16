@@ -284,8 +284,11 @@ pub fn merge(all: &mut BTreeMap<u32, (u32, u64)>, id: i32, percent: i32, at: u64
     true
 }
 
+/// The file's first line, as our engine writes it.
+pub const HEAD: &str = "# id\tpercent\twhen (Unix seconds)\n";
+
 pub fn text(all: &BTreeMap<u32, (u32, u64)>) -> String {
-    all.iter().map(|(id, (percent, at))| format!("{id}\t{percent}\t{at}\n")).collect()
+    HEAD.chars().chain(all.iter().flat_map(|(id, (percent, at))| format!("{id}\t{percent}\t{at}\n").chars().collect::<Vec<_>>())).collect()
 }
 
 /// Keeps one update in `path`, through a new file put in its place: a
@@ -360,7 +363,7 @@ mod tests {
         for (id, percent) in [(-1, 100), (3, 0), (3, 101), (10000, 100), (3, -5)] {
             assert!(!keep_in(&path, id, percent, 1).unwrap(), "{id} {percent}");
         }
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "7\t100\t1000\n12\t100\t1005\n");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), format!("{HEAD}7\t100\t1000\n12\t100\t1005\n"));
         // Our engine's own file reads the same, a line not understood dropped.
         assert_eq!(parse("7\t100\t1000\r\nwhat\n9\t250\n"), BTreeMap::from([(7, (100, 1000)), (9, (100, 0))]));
         let _ = std::fs::remove_dir_all(&dir);

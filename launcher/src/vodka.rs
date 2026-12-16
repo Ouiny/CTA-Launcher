@@ -531,6 +531,11 @@ fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
     let mut cmd = engine_command(root, game)?;
     cmd.arg("run").arg(game).arg("--execute");
     cmd.args(["--console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
+    // The achievements, when asked for: our file in its mods folder keeps them
+    // in the one file both engines share; taken out of the folder otherwise.
+    if let Some(file) = crate::succes::ready(root, s)? {
+        cmd.env(crate::succes::WHERE, file);
+    }
     Ok(cmd)
 }
 

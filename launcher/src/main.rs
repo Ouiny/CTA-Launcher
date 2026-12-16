@@ -19,6 +19,7 @@ mod stats;
 mod saves;
 mod session;
 mod storage;
+mod succes;
 mod toast;
 mod vodka;
 use analyze::RunResult;
@@ -1465,8 +1466,8 @@ fn engine_for_run(asked: &str, s: &Settings, larp: bool, vodka: bool) -> &'stati
 }
 
 /// A run with Vodka: started, waited for, and its end told to the page. The
-/// launcher's menu over the game, its pictures and its achievements read
-/// what our Larp build writes: none of them here.
+/// launcher's menu over the game reads what our Larp build writes: not here.
+/// The achievements are kept by our file in its mods folder ([`succes`]).
 fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     let (mut child, log) = match vodka::launch(root, s) {
         Ok(c) => c,
@@ -1478,14 +1479,19 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
         "variant": "Vodka",
         "started": chrono::Local::now().to_rfc3339(),
     }));
-    // Vodka keeps no achievements the launcher reads: none counted on Discord.
-    discord::playing("Vodka", &s.console, None);
+    // The achievements are counted on Discord when this run keeps them (our file in Vodka's mods folder).
+    let counted = succes::kept(root, s);
+    discord::playing("Vodka", &s.console, counted.then(|| achievements_unlocked(root)));
     quick::set_log(None);
     run_settings(root, "vodka");
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     STOP_ASKED.store(false, Ordering::SeqCst);
+    if counted {
+        let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
+        watch_shots(root, proxy, log.clone(), wants("shot_ach"));
+    }
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
     GAME_PID.store(0, Ordering::SeqCst);
