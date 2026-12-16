@@ -149,6 +149,8 @@ pub struct Game {
     pub started: u64,
     /// Achievements unlocked, when this run keeps them; none otherwise.
     pub unlocked: Option<u32>,
+    /// How far the story is, in tenths of a percent, when the game has said it; none otherwise.
+    pub story: Option<u32>,
 }
 
 /// What the launcher is doing, everything the activity is made from.
@@ -169,13 +171,14 @@ struct Words {
     playing: &'static str,
     warming: &'static str,
     achievements: &'static str,
+    story: &'static str,
 }
 
 fn words(lang: &str) -> Words {
     match lang {
-        "en" => Words { launcher: "In the launcher", playing: "Playing", warming: "Preparing the shaders", achievements: "{0}/{1} achievements" },
-        "es" => Words { launcher: "En el launcher", playing: "Jugando", warming: "Preparando los shaders", achievements: "{0}/{1} logros" },
-        _ => Words { launcher: "Dans le launcher", playing: "En jeu", warming: "Préparation des shaders", achievements: "{0}/{1} succès" },
+        "en" => Words { launcher: "In the launcher", playing: "Playing", warming: "Preparing the shaders", achievements: "{0}/{1} achievements", story: "Story {0}%" },
+        "es" => Words { launcher: "En el launcher", playing: "Jugando", warming: "Preparando los shaders", achievements: "{0}/{1} logros", story: "Historia {0} %" },
+        _ => Words { launcher: "Dans le launcher", playing: "En jeu", warming: "Préparation des shaders", achievements: "{0}/{1} succès", story: "Histoire {0} %" },
     }
 }
 
@@ -210,7 +213,11 @@ pub fn activity(v: &View) -> Activity {
     let large_image = v.art.clone();
     if let Some(g) = &v.game {
         let parts: Vec<&str> = [w.playing, g.engine.as_str(), console_name(&g.console)].into_iter().filter(|p| !p.is_empty()).collect();
-        let state = g.unlocked.and_then(|n| clamp(&w.achievements.replace("{0}", &n.min(ACHIEVEMENTS_TOTAL).to_string()).replace("{1}", &ACHIEVEMENTS_TOTAL.to_string())));
+        let comma = if v.lang == "en" { "." } else { "," };
+        let story = g.story.map(|t| t.min(1000)).map(|t| w.story.replace("{0}", &format!("{}{comma}{}", t / 10, t % 10)));
+        let count = g.unlocked.map(|n| w.achievements.replace("{0}", &n.min(ACHIEVEMENTS_TOTAL).to_string()).replace("{1}", &ACHIEVEMENTS_TOTAL.to_string()));
+        let said: Vec<String> = [story, count].into_iter().flatten().collect();
+        let state = clamp(&said.join(" · "));
         return Activity { details: clamp(&parts.join(" · ")).unwrap_or_else(|| w.playing.into()), state, start: Some(g.started), large_image };
     }
     let details = if v.warming { w.warming } else { w.launcher };
@@ -643,7 +650,7 @@ pub fn configure(display: &BTreeMap<String, String>) {
 /// `unlocked` when this run keeps achievements.
 pub fn playing(engine: &str, console: &str, unlocked: Option<u32>) {
     let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let game = Game { engine: engine.into(), console: console.into(), started, unlocked };
+    let game = Game { engine: engine.into(), console: console.into(), started, unlocked, story: None };
     change(|h| h.game = Some(game));
 }
 
@@ -652,6 +659,15 @@ pub fn unlocked(n: u32) {
     change(|h| {
         if let Some(g) = h.game.as_mut().filter(|g| g.unlocked.is_some()) {
             g.unlocked = Some(n);
+        }
+    });
+}
+
+/// How far the story is, in tenths of a percent, as the running game last said it.
+pub fn story(tenths: u32) {
+    change(|h| {
+        if let Some(g) = h.game.as_mut() {
+            g.story = Some(tenths);
         }
     });
 }
@@ -771,7 +787,7 @@ mod tests {
     }
 
     fn larp(unlocked: Option<u32>) -> Option<Game> {
-        Some(Game { engine: "Larp".into(), console: "series-x".into(), started: 1_765_800_000, unlocked })
+        Some(Game { engine: "Larp".into(), console: "series-x".into(), started: 1_765_800_000, unlocked, story: None })
     }
 
     #[test]
@@ -812,6 +828,15 @@ mod tests {
     }
 
     #[test]
+    fn the_story_comes_before_the_achievements_once_the_game_has_said_it() {
+        let game = |story, unlocked| Some(Game { engine: "Vodka".into(), console: "series-x".into(), started: 5, unlocked, story });
+        let state = |lang: &str, story, unlocked| activity(&View { game: game(story, unlocked), ..view(lang) }).state;
+        assert_eq!(state("fr", Some(139), Some(8)), Some("Histoire 13,9 % · 8/55 succès".into()));
+        assert_eq!((state("en", Some(139), None), state("es", Some(1000), None), state("fr", Some(5000), None)), (Some("Story 13.9%".into()), Some("Historia 100,0 %".into()), Some("Histoire 100,0 % ".trim().into())));
+        assert_eq!(state("fr", None, None), None);
+    }
+
+    #[test]
     fn in_the_launcher_the_details_say_so_in_each_language_without_a_timer() {
         for (lang, said) in [("fr", "Dans le launcher"), ("en", "In the launcher"), ("es", "En el launcher")] {
             assert_eq!(activity(&view(lang)), shown(said));
@@ -830,9 +855,9 @@ mod tests {
     fn without_achievements_counted_or_with_an_unknown_engine_there_is_less_to_say() {
         let a = activity(&View { game: larp(None), ..view("fr") });
         assert_eq!((a.details.as_str(), a.state), ("En jeu · Larp · Series X", None));
-        let old = Some(Game { engine: String::new(), console: "other".into(), started: 5, unlocked: None });
+        let old = Some(Game { engine: String::new(), console: "other".into(), started: 5, unlocked: None, story: None });
         assert_eq!(activity(&View { game: old, ..view("en") }).details, "Playing");
-        let vodka = Some(Game { engine: "Vodka".into(), console: "series-s".into(), started: 5, unlocked: None });
+        let vodka = Some(Game { engine: "Vodka".into(), console: "series-s".into(), started: 5, unlocked: None, story: None });
         assert_eq!(activity(&View { game: vodka, ..view("es") }).details, "Jugando · Vodka · Series S");
     }
 

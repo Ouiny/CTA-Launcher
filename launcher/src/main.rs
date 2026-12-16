@@ -1057,6 +1057,9 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "achievements" => {
             std::thread::spawn(move || {
                 discord::unlocked(achievements_unlocked(&root));
+                if let Some(t) = achievements::story(&root) {
+                    discord::story(t);
+                }
                 send(&proxy, achievements_info(&root))
             });
         }
@@ -1505,6 +1508,10 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     // The achievements are counted on Discord when this run keeps them (our file in Vodka's mods folder).
     let counted = succes::kept(root, s);
     discord::playing("Vodka", &s.console, counted.then(|| achievements_unlocked(root)));
+    // The story's progress as the game last said it, until it says it again.
+    if let Some(t) = achievements::story(root) {
+        discord::story(t);
+    }
     quick::set_log(None);
     run_settings(root, "vodka");
     LIVE_SET.store(false, Ordering::SeqCst);
@@ -1557,6 +1564,10 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         // The achievements are counted on Discord when this run keeps them, as the engine is told.
         let counted = backend::achievements_run(s.display.get("larp_achievements").map(String::as_str) == Some("1"), s.display.get("larp_mods").map(String::as_str) == Some("off"), &backend::mods(root));
         discord::playing("Larp", &s.console, counted.then(|| achievements_unlocked(root)));
+        // The story's progress as the game last said it, until it says it again.
+        if let Some(t) = achievements::story(root) {
+            discord::story(t);
+        }
         quick::set_log(Some(log.clone()));
         run_settings(root, "larp");
         LIVE_SET.store(backend::engine_rereads(root), Ordering::SeqCst);

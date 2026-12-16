@@ -203,7 +203,7 @@ mod tests {
 
     /// What a friend's launcher sends, made by the same code as ours.
     fn sent(lang: &str, unlocked: Option<u32>, started: u64) -> Activity {
-        let a = activity(&View { lang: lang.into(), game: Some(Game { engine: "Larp".into(), console: "series-x".into(), started, unlocked }), warming: false, art: None });
+        let a = activity(&View { lang: lang.into(), game: Some(Game { engine: "Larp".into(), console: "series-x".into(), started, unlocked, story: None }), warming: false, art: None });
         Activity { details: Some(a.details), state: a.state, start: a.start }
     }
 

@@ -38,6 +38,18 @@ pub fn list(root: &Path) -> Vec<Achievement> {
     std::fs::read_to_string(crate::saves::title_dir(root).join(FILE)).map(|t| parse(&t)).unwrap_or_default()
 }
 
+/// How far the story is, in tenths of a percent (0 to 1000), from a line of
+/// the file the achievements' plugin keeps of what the game tells the console.
+pub fn story_of(text: &str) -> Option<u32> {
+    let v: f32 = text.lines().find_map(|l| l.strip_prefix("CompletionPercent\t"))?.split('\t').next()?.trim().parse().ok()?;
+    (v.is_finite() && (0.0..=100.0).contains(&v)).then(|| (v * 10.0).round() as u32)
+}
+
+/// The story's progress as the game last said it; none without the file.
+pub fn story(root: &Path) -> Option<u32> {
+    story_of(&std::fs::read_to_string(crate::saves::title_dir(root).join("progress.txt")).ok()?)
+}
+
 /// Starts the achievements over: the engine's file is put aside under a
 /// name with the date (`achievements.txt.bak_…`), never deleted. Whether
 /// there was one.
@@ -176,6 +188,12 @@ pub fn picture(root: &Path, name: &str) -> Option<(Vec<u8>, &'static str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_story_is_read_from_the_plugins_file() {
+        assert_eq!(story_of("# what\tvalue\twhen (Unix seconds)\nCompletionPercent\t13.86\t1797455349\nHeroStat2\t4.30\t1797456690\n"), Some(139));
+        assert_eq!((story_of("Region\t5\t1\n"), story_of("CompletionPercent\t250\t1\n"), story_of("CompletionPercent\tx\t1\n")), (None, None, None));
+    }
 
     #[test]
     fn a_copy_brings_back_only_what_is_further() {
