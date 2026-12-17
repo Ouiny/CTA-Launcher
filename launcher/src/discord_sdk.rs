@@ -48,7 +48,7 @@ use std::time::{Duration, Instant};
 
 /// The French texts the page may show as an error of the linking; the page
 /// has their English and Spanish (`ERRS`).
-pub const E_MISSING: &str = "Le panneau Amis a besoin d'un fichier de Discord (discord_partner_sdk.dll) qui n'est pas fourni avec le launcher. L'activité Discord marche sans lui.";
+pub const E_MISSING: &str = "Le fichier de Discord pour le panneau Amis (discord_partner_sdk.dll) manque et n'a pas pu être récupéré. L'activité Discord marche sans lui.";
 pub const E_BROKEN: &str = "Composant Discord illisible : liaison impossible.";
 pub const E_OFF: &str = "Active d'abord l'activité Discord.";
 pub const E_REFUSED: &str = "Liaison Discord refusée ou annulée.";
@@ -694,7 +694,7 @@ fn app_of(display: &BTreeMap<String, String>) -> u64 {
     crate::discord::config(display).app.parse().unwrap_or(0)
 }
 
-fn on(display: &BTreeMap<String, String>) -> bool {
+pub fn on(display: &BTreeMap<String, String>) -> bool {
     display.get("discord").map(|v| v.trim()) == Some("1")
 }
 
@@ -1855,7 +1855,7 @@ mod tests {
         });
         assert_eq!((spawned, h.tx.is_none()), (0, true));
         assert_eq!(friends::message(true, &*h.snap.lock().unwrap())["state"], "unlinked");
-        assert_eq!(step("error", Some(E_MISSING)), json!({"type": "friends_link", "step": "error", "error": "Le panneau Amis a besoin d'un fichier de Discord (discord_partner_sdk.dll) qui n'est pas fourni avec le launcher. L'activité Discord marche sans lui."}));
+        assert_eq!(step("error", Some(E_MISSING)), json!({"type": "friends_link", "step": "error", "error": "Le fichier de Discord pour le panneau Amis (discord_partner_sdk.dll) manque et n'a pas pu être récupéré. L'activité Discord marche sans lui."}));
     }
 
     #[test]

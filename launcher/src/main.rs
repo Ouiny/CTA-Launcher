@@ -982,6 +982,14 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // activity off, the SDK's file not there) the error is told here at once.
         "friends_link" => {
             let s = settings.unwrap_or_else(|| backend::load_settings(&root, &backend::profiles(&root)));
+            // A launcher that came without Discord's file takes it from its own release first.
+            if discord_sdk::on(&s.display) && !discord_sdk::dll_path(&root).is_file() {
+                send(&proxy, json!({"type": "friends_link", "step": "fetching"}));
+                if let Err(e) = backend::discord_fetch(&root) {
+                    return send(&proxy, json!({"type": "friends_link", "step": "error", "error": e}));
+                }
+                discord_sdk::configure(&s.display);
+            }
             if let Some(m) = discord_sdk::link(&s.display) {
                 send(&proxy, m);
             }

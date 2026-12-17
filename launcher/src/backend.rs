@@ -3341,10 +3341,62 @@ pub fn launcher_update(root: &Path) -> Result<String, String> {
             let _ = fs::rename(&old, &exe);
             return Err(format!("Launcher non remplacé : {e}"));
         }
+        // Discord's file for the Friends panel comes with the archive: put beside the launcher too.
+        // One in use stays as it is; the launcher works without it.
+        let _ = discord_put(&tmp.join("x"), root);
         Ok(tag.clone())
     })();
     let _ = fs::remove_dir_all(&tmp);
     done
+}
+
+/// Copies the archive's `discord` folder (Discord's file for the Friends panel and its notices)
+/// beside the launcher. Whether Discord's file is there afterwards.
+fn discord_put(unpacked: &Path, root: &Path) -> bool {
+    let (from, to) = (unpacked.join("discord"), root.join("discord"));
+    let _ = fs::create_dir_all(&to);
+    for f in fs::read_dir(&from).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_file()) {
+        if let Some(name) = f.file_name() {
+            let _ = fs::copy(&f, to.join(name));
+        }
+    }
+    crate::discord_sdk::dll_path(root).is_file()
+}
+
+/// Fetches Discord's file for the Friends panel from the launcher's own newest release, for a
+/// launcher that came without it (updated from a version before 0.9.3).
+pub fn discord_fetch(root: &Path) -> Result<(), String> {
+    let (_, archive, _) = launcher_latest()?;
+    let (url, sha256) = archive.split_once(' ').unwrap_or((&archive, ""));
+    let tmp = store_dir(root).join("discord-fetch");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("x")).map_err(|e| e.to_string())?;
+    let done = (|| {
+        let zip = tmp.join("launcher.zip");
+        fetch(url, &zip, sha256)?;
+        let unpacked = Command::new(system32("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(CREATE_NO_WINDOW).status();
+        if !unpacked.is_ok_and(|s| s.success()) {
+            return Err("Archive illisible.".to_string());
+        }
+        discord_put(&tmp.join("x"), root).then_some(()).ok_or_else(|| crate::discord_sdk::E_MISSING.to_string())
+    })();
+    let _ = fs::remove_dir_all(&tmp);
+    done
+}
+
+#[test]
+fn discords_file_is_put_beside_the_launcher_from_an_archive() {
+    let root = std::env::temp_dir().join(format!("cta-discord-put-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let x = root.join("x");
+    fs::create_dir_all(x.join("discord")).unwrap();
+    // An archive without the folder: nothing, and no failure.
+    assert!(!discord_put(&root.join("none"), &root));
+    fs::write(x.join("discord").join("License-Notices.txt"), b"n").unwrap();
+    assert!(!discord_put(&x, &root));
+    fs::write(x.join("discord").join(crate::discord_sdk::DLL), b"d").unwrap();
+    assert!(discord_put(&x, &root) && root.join("discord").join("License-Notices.txt").is_file());
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// What an update of the launcher left behind (`launcher_update`).

@@ -1,5 +1,9 @@
 # Changelog
 
+## Launcher 0.9.3
+
+- **Friends panel without anything to add by hand.** Discord's file for it (`discord_partner_sdk.dll`, with the notices of the open-source parts it is made of) now comes in the release archive, in a `discord` folder to keep beside the launcher. It is Discord's, under the Discord Social SDK Terms, and is not part of this repository. The launcher's own update puts it in place; a launcher updated from an earlier version fetches it from the release the first time the Discord account is linked.
+
 ## Launcher 0.9.2
 
 - **I already have an engine's files** finds the engine by itself: a Vodka installed by its own installer (in the user's local application data) is offered by name and taken on a yes. Otherwise the normal Windows file window opens, to show `larp.exe` or `vodka.exe`, instead of the small folder tree.
