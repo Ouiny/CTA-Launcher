@@ -110,4 +110,14 @@ for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"don
   p.host({type:"engine_found",engine:"vodka",path:"C:\\x\\VODKA"});ok(p.R("!!ASK")&&/Vodka/.test(p.ids["a-text"].textContent)&&/VODKA/.test(p.ids["a-text"].textContent),"found: asked "+p.ids["a-text"].textContent);
   p.R("ASK.go()");ok(last()==="engine_attach||C:\\x\\VODKA","yes: that folder");
   p.host({type:"engine_found",engine:"vodka",path:"C:\\x\\VODKA"});p.R("ASK.nogo()");ok(last()==="engine_attach||","no: the file window");}
+// Our build not published, LarpCity's is: the home screen and the window install the official engine for the card, with no choice of a build.
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{fork:false});p.run();
+  ok(items(p)==="game,install,attach,later,end"&&!/src:/.test(items(p)),"official only: items "+items(p));
+  ok(p.R("esrc()")==="city-nv"&&/LarpCity/.test(text(p)),"official only: source "+p.R("esrc()")+" "+text(p).slice(0,200));
+  p.R(`nav("b")`);const home=p.R("SECS[0].rows.map(r=>r.id).join()");ok(/einst/.test(home)&&/eatt/.test(home)&&!/vinst/.test(home),"official only: home "+home);
+  p.sent.length=0;p.R("SECS[0].rows.find(r=>r.id==='einst').act()");const m=p.sent.find(m=>m.cmd==="engine_update")||{};ok(m.source==="city-nv","official only: installs "+m.source);
+  const o=p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='engine').opts().map(o=>o[0]).join()");ok(o==="city-nv","official only: choices "+o);
+  // The player who has our build keeps it shown.
+  p.R("S.display.larp_source=''");p.host({type:"engine",installed:true,fork:false,source:"city-nv-cta",tag:"city-1.4-1",suggest:"city-nv"});
+  const o2=p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='engine').opts().map(o=>o[0]).join()");ok(o2==="city-nv-cta,city-nv"&&p.R("esrc()")==="city-nv-cta","ours installed: choices "+o2);}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

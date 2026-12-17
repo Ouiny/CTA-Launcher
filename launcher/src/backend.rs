@@ -2262,7 +2262,7 @@ fn engine_for_card(name: &str) -> &'static str {
 }
 
 /// Whether our Larp build is offered for download. Not at the moment: its releases are not published,
-/// so the launcher proposes Vodka or an engine already on the PC instead of a download that would fail.
+/// so the launcher installs LarpCity as its project publishes it, without our build over it.
 pub const FORK_OFFERED: bool = false;
 
 /// The engine an update of ours installed, as (source, release tag); empty
@@ -2532,6 +2532,8 @@ pub struct EngineRelease {
     pub size: u64,
     pub test: bool,
     pub sha256: String,
+    /// The release's list of SHA-256 sums, where the archive carries none itself (LarpCity's own site).
+    pub sums: String,
 }
 
 /// The version a release tag names: `v1.3.0` and `amd-4.6.1` are 1.3.0 and
@@ -2567,6 +2569,7 @@ pub(crate) fn pick_release(all: &[serde_json::Value], start: &str, ending: &str,
                 size: zip["size"].as_u64().unwrap_or(0),
                 test,
                 sha256: zip["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or("").to_string(),
+                sums: r["assets"].as_array()?.iter().find(|x| x["name"] == "SHA256SUMS.txt").and_then(|x| x["browser_download_url"].as_str()).unwrap_or("").to_string(),
             })
         })
     };
@@ -2583,7 +2586,7 @@ pub(crate) fn releases(repo: &str) -> Result<Vec<serde_json::Value>, String> {
     let mut all = Vec::new();
     for page in 1..=3 {
         let out = curl()
-            .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{repo}/releases?per_page=100&page={page}")])
+            .args(["-H", "Accept: application/vnd.github+json", &releases_url(repo, page)])
             .output()
             .map_err(|e| format!("curl : {e}"))?;
         if !out.status.success() {
@@ -2593,7 +2596,7 @@ pub(crate) fn releases(repo: &str) -> Result<Vec<serde_json::Value>, String> {
             break;
         }
         let got: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
-        let last = got.len() < 100;
+        let last = got.len() < per_page(repo);
         all.extend(got);
         if last {
             break;
@@ -2602,9 +2605,57 @@ pub(crate) fn releases(repo: &str) -> Result<Vec<serde_json::Value>, String> {
     Ok(all)
 }
 
+/// LarpCity's own server, where it publishes since it left GitHub: the same list of releases, fifty at a time.
+const CITY_REPO: &str = "larpcity/larp";
+const CITY_HOST: &str = "https://git.larpcity.xyz";
+
+fn per_page(repo: &str) -> usize {
+    if repo == CITY_REPO { 50 } else { 100 }
+}
+
+fn releases_url(repo: &str, page: u32) -> String {
+    if repo == CITY_REPO {
+        format!("{CITY_HOST}/api/v1/repos/{repo}/releases?limit=50&page={page}")
+    } else {
+        format!("https://api.github.com/repos/{repo}/releases?per_page=100&page={page}")
+    }
+}
+
+/// The SHA-256 of `name` in a `SHA256SUMS.txt` (`<sum>  <name>` a line, the name sometimes after `*`).
+fn sum_of(sums: &str, name: &str) -> Option<String> {
+    sums.lines().find_map(|l| {
+        let (sum, file) = l.trim().split_once(char::is_whitespace)?;
+        (file.trim().trim_start_matches('*') == name && sum.len() == 64 && sum.bytes().all(|b| b.is_ascii_hexdigit())).then(|| sum.to_ascii_lowercase())
+    })
+}
+
 fn engine_release(source: &str, version: Option<&str>, beta: bool) -> Result<EngineRelease, String> {
     let (_, repo, start, ending) = ENGINES.iter().find(|e| e.0 == source).ok_or("Moteur inconnu")?;
-    pick_release(&releases(repo)?, start, ending, version, beta).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
+    let mut r = pick_release(&releases(repo)?, start, ending, version, beta).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())?;
+    // An archive without its own sum is checked against the release's list, and not installed without it.
+    if r.sha256.is_empty() {
+        let name = r.url.rsplit('/').next().unwrap_or("");
+        let text = curl().arg(&r.sums).output().ok().filter(|o| o.status.success() && !r.sums.is_empty()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+        r.sha256 = text.and_then(|t| sum_of(&t, name)).ok_or("Cette version n'a pas de somme de contrôle : rien n'est installé.")?;
+    }
+    Ok(r)
+}
+
+#[test]
+fn larpcitys_own_server_is_read_and_its_sums_checked() {
+    assert_eq!(releases_url("larpcity/larp", 2), "https://git.larpcity.xyz/api/v1/repos/larpcity/larp/releases?limit=50&page=2");
+    assert_eq!(releases_url("skuza-oss/vodka", 1), "https://api.github.com/repos/skuza-oss/vodka/releases?per_page=100&page=1");
+    let sum = "a".repeat(64);
+    let text = format!("{}  other.zip\n{}  larp-v1.4-amd-rc.2-windows-amd-FULL.zip\nbad  x.zip\n", "b".repeat(64), sum.to_uppercase());
+    assert_eq!(sum_of(&text, "larp-v1.4-amd-rc.2-windows-amd-FULL.zip"), Some(sum));
+    assert_eq!((sum_of(&text, "x.zip"), sum_of(&text, "none.zip")), (None, None));
+    // The list as that server gives it: the archive for the card, its sums beside it.
+    let all: Vec<serde_json::Value> = serde_json::from_str(r#"[{"tag_name":"v1.4-rc.2","prerelease":true,"assets":[{"name":"SHA256SUMS.txt","browser_download_url":"https://h/s.txt"},{"name":"larp-v1.4-amd-rc.2-windows-amd-FULL.zip","size":7,"browser_download_url":"https://h/a.zip"},{"name":"larp-v1.4-rc.2-windows-FULL.zip","size":8,"browser_download_url":"https://h/n.zip"}]},
+        {"tag_name":"v1.3.1","prerelease":false,"assets":[{"name":"larp-v1.3.1-amd-windows-amd-FULL.zip","size":5,"browser_download_url":"https://h/o.zip"}]}]"#).unwrap();
+    let (stable, test) = (pick_release(&all, "", "-windows-amd-FULL.zip", None, false).unwrap(), pick_release(&all, "", "-windows-amd-FULL.zip", None, true).unwrap());
+    assert_eq!((stable.tag.as_str(), stable.sums.as_str(), stable.sha256.as_str()), ("v1.3.1", "", ""));
+    assert_eq!((test.tag.as_str(), test.url.as_str(), test.sums.as_str()), ("v1.4-rc.2", "https://h/a.zip", "https://h/s.txt"));
+    assert_eq!(pick_release(&all, "", "-windows-FULL.zip", None, true).unwrap().url, "https://h/n.zip");
 }
 
 /// The newest release of an engine that holds its archive: the tag, the

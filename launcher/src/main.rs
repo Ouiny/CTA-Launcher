@@ -295,7 +295,7 @@ fn whole_or_window(window: &tao::window::Window) {
 /// What the page shows of the installed engine.
 fn engine_info(root: &Path) -> Value {
     let (source, tag) = backend::engine_installed(root);
-    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "offer": backend::FORK_OFFERED, "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
+    json!({"type": "engine", "source": source, "tag": tag, "warm": backend::engine_warms(root), "installed": backend::larp_dir(root).is_some(), "fork": backend::FORK_OFFERED, "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
         "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root)}, "larp_saves": saves::held(root, "larp")})
 }
 

@@ -2,7 +2,7 @@
 
 A launcher for the Larp and Vodka engines, with a console-style interface for pad, keyboard and mouse. It sets the engine up, starts the game and stays one button away while you play. French, English and Spanish.
 
-It works with two engines: Larp (our CTA Larp fork, or the engine you already have) and [Vodka](https://github.com/skuza-oss/vodka). The CTA Larp fork is not offered for download at the moment: if you already have a Larp engine on your PC, the launcher takes it from its folder; Vodka is installed from the launcher.
+It works with two engines: Larp, as the LarpCity project publishes it for your graphics card, and [Vodka](https://github.com/skuza-oss/vodka). The launcher downloads each from its own project and checks the SHA-256 that project publishes. Our own CTA Larp fork is not offered for download at the moment.
 
 No game file and no game artwork is part of this project: you need your own copy of the game.
 
@@ -10,13 +10,13 @@ No game file and no game artwork is part of this project: you need your own copy
 
 1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Launcher/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
-3. Give it an engine. If you already have Larp or Vodka on this PC, choose **I already have an engine's files** and name its folder (the one that holds `bin`): its program files are copied beside the launcher, nothing is downloaded. Otherwise choose **Install Vodka** on the home screen.
+3. Give it an engine. **Install the engine** downloads Larp for your card. If you already have Larp or Vodka on this PC, choose **I already have an engine's files**: the launcher finds it or asks for its exe, and copies its program files beside itself. Vodka is installed from **System**.
 4. Choose **Pick the game's exe** and point it at your game.
 5. Play.
 
 Windows 10 or 11, with Microsoft's WebView2 runtime (part of Windows 11; on Windows 10 it comes with Edge).
 
-The launcher checks at each start whether a newer launcher or engine exists, and installs it when you ask. A download is refused unless its SHA-256 is the one GitHub publishes for it.
+The launcher checks at each start whether a newer launcher or engine exists, and installs it when you ask. A download is refused unless its SHA-256 is the one its publisher gives for it.
 
 ## What it does
 

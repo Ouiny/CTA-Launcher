@@ -1,5 +1,10 @@
 # Changelog
 
+## Launcher 0.9.4
+
+- **Larp can be installed and updated again.** The launcher reads LarpCity's releases where that project publishes them now, takes the archive made for the graphics card, and refuses it unless its SHA-256 is the one in the release's `SHA256SUMS.txt`. The home screen and the first-start window offer it again; the test versions switch in System brings its release candidates.
+- Our own CTA Larp fork is still not offered: the choice between it and the engine as published stays hidden.
+
 ## Launcher 0.9.3
 
 - **Friends panel without anything to add by hand.** Discord's file for it (`discord_partner_sdk.dll`, with the notices of the open-source parts it is made of) now comes in the release archive, in a `discord` folder to keep beside the launcher. It is Discord's, under the Discord Social SDK Terms, and is not part of this repository. The launcher's own update puts it in place; a launcher updated from an earlier version fetches it from the release the first time the Discord account is linked.
