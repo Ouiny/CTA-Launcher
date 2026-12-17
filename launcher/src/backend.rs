@@ -741,6 +741,12 @@ pub fn larp_chosen(root: &Path, _s: &Settings) -> bool {
 /// the console, the frame rate and the stream budget from the settings,
 /// its output in `<larp>\logs\play.log`. The log's path is returned.
 pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
+    launch_larp_as(root, s, false)
+}
+
+/// [`launch_larp`]; with `preload`, the engine's own run that only makes the pipelines earlier
+/// runs listed and leaves before any input (`LARP_PRELOAD=1`).
+fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, PathBuf), String> {
     let dir = larp_dir(root).ok_or("Moteur Larp introuvable (larp\\bin\\larp.exe)")?;
     let (game, ok) = game_exe(root);
     let game = game.filter(|_| ok).ok_or("Exe du jeu introuvable")?;
@@ -840,6 +846,9 @@ pub fn launch_larp(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String
     // LarpCity reads its keys from the file the launcher edits: named first, so no other copy goes before it.
     if city {
         cmd.env("LARP_CONTROLS_INI", city_controls_file(&dir));
+    }
+    if preload {
+        cmd.env("LARP_PRELOAD", "1");
     }
     cmd.stdout(out).stderr(err);
     cmd.creation_flags(ABOVE_NORMAL_PRIORITY_CLASS);
@@ -955,6 +964,8 @@ pub struct EngineWords {
     pub ultrawide: bool,
     /// Achievements kept by the engine itself (`LARP_ACHIEVEMENTS`, our builds only).
     pub achievements: bool,
+    /// A run that only prepares the pipelines and leaves (`LARP_PRELOAD`, LarpCity 1.4).
+    pub preload: bool,
 }
 
 /// What the installed engine's exe names, read once for each exe (its size
@@ -962,7 +973,7 @@ pub struct EngineWords {
 /// frame generator by the text of its option, and the variables of XeSS's
 /// folder and of the ultrawide interface. An engine whose exe does not name
 /// one does not know it: the launcher then neither offers nor writes it.
-fn engine_words(root: &Path) -> EngineWords {
+pub fn engine_words(root: &Path) -> EngineWords {
     static SEEN: std::sync::Mutex<Option<(PathBuf, u64, Option<std::time::SystemTime>, EngineWords)>> = std::sync::Mutex::new(None);
     let Some(exe) = larp_dir(root).map(|d| d.join("bin").join("larp.exe")) else { return EngineWords::default() };
     let Ok(meta) = fs::metadata(&exe) else { return EngineWords::default() };
@@ -981,6 +992,7 @@ fn engine_words(root: &Path) -> EngineWords {
             xess: has(&b, b"LARP_XESS_PATH"),
             ultrawide: has(&b, b"LARP_ULTRAWIDE_INTERFACE"),
             achievements: has(&b, b"LARP_ACHIEVEMENTS"),
+            preload: has(&b, b"pipelines: preload done, leaving"),
         })
         .unwrap_or_default();
     *seen = Some((exe, key.0, key.1, found));
@@ -2139,6 +2151,9 @@ fn larp_warm_cmd(root: &Path, s: &Settings) -> Result<Command, String> {
 /// returned. Stopped part-way, a later one goes on from what is on disk.
 pub fn warm_larp(root: &Path, s: &Settings, started: impl FnOnce(u32), mut said: impl FnMut(u64, u64)) -> Result<(u64, u64), String> {
     use std::io::{BufRead, BufReader};
+    if warms_by_preload(root) {
+        return preload_larp(root, s, started, said);
+    }
     let mut child = larp_warm_cmd(root, s)?.spawn().map_err(|e| format!("Préchauffe impossible : {e}"))?;
     started(child.id());
     let mut last = (0, 0);
@@ -2154,6 +2169,105 @@ pub fn warm_larp(root: &Path, s: &Settings, started: impl FnOnce(u32), mut said:
     }
     let _ = child.wait();
     Ok(last)
+}
+
+/// Whether the warm-up is the engine's own preload run: an engine without `larp warm` that has it.
+pub fn warms_by_preload(root: &Path) -> bool {
+    engine_words(root).preload && !engine_warms(root)
+}
+
+/// The pipeline files under the engine's cache written since `since`.
+fn blobs_since(cache: &Path, since: std::time::SystemTime) -> u64 {
+    fn walk(dir: &Path, since: std::time::SystemTime, n: &mut u64) {
+        for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+            match e.metadata() {
+                Ok(m) if m.is_dir() => walk(&e.path(), since, n),
+                Ok(m) if m.modified().is_ok_and(|t| t >= since) => *n += 1,
+                _ => {}
+            }
+        }
+    }
+    let mut n = 0;
+    for d in fs::read_dir(cache.join("pipelines")).into_iter().flatten().flatten().map(|e| e.path()) {
+        if d.is_dir() && d.file_name().is_some_and(|f| f.to_string_lossy().starts_with("blobs-")) {
+            walk(&d, since, &mut n);
+        }
+    }
+    n
+}
+
+/// What a preload run's log says at its end: the pipelines made and its exit code.
+fn preload_end(log: &str) -> Option<(u64, i32)> {
+    let line = log.lines().rev().find(|l| l.contains("pipelines: preload done, leaving"))?;
+    let plain: String = strip_colours(line);
+    let field = |name: &str| plain.split_whitespace().find_map(|w| w.strip_prefix(name)).map(str::to_string);
+    Some((field("made=")?.parse().ok()?, field("exit_code=")?.parse().ok()?))
+}
+
+/// A log line without the terminal's colour codes.
+fn strip_colours(line: &str) -> String {
+    let mut out = String::new();
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            for d in chars.by_ref() {
+                if d.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The warm-up of an engine that has no `larp warm`: its own preload run, the game started with
+/// `LARP_PRELOAD=1`, which makes the pipelines earlier runs listed and leaves by itself. `said` hears the
+/// pipeline files written so far (no total: the engine names none in its log); the count the engine
+/// gives at its end is returned.
+fn preload_larp(root: &Path, s: &Settings, started: impl FnOnce(u32), mut said: impl FnMut(u64, u64)) -> Result<(u64, u64), String> {
+    let cache = larp_dir(root).ok_or("Moteur Larp introuvable")?.join("cache");
+    let began = std::time::SystemTime::now();
+    let (mut child, log) = launch_larp_as(root, s, true)?;
+    started(child.id());
+    let mut written = 0;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) => {}
+            Err(_) => break None,
+        }
+        // Counted every few seconds: the folder holds a couple of hundred thousand files.
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        written = blobs_since(&cache, began);
+        said(written, 0);
+    };
+    let text = String::from_utf8_lossy(&fs::read(&log).unwrap_or_default()).into_owned();
+    match preload_end(&text) {
+        Some((made, 0)) => Ok((made, made)),
+        Some((made, _)) => Ok((written.min(made), made)),
+        // Stopped by the player, or the engine left another way: what was written stays for the next time.
+        None if status.is_some_and(|s| s.success()) => Ok((written, written)),
+        None => Ok((written, 0)),
+    }
+}
+
+#[test]
+fn a_preload_runs_end_is_read_and_the_pipeline_files_counted() {
+    let line = "\u{1b}[2m2026-12-16T15:06:35Z\u{1b}[0m \u{1b}[32m INFO\u{1b}[0m larp_gpu::pipeline::make\u{1b}[2m:\u{1b}[0m pipelines: preload done, leaving \u{1b}[3mmade\u{1b}[0m\u{1b}[2m=\u{1b}[0m89700 \u{1b}[3mblobs_not_written\u{1b}[0m\u{1b}[2m=\u{1b}[0m0 \u{1b}[3mblobs_skipped_full\u{1b}[0m\u{1b}[2m=\u{1b}[0m0 \u{1b}[3mexit_code\u{1b}[0m\u{1b}[2m=\u{1b}[0m0";
+    assert_eq!(preload_end(&format!("x\n{line}\ny")), Some((89700, 0)));
+    assert_eq!(preload_end("pipelines: preload done, leaving made=12 blobs_not_written=3 blobs_skipped_full=0 exit_code=1"), Some((12, 1)));
+    assert_eq!(preload_end("pipelines: every queued one is made, startup warmup complete made=5"), None);
+    let cache = std::env::temp_dir().join(format!("cta-preload-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&cache);
+    let blobs = cache.join("pipelines").join("blobs-windows-v1-x").join("00");
+    fs::create_dir_all(&blobs).unwrap();
+    fs::write(cache.join("pipelines").join("created-pipelines.bin"), b"x").unwrap();
+    fs::write(blobs.join("a"), b"x").unwrap();
+    let before = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    assert_eq!((blobs_since(&cache, before), blobs_since(&cache, std::time::SystemTime::now() + std::time::Duration::from_secs(60))), (1, 0));
+    let _ = fs::remove_dir_all(&cache);
 }
 
 /// How many of the pipelines earlier runs listed a warm-up would still make,

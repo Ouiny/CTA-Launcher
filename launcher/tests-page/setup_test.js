@@ -120,4 +120,8 @@ for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"don
   // The player who has our build keeps it shown.
   p.R("S.display.larp_source=''");p.host({type:"engine",installed:true,fork:false,source:"city-nv-cta",tag:"city-1.4-1",suggest:"city-nv"});
   const o2=p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='engine').opts().map(o=>o[0]).join()");ok(o2==="city-nv-cta,city-nv"&&p.R("esrc()")==="city-nv-cta","ours installed: choices "+o2);}
+// An engine warmed by its own preload run: a notice at the start, then the count without a total.
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{installed:true,warm:true,preload:true,fork:false,source:"city-nv",tag:"v1.4-rc.2"});p.run();p.R(`nav("b")`);p.sent.length=0;
+  p.R("warmGo()");ok(p.sent.some(m=>m.cmd==="larp_warm")&&/se ferme tout seul/.test(p.ids["status"].textContent),"preload: notice "+p.ids["status"].textContent);
+  p.host({type:"larp_warm",made:1234,of:0});const h=p.R("SECS[0].rows.find(r=>r.id==='min').head()[1]");ok(/1.234 préparés/.test(h),"preload: count "+h);}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
