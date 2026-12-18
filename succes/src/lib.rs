@@ -371,6 +371,10 @@ pub fn keep_in(path: &Path, id: i32, percent: i32, at: u64) -> std::io::Result<b
 }
 
 fn keep(id: i32, percent: i32) {
+    // `CTA_ACHIEVEMENTS=0`: the engine keeps them itself in the same file, which then has one writer.
+    if std::env::var("CTA_ACHIEVEMENTS").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
     static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     match keep_in(&file(), id, percent, now()) {

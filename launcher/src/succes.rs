@@ -20,6 +20,8 @@ pub const WHERE: &str = "CTA_ACHIEVEMENTS_FILE";
 pub const PHOTO_DIR: &str = "CTA_PHOTO_DIR";
 /// The variable that turns the game's own photos off (`0`).
 pub const PHOTO_GAME: &str = "CTA_PHOTO_GAME";
+/// `0` in this one: the achievements are left to the engine, our file only keeps the progress.
+pub const ACHIEVEMENTS: &str = "CTA_ACHIEVEMENTS";
 /// Our file's log, beside the achievements' file.
 pub fn log(root: &Path) -> PathBuf {
     crate::saves::title_dir(root).join("achievements-plugin.log")

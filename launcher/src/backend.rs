@@ -815,12 +815,16 @@ fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, Pa
     // the title is then told it is online, and still reaches nothing.
     // Not with a mod loaded: an achievement then says nothing of the game as it is.
     let kept = achievements_run(get("larp_achievements", "") == "1", get("larp_mods", "") == "off", &mods(root));
-    if kept {
+    // `larp_achievements_by = mod` (no page for it): our file keeps them even with one of our builds,
+    // which is then told nothing. It is how the file is tried under Larp without another engine.
+    let by_mod = get("larp_achievements_by", "") == "mod";
+    if kept && !by_mod {
         cmd.env("LARP_ACHIEVEMENTS", "1");
     }
     // An engine that does not keep them itself (LarpCity as published): our file in its mods folder does,
     // unless the folder is left alone for this run; with one of our builds the file is taken out.
-    let ours = kept && !engine_words(root).achievements && get("larp_mods", "") != "off";
+    let words = engine_words(root);
+    let ours = kept && (by_mod || !(words.achievements || words.keeps)) && get("larp_mods", "") != "off";
     if let Some(file) = crate::succes::ready_in(&mods_dir(root), ours, root)? {
         // The game's photos stay the engine's business here: our file only keeps the achievements and the progress.
         cmd.env(crate::succes::WHERE, file).env(crate::succes::PHOTO_GAME, "0");
@@ -964,6 +968,8 @@ pub struct EngineWords {
     pub ultrawide: bool,
     /// Achievements kept by the engine itself (`LARP_ACHIEVEMENTS`, our builds only).
     pub achievements: bool,
+    /// Achievements kept by the engine without being asked, in the same file (LarpCity 1.4).
+    pub keeps: bool,
     /// A run that only prepares the pipelines and leaves (`LARP_PRELOAD`, LarpCity 1.4).
     pub preload: bool,
 }
@@ -992,6 +998,7 @@ pub fn engine_words(root: &Path) -> EngineWords {
             xess: has(&b, b"LARP_XESS_PATH"),
             ultrawide: has(&b, b"LARP_ULTRAWIDE_INTERFACE"),
             achievements: has(&b, b"LARP_ACHIEVEMENTS"),
+            keeps: has(&b, b"larp achievement progress"),
             preload: has(&b, b"pipelines: preload done, leaving"),
         })
         .unwrap_or_default();
