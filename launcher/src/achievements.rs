@@ -33,6 +33,39 @@ fn parse(text: &str) -> Vec<Achievement> {
 /// The engine's file of them, beside the saves.
 pub const FILE: &str = "achievements.txt";
 
+/// The file as it is now, before a run that does not count; `None` without one.
+pub fn held(root: &Path) -> Option<Vec<u8>> {
+    std::fs::read(crate::saves::title_dir(root).join(FILE)).ok()
+}
+
+/// Puts the file back as [`held`] found it, after a run that did not count: what the engine wrote
+/// meanwhile is dropped, and a file that was not there is taken away.
+pub fn put_back(root: &Path, before: Option<Vec<u8>>) {
+    let file = crate::saves::title_dir(root).join(FILE);
+    let _ = match before {
+        Some(bytes) if std::fs::read(&file).ok().as_ref() != Some(&bytes) => std::fs::write(&file, bytes),
+        Some(_) => Ok(()),
+        None => std::fs::remove_file(&file),
+    };
+}
+
+#[test]
+fn a_run_that_does_not_count_leaves_the_achievements_as_they_were() {
+    let root = std::env::temp_dir().join(format!("cta-uncounted-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = crate::saves::title_dir(&root);
+    std::fs::create_dir_all(&dir).unwrap();
+    let none = held(&root);
+    std::fs::write(dir.join(FILE), "1\t100\n").unwrap();
+    let one = held(&root);
+    std::fs::write(dir.join(FILE), "1\t100\n34\t50\n").unwrap();
+    put_back(&root, one);
+    assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), "1\t100\n");
+    put_back(&root, none);
+    assert!(!dir.join(FILE).exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// What the engine has kept, the last reached first; none without the file.
 pub fn list(root: &Path) -> Vec<Achievement> {
     std::fs::read_to_string(crate::saves::title_dir(root).join(FILE)).map(|t| parse(&t)).unwrap_or_default()

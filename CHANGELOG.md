@@ -1,5 +1,9 @@
 # Changelog
 
+## Launcher 0.9.7
+
+- **With Larp 1.4, a run with mods no longer counts for the achievements.** That engine keeps them whatever it is told, so since it was installed a run with mods on (or with the achievements turned off) counted. The launcher now puts the achievements file back as it was when such a run ends. A run started outside the launcher is not covered. Not tried in a real run.
+
 ## Launcher 0.9.6
 
 - **Achievements with Larp 1.4 as published are the engine's.** That engine keeps them itself, with or without mods; our file in its mods folder no longer writes them too and only keeps the progress (the story's percentage and the region). Tried in a real run of 27 minutes with v1.4-amd-rc.2.

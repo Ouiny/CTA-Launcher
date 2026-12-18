@@ -1604,6 +1604,9 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         }));
         // The achievements are counted on Discord when this run keeps them, as the engine is told.
         let counted = backend::achievements_run(s.display.get("larp_achievements").map(String::as_str) == Some("1"), s.display.get("larp_mods").map(String::as_str) == Some("off"), &backend::mods(root));
+        // An engine that keeps the achievements whatever it is told (LarpCity 1.4) would count a run with
+        // mods, or one with the achievements turned off: its file is put back as it was once the run is over.
+        let uncounted = (!counted && backend::engine_words(root).keeps).then(|| achievements::held(root));
         discord::playing("Larp", &s.console, counted.then(|| achievements_unlocked(root)));
         // The story's progress as the game last said it, until it says it again.
         if let Some(t) = achievements::story(root) {
@@ -1615,7 +1618,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
         let wants = |key: &str, default: bool| s.display.get(key).map_or(default, |v| v == "1");
-        watch_shots(root, proxy, log.clone(), wants("shot_ach", false));
+        watch_shots(root, proxy, log.clone(), counted && wants("shot_ach", false));
         // The game's photos taken by our file are said in its own log.
         if backend::larp_photos_by_our_file(root, &s) {
             watch_shots(root, proxy, succes::log(root), false);
@@ -1624,6 +1627,9 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         let began = std::time::Instant::now();
         let code = child.wait().ok().and_then(|s| s.code());
         GAME_PID.store(0, Ordering::SeqCst);
+        if let Some(before) = uncounted {
+            achievements::put_back(root, before);
+        }
         game_ended(root, proxy);
         let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
         // How the run ended, for the page to say when the game stopped by itself:
