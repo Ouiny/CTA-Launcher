@@ -737,6 +737,24 @@ pub fn larp_chosen(root: &Path, _s: &Settings) -> bool {
     larp_dir(root).is_some()
 }
 
+/// Whether our achievements file goes in Larp's mods folder for a run: an engine we did not build,
+/// the achievements asked for and counting, and the mods folder not left alone. With an engine that
+/// keeps the achievements itself (LarpCity 1.4) the file only keeps the progress and the game's photos,
+/// so it goes in whatever the achievements' setting and the player's mods.
+pub fn larp_takes_our_file(root: &Path, s: &Settings) -> bool {
+    let get = |k: &str| s.display.get(k).map(String::as_str).unwrap_or("");
+    let words = engine_words(root);
+    !words.achievements
+        && get("larp_mods") != "off"
+        && (words.keeps || achievements_run(get("larp_achievements") == "1", false, &mods(root)))
+}
+
+/// Whether that file also takes the game's own photos (its photo and studio modes) in a Larp run:
+/// when the engine takes none itself and the player did not turn them off.
+pub fn larp_photos_by_our_file(root: &Path, s: &Settings) -> bool {
+    larp_takes_our_file(root, s) && !engine_words(root).photos && s.display.get("shot_game").map(String::as_str) != Some("0")
+}
+
 /// Starts the game with the Larp engine, as its own `launch.ps1` does:
 /// the console, the frame rate and the stream budget from the settings,
 /// its output in `<larp>\logs\play.log`. The log's path is returned.
@@ -821,15 +839,20 @@ fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, Pa
     // An engine that does not keep them itself (LarpCity as published): our file in its mods folder does,
     // unless the folder is left alone for this run; with one of our builds the file is taken out.
     let words = engine_words(root);
-    let ours = kept && !words.achievements && get("larp_mods", "") != "off";
-    if let Some(file) = crate::succes::ready_in(&mods_dir(root), ours, root)? {
+    if let Some(file) = crate::succes::ready_in(&mods_dir(root), larp_takes_our_file(root, s), root)? {
+        cmd.env(crate::succes::WHERE, file);
         // LarpCity 1.4 keeps the achievements without being asked, in the same file: ours leaves them to it
         // and only keeps the progress (the story's percentage, the region).
         if words.keeps {
             cmd.env(crate::succes::ACHIEVEMENTS, "0");
         }
-        // The game's photos stay the engine's business here: our file only keeps the achievements and the progress.
-        cmd.env(crate::succes::WHERE, file).env(crate::succes::PHOTO_GAME, "0");
+        // The game's photos (its photo and studio modes), which that engine does not take: our file reads
+        // them from the frames shown and keeps them where the launcher's pictures are.
+        if larp_photos_by_our_file(root, s) {
+            cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
+        } else {
+            cmd.env(crate::succes::PHOTO_GAME, "0");
+        }
     }
     // The engine keeps its photos where the launcher's pictures are: the ones the launcher asks
     // for (its key, an achievement) and, unless turned off, the game's own (its photo mode).
@@ -970,6 +993,8 @@ pub struct EngineWords {
     pub ultrawide: bool,
     /// Achievements kept by the engine itself (`LARP_ACHIEVEMENTS`, our builds only).
     pub achievements: bool,
+    /// The game's own photos kept by the engine (`LARP_PHOTO_GAME`, our builds only).
+    pub photos: bool,
     /// Achievements kept by the engine without being asked, in the same file (LarpCity 1.4).
     pub keeps: bool,
     /// A run that only prepares the pipelines and leaves (`LARP_PRELOAD`, LarpCity 1.4).
@@ -1000,6 +1025,7 @@ pub fn engine_words(root: &Path) -> EngineWords {
             xess: has(&b, b"LARP_XESS_PATH"),
             ultrawide: has(&b, b"LARP_ULTRAWIDE_INTERFACE"),
             achievements: has(&b, b"LARP_ACHIEVEMENTS"),
+            photos: has(&b, b"LARP_PHOTO_GAME"),
             keeps: has(&b, b"larp achievement progress"),
             preload: has(&b, b"pipelines: preload done, leaving"),
         })

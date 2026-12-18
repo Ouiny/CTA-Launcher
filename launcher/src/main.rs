@@ -1616,6 +1616,10 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         GAME_PID.store(child.id(), Ordering::SeqCst);
         let wants = |key: &str, default: bool| s.display.get(key).map_or(default, |v| v == "1");
         watch_shots(root, proxy, log.clone(), wants("shot_ach", false));
+        // The game's photos taken by our file are said in its own log.
+        if backend::larp_photos_by_our_file(root, &s) {
+            watch_shots(root, proxy, succes::log(root), false);
+        }
         STOP_ASKED.store(false, Ordering::SeqCst);
         let began = std::time::Instant::now();
         let code = child.wait().ok().and_then(|s| s.code());

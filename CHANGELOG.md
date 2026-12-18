@@ -3,6 +3,7 @@
 ## Launcher 0.9.6
 
 - **Achievements with Larp 1.4 as published are the engine's.** That engine keeps them itself, with or without mods; our file in its mods folder no longer writes them too and only keeps the progress (the story's percentage and the region). Tried in a real run of eleven minutes with v1.4-amd-rc.2 while our file still wrote them; the run with this change was not.
+- **The game's photos with Larp as published.** Its photo and studio modes ask the console for a picture, which that engine does not take: our file now does, as with Vodka, and the pictures arrive in the launcher's captures. With Larp 1.4 the file goes in beside the player's own mods, since it no longer touches the achievements. Not tried in a real run.
 - The shader warm-up of 0.9.5 was run for real with v1.4-amd-rc.2: 89,702 pipelines in 21 minutes, the game closing by itself.
 
 ## Launcher 0.9.5
