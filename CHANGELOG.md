@@ -1,5 +1,10 @@
 # Changelog
 
+## Launcher 0.9.6
+
+- **Achievements with Larp 1.4 as published are the engine's.** That engine keeps them itself, with or without mods; our file in its mods folder no longer writes them too and only keeps the progress (the story's percentage and the region). Tried in a real run of eleven minutes with v1.4-amd-rc.2 while our file still wrote them; the run with this change was not.
+- The shader warm-up of 0.9.5 was run for real with v1.4-amd-rc.2: 89,702 pipelines in 21 minutes, the game closing by itself.
+
 ## Launcher 0.9.5
 
 - **Shader warm-up with Larp as published (1.4).** The warm-up button is no longer greyed with that engine: the launcher starts the engine's own preload run (`LARP_PRELOAD=1`), in which the game opens, makes the pipelines its earlier runs listed and closes by itself. The launcher shows how many are prepared so far (the engine gives no total) and the engine's count at the end. It serves after an engine update, when every shader is made again; on a new install there is no list yet and nothing to prepare. Not tried in a real run.

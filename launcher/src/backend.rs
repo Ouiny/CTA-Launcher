@@ -815,17 +815,19 @@ fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, Pa
     // the title is then told it is online, and still reaches nothing.
     // Not with a mod loaded: an achievement then says nothing of the game as it is.
     let kept = achievements_run(get("larp_achievements", "") == "1", get("larp_mods", "") == "off", &mods(root));
-    // `larp_achievements_by = mod` (no page for it): our file keeps them even with one of our builds,
-    // which is then told nothing. It is how the file is tried under Larp without another engine.
-    let by_mod = get("larp_achievements_by", "") == "mod";
-    if kept && !by_mod {
+    if kept {
         cmd.env("LARP_ACHIEVEMENTS", "1");
     }
     // An engine that does not keep them itself (LarpCity as published): our file in its mods folder does,
     // unless the folder is left alone for this run; with one of our builds the file is taken out.
     let words = engine_words(root);
-    let ours = kept && (by_mod || !(words.achievements || words.keeps)) && get("larp_mods", "") != "off";
+    let ours = kept && !words.achievements && get("larp_mods", "") != "off";
     if let Some(file) = crate::succes::ready_in(&mods_dir(root), ours, root)? {
+        // LarpCity 1.4 keeps the achievements without being asked, in the same file: ours leaves them to it
+        // and only keeps the progress (the story's percentage, the region).
+        if words.keeps {
+            cmd.env(crate::succes::ACHIEVEMENTS, "0");
+        }
         // The game's photos stay the engine's business here: our file only keeps the achievements and the progress.
         cmd.env(crate::succes::WHERE, file).env(crate::succes::PHOTO_GAME, "0");
     }
