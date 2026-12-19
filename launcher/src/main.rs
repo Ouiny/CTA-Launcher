@@ -298,7 +298,7 @@ fn engine_info(root: &Path) -> Value {
     let own_warm = backend::engine_warms(root);
     let preload = !own_warm && backend::engine_words(root).preload;
     json!({"type": "engine", "source": source, "tag": tag, "warm": own_warm || preload, "preload": preload, "installed": backend::larp_dir(root).is_some(), "fork": backend::FORK_OFFERED, "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
-        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root)}, "larp_saves": saves::held(root, "larp")})
+        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root), "pro": backend::ps5_pro_state(root)}, "larp_saves": saves::held(root, "larp")})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -1199,6 +1199,21 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     move || send(&failed, json!({"type": "ingame", "pause": false})),
                 );
             }
+        }
+        // Vodka's PS5 Pro profile, on or back to what it replaced; not while the game runs, which holds the file.
+        "vodka_profile" => {
+            let res = match v["id"].as_str() {
+                _ if GAME_PID.load(Ordering::SeqCst) != 0 => Err("Ferme le jeu avant de changer de profil.".to_string()),
+                Some("ps5-pro") => backend::ps5_pro_on(&root),
+                Some("back") => backend::ps5_pro_off(&root),
+                _ => Err("Profil inconnu".to_string()),
+            };
+            match res {
+                Ok(n) => send(&proxy, json!({"type": "vodka_profile", "changed": n, "id": v["id"]})),
+                Err(e) => error(&proxy, e),
+            }
+            send(&proxy, engine_info(&root));
+            send(&proxy, settings_msg(&root));
         }
         "larp_set" => {
             if let Err(e) = backend::set_larp_setting(&root, v["key"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {

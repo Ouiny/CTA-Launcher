@@ -1303,6 +1303,125 @@ pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), Strin
 }
 
 /// The same in `engine`'s file.
+/// Vodka's "PS5 Pro" console profile: the game runs as Series X with these detail settings raised over
+/// it (the list of Vodka 0.8.1's own launcher, `launcher/src/graphics-presets.ts`, without its two
+/// NVIDIA-only lines).
+pub const PS5_PRO: &[(&str, &str)] = &[
+    ("bvh_quality", "ultra"), ("rt_directional_shadows", "low"), ("rt_lod_light_shadows", "on"), ("rt_dynamic_shadows", "on"),
+    ("global_illumination_quality", "high"), ("reflection_quality", "high"), ("mirror_quality", "high"),
+    ("directional_shadow_quality", "high"), ("local_shadow_quality", "high"), ("shadow_soft_shadows", "high"),
+    ("directional_screen_space_shadow_quality", "2"), ("lighting_quality", "high"), ("particle_quality", "high"),
+    ("subsurface_scatter_quality", "high"), ("tessellation", "high"), ("texture_quality", "high"), ("volumetrics_quality", "medium"),
+    ("water_quality", "high"), ("async_compute_enabled", "on"), ("damage_models_enabled", "on"), ("decal_quality", "high"),
+    ("decoration_resolution_shift", "0"), ("deepsurface_quality", "high"), ("fur_display_quality", "high"),
+    ("hair_gpu_memory_budget", "high"), ("hair_simulation_quality", "high"), ("texture_streaming_quality", "medium"),
+    ("ped_max_texture_quality", "high"), ("ped_prop_max_texture_quality", "high"), ("pom_quality", "high"),
+    ("shadow_alpha_shadow_quality", "high"), ("shadow_alpha_tinted_shadows", "on"), ("shadow_grass_shadows", "high"),
+    ("shadow_long_shadows", "on"), ("shadow_particle_shadows", "on"), ("tree_tessellation_enabled", "off"),
+    ("vehicle_max_texture_quality", "ultra"), ("vehicle_hd_count", "2"), ("volumetrics_lighting_quality", "medium"),
+    ("volumetrics_raymarch_resolution_unclamped", "on"), ("water_lighting_quality", "high"), ("water_simulation_quality", "high"),
+    ("water_surface_wave_sim_quality", "high"), ("weapon_max_texture_quality", "medium"), ("map_msaa", "on"), ("vrs_enabled", "on"),
+    ("timecycle_quality", "medium"),
+];
+
+/// Where the values the profile replaced are kept, for the way back.
+fn ps5_pro_kept(root: &Path) -> Option<PathBuf> {
+    engine_settings_file(root, "vodka").map(|f| f.with_file_name("settings-before-ps5-pro.txt"))
+}
+
+/// Whether the profile is on (more than half of its settings hold its values, as Vodka's launcher
+/// judges it) and whether there is a way back.
+pub fn ps5_pro_state(root: &Path) -> (bool, bool) {
+    let now = engine_settings(root, "vodka");
+    let same = PS5_PRO.iter().filter(|(k, v)| now.iter().any(|s| s.key == *k && s.value == *v)).count();
+    (same * 2 > PS5_PRO.len(), ps5_pro_kept(root).is_some_and(|f| f.is_file()))
+}
+
+/// Writes several of an engine's settings at once, the file replaced once; a key the file does not
+/// hold or a value it does not offer is left out. How many were written.
+fn set_engine_settings(root: &Path, engine: &str, wanted: &[(String, String)]) -> Result<usize, String> {
+    let known = engine_settings(root, engine);
+    let take: Vec<&(String, String)> = wanted.iter().filter(|(k, v)| known.iter().any(|s| s.key == *k && s.values.iter().any(|x| x == v))).collect();
+    let path = engine_settings_file(root, engine).ok_or("Moteur introuvable")?;
+    let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let key_of = |l: &str| (!l.trim_start().starts_with(';')).then(|| l.split_once('=').map(|(k, _)| k.trim().to_string())).flatten();
+    let lines: Vec<String> = text
+        .lines()
+        .map(|l| match key_of(l).and_then(|k| take.iter().find(|(w, _)| *w == k)) {
+            Some((k, v)) => format!("{k} = {v}"),
+            None => l.to_string(),
+        })
+        .collect();
+    let new = path.with_extension("ini.cta");
+    fs::write(&new, lines.join(nl) + nl).map_err(|e| e.to_string())?;
+    fs::rename(&new, &path).map_err(|e| e.to_string())?;
+    Ok(take.len())
+}
+
+/// Turns Vodka's PS5 Pro profile on: the values it replaces are kept first (unless a way back is
+/// already kept, which is the player's own settings), then its list is written. How many settings changed.
+pub fn ps5_pro_on(root: &Path) -> Result<usize, String> {
+    let now = engine_settings(root, "vodka");
+    if now.is_empty() {
+        return Err("Vodka n'a pas encore écrit ses réglages : lance le jeu une fois avec Vodka.".into());
+    }
+    let kept = ps5_pro_kept(root).ok_or("Moteur introuvable")?;
+    if !kept.is_file() {
+        let before: String = PS5_PRO.iter().filter_map(|(k, _)| now.iter().find(|s| s.key == *k).map(|s| format!("{k} = {}\n", s.value))).collect();
+        fs::write(&kept, before).map_err(|e| e.to_string())?;
+    }
+    let wanted: Vec<(String, String)> = PS5_PRO.iter().filter(|(k, v)| !now.iter().any(|s| s.key == *k && s.value == *v)).map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    set_engine_settings(root, "vodka", &wanted)
+}
+
+/// The way back: the values kept by [`ps5_pro_on`] are written again and the kept file removed.
+pub fn ps5_pro_off(root: &Path) -> Result<usize, String> {
+    let kept = ps5_pro_kept(root).ok_or("Moteur introuvable")?;
+    let text = fs::read_to_string(&kept).map_err(|_| "Rien à remettre : les réglages d'avant le profil ne sont pas gardés.".to_string())?;
+    let wanted: Vec<(String, String)> = text.lines().filter_map(|l| l.split_once('=').map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))).collect();
+    let n = set_engine_settings(root, "vodka", &wanted)?;
+    let _ = fs::remove_file(&kept);
+    Ok(n)
+}
+
+#[test]
+fn vodkas_ps5_pro_profile_goes_on_and_back_to_the_players_own_settings() {
+    let root = std::env::temp_dir().join(format!("cta-ps5pro-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let dir = root.join("vodka").join("data").join("7952987A");
+    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(root.join("vodka").join("bin")).unwrap();
+    fs::write(root.join("vodka").join("bin").join("vodka.exe"), b"x").unwrap();
+    let mut text = String::from("; Resolution.\r\n; Values: default, 1080p. Takes effect at once.\r\nresolution = default\r\n");
+    for (k, v) in PS5_PRO {
+        // The player's own: the lowest choice, except one already at the profile's value and one the file does not offer it for.
+        let (values, own) = match *k {
+            "vrs_enabled" => ("default, off, on", "on"),
+            "map_msaa" => ("default, off", "off"),
+            _ if ["on", "off"].contains(v) => ("default, off, on", "default"),
+            _ if v.parse::<u32>().is_ok() => ("default, 0, 1, 2, 3", "default"),
+            _ => ("default, low, medium, high, ultra", "low"),
+        };
+        text += &format!("\r\n; {k}.\r\n; Values: {values}. Takes effect at once.\r\n{k} = {own}\r\n");
+    }
+    fs::write(dir.join("settings.ini"), &text).unwrap();
+    assert_eq!(ps5_pro_state(&root), (false, false));
+    // Every one but the two already there (one of them at the lowest choice) and the one not offered.
+    assert_eq!(ps5_pro_on(&root), Ok(PS5_PRO.len() - 3));
+    assert_eq!(ps5_pro_state(&root), (true, true));
+    let now = engine_settings(&root, "vodka");
+    let at = |k: &str| now.iter().find(|s| s.key == k).map(|s| s.value.clone()).unwrap();
+    assert_eq!((at("bvh_quality"), at("map_msaa"), at("resolution")), ("ultra".to_string(), "off".to_string(), "default".to_string()));
+    // On again keeps the first way back, and the way back gives the file as it was.
+    assert_eq!(ps5_pro_on(&root), Ok(0));
+    assert!(ps5_pro_off(&root).is_ok());
+    assert_eq!(fs::read_to_string(dir.join("settings.ini")).unwrap(), text);
+    assert_eq!(ps5_pro_state(&root), (false, false));
+    assert!(ps5_pro_off(&root).is_err());
+    let _ = fs::remove_dir_all(&root);
+}
+
 pub fn set_engine_setting(root: &Path, engine: &str, key: &str, value: &str) -> Result<(), String> {
     let known = engine_settings(root, engine);
     let s = known.iter().find(|s| s.key == key).ok_or("Réglage inconnu")?;

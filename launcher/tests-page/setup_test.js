@@ -129,4 +129,14 @@ for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"don
   const keys=["hdr_peak_brightness","hdr_brightness","hdr_black_level","perf_alerts","left_stick_sensitivity","left_stick_curve","right_stick_sensitivity","right_stick_curve"];
   const lost=keys.filter(k=>!p.R(`!!(LFR[${JSON.stringify(k)}]&&[...GIMG,...GPERF,...GADV].some(g=>g[1].includes(${JSON.stringify(k)})))`));ok(!lost.length,"vodka 0.8 settings: "+lost.join(","));
   ok(p.R(`T("grpStick")`)==="Sticks de la manette","group name "+p.R(`T("grpStick")`));}
+// Vodka's PS5 Pro profile: a row when Vodka is installed, asked before it is turned on, and the way back once on.
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{installed:true,vodka:{installed:true,pro:[false,false]}});p.run();
+  const row=()=>p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='vpro')");ok(!!row(),"ps5 pro: row");
+  ok(p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='vpro').val()")==="Désactivé","ps5 pro: off");
+  p.sent.length=0;p.R("proGo()");ok(!p.sent.some(m=>m.cmd==="vodka_profile"),"ps5 pro: asked first");p.R("ASK.go()");
+  ok(p.sent.some(m=>m.cmd==="vodka_profile"&&m.id==="ps5-pro"),"ps5 pro: sent "+JSON.stringify(p.sent.map(m=>m.cmd)));
+  p.host({type:"vodka_profile",id:"ps5-pro",changed:44});ok(/44 réglages/.test(p.ids["status"].textContent),"ps5 pro: said "+p.ids["status"].textContent);
+  p.R("ENG.vodka.pro=[true,true]");ok(/revenir/.test(p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='vpro').val()")),"ps5 pro: on");
+  p.sent.length=0;p.R("proGo()");p.R("ASK.go()");ok(p.sent.some(m=>m.cmd==="vodka_profile"&&m.id==="back"),"ps5 pro: back");}
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{installed:true});p.run();ok(!p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='vpro')"),"ps5 pro: no row without Vodka");}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
