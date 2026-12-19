@@ -2,6 +2,7 @@
 
 ## Launcher 0.9.7
 
+- **Settings both engines have are no longer marked as one engine's.** Vodka does not write some of its settings in its file (its launcher passes them at the start): the resolution, the ultrawide interface, the game's language, the weather fix and the HDR paper white are now passed to Vodka from the shared settings, and the window's mode from Vodka's file to Larp. Not tried in a real run.
 - **PS5 Pro profile for Vodka** (Settings, Performance): one button raises the 47 detail settings of Vodka 0.8's own PS5 Pro profile over Series X (reflections, shadows, lighting, water, vehicle textures, heavier ray tracing); the settings it replaces are kept and the same button puts them back. Needs 12 GB of video memory. Not tried in a real run.
 - **Vodka 0.8's new settings in the settings page**, in French with the rest: the three HDR ones (peak brightness, brightness, black level), the performance alerts, the sensitivity and curve of both sticks. They show once Vodka 0.8 has written them in its settings file, as do its new choices (120 FPS, the NIS sharpener).
 - **With Larp 1.4, a run with mods no longer counts for the achievements.** That engine keeps them whatever it is told, so since it was installed a run with mods on (or with the achievements turned off) counted. The launcher now puts the achievements file back as it was when such a run ends. A run started outside the launcher is not covered. Not tried in a real run.

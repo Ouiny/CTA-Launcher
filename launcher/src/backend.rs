@@ -872,6 +872,12 @@ fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, Pa
             cmd.env(k, v);
         }
     }
+    // What Vodka keeps in its file and this engine takes at its start (the window's mode), from the shared settings.
+    if city {
+        for (var, value) in larp_passed(root) {
+            cmd.env(var, value);
+        }
+    }
     // LarpCity reads its keys from the file the launcher edits: named first, so no other copy goes before it.
     if city {
         cmd.env("LARP_CONTROLS_INI", city_controls_file(&dir));
@@ -1073,6 +1079,64 @@ fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
 /// ([`set_larp_setting`]). The list is the first engine's (the one that runs
 /// or will, [`settings_engine`]), then what only the other has, at the end of
 /// its section; an option only one of them has says whose it is (`only`).
+/// Settings Vodka has but does not write in its file: its own launcher passes them at the start
+/// (`launcher/src-tauri/src/process/environment.rs` and the `env` of `crates/larp-game/src/settings.rs`,
+/// Vodka 0.8.1). The key in Larp's file and the variable Vodka reads it from.
+pub const VODKA_PASSED: &[(&str, &str)] = &[
+    ("resolution", "LARP_RESOLUTION"),
+    ("ultrawide_interface", "LARP_ULTRAWIDE"),
+    ("language", "LARP_GAME_LANGUAGE"),
+    ("weather_fix", "LARP_WEATHER_FIX"),
+    ("hdr_paper_white", "LARP_HDR_PAPER_WHITE"),
+];
+
+/// The other way: what Vodka keeps in its file and LarpCity takes at its start.
+pub const LARP_PASSED: &[(&str, &str)] = &[("display_mode", "LARP_DISPLAY_MODE")];
+
+/// A value of Larp's file as Vodka's variable wants it; `None` for one Vodka has no word for.
+fn vodka_word(key: &str, value: &str) -> Option<String> {
+    Some(match (key, value) {
+        ("ultrawide_interface" | "weather_fix", "on") => "1".into(),
+        ("ultrawide_interface", "off") => "0".into(),
+        ("weather_fix", _) => return None,
+        ("language", "en") => "en-US".into(),
+        ("language", "es") => "es-ES".into(),
+        ("language", l @ ("de" | "fr" | "pl" | "ru" | "it")) => format!("{l}-{}", l.to_uppercase()),
+        ("language", l @ ("zh-CN" | "zh-TW" | "pt-BR")) => l.into(),
+        ("language", _) => return None,
+        (_, v) => v.into(),
+    })
+}
+
+/// Those settings as Larp's file holds them, for a start of Vodka: nothing for one left at its default or
+/// one Vodka's own file holds.
+pub fn vodka_passed(root: &Path) -> Vec<(&'static str, String)> {
+    passed(&engine_settings(root, "larp"), &engine_settings(root, "vodka"), VODKA_PASSED, vodka_word)
+}
+
+/// Vodka's settings LarpCity takes at its start, as Vodka's file holds them.
+pub fn larp_passed(root: &Path) -> Vec<(&'static str, String)> {
+    passed(&engine_settings(root, "vodka"), &engine_settings(root, "larp"), LARP_PASSED, |_, v| Some(v.to_string()))
+}
+
+fn passed(from: &[LarpSetting], to: &[LarpSetting], table: &[(&'static str, &'static str)], word: impl Fn(&str, &str) -> Option<String>) -> Vec<(&'static str, String)> {
+    table
+        .iter()
+        .filter(|(k, _)| !to.iter().any(|s| s.key == *k))
+        .filter_map(|(k, var)| from.iter().find(|s| s.key == *k && s.value != "default").and_then(|s| word(k, &s.value)).map(|v| (*var, v)))
+        .collect()
+}
+
+#[test]
+fn what_one_engine_keeps_in_its_file_is_passed_to_the_other_at_its_start() {
+    let set = |key: &str, value: &str| LarpSetting { key: key.into(), section: "picture".into(), label: String::new(), about: String::new(), values: vec![], value: value.into(), when: String::new(), only: String::new() };
+    let larp = [set("resolution", "3440x1440"), set("ultrawide_interface", "on"), set("language", "fr"), set("weather_fix", "default"), set("hdr_paper_white", "203")];
+    let got = passed(&larp, &[set("hdr_paper_white", "default")], VODKA_PASSED, vodka_word);
+    assert_eq!(got, [("LARP_RESOLUTION", "3440x1440".to_string()), ("LARP_ULTRAWIDE", "1".to_string()), ("LARP_GAME_LANGUAGE", "fr-FR".to_string())]);
+    assert_eq!((vodka_word("language", "tr"), vodka_word("language", "en"), vodka_word("weather_fix", "off"), vodka_word("ultrawide_interface", "off")), (None, Some("en-US".into()), None, Some("0".into())));
+    assert_eq!(passed(&[set("display_mode", "windowed")], &larp, LARP_PASSED, |_, v| Some(v.to_string())), [("LARP_DISPLAY_MODE", "windowed".to_string())]);
+}
+
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
     let first = settings_engine(root);
     let mut out = engine_settings(root, first);
@@ -1085,14 +1149,18 @@ pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
         return if out.is_empty() { more } else { out };
     }
     let mine = out.clone();
-    for s in out.iter_mut().filter(|s| twin(&s.key, &mine, &more).is_none()) {
+    // What Vodka takes at its start without keeping it in its file is both engines' all the same.
+    let passed = |key: &str| VODKA_PASSED.iter().chain(LARP_PASSED).any(|(k, _)| *k == key);
+    for s in out.iter_mut().filter(|s| twin(&s.key, &mine, &more).is_none() && !passed(&s.key)) {
         s.only = first.into();
     }
     for mut s in more.clone() {
         if twin(&s.key, &more, &mine).is_some() {
             continue;
         }
-        s.only = second.into();
+        if !passed(&s.key) {
+            s.only = second.into();
+        }
         let at = out.iter().rposition(|o| o.section == s.section).map_or(out.len(), |i| i + 1);
         out.insert(at, s);
     }
