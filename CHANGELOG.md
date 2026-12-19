@@ -2,6 +2,7 @@
 
 ## Launcher 0.9.7
 
+- **Vodka 0.8's new settings in the settings page**, in French with the rest: the three HDR ones (peak brightness, brightness, black level), the performance alerts, the sensitivity and curve of both sticks. They show once Vodka 0.8 has written them in its settings file, as do its new choices (120 FPS, the NIS sharpener).
 - **With Larp 1.4, a run with mods no longer counts for the achievements.** That engine keeps them whatever it is told, so since it was installed a run with mods on (or with the achievements turned off) counted. The launcher now puts the achievements file back as it was when such a run ends. A run started outside the launcher is not covered. Not tried in a real run.
 
 ## Launcher 0.9.6
