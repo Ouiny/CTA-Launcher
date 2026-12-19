@@ -127,6 +127,6 @@ for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"don
 // Vodka 0.8's new settings have a French name and a group each.
 {const p=page();p.start({tour:"done",news_seen:"0.6.0"},{installed:true});p.run();
   const keys=["hdr_peak_brightness","hdr_brightness","hdr_black_level","perf_alerts","left_stick_sensitivity","left_stick_curve","right_stick_sensitivity","right_stick_curve"];
-  const lost=keys.filter(k=>!p.R(`!!(LFR[${JSON.stringify(k)}]&&GIMG.some(g=>g[1].includes(${JSON.stringify(k)})))`));ok(!lost.length,"vodka 0.8 settings: "+lost.join(","));
+  const lost=keys.filter(k=>!p.R(`!!(LFR[${JSON.stringify(k)}]&&[...GIMG,...GPERF,...GADV].some(g=>g[1].includes(${JSON.stringify(k)})))`));ok(!lost.length,"vodka 0.8 settings: "+lost.join(","));
   ok(p.R(`T("grpStick")`)==="Sticks de la manette","group name "+p.R(`T("grpStick")`));}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
