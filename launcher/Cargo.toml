@@ -10,6 +10,7 @@ name = "xen-launcher"
 path = "src/main.rs"
 
 [dependencies]
+memchr = "2"
 tao = "=0.35.3"
 wry = "=0.55.1"
 serde = { version = "1", features = ["derive"] }

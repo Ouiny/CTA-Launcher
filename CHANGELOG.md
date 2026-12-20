@@ -2,7 +2,8 @@
 
 ## Launcher 0.9.8
 
-- **Vodka 0.8's new settings no longer wait for the game.** Vodka writes its whole settings file only when there is none; in a file an older Vodka wrote, the HDR peak, brightness, black level and HUD brightness, the performance alerts and the sticks' sensitivity and curve never came unless each was changed once in the game's own menu. The launcher now adds them to the file itself, at `default`, when the installed Vodka names them. Not tried in a real run.
+- **Vodka's settings no longer wait for the game.** Vodka writes its settings file only at a game's start and only when there is none; afterwards only its own menu adds a line. So a Vodka just installed showed no settings before a first start, and a file from an older Vodka never got 0.8's new ones (HDR peak, brightness, black level and HUD brightness, performance alerts, the sticks' sensitivity and curve). The launcher now writes the file itself, or adds what is missing, with the options the installed Vodka names; the values already set stay. Not tried in a real run.
+- **A Vodka taken from files you already have now says its version.** The launcher read it only from its own install's note, so files taken from Vodka's own install showed no version, and the launcher offered to install Vodka while also offering to remove it. The version is now read from Vodka's own changelog beside its program. Not tried in a real run.
 
 ## Launcher 0.9.7
 

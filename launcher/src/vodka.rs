@@ -207,14 +207,41 @@ pub fn dir(root: &Path) -> Option<PathBuf> {
     d.join("bin").join("vodka.exe").is_file().then_some(d)
 }
 
-/// The release an install of ours put there; empty for none or one put by hand.
+/// The release installed: the one an install of ours noted (`engine.txt`), else, for files taken
+/// from Vodka's own install or put by hand, the one its own `CHANGELOG.md` beside the exe starts
+/// with (`## 0.8.1 - ...` is `v0.8.1`). Empty for none, or one that says nothing of itself.
 pub fn installed(root: &Path) -> String {
     let text = fs::read_to_string(root.join("vodka").join("engine.txt")).unwrap_or_default();
     let mut words = text.split_whitespace();
     match (words.next(), words.next()) {
         (Some("vodka"), Some(tag)) => tag.to_string(),
-        _ => String::new(),
+        _ => dir(root).and_then(|d| fs::read_to_string(d.join("bin").join("CHANGELOG.md")).ok()).and_then(|t| changelog_tag(&t)).unwrap_or_default(),
     }
+}
+
+/// The version a changelog starts with, as a release's tag: its first `## ` title that begins with
+/// a version number (digits and dots, at most 20 characters).
+fn changelog_tag(text: &str) -> Option<String> {
+    let first = text.lines().filter_map(|l| l.strip_prefix("## ")).map(|l| l.trim_start_matches('v').split_whitespace().next().unwrap_or("")).next()?;
+    let ok = first.len() <= 20 && first.contains('.') && first.starts_with(|c: char| c.is_ascii_digit()) && first.chars().all(|c| c.is_ascii_digit() || c == '.');
+    ok.then(|| format!("v{first}"))
+}
+
+#[test]
+fn a_vodka_without_our_note_tells_its_version_by_its_own_changelog() {
+    assert_eq!(changelog_tag("# Changelog\n\n## 0.8.1 - Launcher fix\n\ntext\n\n## 0.8.0 - Major\n"), Some("v0.8.1".into()));
+    assert_eq!((changelog_tag("## v0.9.0\r\n"), changelog_tag("# Changelog\n"), changelog_tag("## Unreleased\n## 0.8.1\n"), changelog_tag("## 1.2.3-rc<script>\n")), (Some("v0.9.0".into()), None, None, None));
+    let root = std::env::temp_dir().join(format!("cta-vodka-tag-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let bin = root.join("vodka").join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("CHANGELOG.md"), "# Changelog\n\n## 0.8.1 - x\n").unwrap();
+    assert_eq!(installed(&root), "", "no engine, no version");
+    fs::write(bin.join("vodka.exe"), b"v").unwrap();
+    assert_eq!(installed(&root), "v0.8.1");
+    fs::write(root.join("vodka").join("engine.txt"), "vodka v0.7.5").unwrap();
+    assert_eq!(installed(&root), "v0.7.5", "our own note first");
+    let _ = fs::remove_dir_all(&root);
 }
 
 fn release() -> Result<backend::EngineRelease, String> {

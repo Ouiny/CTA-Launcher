@@ -1223,60 +1223,102 @@ pub fn settings_values(root: &Path, engine: &str) -> HashMap<String, String> {
     engine_settings(root, engine).into_iter().map(|s| (s.key, s.value)).collect()
 }
 
-/// The options of `engine`'s file. Vodka's is taken as it is written (the
-/// engine lists every option it has); what an older Larp file does not say
-/// is added from what its exe names.
-/// What Vodka 0.8 has and a settings file written by an older Vodka does not hold: the engine writes
-/// the whole file only when there is none, and afterwards only its own menu (F10) adds a line. Each
-/// is `(the key it follows, key, label and what it does, values, what follows "Takes effect at once.")`,
-/// in the engine's own words and order (`crates/larp-game/src/settings.rs`, v0.8.1).
-const HDR_LEVELS: &str = "0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100";
-const STICK_SCALES: &str = "25%, 50%, 60%, 70%, 80%, 90%, 100%, 110%, 120%, 130%, 140%, 150%, 175%, 200%";
-const VODKA_NEW: &[(&str, &str, &str, &str, &str)] = &[
-    ("hdr", "hdr_peak_brightness", "HDR peak brightness. Brightest highlights in HDR, in nits. Set it to your display's peak brightness. The game's default is 1000.", "400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2500, 3000, 4000", ""),
-    ("hdr_peak_brightness", "hdr_black_level", "HDR black level. How dark the shadows get in HDR. Lower gives deeper blacks. The game's default is 50.", HDR_LEVELS, ""),
-    ("hdr_black_level", "hdr_brightness", "HDR brightness. Overall brightness of the picture in HDR. Highlights stay under the peak brightness. The game's default is 50.", HDR_LEVELS, ""),
-    ("hdr_brightness", "hdr_paper_white", "HDR HUD brightness. Brightness of the HUD, the game's menus and the F9 and F10 overlays in HDR, in nits. The default is 150.", "80, 100, 120, 150, 180, 203, 250, 300, 400, 500", " LARP_HDR_PAPER_WHITE wins over it."),
-    ("panel_scale", "perf_alerts", "Perf Alerts. Auto warns only when VRAM, memory or shader compiling hurts FPS (F11 hides it). Always shows what limits FPS at the top. Off: none.", "auto, always, off", ""),
-    ("perf_alerts", "left_stick_sensitivity", "Left stick sensitivity. Controller only. Below 100%, a full push reduces movement and steering.", STICK_SCALES, ""),
-    ("left_stick_sensitivity", "left_stick_curve", "Left stick curve. Controller only. Quadratic softens small moves and keeps the full push.", "linear, quadratic", ""),
-    ("left_stick_curve", "right_stick_sensitivity", "Right stick sensitivity. Controller only. Below 100%, a full push turns the camera more slowly.", STICK_SCALES, ""),
-    ("right_stick_sensitivity", "right_stick_curve", "Right stick curve. Controller only. Quadratic softens small moves and keeps the full push.", "linear, quadratic", ""),
-];
+/// Vodka's settings file as Vodka 0.8.1 writes it when there is none (rebuilt from its
+/// `crates/larp-game/src/settings.rs` and `crates/larp-hle/src/settings/{file,panels}.rs`, GPL-3.0
+/// like this launcher): every option at `default` under the two comment lines the page reads.
+/// The engine writes it only at a game's start and only when the file is missing, and afterwards
+/// only its own menu (F10) adds a line, so a file from an older Vodka never gets the newer options.
+const VODKA_FILE: &str = include_str!("vodka-settings-0.8.1.ini");
 
-/// `text` (Vodka's settings file) with the options of [`VODKA_NEW`] it lacks and the engine names
-/// (`knows`), each at `default` after the key it follows in the engine's list, else at the end of the
-/// first section; none when nothing is to add.
-fn vodka_file_completed(text: &str, knows: &dyn Fn(&str) -> bool) -> Option<String> {
+/// The template's options in its order: `(section, key, the block's lines)`, the block being the
+/// empty line, the comments and `key = default`.
+fn vodka_blocks() -> Vec<(&'static str, &'static str, Vec<&'static str>)> {
+    let (mut out, mut section, mut block): (Vec<(&str, &str, Vec<&str>)>, &str, Vec<&str>) = (Vec::new(), "", Vec::new());
+    for l in VODKA_FILE.lines() {
+        let t = l.trim();
+        if t.starts_with('[') {
+            section = t.trim_matches(|c| c == '[' || c == ']');
+            block.clear();
+        } else if t.is_empty() {
+            block = vec![""];
+        } else if t.starts_with(';') {
+            block.push(l);
+        } else if let Some((k, _)) = t.split_once('=') {
+            block.push(l);
+            out.push((section, k.trim(), std::mem::take(&mut block)));
+        }
+    }
+    out
+}
+
+/// The template without its options: the opening comments and each section's own.
+fn vodka_skeleton() -> String {
+    let (mut out, mut held): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
+    for l in VODKA_FILE.lines() {
+        let t = l.trim();
+        if t.starts_with('[') {
+            out.append(&mut held);
+            out.push(l);
+        } else if !t.is_empty() && !t.starts_with(';') {
+            held.clear();
+        } else {
+            if t.is_empty() && out.iter().any(|o| o.trim().starts_with('[')) {
+                held.clear();
+            }
+            held.push(l);
+        }
+    }
+    out.join("\n") + "\n"
+}
+
+/// `text` (Vodka's settings file; none for a missing one) with the template's options it lacks
+/// and the engine names (`knows`), each at `default`: after the option it follows in the template
+/// when the file holds that one, else at the end of its section. None when nothing is to add.
+fn vodka_file_completed(text: Option<&str>, knows: &dyn Fn(&str) -> bool) -> Option<String> {
+    let skeleton = vodka_skeleton();
+    let text = text.filter(|t| !t.trim().is_empty()).unwrap_or(&skeleton);
     let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let key_of = |l: &str| (!l.trim_start().starts_with(';')).then(|| l.split_once('=').map(|(k, _)| k.trim().to_string())).flatten();
+    let header = |l: &str, section: &str| l.trim().strip_prefix('[').and_then(|r| r.strip_suffix(']')) == Some(section);
     let mut lines: Vec<String> = text.lines().map(String::from).collect();
-    let mut added = false;
-    for (after, key, label, values, tail) in VODKA_NEW {
-        if lines.iter().any(|l| key_of(l).as_deref() == Some(*key)) || !knows(key) {
+    let (mut added, mut before): (bool, Option<(&str, &str)>) = (false, None);
+    for (section, key, block) in vodka_blocks() {
+        let follows = before.filter(|(s, _)| *s == section).map(|(_, k)| k);
+        before = Some((section, key));
+        if lines.iter().any(|l| key_of(l).as_deref() == Some(key)) || !knows(key) {
             continue;
         }
-        let at = lines.iter().position(|l| key_of(l).as_deref() == Some(*after)).map(|i| i + 1).or_else(|| {
-            // The end of the first section: before the second header, past the empty lines above it.
-            let second = lines.iter().enumerate().filter(|(_, l)| l.trim_start().starts_with('[')).nth(1).map(|(i, _)| i)?;
-            Some(lines[..second].iter().rposition(|l| key_of(l).is_some()).map_or(second, |i| i + 1))
-        });
-        let Some(at) = at else { continue };
-        let block = [String::new(), format!("; {label}"), format!("; Values: default, {values}. Takes effect at once.{tail}"), format!("{key} = default")];
-        lines.splice(at..at, block);
+        let after = follows.and_then(|f| lines.iter().position(|l| key_of(l).as_deref() == Some(f)));
+        let at = match after {
+            Some(i) => i + 1,
+            None => match lines.iter().position(|l| header(l, section)) {
+                Some(start) => {
+                    let end = lines[start + 1..].iter().position(|l| l.trim_start().starts_with('[')).map_or(lines.len(), |n| start + 1 + n);
+                    (start + 1..end).rev().find(|&i| key_of(&lines[i]).is_some()).unwrap_or(start) + 1
+                }
+                None => {
+                    lines.push(String::new());
+                    lines.push(format!("[{section}]"));
+                    lines.len()
+                }
+            },
+        };
+        lines.splice(at..at, block.iter().map(|l| l.to_string()));
         added = true;
     }
     added.then(|| lines.join(nl) + nl)
 }
 
-/// Adds to Vodka's settings file the options its exe names and the file lacks ([`VODKA_NEW`]), so
-/// they can be set without a change in the game's own menu first. The exe is read once per file size.
+/// Completes Vodka's settings file, or writes it when Vodka has not yet ([`vodka_file_completed`]),
+/// with the options its exe names: they can then be set without a game's start or a change in the
+/// game's own menu first. The exe is read once per size.
 fn vodka_complete(root: &Path) {
     static KNOWN: std::sync::Mutex<Option<(PathBuf, u64, Vec<&'static str>)>> = std::sync::Mutex::new(None);
     let Some(path) = engine_settings_file(root, "vodka") else { return };
-    let Ok(text) = fs::read_to_string(&path) else { return };
-    let lacks = |key: &str| !text.lines().any(|l| !l.trim_start().starts_with(';') && l.split_once('=').is_some_and(|(k, _)| k.trim() == key));
-    if !VODKA_NEW.iter().any(|n| lacks(n.1)) {
+    let text = fs::read_to_string(&path).ok();
+    let held: Vec<&str> = text.as_deref().unwrap_or("").lines().filter(|l| !l.trim_start().starts_with(';')).filter_map(|l| l.split_once('=').map(|(k, _)| k.trim())).collect();
+    let blocks = vodka_blocks();
+    if blocks.iter().all(|b| held.contains(&b.1)) {
         return;
     }
     let Some(exe) = crate::vodka::dir(root).map(|d| d.join("bin").join("vodka.exe")) else { return };
@@ -1284,36 +1326,48 @@ fn vodka_complete(root: &Path) {
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
     if !known.as_ref().is_some_and(|(p, s, _)| *p == exe && *s == size) {
         let bytes = fs::read(&exe).unwrap_or_default();
-        let names = VODKA_NEW.iter().map(|n| n.1).filter(|k| bytes.windows(k.len()).any(|w| w == k.as_bytes())).collect();
+        let names = blocks.iter().map(|b| b.1).filter(|k| memchr::memmem::find(&bytes, k.as_bytes()).is_some()).collect();
         *known = Some((exe, size, names));
     }
     let names = known.as_ref().map(|k| k.2.clone()).unwrap_or_default();
-    if let Some(new) = vodka_file_completed(&text, &|k| names.contains(&k)) {
+    if let Some(new) = vodka_file_completed(text.as_deref(), &|k| names.contains(&k)) {
         let tmp = path.with_extension("ini.cta");
-        if fs::write(&tmp, new).is_ok() {
+        if path.parent().is_some_and(|d| fs::create_dir_all(d).is_ok()) && fs::write(&tmp, new).is_ok() {
             let _ = fs::rename(&tmp, &path);
         }
     }
 }
 
 #[test]
-fn a_vodka_file_written_before_0_8_gets_the_new_options_the_engine_names() {
-    let old = "; Layer.\n[picture]\n\n; HDR. x.\n; Values: default, off, on. Takes effect at once.\nhdr = on\n\n; Performance overlay size. x.\n; Values: default, 75%, 100%. Takes effect at once.\npanel_scale = default\n\n; Untested.\n[untested]\n\n; A. x.\n; Values: default, low. Takes effect at once.\nlod_scale = low\n";
-    let new = vodka_file_completed(old, &|_| true).unwrap();
-    let got = parse_larp_settings(&new);
-    let keys: Vec<&str> = got.iter().map(|s| s.key.as_str()).collect();
-    assert_eq!(keys, ["hdr", "hdr_peak_brightness", "hdr_black_level", "hdr_brightness", "hdr_paper_white", "panel_scale", "perf_alerts", "left_stick_sensitivity", "left_stick_curve", "right_stick_sensitivity", "right_stick_curve", "lod_scale"]);
-    let of = |k: &str| got.iter().find(|s| s.key == k).unwrap();
-    assert_eq!((of("hdr").value.as_str(), of("lod_scale").value.as_str(), of("perf_alerts").value.as_str()), ("on", "low", "default"));
-    assert_eq!(of("perf_alerts").values, ["default", "auto", "always", "off"]);
-    assert_eq!((of("hdr_black_level").values.len(), of("left_stick_curve").section.as_str(), of("right_stick_curve").label.as_str()), (22, "picture", "Right stick curve"));
-    // Once there, nothing more; an engine that names none adds none; without the key they follow, the first section's end.
-    assert_eq!((vodka_file_completed(&new, &|_| true), vodka_file_completed(old, &|_| false)), (None, None));
-    let end = vodka_file_completed(&old.replace("panel_scale", "other"), &|k| k == "perf_alerts").unwrap();
-    assert!(end.contains("other = default\n\n; Perf Alerts.") && end.contains("perf_alerts = default\n\n; Untested.\n[untested]"), "{end}");
-    assert!(vodka_file_completed(&old.replace('\n', "\r\n"), &|_| true).unwrap().contains("\r\nright_stick_curve = default\r\n"));
+fn vodkas_settings_file_is_written_or_completed_with_what_the_engine_names() {
+    // No file yet: the engine's own, whole.
+    let whole = vodka_file_completed(None, &|_| true).unwrap();
+    assert_eq!(whole, VODKA_FILE);
+    let got = parse_larp_settings(&whole);
+    assert_eq!((got.len(), vodka_blocks().len()), (128, 128));
+    let of = |all: &[LarpSetting], k: &str| all.iter().find(|s| s.key == k).cloned().unwrap();
+    assert_eq!(of(&got, "perf_alerts").values, ["default", "auto", "always", "off"]);
+    assert_eq!((of(&got, "hdr_black_level").values.len(), of(&got, "left_stick_curve").section, of(&got, "lod_scale").section, of(&got, "right_stick_curve").label), (22, "picture".to_string(), "untested".to_string(), "Right stick curve".to_string()));
+    // An engine that names nothing gets no file; one that names some gets those, in the engine's order.
+    assert_eq!(vodka_file_completed(None, &|_| false), None);
+    let some = parse_larp_settings(&vodka_file_completed(None, &|k| ["lod_scale", "hdr", "frame_rate"].contains(&k)).unwrap());
+    assert_eq!(some.iter().map(|s| (s.key.as_str(), s.section.as_str())).collect::<Vec<_>>(), [("hdr", "picture"), ("frame_rate", "picture"), ("lod_scale", "untested")]);
+    // A file from before 0.8: its values stay, the nine newer options come where the engine lists them.
+    let new9 = ["hdr_peak_brightness", "hdr_black_level", "hdr_brightness", "hdr_paper_white", "perf_alerts", "left_stick_sensitivity", "left_stick_curve", "right_stick_sensitivity", "right_stick_curve"];
+    let old: String = vodka_file_completed(None, &|k| !new9.contains(&k)).unwrap().replace("\nhdr = default\n", "\nhdr = on\n").replace("\nlod_scale = default\n", "\nlod_scale = 2\n").replace('\n', "\r\n");
+    assert_eq!(parse_larp_settings(&old).len(), 119);
+    let new = vodka_file_completed(Some(&old), &|_| true).unwrap();
+    assert_eq!(new, VODKA_FILE.replace("\nhdr = default\n", "\nhdr = on\n").replace("\nlod_scale = default\n", "\nlod_scale = 2\n").replace('\n', "\r\n"));
+    assert_eq!((vodka_file_completed(Some(&new), &|_| true), vodka_file_completed(Some(&old), &|_| false)), (None, None));
+    // Vodka's own launcher writes keys alone: the rest comes under them, and theirs stay.
+    let bare = vodka_file_completed(Some("[picture]\nupscaler = fsr\nframe_rate = 120\n"), &|_| true).unwrap();
+    let all = parse_larp_settings(&bare);
+    assert_eq!((of(&all, "frame_rate").value, of(&all, "panel_scale").section, bare.matches("\nframe_rate = ").count()), ("120".to_string(), "picture".to_string(), 1));
 }
 
+/// The options of `engine`'s file. Vodka's is taken as it is written (the
+/// engine lists every option it has); what an older Larp file does not say
+/// is added from what its exe names.
 pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
     if engine == "vodka" {
         vodka_complete(root);
