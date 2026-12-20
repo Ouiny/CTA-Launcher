@@ -173,35 +173,37 @@ fn lay(home: &Path, fresh: &Path, tag: &str, moved: bool) -> Result<(), String> 
 /// Installs the newest release, or updates to it: each part of the archive downloaded and checked
 /// against the SHA-256 the catalogue names, the parts put together and the whole checked again,
 /// then unpacked and swapped. Nothing of an install already there is touched before everything is
-/// ready. `said` hears each step. The tag.
-pub fn install(root: &Path, mut said: impl FnMut(&str)) -> Result<String, String> {
+/// ready. `said` hears each step, and during the download the bytes got of how many. The tag.
+pub fn install(root: &Path, mut said: impl FnMut(&str, u64, u64)) -> Result<String, String> {
     let new = release()?;
     let home = root.join("bogdy");
     let tmp = home.join("update");
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(tmp.join("x")).map_err(|e| format!("VIctory Bogdy non installé : {e}"))?;
     let done = (|| {
-        said("download");
+        said("download", 0, new.size);
+        let mut before = 0u64;
         let zip = tmp.join("bogdy.zip");
         let mut out = fs::File::create(&zip).map_err(|e| e.to_string())?;
-        for (name, _, sha256) in &new.parts {
+        for (name, size, sha256) in &new.parts {
             let part = tmp.join("part");
-            backend::fetch(&format!("{DOWNLOADS}/{}/{name}", new.tag), &part, sha256)?;
+            backend::fetch_watched(&format!("{DOWNLOADS}/{}/{name}", new.tag), &part, sha256, &mut |n| said("download", before + n, new.size), None)?;
             let mut from = fs::File::open(&part).map_err(|e| e.to_string())?;
             std::io::copy(&mut from, &mut out).map_err(|e| format!("VIctory Bogdy non installé : {e}"))?;
             let _ = fs::remove_file(&part);
+            before += size;
         }
         drop(out);
         if !backend::file_sha256(&zip).is_some_and(|h| h.eq_ignore_ascii_case(&new.sha256)) {
             return Err("Archive différente de celle que le catalogue annonce : rien n'a été installé.".to_string());
         }
-        said("unpack");
+        said("unpack", 0, 0);
         let unpacked = Command::new(backend::system32("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(backend::CREATE_NO_WINDOW).status().is_ok_and(|s| s.success());
         if !unpacked {
             return Err("Archive illisible.".to_string());
         }
         let fresh = unpacked_root(&tmp.join("x")).ok_or("L'archive ne contient pas le moteur.")?;
-        said("install");
+        said("install", 0, 0);
         lay(&home, &fresh, &new.tag, true)
     })();
     let _ = fs::remove_dir_all(&tmp);
@@ -211,6 +213,8 @@ pub fn install(root: &Path, mut said: impl FnMut(&str)) -> Result<String, String
 /// Takes the engine its own launcher installed on this PC: a copy, that launcher's files left as they are. The tag.
 pub fn import(root: &Path) -> Result<String, String> {
     let (from, tag) = their_home().and_then(|h| theirs_in(&h)).ok_or("VIctory Bogdy n'est pas installé sur ce PC.")?;
+    // What a download cut short left is of no use once the engine is taken from the PC itself.
+    let _ = fs::remove_dir_all(root.join("bogdy").join("update"));
     lay(&root.join("bogdy"), &from, &tag, false).map(|_| tag)
 }
 

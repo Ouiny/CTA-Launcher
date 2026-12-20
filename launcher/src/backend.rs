@@ -2798,7 +2798,7 @@ pub(crate) fn fetch(url: &str, to: &Path, sha256: &str) -> Result<(), String> {
 
 /// [`fetch`], telling `got` the bytes already written about four times a
 /// second, and given up (the part written removed) once `stop` is set.
-fn fetch_watched(url: &str, to: &Path, sha256: &str, got: &mut dyn FnMut(u64), stop: Option<&AtomicBool>) -> Result<(), String> {
+pub(crate) fn fetch_watched(url: &str, to: &Path, sha256: &str, got: &mut dyn FnMut(u64), stop: Option<&AtomicBool>) -> Result<(), String> {
     let lost = || "Téléchargement interrompu (connexion coupée ou trop lente).".to_string();
     let mut child = Command::new(system32("curl.exe"))
         .args(["-sSL", "--fail", "-A", "cta-launcher", "--connect-timeout", "15", "--speed-limit", "2000", "--speed-time", "30", "--retry", "2"])

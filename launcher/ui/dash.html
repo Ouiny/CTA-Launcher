@@ -3622,7 +3622,7 @@ ERRS.push(["VIctory Bogdy non retiré, ferme ce qui utilise ses fichiers : ","VI
 // BLATEST: VIctory Bogdy's newest release; BST: the step of its install under way; BRMB: its removal under way; BWARM: its
 // warm-up under way (its counts in WM, as Larp's). LWC: Larp's last count of shaders left ([missing, of]).
 // ETHEME: the identity on the page's root; EWORD: the name drawn behind it; EVIEW: the engine whose actions the page shows.
-let BLATEST=null,BST="",BRMB=false,BWARM=false,BCHK=false,LWC=null,ETHEME="",EWORD="",EVIEW="",ETIMER=0;
+let BLATEST=null,BST="",BPCT=0,BRMB=false,BWARM=false,BCHK=false,LWC=null,ETHEME="",EWORD="",EVIEW="",ETIMER=0;
 const ETHEMES=["larp","vodka","bogdy"],EWHO={larp:"eWhoLarp",vodka:"eWhoVodka",bogdy:"eWhoBogdy"},
   bog=()=>ENG.bogdy||null,engBusy=()=>!!(EST||VST||BST||ATT||VRMB||BRMB||VRTBUSY),
   engTheme=id=>!id?"none":ETHEMES.includes(id)?id:"other";
@@ -3636,7 +3636,7 @@ function engList(){const L=[],lat=x=>x&&!x.error?x.tag||"":"",sh=(inst,p)=>!inst
   L.push({id:"vodka",name:"Vodka",word:"VODKA",installed:!!v.installed,tag:v.tag||"",latest:vl,isNew:!!v.installed&&vNew(),checking:!VLATEST,
     busy:VST?T(VST):VRMB?T("vrmBusy"):"",variant:"",shaders:sh(v.installed,v.prepared),warn:""});
   const b=bog();if(b){const bl=lat(BLATEST);L.push({id:"bogdy",name:"VIctory Bogdy",word:"BOGDY",installed:!!b.installed,tag:b.tag||"",latest:bl,
-    isNew:!!b.installed&&!!bl&&bl!==b.tag,checking:!BLATEST,busy:BST?T(BST):BRMB?T("vrmBusy"):BWARM?T("bwRun"):"",variant:"",shaders:sh(b.installed,b.prepared),
+    isNew:!!b.installed&&!!bl&&bl!==b.tag,checking:!BLATEST,busy:BST?bStep():BRMB?T("vrmBusy"):BWARM?T("bwRun"):"",variant:"",shaders:sh(b.installed,b.prepared),
     warn:b.amd===false?T("eNotAmd"):""});}
   (Array.isArray(ENG.others)?ENG.others:[]).forEach(o=>{if(!o||typeof o.id!=="string"||!/^[a-z0-9-]{1,24}$/.test(o.id)||L.some(x=>x.id===o.id))return;
     const name=String(o.name||o.id).slice(0,40);L.push({id:o.id,name,word:name.split(/\s+/).pop().toUpperCase().slice(0,10),installed:!!o.installed,tag:String(o.tag||""),
@@ -3657,11 +3657,12 @@ function engAbout(id){const e=engList().find(x=>x.id===id)||{};return id==="larp
 // A card's A: choose it (installed and not chosen), install it (not installed), else go to its actions.
 function engCardAct(id){const e=engList().find(x=>x.id===id);if(!e)return SND.no();
   if(e.installed){if(manyEng()&&engChosen()!==id)return engChoose(id);return visNav("down");}
-  if(engBusy())return SND.no();if(id==="larp")return eOffer()?elinstAct():engAttach();if(id==="vodka")return vodInstall();if(id==="bogdy")return bInstall();
+  if(engBusy())return SND.no();if(id==="larp")return eOffer()?elinstAct():engAttach();if(id==="vodka")return vodInstall();if(id==="bogdy")return bog()&&!bog().installed&&bog().elsewhere?bImport():bInstall();
   SND.no();setStatus("eNoAct");}
 function elinstAct(){if(EST)return SND.no();if(RUN||WARMING)return busyNo();SND.pick();EST="engDl";S.display.larp_source=eHasFork()?eFork():eCard();
   post("engine_update",{source:S.display.larp_source});rebuild();}
 // VIctory Bogdy: installed or updated from its releases (asked first), taken from its own launcher's install, warmed, removed.
+function bStep(){return T(BST)+(BST==="engDl"&&BPCT?" "+BPCT+" %":"");}
 function bInstall(){const b=bog();if(!b||engBusy())return SND.no();if(RUN||WARMING)return busyNo();const l=BLATEST&&!BLATEST.error?BLATEST:null;
   if(b.installed&&!(l&&l.tag!==b.tag)){SND.no();if(!BLATEST){BLATEST=null;post("bogdy_check");}return;}
   ask(T("bogdy"),(l?T("askBogdy",l.tag,Math.max(1,Math.round((l.size||0)/1048576))):T("askBogdyAny"))+(b.amd===false?"\n\n"+T("eNotAmd"):""),"",
@@ -3681,7 +3682,7 @@ function bRmGo(keep){SND.pick();BRMB=true;post("bogdy_remove",{keep_saves:keep})
     val:()=>{const x=e1(e.id)();return x.installed?x.tag||T("eVerUnknown"):T("eNotInst");},isSet:()=>engChosen()===e.id,act:()=>engCardAct(e.id)}));
   if(manyEng())engIds().forEach(id=>rows.push({id:"ech:"+id,label:()=>T(engChosen()===id?"eChosenL":"eChoose"),about:T("eChooseAbout"),val:()=>"",isSet:()=>engChosen()===id,act:()=>engChoose(id)}));
   if(eOffer()&&!ENG.installed)rows.push({id:"elinst",label:()=>T(EST||"engInstall"),about:()=>T("engAbout"),val:()=>T("engInstallSub",eName(esrc())),act:elinstAct});
-  if(b){rows.push({id:"bginst",label:()=>T(BST||(b.installed?"eUpdBtn":"bInstall")),about:T("bogdyAbout"),isSet:()=>!!e1("bogdy")().isNew,
+  if(b){rows.push({id:"bginst",label:()=>BST?bStep():T(b.installed?"eUpdBtn":"bInstall"),about:T("bogdyAbout"),isSet:()=>!!e1("bogdy")().isNew,
       val:()=>{const x=e1("bogdy")();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.installed?(x.latest?T("eUpToDate"):x.tag):x.latest;},act:bInstall});
     if(!b.installed&&b.elsewhere)rows.push({id:"bgimp",label:T("bImport"),about:T("bImportAbout"),val:()=>b.elsewhere,act:bImport});
     if(b.installed)rows.push({id:"bgwarm",label:()=>T(BWARM?"warmStop":"warm"),about:T("bwAbout"),isSet:()=>BWARM,
@@ -3748,7 +3749,7 @@ function engApply(){if(!S||!KNOWN.engine)return;const id=engChosen(),t=engTheme(
   if(m.type==="larp_warm_check"){LWC=[m.missing|0,m.of|0];draw();}
   if(m.type==="larp_warm_done"&&!m.error&&!m.stopped)LWC=[0,LWC?LWC[1]:0];
   if(m.type==="bogdy_latest"){BLATEST=m;draw();}
-  if(m.type==="bogdy_step"){BST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||BST;rebuild();}
+  if(m.type==="bogdy_step"){BST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||BST;BPCT=BST==="engDl"?(m.percent|0):0;rebuild();}
   if(m.type==="bogdy_done"){BST="";STK=null;$("status").textContent=m.error?said(m.error):T("bDone",m.tag||"");m.error?SND.no():SND.pick();BLATEST=null;post("bogdy_check");rebuild();}
   if(m.type==="bogdy_warm_progress"){WM=[m.done|0,m.of|0];draw();}
   if(m.type==="bogdy_warm_done"){BWARM=false;WARMING=false;STK=null;$("status").textContent=m.error?said(m.error):m.stopped?T("bwStopped"):m.code===0?T("bwDone"):T("bwFail",m.code==null?"?":m.code);

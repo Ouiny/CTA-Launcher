@@ -779,7 +779,15 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
-                let res = if import { bogdy::import(&root) } else { bogdy::install(&root, |step| send(&proxy, json!({"type": "bogdy_step", "step": step}))) };
+                // A step is told once, and the download again each time its hundredth changes.
+                let mut last = (String::new(), u64::MAX);
+                let res = if import { bogdy::import(&root) } else { bogdy::install(&root, |step, done, of| {
+                    let now = (step.to_string(), if of > 0 { done * 100 / of } else { 0 });
+                    if now != last {
+                        send(&proxy, json!({"type": "bogdy_step", "step": step, "percent": now.1}));
+                        last = now;
+                    }
+                }) };
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok(tag) => send(&proxy, json!({"type": "bogdy_done", "tag": tag})),
