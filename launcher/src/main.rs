@@ -57,7 +57,14 @@ fn cover_in_page(root: &Path) -> String {
     Some(cover(root)).filter(|c| c.len() <= COVER_IN_PAGE).unwrap_or_else(cover_plain)
 }
 
-const COVER_IN_PAGE: usize = 1 << 20;
+/// The most a cover may weigh to be written into the page: what the page's own text leaves of
+/// [`PAGE_MOST`].
+const COVER_IN_PAGE: usize = PAGE_MOST - if DASH_HTML.len() > HTML.len() { DASH_HTML.len() } else { HTML.len() };
+
+/// The most a page given as text may weigh with its cover. The web view refuses 2 MiB, counted on
+/// a form of the text a third larger than it: 1 572 864 bytes of ours, and a page of 1 613 486 was
+/// refused where one of 1 571 975 was taken. Kept well under.
+const PAGE_MOST: usize = 1_500_000;
 
 fn cover_plain() -> String {
     format!("data:image/svg+xml;base64,{}", base64(include_str!("../ui/cover.svg").as_bytes()))
@@ -2394,6 +2401,7 @@ mod tests {
         super::backend::set_cover(&root, None).unwrap();
         assert!(super::cover(&root).starts_with("data:image/svg+xml;base64,"));
         // A cover too large for the page's own text leaves the built-in one there.
+        assert!(super::COVER_IN_PAGE > 2 * super::cover_plain().len() && super::DASH_HTML.len().max(super::HTML.len()) + super::COVER_IN_PAGE <= 1_500_000, "the page with a cover stays under what the web view takes");
         std::fs::write(root.join("cover.png"), vec![0u8; super::COVER_IN_PAGE]).unwrap();
         assert!(super::cover(&root).starts_with("data:image/png;") && super::cover_in_page(&root).starts_with("data:image/svg+xml;"));
         assert_eq!(std::fs::read(root.join("cover_precedente.png")).unwrap(), b"new");
