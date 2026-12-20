@@ -569,7 +569,8 @@ fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
         // The game's own photos (its photo and studio modes): our file reads the frames the engine shows
         // and keeps them where the launcher's pictures are.
         cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
-        if s.display.get("shot_game").map(String::as_str) == Some("0") {
+        // Not with a Vodka that keeps the game's photos itself (0.7.7 and after: taken before its panels are drawn).
+        if s.display.get("shot_game").map(String::as_str) == Some("0") || own_photos(root) {
             cmd.env(crate::succes::PHOTO_GAME, "0");
         }
     }
@@ -706,12 +707,36 @@ pub fn remove(root: &Path, keep_saves: bool) -> Result<Option<String>, String> {
     Ok(kept)
 }
 
+/// Whether the installed Vodka keeps the game's photos itself (its photo and studio modes), as
+/// PNG files in `data\screenshots`: 0.7.7 and after, told by its own words. Read once per file.
+pub fn own_photos(root: &Path) -> bool {
+    static READ: std::sync::Mutex<Option<((u64, Option<std::time::SystemTime>), bool)>> = std::sync::Mutex::new(None);
+    let exe = root.join("vodka").join("bin").join("vodka.exe");
+    let Ok(md) = exe.metadata() else { return false };
+    let key = (md.len(), md.modified().ok());
+    let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, own)) = read.as_ref().filter(|(k, _)| *k == key) {
+        return *own;
+    }
+    let own = fs::read(&exe).is_ok_and(|bytes| memchr::memmem::find(&bytes, b"data directory's screenshots folder").is_some());
+    *read = Some((key, own));
+    own
+}
+
+/// Where that Vodka keeps them.
+pub fn photos_dir(root: &Path) -> PathBuf {
+    root.join("vodka").join("data").join("screenshots")
+}
+
 /// Starts the game with Vodka, its output in `<vodka>\logs\play.log`. The
 /// log's path is returned.
 pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     let (game, ok) = backend::game_exe(root);
     let game = game.filter(|_| ok).ok_or("Exe du jeu introuvable")?;
     let mut cmd = command(root, Path::new(&game), s)?;
+    // A frame on demand for the launcher's pictures, taken before the engine's panels are drawn
+    // (`capture.rs`): its capture folder, and frames at full size.
+    cmd.env("LARP_CAPTURE", crate::capture::frames_start(root)).env("LARP_CAPTURE_FULLRES", "1");
     let logs = root.join("vodka").join("logs");
     let log = logs.join("play.log");
     backend::keep_logs(&logs);

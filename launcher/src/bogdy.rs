@@ -532,11 +532,18 @@ pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     cmd.args(["-Console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
     // The achievements, when asked for: our file in its mods folder keeps them in the file the engines
     // share (the script's variables go on to the engine it starts); taken out of the folder otherwise.
+    // A frame on demand for the launcher's pictures, taken before the engine's panels are drawn
+    // (`capture.rs`): its capture folder, and frames at full size. Its scripts let both through.
+    let frames = crate::capture::frames_start(root);
+    cmd.env("BOGDY_CAPTURE", &frames).env("BOGDY_CAPTURE_FULLRES", "1");
     if let Some(file) = crate::succes::ready_in(&mods_dir(root), achievements_kept(root, s), root)? {
         cmd.env(crate::succes::WHERE, file);
         cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
         if s.display.get("shot_game").map(String::as_str) == Some("0") {
             cmd.env(crate::succes::PHOTO_GAME, "0");
+        } else {
+            // The game's own photos: our file asks the engine for such a frame too.
+            cmd.env("CTA_PHOTO_NOW", &frames);
         }
     }
     let logs = root.join("bogdy").join("logs");

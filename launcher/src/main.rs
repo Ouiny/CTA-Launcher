@@ -206,6 +206,14 @@ fn shot(root: &Path, proxy: &EventLoopProxy<UserEvent>, why: &'static str) {
     let (root, proxy) = (root.to_path_buf(), proxy.clone());
     std::thread::spawn(move || {
         let pid = GAME_PID.load(Ordering::SeqCst);
+        // Vodka and the engines made from it: a frame of theirs, from before their panels are drawn.
+        if let Some(id) = capture::ask_frame(why) {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            if !capture::give_up(id) {
+                return;
+            }
+            capture::frame_missed();
+        }
         if pid != 0 && capture::ask_engine(pid) {
             let id = capture::asked(why);
             std::thread::sleep(std::time::Duration::from_secs(3));
@@ -226,10 +234,25 @@ fn shots_info(root: &Path) -> Value {
 /// and the photos the engine writes, which it says in its log: the game's
 /// own (its photo mode) and the ones [`shot`] asked for. Looked at four times
 /// a second, by the achievements file's time and the log's size.
-fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_ach: bool) {
+///
+/// With Vodka and the engines made from it, the frames the engine writes on demand are taken in
+/// too (`capture::frames_take`). `engine_photos`: the folder where the engine keeps the game's
+/// photos itself. `now_photos`: our file asks the engine for a frame at each photo of the game,
+/// and that frame is kept in place of our file's own, which is kept only when none comes.
+fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_ach: bool, engine_photos: Option<PathBuf>, now_photos: bool) {
     use std::io::{Read, Seek, SeekFrom};
     let (root, proxy) = (root.to_path_buf(), proxy.clone());
     std::thread::spawn(move || {
+        let keep = |root: &Path| {
+            for (why, kept) in capture::keep_photos(root) {
+                send(&proxy, shot_said(kept, why));
+            }
+        };
+        let mut photos_seen: std::collections::HashSet<std::ffi::OsString> =
+            engine_photos.iter().flat_map(|f| fs::read_dir(f).into_iter().flatten().flatten().map(|e| e.file_name())).collect();
+        // Our file's photo waiting for the engine's frame of the same moment, and when such a frame last came.
+        let (mut ours_since, mut engine_last): (Option<std::time::Instant>, Option<std::time::Instant>) = (None, None);
+        let recent = |t: Option<std::time::Instant>, ms: u64| t.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(ms));
         let file = saves::title_dir(&root).join(achievements::FILE);
         let got = |root: &Path| -> Vec<String> { achievements::list(root).into_iter().filter(|a| a.percent >= 100).map(|a| a.id).collect() };
         let stamp = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
@@ -251,14 +274,37 @@ fn watch_shots(root: &Path, proxy: &EventLoopProxy<UserEvent>, log: PathBuf, at_
                 let mut new = Vec::new();
                 let ok = fs::File::open(&log).and_then(|mut f| f.seek(SeekFrom::Start(read)).and_then(|_| f.read_to_end(&mut new))).is_ok();
                 let said = String::from_utf8_lossy(&new).into_owned();
-                if ok && said.contains(capture::SAVED) {
-                    for (why, kept) in capture::keep_photos(&root) {
-                        send(&proxy, shot_said(kept, why));
+                if ok && now_photos {
+                    for _ in said.matches(capture::ASKED_BY_GAME) {
+                        capture::expect_frame();
                     }
                 }
-
+                if ok && said.contains(capture::SAVED) {
+                    if !now_photos {
+                        keep(&root);
+                    } else if recent(engine_last, 3000) {
+                        capture::drop_ours(&root);
+                    } else {
+                        ours_since = Some(std::time::Instant::now());
+                    }
+                }
             }
             read = len;
+            let frames = capture::frames_take(&root);
+            if frames.contains(&true) {
+                capture::drop_ours(&root);
+                (ours_since, engine_last) = (None, Some(std::time::Instant::now()));
+            }
+            if !frames.is_empty() {
+                keep(&root);
+            }
+            if ours_since.is_some() && !recent(ours_since, 1500) {
+                ours_since = None;
+                keep(&root);
+            }
+            if engine_photos.as_ref().is_some_and(|folder| capture::engine_photos(&root, folder, &mut photos_seen) > 0) {
+                keep(&root);
+            }
         }
     });
 }
@@ -1619,6 +1665,7 @@ fn saves_before_start_of(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Set
 /// menu changed meanwhile written for the next start.
 fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
     discord::game_over();
+    capture::frames_stop();
     quick::set_log(None);
     send(proxy, quick::flush(root));
     // What the engine's own menu (F10) changed during this run goes to the other engine's file too.
@@ -1701,10 +1748,9 @@ fn run_bogdy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
             }
         }
     });
-    if counted {
-        let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
-        watch_shots(root, proxy, succes::log(root), wants("shot_ach"));
-    }
+    // The pictures: the engine's frames on demand, for the launcher's and (asked by our file) the game's own photos.
+    let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
+    watch_shots(root, proxy, succes::log(root), counted && wants("shot_ach"), None, counted && s.display.get("shot_game").map(String::as_str) != Some("0"));
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
     GAME_PID.store(0, Ordering::SeqCst);
@@ -1743,10 +1789,10 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     STOP_ASKED.store(false, Ordering::SeqCst);
-    if counted {
-        let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
-        watch_shots(root, proxy, succes::log(root), wants("shot_ach"));
-    }
+    // The pictures: the engine's frames on demand; the game's own photos are its PNG files with a Vodka that keeps them.
+    let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
+    let photos = (s.display.get("shot_game").map(String::as_str) != Some("0") && vodka::own_photos(root)).then(|| vodka::photos_dir(root));
+    watch_shots(root, proxy, succes::log(root), counted && wants("shot_ach"), photos, false);
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
     GAME_PID.store(0, Ordering::SeqCst);
@@ -1806,10 +1852,10 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
         RUN_BEHIND.store(false, Ordering::SeqCst);
         GAME_PID.store(child.id(), Ordering::SeqCst);
         let wants = |key: &str, default: bool| s.display.get(key).map_or(default, |v| v == "1");
-        watch_shots(root, proxy, log.clone(), counted && wants("shot_ach", false));
+        watch_shots(root, proxy, log.clone(), counted && wants("shot_ach", false), None, false);
         // The game's photos taken by our file are said in its own log.
         if backend::larp_photos_by_our_file(root, &s) {
-            watch_shots(root, proxy, succes::log(root), false);
+            watch_shots(root, proxy, succes::log(root), false, None, false);
         }
         STOP_ASKED.store(false, Ordering::SeqCst);
         let began = std::time::Instant::now();

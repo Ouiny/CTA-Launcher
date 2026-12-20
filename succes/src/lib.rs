@@ -22,6 +22,8 @@
 //!    (`Local\CTA-Game-Photo-<process id>`), on which a launcher waits to
 //!    take the picture itself, it is said in the log, and the game is answered that the screenshot was taken.
 //!    Not with `CTA_PHOTO_GAME=0`.
+//!    With `CTA_PHOTO_NOW=<folder>` the engine is asked for a frame of its own too (a file
+//!    named `now` in that folder, its capture folder).
 //!
 //! All of it is tied to one build of the game (1.0.2.1): its size, its date
 //! and the bytes at both places are checked first, and anything else is left
@@ -282,6 +284,13 @@ unsafe extern "system" fn on_photo(_user: usize, result: *mut u8) -> i32 {
     }
     photo::ask();
     said(PHOTO_ASKED);
+    // An engine that writes a frame on demand (a file named `now` in its capture folder, which
+    // `CTA_PHOTO_NOW` names): asked too. Its picture is taken before its own panels are drawn;
+    // a launcher keeps that one when it comes, ours otherwise.
+    static NOW: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    if let Some(folder) = NOW.get_or_init(|| std::env::var_os("CTA_PHOTO_NOW").filter(|v| !v.is_empty()).map(PathBuf::from)) {
+        let _ = std::fs::write(folder.join("now"), b"");
+    }
     if !result.is_null() {
         const ID: &[u8] = b"cta-photo\0";
         std::ptr::copy_nonoverlapping(ID.as_ptr(), result, ID.len());
