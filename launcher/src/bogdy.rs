@@ -260,18 +260,25 @@ pub fn settings_ready(root: &Path) {
 /// Once, for an engine taken from its own launcher: what the player has there comes along, a copy
 /// each time and that launcher's files left as they are. Its saves when ours holds none; its
 /// settings file in place of ours, ours kept beside (`settings.ini.avant_reprise`). Noted in
-/// `adopted.txt` so that it is never done twice. What was brought (`saves`, `settings`).
+/// `adopted.txt` so that neither is done twice; the saves are tried again while they were not
+/// brought and ours still holds no file (the engine makes empty folders at its first start).
+/// What was brought this time (`saves`, `settings`).
 fn adopt(home: &Path, theirs: Option<&Path>) -> Vec<&'static str> {
     let note = home.join("adopted.txt");
-    let Some(theirs) = theirs.map(|t| t.join("data").join(saves::TITLE)).filter(|t| t.is_dir() && !note.exists()) else { return Vec::new() };
+    let done = fs::read_to_string(&note).ok();
+    let was = |w: &str| done.as_deref().is_some_and(|d| d.split_whitespace().any(|x| x == w));
+    let Some(theirs) = theirs.map(|t| t.join("data").join(saves::TITLE)).filter(|t| t.is_dir() && !was("saves")) else { return Vec::new() };
     let ours = home.join("data").join(saves::TITLE);
     let mut brought = Vec::new();
     if fs::create_dir_all(&ours).is_ok() {
-        let empty = |d: &Path| fs::read_dir(d).map_or(true, |mut r| r.next().is_none());
+        fn holds_file(d: &Path) -> bool {
+            fs::read_dir(d).is_ok_and(|r| r.flatten().any(|e| if e.path().is_dir() { holds_file(&e.path()) } else { true }))
+        }
+        let empty = |d: &Path| !holds_file(d);
         if !empty(&theirs.join("saves")) && empty(&ours.join("saves")) && backend::copy_dir(&theirs.join("saves"), &ours.join("saves")).is_ok() {
             brought.push("saves");
         }
-        if theirs.join("settings.ini").is_file() {
+        if done.is_none() && theirs.join("settings.ini").is_file() {
             let mine = ours.join("settings.ini");
             if mine.is_file() {
                 let _ = fs::copy(&mine, ours.join("settings.ini.avant_reprise"));
@@ -281,7 +288,9 @@ fn adopt(home: &Path, theirs: Option<&Path>) -> Vec<&'static str> {
             }
         }
     }
-    let _ = fs::write(note, brought.join(" "));
+    let mut all: Vec<&str> = done.as_deref().unwrap_or("").split_whitespace().collect();
+    all.extend(brought.iter().copied());
+    let _ = fs::write(note, all.join(" "));
     brought
 }
 
@@ -568,6 +577,12 @@ mod tests {
         assert_eq!((fs::read(our_data.join("saves").join("0009").join("a")).unwrap(), fs::read(our_data.join("settings.ini")).unwrap(), fs::read(our_data.join("settings.ini.avant_reprise")).unwrap()), (b"save".to_vec(), b"theirs".to_vec(), b"template".to_vec()));
         fs::write(our_data.join("settings.ini"), b"mine now").unwrap();
         assert!(adopt(&home, Some(&theirs)).is_empty() && fs::read(our_data.join("settings.ini")).unwrap() == b"mine now", "never twice");
+        // Saves not brought the first time (only the settings noted): tried again over the empty folders the engine made, the settings left alone.
+        fs::remove_dir_all(our_data.join("saves")).unwrap();
+        fs::create_dir_all(our_data.join("saves").join("0009").join("x")).unwrap();
+        fs::write(home.join("adopted.txt"), "settings").unwrap();
+        assert_eq!(adopt(&home, Some(&theirs)), ["saves"]);
+        assert!(our_data.join("saves").join("0009").join("a").is_file() && fs::read(our_data.join("settings.ini")).unwrap() == b"mine now" && fs::read_to_string(home.join("adopted.txt")).unwrap() == "settings saves");
         assert!(their_data.join("saves").join("0009").join("a").is_file());
         fs::remove_dir_all(home.join("bin").join("shader-replace")).unwrap();
         assert!(script_command(&root, &game, PLAY, &pwsh, None).is_err(), "an incomplete engine is not started");
