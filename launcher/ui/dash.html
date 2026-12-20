@@ -1126,7 +1126,7 @@ Object.assign(I18N.es,{mus:"Música del launcher",musOwn:"La tuya",musBad:"No se
   th_gold:"Lingote",ths_gold:"Oro sobre noche parda",th_heat:"Alerta roja",ths_heat:"Rojo y naranja sobre noche burdeos",th_chrome:"Cromo",ths_chrome:"Acero claro sobre noche gris"});
 // The colour theme: the chosen one (`display.dash_theme`), the first when none is; written on the page's root, where the styles read it.
 // The host writes it there too before the page starts, so that the first picture already has its colours.
-const THEMES=["engine","bay","neon","palm","gold","heat","chrome"],themeOf=()=>{const t=S&&S.display&&S.display.dash_theme;return THEMES.includes(t)?t:"engine";};
+const THEMES=["engine","bay","neon","palm","gold","heat","chrome"],/* A theme picked before the engines had their own colours is not a choice against them: the engine's colours until one is picked again (dash_theme_v: "2"). */themeOf=()=>{const d=S&&S.display,t=d&&d.dash_theme;return d&&d.dash_theme_v==="2"&&THEMES.includes(t)?t:"engine";};
 function theme(){const h=document.documentElement;if(h.setAttribute)h.setAttribute("data-theme",themeOf());}
 // --- The background video: the player's own, at the address the host serves its copy from ("" without one) ---
 // Loaded and played only where it is seen: not while the game runs (then unloaded: it costs nothing during play), paused
@@ -1991,7 +1991,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
      // Apparence: the colour theme, the opening, the cover, then a video in its place.
      {id:"theme",grp:"grpLook",label:T("theme"),about:T("themeAbout"),val:()=>T("th_"+themeOf()),isSet:()=>themeOf()!=="engine",
-       opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;post("save");theme();}},
+       opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;S.display.dash_theme_v="2";post("save");theme();}},
      {id:"anim",label:T("anim"),about:T("animAbout"),val:()=>T(S.display.dash_intro==="0"?"animOff":"animOn"),isSet:()=>S.display.dash_intro==="0",
        opts:()=>[["",T("animOn"),""],["0",T("animOff"),""]],get:()=>S.display.dash_intro==="0"?"0":"",set:v=>{S.display.dash_intro=v;post("save");}},
      {id:"ptr",label:T("ptr"),about:T("ptrAbout"),val:()=>T(ownPtr()?"ptrOwn":"ptrWin"),isSet:()=>!ownPtr(),
@@ -2485,7 +2485,7 @@ case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.it
 // from the home screen's lines in their order (after the left column, before what is new), and by ▶ from Play, ◀ going back.
 let FR={state:"off",items:[]},FRC=0,FRNOW=()=>Date.now()/1000;
 ERRS.push(["Cette version n'a pas de somme de contrôle : rien n'est installé.","This version has no checksum: nothing is installed.","Esta versión no tiene suma de comprobación: no se instala nada."]);
-ERRS.push(["Ce dossier n'est pas un de ceux proposés.","This folder is not one of those offered.","Esta carpeta no es una de las propuestas."],["Aucun moteur ici : il faut larp.exe ou vodka.exe, ou le dossier qui le contient.","No engine here: it takes larp.exe or vodka.exe, or the folder that holds it.","Aquí no hay motor: hace falta larp.exe o vodka.exe, o la carpeta que lo contiene."],["Ce dossier est déjà celui du launcher pour ce moteur.","This folder is already the launcher's for this engine.","Esta carpeta ya es la del launcher para este motor."]);
+ERRS.push(["Ce dossier n'est pas un de ceux proposés.","This folder is not one of those offered.","Esta carpeta no es una de las propuestas."],["Aucun moteur ici : il faut larp.exe, vodka.exe ou victory-amd.exe, ou le dossier qui le contient.","No engine here: it takes larp.exe, vodka.exe or victory-amd.exe, or the folder that holds it.","Aquí no hay motor: hace falta larp.exe, vodka.exe o victory-amd.exe, o la carpeta que lo contiene."],["Ce dossier est déjà celui du launcher pour ce moteur.","This folder is already the launcher's for this engine.","Esta carpeta ya es la del launcher para este motor."]);
 ERRS.push(["Le fichier de Discord pour le panneau Amis (discord_partner_sdk.dll) manque et n'a pas pu être récupéré. L'activité Discord marche sans lui.","Discord's file for the Friends panel (discord_partner_sdk.dll) is missing and could not be fetched. The Discord activity works without it.","Falta el archivo de Discord para el panel Amigos (discord_partner_sdk.dll) y no se pudo obtener. La actividad de Discord funciona sin él."],
   ["Composant Discord illisible : liaison impossible.","The Discord component cannot be read: linking is not possible.","El componente de Discord no se puede leer: no se puede vincular."],
   ["Active d'abord l'activité Discord.","Turn on the Discord activity first.","Activa primero la actividad en Discord."],
@@ -3667,8 +3667,8 @@ function bInstall(){const b=bog();if(!b||engBusy())return SND.no();if(RUN||WARMI
   if(b.installed&&!(l&&l.tag!==b.tag)){SND.no();if(!BLATEST){BLATEST=null;post("bogdy_check");}return;}
   ask(T("bogdy"),(l?T("askBogdy",l.tag,Math.max(1,Math.round((l.size||0)/1048576))):T("askBogdyAny"))+(b.amd===false?"\n\n"+T("eNotAmd"):""),"",
     ()=>{BST="engDl";SND.pick();post("bogdy_install");rebuild();});}
-function bImport(){const b=bog();if(!b||!b.elsewhere||engBusy())return SND.no();if(RUN||WARMING)return busyNo();
-  ask(T("bImport"),T("askBImport",b.elsewhere),"",()=>{BST="engInst";SND.pick();post("bogdy_import");rebuild();});}
+// Its import is the one of every engine: the place its own launcher keeps it is offered first, with the file dialog as the other choice.
+function bImport(){engAttach();}
 function bwarmGo(){const b=bog();if(!b||!b.installed||engBusy())return SND.no();if(RUN)return SND.no();if(WARMING)return busyNo();
   SND.pick();WARMING=true;BWARM=true;WM=[0,0];PROPOSE=null;setStatus("");post("bogdy_warm");if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();}
 function bwarmStop(){SND.back();post("vodka_warm_stop");}
@@ -3684,7 +3684,7 @@ function bRmGo(keep){SND.pick();BRMB=true;post("bogdy_remove",{keep_saves:keep})
   if(eOffer()&&!ENG.installed)rows.push({id:"elinst",label:()=>T(EST||"engInstall"),about:()=>T("engAbout"),val:()=>T("engInstallSub",eName(esrc())),act:elinstAct});
   if(b){rows.push({id:"bginst",label:()=>BST?bStep():T(b.installed?"eUpdBtn":"bInstall"),about:T("bogdyAbout"),isSet:()=>!!e1("bogdy")().isNew,
       val:()=>{const x=e1("bogdy")();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.installed?(x.latest?T("eUpToDate"):x.tag):x.latest;},act:bInstall});
-    if(!b.installed&&b.elsewhere)rows.push({id:"bgimp",label:T("bImport"),about:T("bImportAbout"),val:()=>b.elsewhere,act:bImport});
+    if(!b.installed)rows.push({id:"bgimp",label:T("bImport"),about:T("bImportAbout"),val:()=>b.elsewhere||"",act:bImport});
     if(b.installed)rows.push({id:"bgwarm",label:()=>T(BWARM?"warmStop":"warm"),about:T("bwAbout"),isSet:()=>BWARM,
       val:()=>BWARM?(WM[1]?num(WM[0])+" / "+num(WM[1]):"…"):b.prepared?(b.prepared.shaders?T("vwOk",num(b.prepared.shaders)):T("eShOk")):T("vwNever"),act:()=>BWARM?bwarmStop():bwarmGo()},
       {id:"bgrm",label:T("bRemove"),about:T("bRemoveAbout"),val:()=>BRMB?T("vrmBusy"):"",act:bRemove});}

@@ -85,6 +85,36 @@ fn theirs_in(home: &Path) -> Option<(PathBuf, String)> {
     tags.iter().find_map(|t| whole(t))
 }
 
+/// The folder of the engine its own launcher installed on this PC.
+pub fn their_dir() -> Option<PathBuf> {
+    their_home().and_then(|h| theirs_in(&h)).map(|(d, _)| d)
+}
+
+/// The version of a package, as it says it itself: its start script's title line (`... PC EDITION
+/// (V3.0.0): ...`), else the name of its folder when that is a tag. Empty when it says nothing.
+fn tag_of(package: &Path) -> String {
+    let said = fs::read_to_string(package.join("scripts").join(PLAY)).ok().and_then(|t| {
+        let rest = &t[t.find("PC EDITION (V")? + "PC EDITION (V".len()..];
+        Some(format!("v{}", &rest[..rest.find(')')?]))
+    });
+    let named = package.file_name().map(|n| n.to_string_lossy().into_owned());
+    said.into_iter().chain(named).find(|t| tag_ok(t)).unwrap_or_default()
+}
+
+/// Takes the package in `from` (a folder the player named, or the one of its own launcher) as the
+/// launcher's: a copy, `from` left as it is, the engine that was there kept beside. Refused when
+/// `from` is the launcher's own folder for it.
+pub fn take(root: &Path, from: &Path) -> Result<(), String> {
+    let home = root.join("bogdy");
+    if matches!((from.canonicalize(), home.join("bin").canonicalize()), (Ok(a), Ok(b)) if a == b) {
+        return Err("Ce dossier est déjà celui du launcher pour ce moteur.".into());
+    }
+    let tag = tag_of(from);
+    // What a download cut short left is of no use once the engine is taken from the PC itself.
+    let _ = fs::remove_dir_all(home.join("update"));
+    lay(&home, from, &tag, false)
+}
+
 /// The engine already on this PC, installed by its own launcher: its tag, when there is one to import.
 pub fn elsewhere() -> Option<String> {
     their_home().and_then(|h| theirs_in(&h)).map(|(_, tag)| tag)
@@ -213,9 +243,7 @@ pub fn install(root: &Path, mut said: impl FnMut(&str, u64, u64)) -> Result<Stri
 /// Takes the engine its own launcher installed on this PC: a copy, that launcher's files left as they are. The tag.
 pub fn import(root: &Path) -> Result<String, String> {
     let (from, tag) = their_home().and_then(|h| theirs_in(&h)).ok_or("VIctory Bogdy n'est pas installé sur ce PC.")?;
-    // What a download cut short left is of no use once the engine is taken from the PC itself.
-    let _ = fs::remove_dir_all(root.join("bogdy").join("update"));
-    lay(&root.join("bogdy"), &from, &tag, false).map(|_| tag)
+    take(root, &from).map(|_| tag)
 }
 
 /// PowerShell 7, which the engine's scripts need: the one on the PATH, else Microsoft's usual place.
@@ -373,6 +401,14 @@ mod tests {
         d
     }
 
+    fn fresh_named(base: &Path, name: &str) -> PathBuf {
+        let d = base.join(name);
+        if !d.exists() {
+            package(&d);
+        }
+        d
+    }
+
     fn package(at: &Path) {
         fs::create_dir_all(at.join("scripts")).unwrap();
         fs::create_dir_all(at.join("shader-replace")).unwrap();
@@ -443,6 +479,12 @@ mod tests {
         fs::write(broken.join(EXE), b"x").unwrap();
         assert!(lay(&root.join("bogdy"), &broken, "v3.2.0", true).is_err());
         assert_eq!(installed(&root), "v3.1.0");
+        // A folder the player names says its version by its start script, else by its name.
+        fs::write(fresh_named(&base, "anything").join("scripts").join(PLAY), "Write-Host \"BY BOGDY 6 PC EDITION (V3.4.1): Xbox\"").unwrap();
+        assert_eq!((tag_of(&base.join("anything")), tag_of(&fresh_named(&base, "v2.9.0")), tag_of(&fresh_named(&base, "stuff"))), ("v3.4.1".to_string(), "v2.9.0".to_string(), String::new()));
+        take(&root, &base.join("anything")).unwrap();
+        assert!(installed(&root) == "v3.4.1" && base.join("anything").join(EXE).is_file());
+        assert!(take(&root, &root.join("bogdy").join("bin")).is_err(), "its own folder is not taken from itself");
         fs::write(root.join("bogdy").join("engine.txt"), "bogdy ..\\x").unwrap();
         assert!(installed(&root).is_empty());
         let _ = fs::remove_dir_all(&base);

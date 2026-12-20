@@ -42,8 +42,8 @@ pub fn pick_engine_exe() -> Option<PathBuf> {
     let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; \
          $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; \
          $d=New-Object System.Windows.Forms.OpenFileDialog; \
-         $d.Title='Claude Theft Auto : choisis larp.exe ou vodka.exe, dans le dossier du moteur'; \
-         $d.Filter='Moteur (larp.exe, vodka.exe)|larp.exe;vodka.exe'; \
+         $d.Title='Claude Theft Auto : choisis larp.exe, vodka.exe ou victory-amd.exe, dans le dossier du moteur'; \
+         $d.Filter='Moteur (larp.exe, vodka.exe, victory-amd.exe)|larp.exe;vodka.exe;victory-amd.exe'; \
          if($d.ShowDialog($o) -eq 'OK'){$d.FileName}";
     let out = Command::new("powershell").args(["-NoProfile", "-STA", "-Command", script]).creation_flags(CREATE_NO_WINDOW).output().ok()?;
     let p = String::from_utf8_lossy(&out.stdout).trim().to_string();

@@ -86,6 +86,12 @@ fn page_word(root: &Path, key: &str) -> String {
     backend::display_setting(root, key).filter(|w| w.len() <= 16 && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).unwrap_or_default()
 }
 
+/// The colour theme written into the page: the one picked since the engines have their own colours
+/// (`dash_theme_v` is `2`), else those colours (`engine`), as the page itself decides.
+fn theme_word(root: &Path) -> String {
+    if page_word(root, "dash_theme_v") == "2" { page_word(root, "dash_theme") } else { "engine".into() }
+}
+
 /// The page's sounds (the opening's and the menu's), by name: too large for the
 /// page's own text, they are asked through the video's scheme as `/snd/<name>.mp3`.
 /// Built in with the `sons` feature, which is on unless asked otherwise;
@@ -2066,7 +2072,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     let video_root = root.clone();
     let mut shown = true;
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &page_word(&root, "dash_theme")).replace("__INTRO__", &page_word(&root, "dash_intro")).replace("__MUTE__", &page_word(&root, "dash_mute")))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &theme_word(&root)).replace("__INTRO__", &page_word(&root, "dash_intro")).replace("__MUTE__", &page_word(&root, "dash_mute")))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))

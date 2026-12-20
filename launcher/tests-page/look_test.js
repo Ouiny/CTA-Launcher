@@ -47,7 +47,10 @@ const row=id=>`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="${id}")`;
   ok(p.root._a["data-theme"]===names[2],"chosen with the pad: "+p.root._a["data-theme"]);
   for(const l of ["fr","en","es"]){p.R(`S.display.lang="${l}";relang()`);const o=p.R(row("theme")+".opts()");
     ok(o.every(x=>x[1]&&x[2]&&!/^ths?_/.test(x[1]+x[2])),l+" theme names "+JSON.stringify(o));}}
-{const p=page({root:{"data-theme":"neon"}});p.init({dash_theme:"neon"});ok(p.root._a["data-theme"]==="neon","stored theme restored");
+{const p=page({root:{"data-theme":"neon"}});p.init({dash_theme:"neon",dash_theme_v:"2"});ok(p.root._a["data-theme"]==="neon","stored theme restored");
+ // A theme picked before the engines had their colours does not hold against them; picking one again does.
+ const o=page({root:{"data-theme":"engine"}});o.init({dash_theme:"neon"});ok(o.root._a["data-theme"]==="engine","an older pick gives way to the engine's colours: "+o.root._a["data-theme"]);
+ o.R(row("theme")+`.set("neon")`);ok(o.root._a["data-theme"]==="neon"&&o.R("S.display.dash_theme_v")==="2","picked again, it holds");
   const q=page();q.init({dash_theme:"<x>"});ok(q.root._a["data-theme"]==="engine","an unknown theme is the first one");}
 // --- The opening ---
 const gone=p=>p.document.getElementById("intro").classList.contains("gone"),out=p=>p.document.getElementById("intro").classList.contains("out"),run=p=>{for(let i=0;i<p.timers.length;i++){const t=p.timers[i];if(t.f){const f=t.f;t.f=null;f();}}};
