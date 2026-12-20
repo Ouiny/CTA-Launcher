@@ -292,6 +292,9 @@ html[data-motion="reduced"] .vscroll,html[data-motion="none"] .vscroll{scroll-be
 .page.vsaves{grid-template-rows:auto minmax(0,1fr)}
 .vengs{display:grid;grid-template-columns:minmax(0,1fr) 12rem minmax(0,1fr);gap:1.4rem;align-items:stretch}
 .vengs.one{grid-template-columns:minmax(0,1fr)}
+.vengs.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem}
+.vengs.three .vswap{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;text-align:left}
+.vengs.three .vswap small{grid-column:1/-1}
 .vslot{gap:.35rem;padding:1.3rem 1.6rem}
 .vslot .vname{display:flex;align-items:center;gap:.8rem;font:700 1.5rem var(--display)}
 .vslot .vstat{display:flex;gap:2.2rem;margin-top:.5rem;flex-wrap:wrap}
@@ -1495,6 +1498,9 @@ const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST
       ask(it.label,T("askVrt",it.label,it.source,it.size?T("askVrtSize",Math.max(1,Math.round(it.size/1048576))):T("askVrtNoSize"))+(it.signed?"":" "+T("vrtUnsigned")),"",()=>{VRTBUSY=it.id;SND.pick();post("vodka_runtime_get",{id:it.id});draw();});}}),busyNo=()=>{SND.no();setStatus(WARMING?"warmBusy":"ccRun");},
   // The saves of one engine in place of the other's, asked first.
   svHeld=e=>!!(e==="larp"?ENG.larp_saves:e==="bogdy"?ENG.bogdy&&ENG.bogdy.saves:vod().saves),
+  // The engines installed, and every way saves can go between two of them (Larp and Vodka's two keep their names).
+  svEngs=()=>[ENG.installed?"larp":"",vod().installed?"vodka":"",ENG.bogdy&&ENG.bogdy.installed?"bogdy":""].filter(Boolean),
+  svPairs=()=>{const e=svEngs(),o=[];e.forEach(a=>e.forEach(b=>{if(a!==b)o.push({id:a==="larp"&&b==="vodka"?"trflv":a==="vodka"&&b==="larp"?"trfvl":"trf_"+a+"_"+b,a,b});}));return o;},
   trf=(a,b)=>{if(EST||VST)return SND.no();if(RUN||WARMING)return busyNo();if(!svHeld(a))return SND.no();
     ask(T("trfAB",vname(a),vname(b)),T("askTrf",vname(a),vname(b)),"",()=>{SND.pick();post("save_transfer",{from:a,to:b});});};
 let ENG={source:"",tag:"",warm:true,installed:true},LATEST=null,EARM=false,EST="";
@@ -2671,11 +2677,10 @@ function svRows(){if(!SAVES){if(!SVASK&&ROOT){SVASK=true;post("saves");}return [
 function svCards(){const E=SAVES&&SAVES.engines,card=e=>{const x=E[e]||{};return {id:"svc_"+e,card:e,info:true,label:vname(e),
     about:()=>T(x.held?"svCardAbout":"svCardNone",vname(e))+"\n\n"+e+"\\data\\7952987A\\saves",
     val:()=>x.held?svWhen(x.modified)+" · "+fsize(x.size):T("svNone")};};
-  return [...(E&&ENG.installed?[card("larp")]:[]),
-    ...(bothEngines()?[{id:"trflv",card:"swap",label:T("trfLV"),about:T("trfAbout"),val:()=>ENG.larp_saves?"":T("trfNone"),act:()=>trf("larp","vodka")},
-      {id:"trfvl",card:"swap",label:T("trfVL"),about:T("trfAbout"),val:()=>vod().saves?"":T("trfNone"),act:()=>trf("vodka","larp")}]:[]),
-    ...(E&&vod().installed?[card("vodka")]:[])];}
-const svSec=()=>ENG.installed?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[];
+  const e=svEngs(),cards=E?e.map(card):[],ways=svPairs().map(w=>({id:w.id,card:"swap",label:T("trfAB",vname(w.a),vname(w.b)),about:T("trfAbout"),val:()=>svHeld(w.a)?"":T("trfNone"),act:()=>trf(w.a,w.b)}));
+  // Two engines: the transfers between their cards; three: after the cards.
+  return e.length===2?[...cards.slice(0,1),...ways,...cards.slice(1)]:[...cards,...ways];}
+const svSec=()=>svEngs().length?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[];
 // The host's answers; the list asked again at the start, when an engine appears and after a run (the game saved).
 {const h=window.host;window.host=m=>{h(m);
   if(m.type==="saves"){SAVES=m;rebuild();}
@@ -3426,7 +3431,7 @@ function visNav(k){const b=V.blocks.find(x=>x.ids.includes(rcur));if(!b){rcur=vS
 // Sauvegardes: a card per engine (when it last saved, how many files and how much), the transfer between the two, then the
 // launcher's copies in columns (when, what, size) under a strip of its actions.
 function vSaves(s,pg){pg.innerHTML='<div class="vengs" id="v-engs"></div><div class="vp" id="v-list"><div class="vhead"><h3 id="v-lhead"></h3><div class="vbtns" id="v-acts"></div></div><div class="vscroll" id="v-copies"></div></div>';
-  const engs=$("v-engs"),two=bothEngines(),shown=[ENG.installed?"larp":"",vod().installed?"vodka":""].filter(Boolean);engs.classList.toggle("one",shown.length<2);
+  const engs=$("v-engs"),shown=svEngs(),two=shown.length>1,ways=svPairs();engs.classList.toggle("one",shown.length<2);engs.classList.toggle("three",shown.length>2);
   const data=e=>{if(!SAVES)return null;const E=SAVES.engines;if(E&&E[e])return E[e];return e==="larp"?Object.assign({held:!!SAVES.current.size},SAVES.current):{held:false};},
     last=two&&SAVES?shown.filter(e=>(data(e)||{}).held).sort((a,b)=>(data(b).modified||0)-(data(a).modified||0))[0]:"";
   const card=e=>{const x=data(e),c=vEl("div","vp vslot",null,engs),h=vEl("div","vname",vname(e),c);c.engine=e;
@@ -3436,12 +3441,11 @@ function vSaves(s,pg){pg.innerHTML='<div class="vengs" id="v-engs"></div><div cl
     const st=vEl("div","vstat",null,c),n=(x.containers||[]).length||(e==="larp"&&!(SAVES.engines&&SAVES.engines.larp)?SAVES.current.containers.length:0);
     [[x.held?String(n):"0",T("vSvFiles")],[x.held?fsize(x.size):"—",T("vSvSize")]].forEach(([v,l])=>{const d=vEl("div","vfaint",null,st);vEl("b","",v,d);d.appendChild(document.createTextNode?document.createTextNode(l):vEl("span","",l));});
     vEl("div","vfaint",e+"\\data\\7952987A\\saves",c);};
-  if(shown.includes("larp"))card("larp");
-  // The transfer between the cards: one arrow each way, the way the saves go.
-  if(two){const w=vEl("div","vswap",null,engs);vEl("small","",T("vSvTrf")+" "+T("vSvTrfSub"),w);
-    [["trflv","→","vodka"],["trfvl","←","larp"]].forEach(([id,g,to])=>{const i=vIdx(id);if(i<0)return;const d=vFocus(vEl("div","vtrf",null,w),i);d.trf=id;vEl("i","",g,d);vEl("span","",T("vSvTo",vname(to)),d);
-      d.title=T(id==="trflv"?"trfLV":"trfVL");});}
-  if(shown.includes("vodka"))card("vodka");
+  // The transfers: between the two cards, one arrow each way, the way the saves go; with three engines under the cards, each naming both ends.
+  const swap=()=>{const w=vEl("div","vswap",null,engs);vEl("small","",T("vSvTrf")+" "+T("vSvTrfSub"),w);
+    ways.forEach(x=>{const i=vIdx(x.id);if(i<0)return;const d=vFocus(vEl("div","vtrf",null,w),i);d.trf=x.id;d.from=x.a;vEl("i","",shown.length>2||x.a===shown[0]?"→":"←",d);
+      vEl("span","",shown.length>2?vname(x.a)+" "+T("vSvTo",vname(x.b)):T("vSvTo",vname(x.b)),d);d.title=T("trfAB",vname(x.a),vname(x.b));});};
+  if(shown.length===2){card(shown[0]);swap();card(shown[1]);}else{shown.forEach(card);if(two)swap();}
   $("v-lhead").textContent=T("vSvCopies");
   const acts=["sv_backup","sv_auto","sv_keep","sv_import","sv_opensaves","sv_opencopies"].map(vIdx);
   // In the strip only the settings say their value (the date of the last copy is in the list, the folders just open).
@@ -3451,10 +3455,10 @@ function vSaves(s,pg){pg.innerHTML='<div class="vengs" id="v-engs"></div><div cl
   else if(!(SAVES.backups||[]).length)vEl("div","vempty",T("svNoCopyAbout"),box);
   else SAVES.backups.forEach(b=>{const i=vIdx("svb:"+b.id);if(i<0)return;const d=vFocus(vEl("div","vline vcopy",null,box),i);copies.push(i);
     vEl("span","",svWhen(b.made),d);vEl("span","vmuted",vCap(T("svK_"+b.kind))+(svLabel(b.label)?" · "+svLabel(b.label):""),d);vEl("em","",fsize(b.size),d);});
-  vBlock("trf",["trflv","trfvl"].map(vIdx),1,{down:"acts"});
+  vBlock("trf",ways.map(x=>vIdx(x.id)),shown.length>2?3:1,{down:"acts"});
   vBlock("acts",acts,"strip",{up:"trf",down:"copies"});vBlock("copies",copies,1,{up:"acts"});V.start=copies.length?"copies":"acts";
   // A transfer with nothing to carry is shown faint.
-  V.fill=()=>ROWEL.forEach((d,i)=>{if(d&&d.trf)d.classList.toggle("off",d.trf==="trflv"?!ENG.larp_saves:!vod().saves);});}
+  V.fill=()=>ROWEL.forEach((d,i)=>{if(d&&d.trf)d.classList.toggle("off",!svHeld(d.from));});}
 
 // Succès: how many are unlocked and the one in focus on the left, with the page's settings; every achievement as a tile on
 // the right (its picture when the player gave one, else a mark), in a grid the arrows walk through.
@@ -3686,10 +3690,6 @@ function bRmGo(keep){SND.pick();BRMB=true;post("bogdy_remove",{keep_saves:keep})
   if(b){rows.push({id:"bginst",label:()=>BST?bStep():T(b.installed?"eUpdBtn":"bInstall"),about:T("bogdyAbout"),isSet:()=>!!e1("bogdy")().isNew,
       val:()=>{const x=e1("bogdy")();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.installed?(x.latest?T("eUpToDate"):x.tag):x.latest;},act:bInstall});
     if(!b.installed)rows.push({id:"bgimp",label:T("bImport"),about:T("bImportAbout"),val:()=>b.elsewhere||"",act:bImport});
-    // Its saves to and from each other engine installed (the Saves page shows the two first engines' only).
-    if(b.installed)[["larp",ENG.installed],["vodka",vod().installed]].filter(x=>x[1]).forEach(([e])=>{
-      rows.push({id:"bgtrf_"+e,label:T("trfAB",vname(e),vname("bogdy")),about:T("trfAbout"),val:()=>svHeld(e)?"":T("trfNone"),act:()=>trf(e,"bogdy")});
-      rows.push({id:"bgtrb_"+e,label:T("trfAB",vname("bogdy"),vname(e)),about:T("trfAbout"),val:()=>svHeld("bogdy")?"":T("trfNone"),act:()=>trf("bogdy",e)});});
     if(b.installed)rows.push({id:"bgwarm",label:()=>T(BWARM?"warmStop":"warm"),about:T("bwAbout"),isSet:()=>BWARM,
       val:()=>BWARM?(WM[1]?num(WM[0])+" / "+num(WM[1]):"…"):b.prepared?(b.prepared.shaders?T("vwOk",num(b.prepared.shaders)):T("eShOk")):T("vwNever"),act:()=>BWARM?bwarmStop():bwarmGo()},
       {id:"bgrm",label:T("bRemove"),about:T("bRemoveAbout"),val:()=>BRMB?T("vrmBusy"):"",act:bRemove});}

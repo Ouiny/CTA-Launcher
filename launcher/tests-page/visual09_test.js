@@ -51,6 +51,10 @@ for(const lang of ["fr","en","es"]){
     ok(texts(E[0]).includes(T(p,"vSvAt",p.R(`svWhen(${NOW-DAY})`)))&&texts(E[0]).includes("2")&&texts(E[0]).includes(p.R(`fsize(${18*MB})`)),lang+" Larp's card: when, files, size "+J(texts(E[0])));
     ok(texts(E[2]).includes(p.R(`fsize(${12*MB})`)),lang+" Vodka's card: its size");
     // The transfer: an arrow each way; a press asks, the answer sends it the way it points.
+    // A third engine: three cards, then the six ways under them, each naming both ends.
+    {const q=page(CODE);feed(q,lang);q.R(`ENG.bogdy={installed:true,tag:"v3.0.0",saves:true}`);q.R("rebuild()");go(q,"saves");q.R("shown=\"\";draw()");const G=q.ids["v-engs"].children,ar=G[3]?G[3].children.filter(x=>x.className==="vtrf"):[];
+      ok(G.length===4&&G[2].engine==="bogdy"&&G[3].className==="vswap"&&ar.length===6&&ar.some(x=>x.trf==="trf_bogdy_larp"&&/VIctory Bogdy/.test(x.children[1].textContent)&&/Larp/.test(x.children[1].textContent)),lang+" three engines: "+G.length+" "+ar.map(x=>x.trf));
+      const b=ar.find(x=>x.trf==="trf_larp_bogdy");q.sent.length=0;b.onclick({});q.R("askEnd(true,true)");ok(q.sent.some(m=>m.cmd==="save_transfer"&&m.from==="larp"&&m.to==="bogdy"),lang+" larp to bogdy sent "+J(q.sent));}
     const arrows=E[1].children.filter(x=>x.className==="vtrf");ok(arrows.length===2&&arrows[0].trf==="trflv"&&arrows[1].trf==="trfvl",lang+" one arrow each way");
     ok(arrows[0].children[1].textContent===T(p,"vSvTo","Vodka")&&arrows[1].children[1].textContent===T(p,"vSvTo","Larp"),lang+" the arrows say where to");
     for(const [i,from,to] of [[0,"larp","vodka"],[1,"vodka","larp"]]){p.sent.length=0;arrows[i].onclick({});
