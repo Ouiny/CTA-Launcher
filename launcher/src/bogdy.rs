@@ -246,6 +246,50 @@ pub fn import(root: &Path) -> Result<String, String> {
     take(root, &from).map(|_| tag)
 }
 
+/// Its settings file before a first start: the engine writes it then, from the template its package
+/// carries (`scripts\default-settings.ini`); the same template is put there so that its options can
+/// be set without starting the game. Nothing when the file is there.
+pub fn settings_ready(root: &Path) {
+    let Some(home) = dir(root) else { return };
+    let to = home.join("data").join(saves::TITLE);
+    if !to.join("settings.ini").exists() && fs::create_dir_all(&to).is_ok() {
+        let _ = fs::copy(home.join("bin").join("scripts").join("default-settings.ini"), to.join("settings.ini"));
+    }
+}
+
+/// Once, for an engine taken from its own launcher: what the player has there comes along, a copy
+/// each time and that launcher's files left as they are. Its saves when ours holds none; its
+/// settings file in place of ours, ours kept beside (`settings.ini.avant_reprise`). Noted in
+/// `adopted.txt` so that it is never done twice. What was brought (`saves`, `settings`).
+fn adopt(home: &Path, theirs: Option<&Path>) -> Vec<&'static str> {
+    let note = home.join("adopted.txt");
+    let Some(theirs) = theirs.map(|t| t.join("data").join(saves::TITLE)).filter(|t| t.is_dir() && !note.exists()) else { return Vec::new() };
+    let ours = home.join("data").join(saves::TITLE);
+    let mut brought = Vec::new();
+    if fs::create_dir_all(&ours).is_ok() {
+        let empty = |d: &Path| fs::read_dir(d).map_or(true, |mut r| r.next().is_none());
+        if !empty(&theirs.join("saves")) && empty(&ours.join("saves")) && backend::copy_dir(&theirs.join("saves"), &ours.join("saves")).is_ok() {
+            brought.push("saves");
+        }
+        if theirs.join("settings.ini").is_file() {
+            let mine = ours.join("settings.ini");
+            if mine.is_file() {
+                let _ = fs::copy(&mine, ours.join("settings.ini.avant_reprise"));
+            }
+            if fs::copy(theirs.join("settings.ini"), &mine).is_ok() {
+                brought.push("settings");
+            }
+        }
+    }
+    let _ = fs::write(note, brought.join(" "));
+    brought
+}
+
+/// [`adopt`] for the engine of the game's folder, from its own launcher's folder on this PC.
+pub fn adopt_theirs(root: &Path) -> Vec<&'static str> {
+    dir(root).map(|home| adopt(&home, their_home().as_deref())).unwrap_or_default()
+}
+
 /// PowerShell 7, which the engine's scripts need: the one on the PATH, else Microsoft's usual place.
 fn pwsh() -> Option<PathBuf> {
     let on_path = std::env::var_os("PATH").into_iter().flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).map(|d| d.join("pwsh.exe"));
@@ -512,6 +556,19 @@ mod tests {
         fs::write(theirs.join("bogdy-cache").join("shaders").join("a"), b"x").unwrap();
         assert_eq!(cache_dir(&home, Some(&theirs)), theirs.join("bogdy-cache"));
         assert!(args(&script_command(&root, &game, PREPARE, &pwsh, Some(&theirs)).unwrap()).contains(&s(theirs.join("bogdy-cache"))));
+        // What the player had with its own launcher comes along once: saves into an empty place, settings in place of ours.
+        let (their_data, our_data) = (theirs.join("data").join(saves::TITLE), home.join("data").join(saves::TITLE));
+        fs::create_dir_all(their_data.join("saves").join("0009")).unwrap();
+        fs::write(their_data.join("saves").join("0009").join("a"), b"save").unwrap();
+        fs::write(their_data.join("settings.ini"), b"theirs").unwrap();
+        fs::write(home.join("bin").join("scripts").join("default-settings.ini"), b"template").unwrap();
+        settings_ready(&root);
+        assert_eq!(fs::read(our_data.join("settings.ini")).unwrap(), b"template");
+        assert_eq!(adopt(&home, Some(&theirs)), ["saves", "settings"]);
+        assert_eq!((fs::read(our_data.join("saves").join("0009").join("a")).unwrap(), fs::read(our_data.join("settings.ini")).unwrap(), fs::read(our_data.join("settings.ini.avant_reprise")).unwrap()), (b"save".to_vec(), b"theirs".to_vec(), b"template".to_vec()));
+        fs::write(our_data.join("settings.ini"), b"mine now").unwrap();
+        assert!(adopt(&home, Some(&theirs)).is_empty() && fs::read(our_data.join("settings.ini")).unwrap() == b"mine now", "never twice");
+        assert!(their_data.join("saves").join("0009").join("a").is_file());
         fs::remove_dir_all(home.join("bin").join("shader-replace")).unwrap();
         assert!(script_command(&root, &game, PLAY, &pwsh, None).is_err(), "an incomplete engine is not started");
         assert!(script_command(&base.join("none"), &game, PLAY, &pwsh, None).is_err());

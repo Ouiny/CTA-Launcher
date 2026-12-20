@@ -314,7 +314,7 @@ fn engine_info(root: &Path) -> Value {
     json!({"type": "engine", "source": source, "tag": tag, "warm": own_warm || preload, "preload": preload, "installed": backend::larp_dir(root).is_some(), "fork": backend::FORK_OFFERED, "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
         "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root), "pro": backend::ps5_pro_state(root)}, "larp_saves": saves::held(root, "larp"),
         // VIctory Bogdy, the third engine: made for AMD Radeon cards (`amd`: this PC's is one), and the one its own launcher already installed on this PC, to import (`elsewhere`).
-        "bogdy": {"installed": bogdy::dir(root).is_some(), "tag": bogdy::installed(root), "saves": saves::held(root, "bogdy"), "prepared": bogdy::prepared(root),
+        "bogdy": {"adopted": bogdy::adopt_theirs(root), "installed": bogdy::dir(root).is_some(), "tag": bogdy::installed(root), "saves": saves::held(root, "bogdy"), "prepared": bogdy::prepared(root),
             "amd": vodka::card_of(backend::engine_for_gpu()) == "amd", "elsewhere": bogdy::elsewhere()}})
 }
 
@@ -1666,6 +1666,7 @@ fn run_bogdy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
         "started": chrono::Local::now().to_rfc3339(),
     }));
     discord::playing("VIctory Bogdy", &s.console, None);
+    backend::settings_engine_ask("bogdy");
     quick::set_log(None);
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);

@@ -66,6 +66,9 @@ for(const lang of ["fr","en","es"]){
   host({type:"bogdy_done",tag:"v3.0.1"});
   ok(R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="bgimp")`),lang+" import offered");clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgimp").act()`);ok(last().cmd==="engine_attach",lang+" import sent");host({type:"engine_attached",engine:null});
   host({type:"bogdy_done",tag:"v3.0.0"});
+  // Installed beside another engine: its saves go each way from its panel, asked first.
+  host(E({bogdy:BOG({installed:true,tag:"v3.0.0",saves:true})}));{const rows=R(`SECS.find(s=>s.id==="eng").rows.filter(r=>/^bgtr/.test(r.id)).map(r=>r.id)`);ok(rows.includes("bgtrf_larp")&&rows.includes("bgtrb_larp"),lang+" save transfer rows "+J(rows));
+    clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgtrb_larp").act();askNav("left");askNav("a")`);ok(last().cmd==="save_transfer"&&last().from==="bogdy"&&last().to==="larp",lang+" transfer sent "+J(last()));}
   // Installed: three engines, asked at each start: Play sends to Moteurs; chosen, it starts with "bogdy"; its warm-up and removal.
   host(E({bogdy:BOG({installed:true,tag:"v3.0.0",amd:false})}));R(`S.display.engine_run=""`);R(`sec=0;rcur=0;zone="list";rebuild()`);
   clear();R("play()");ok(!sent.some(m=>m.cmd==="launch")&&R("SECS[sec].id")==="eng",lang+" three engines, asked: to Moteurs "+R("SECS[sec].id"));

@@ -1046,12 +1046,17 @@ static SETTINGS_WISH: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8:
 
 /// Asks for `engine`'s settings file from now on (anything else: no wish).
 pub fn settings_engine_ask(engine: &str) {
-    SETTINGS_WISH.store(match engine { "larp" => 1, "vodka" => 2, _ => 0 }, std::sync::atomic::Ordering::SeqCst);
+    SETTINGS_WISH.store(match engine { "larp" => 1, "vodka" => 2, "bogdy" => 3, _ => 0 }, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// The engine whose settings file is read and written: the one asked for when
 /// it is installed, else Larp, else Vodka when it is the only one there.
 pub fn settings_engine(root: &Path) -> &'static str {
+    // VIctory Bogdy's options are its own list, never mixed with the two others': when it is asked for, or the only engine there.
+    let (wish, larp, vodka) = (SETTINGS_WISH.load(std::sync::atomic::Ordering::SeqCst), larp_dir(root).is_some(), crate::vodka::dir(root).is_some());
+    if crate::bogdy::dir(root).is_some() && (wish == 3 || (!larp && !vodka)) {
+        return "bogdy";
+    }
     settings_engine_of(SETTINGS_WISH.load(std::sync::atomic::Ordering::SeqCst), larp_dir(root).is_some(), crate::vodka::dir(root).is_some())
 }
 
@@ -1067,7 +1072,11 @@ fn settings_engine_of(wish: u8, larp: bool, vodka: bool) -> &'static str {
 /// An engine's settings file: both keep it under their own data folder, at
 /// the same place in it (the keys differ, so the two never share one file).
 fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
-    let home = if engine == "vodka" { crate::vodka::dir(root)? } else { larp_dir(root)? };
+    let home = match engine {
+        "vodka" => crate::vodka::dir(root)?,
+        "bogdy" => crate::bogdy::dir(root)?,
+        _ => larp_dir(root)?,
+    };
     Some(home.join("data").join("7952987A").join("settings.ini"))
 }
 
@@ -1140,6 +1149,9 @@ fn what_one_engine_keeps_in_its_file_is_passed_to_the_other_at_its_start() {
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
     let first = settings_engine(root);
     let mut out = engine_settings(root, first);
+    if first == "bogdy" {
+        return out;
+    }
     let second = other_engine(first);
     if engine_settings_file(root, second).is_none() {
         return out;
@@ -1372,8 +1384,11 @@ pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
     if engine == "vodka" {
         vodka_complete(root);
     }
+    if engine == "bogdy" {
+        crate::bogdy::settings_ready(root);
+    }
     let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
-    if engine == "vodka" {
+    if engine == "vodka" || engine == "bogdy" {
         return out;
     }
     if city_engine(root) {
@@ -1506,6 +1521,9 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
 /// option and lists the value takes it; refused when neither does.
 pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
     let first = settings_engine(root);
+    if first == "bogdy" {
+        return set_engine_setting(root, first, key, value);
+    }
     let second = other_engine(first);
     let (mine, theirs) = (engine_settings(root, first), engine_settings(root, second));
     // The page names an option by the first engine's key, or by the second's for one only it has.
