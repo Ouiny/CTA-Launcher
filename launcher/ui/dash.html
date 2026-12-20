@@ -1193,7 +1193,7 @@ function sfx(n,vol,at,off,fade,to){if(MUTE||!SFX[n])return null;try{AC=AC||new A
 Object.keys(SFXV).forEach(k=>{const made=SND[k],[n,v]=SFXV[k];SND[k]=()=>{if(!sfx(n,v))return made();if(PAD&&k==="no")buzz(PAD,90,.5,0);if(PAD&&k==="launch")buzz(PAD,700,.6,.9);};sfxLoad(n);});
 
 // --- The engine's own settings (its file, the one its menu over the game, F10, writes too) ---
-let MODS=[],LSET=[],SENG="larp",ROOT="",OVER="none",gcur=0,ARMED=false,QARM=false;
+let MODS=[],OMODS={},LSET=[],SENG="larp",ROOT="",OVER="none",gcur=0,ARMED=false,QARM=false;
 // Back from the folder of mods: what is in it now.
 addEventListener("focus",()=>{if(ROOT)post("mods");});
 // The seconds played through this launcher, and the PC as the host read it (null until it has).
@@ -2022,14 +2022,18 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by0=keys=>ke
      {id:"musr",label:T("musReset"),about:T("musResetAbout"),val:()=>T(MUS?"musDrop":"vidNone"),act:()=>{if(!MUS)return SND.no();SND.pick();post("reset_music");}},
      {id:"quit2",label:T("quit2"),about:T("quit2About"),val:()=>"",act:()=>{SND.back();post("quit");}}]},
    ...svSec(),...achSec(),...shotSec(),
-   ...(ENG.installed?[{id:"mods",name:T("secMods"),rows:[
+   ...(ENG.installed||modEngs().length?[{id:"mods",name:T("secMods"),rows:[...(ENG.installed?[
      {id:"modsall",grp:"modsLarp",label:T("modsAll"),about:T("modsAllAbout"),val:()=>T(S.display.larp_mods==="off"?"modsOff":"modsOn"),isSet:()=>S.display.larp_mods==="off",
        opts:()=>[["",T("modsOn"),MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone")],["off",T("modsOff"),""]],get:()=>S.display.larp_mods||"",set:v=>{S.display.larp_mods=v;post("save");}},
      ...MODS.map(m=>({id:"mod:"+m[0],label:m[0],about:()=>T("modAbout")+modInfo(m[0]),val:()=>T(m[1]?"modOn":"modOff"),isSet:()=>!m[1],
        act:()=>{if(RUN){SND.no();return setStatus("modsRun");}SND.pick();post("mod_toggle",{name:m[0]});}})),
-     {id:"modsdir",label:T("modsDir"),about:T("modsDirAbout"),val:()=>MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone"),act:()=>{SND.pick();post("open",{what:"mods"});}},
-     // Vodka keeps its own folder of mods: said only when Vodka is installed, with the way to that folder.
-     ...(vod().installed?[{id:"vmods",grp:"modsVodka",label:T("vmods"),about:T("vmodsAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"file",path:ROOT+"\\vodka\\mods"});}}]:[])]}]:[]),
+     {id:"modsdir",label:T("modsDir"),about:T("modsDirAbout"),val:()=>MODS.length?T("modsCount",MODS.filter(m=>m[1]).length,MODS.length):T("modsNone"),act:()=>{SND.pick();post("open",{what:"mods"});}}]:[]),
+     // Each other engine installed keeps its own folder of mods: its mods under its name, switched as Larp's are, then the way to that folder.
+     ...modEngs().flatMap(e=>{const list=OMODS[e]||[],v=e==="vodka";
+       return [...list.map(m=>({id:"mod:"+e+"/"+m[0],label:m[0],about:()=>bmNote(e+"/"+m[0])+T("modAbout")+modInfo(e+"/"+m[0]),val:()=>T(m[1]?"modOn":"modOff"),isSet:()=>!m[1],
+           act:()=>{if(RUN){SND.no();return setStatus("modsRun");}SND.pick();post("mod_toggle",{engine:e,name:m[0]});}})),
+         {id:v?"vmods":"bmods",label:T(v?"vmods":"bmods"),about:T(v?"vmodsAbout":"bmodsAbout"),val:()=>list.length?T("modsCount",list.filter(m=>m[1]).length,list.length):T("open"),
+           act:()=>{SND.pick();post("open",{what:"file",path:ROOT+(v?"\\vodka\\mods":"\\bogdy\\bin\\mods")});}}].map((r,i)=>i?r:Object.assign(r,{grp:v?"modsVodka":"modsBogdy"}));})]}]:[]),
    {id:"store",name:T("tabStore"),rows:stRows().concat([
      {id:"root",label:T("root"),about:T("rootAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"root"});}}])},
   ].filter(s=>s.rows.length).map(s=>Object.assign(s,{tab:TABOF[s.id]||"set"}));}
@@ -2205,6 +2209,8 @@ function stRows(){if(!STORE){if(!STASK&&ROOT){STASK=true;post("storage");}return
       ...(cur?{}:{act:()=>stDel(id,{ids:[it.id]},stName(it),T("askStDel",fsize(it.size))+"\n\n"+it.id)})};};
   return [...first([{id:"st_engine",whose:"larp",info:true,label:T("stEngine"),about:T("stEngineAbout"),val:()=>(ENG.source?eName(ENG.source)+" "+ENG.tag:T("engBy"))+" · "+fsize(STORE.engine)},...by("larp").map(line)],"grpLarp"),
     ...(STORE.vodka!=null||by("vodka").length?first([...(STORE.vodka!=null?[{id:"st_vodka",whose:"vodka",info:true,label:T("stVodka"),about:T("stVodkaAbout"),val:()=>(vod().tag?"Vodka "+vod().tag+" · ":"")+fsize(STORE.vodka)}]:[]),...by("vodka").map(line)],"grpVodka"):[]),
+    ...(STORE.bogdy!=null||by("bogdy").length?first([...(STORE.bogdy!=null?[{id:"st_bogdy",whose:"bogdy",info:true,label:T("stBogdy"),about:T("stBogdyAbout"),val:()=>(ENG.bogdy&&ENG.bogdy.tag?"VIctory Bogdy "+ENG.bogdy.tag+" · ":"")+fsize(STORE.bogdy)}]:[]),...by("bogdy").map(line),
+      ...(STORE.bogdy_cache?[{id:"st_bogdy_cache",whose:"bogdy",info:true,label:T("stBogdyCache"),about:T("stBogdyCacheAbout")+"\n\n"+STORE.bogdy_cache.path,val:()=>fsize(STORE.bogdy_cache.size)+" · "+T("stCurrent")}]:[])],"bogdyHead"):[]),
     ...first(by("").map(line),"stShared"),
     {id:"st_all",grp:"stOldHead",label:()=>T("stAll"),about:T("stAllAbout"),val:()=>STBUSY?T("stBusy"):old.length?fsize(sum):T("stNone"),isSet:()=>!!old.length,
       act:()=>old.length?stDel("st_all",{all:true},T("stAll"),T("askStAll",old.length,fsize(sum))):SND.no()}];}
@@ -2438,7 +2444,7 @@ window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;ptrApply();post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
     theme();vidSet(m.video);musSet(m.music);
     RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("settings_engine",{engine:S.display.engine_run||""});post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");if(!INTRO)SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
-  case "mods":MODS=m.items||[];rebuild();break;
+  case "mods":MODS=m.items||[];OMODS=m.others||{};rebuild();break;
   case "sysinfo":SYSINFO=m.info;rebuild();break;
   case "vodka_profile":STK="";$("status").textContent=T(m.id==="back"?"proBackDone":"proDone",m.changed);break;
 case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.items||[]).length!==LSET.length,ask=RECASK;SENG=m.engine||"larp";LSET=m.items||[];recOffer();if(first||ask!==RECASK)rebuild();else draw();break;}
@@ -3180,7 +3186,11 @@ ERRS.push(["Aucun moteur précédent n'est gardé.","No engine from before is ke
   ["Aucun journal à mettre dans le rapport.","No log to put in the report.","Ningún registro que poner en el informe."],["Capture non faite : ","Capture not made: ","Captura no hecha: "],["Succès non remis à zéro : le jeu tourne.","Achievements not started over: the game is running.","Logros no reiniciados: el juego está en marcha."],["Succès non remis à zéro : ","Achievements not started over: ","Logros no reiniciados: "],["Carte non dessinée : ","Card not drawn: ","Tarjeta no dibujada: "],["Capture introuvable : ","Capture not found: ","Captura no encontrada: "]);
 // What a mod's file says of itself, after its line's own text.
 let MODABOUT={};
-const modInfo=n=>{const a=MODABOUT[n];if(!a)return "";const l=[];if(a.about)l.push(T("modInfoAbout",a.about));if(a.version)l.push(T("modInfoVer",a.version));if(a.maker)l.push(T("modInfoMaker",a.maker));l.push(T("modInfoFile",fsize(a.size||0),a.at||"—"));return "\n\n"+l.join("\n");};
+const modEngs=()=>["vodka","bogdy"].filter(e=>OMODS[e]||(e==="vodka"?vod().installed:!!(ENG.bogdy&&ENG.bogdy.installed))),
+// A mod by its row's key: its name (Larp's) or `<engine>/<name>` (another engine's).
+modGet=k=>{const i=k.indexOf("/");return (i<0?MODS:OMODS[k.slice(0,i)]||[]).find(x=>x[0]===(i<0?k:k.slice(i+1)));},
+bmNote=k=>/^bogdy\/bogdymenu\.asi$/i.test(k)?T("modAboutBM")+"\n\n":"",
+modInfo=n=>{const a=MODABOUT[n];if(!a)return "";const l=[];if(a.about)l.push(T("modInfoAbout",a.about));if(a.version)l.push(T("modInfoVer",a.version));if(a.maker)l.push(T("modInfoMaker",a.maker));l.push(T("modInfoFile",fsize(a.size||0),a.at||"—"));return "\n\n"+l.join("\n");};
 // A window that only tells: one answer, which closes it.
 function tell(title,text){ask(title,text,"",()=>{});ASK.one=true;$("a-yes").style.display="none";$("a-no").textContent=T("askOk");askDraw();}
 {const e=askEnd;askEnd=function(yes,chose){$("a-yes").style.display="";return e(yes,chose);};const n=askNav;askNav=function(k){if(ASK&&ASK.one&&["left","right","up","down"].includes(k))return SND.no();return n(k);};}
@@ -3247,7 +3257,7 @@ post("init");
 // --- The pages of 0.9: the seven tabs' names, Réglages' groups, the engines' warm-up and Vodka's removal ---
 Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegardes",tabAch:"Succès",tabShot:"Captures",tabMods:"Mods",tabStore:"Stockage",
   gKb:"Clavier et souris",grpDisp:"Écran",grpScale:"Mise à l'échelle et netteté",grpFx:"Effets d'image",grpOther:"Autres",grpFlow:"Fluidité",grpLoad:"Charge du PC",grpPanel:"Panneau de performances",grpStick:"Sticks de la manette",proRow:"Profil PS5 Pro (Vodka)",proAbout:"Le jeu tourne en Series X et 47 réglages de détail sont montés d'un coup : reflets, miroirs, ombres, éclairage, eau, textures des véhicules, ray tracing plus poussé. C'est le profil du launcher de Vodka 0.8, pas les réglages de la vraie console. Demande 12 Go de mémoire vidéo et coûte des images par seconde. Tes réglages d'avant sont gardés : le même bouton les remet. Vodka seulement.",proOff:"Désactivé",proOn:"Actif",proOnBack:"Actif · appuie pour revenir",proQ:"Activer le profil PS5 Pro ?",proText:"47 réglages de détail de Vodka passent au niveau du profil. Tes réglages actuels sont gardés pour pouvoir revenir en arrière.",proYes:"Activer",proBackQ:"Revenir à tes réglages ?",proBackText:"Les réglages que le profil PS5 Pro a remplacés sont remis comme ils étaient.",proBackYes:"Revenir",proDone:"Profil PS5 Pro activé : {0} réglages changés.",proBackDone:"Tes réglages sont remis : {0} réglages changés.",proRun:"Ferme le jeu avant de changer de profil.",grpPadMap:"Manette",grpShadow:"Ombres",grpWater:"Eau",grpTex:"Textures",grpDist:"Distance et détail",grpLight:"Éclairage et reflets",grpChar:"Personnages et effets",grpTech:"Technique",grpEng:"Moteurs",grpLauncher:"Launcher",grpRun:"Au lancement",grpLarp:"Larp",grpVodka:"Vodka",
-  modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Dossier des mods de Vodka",vmodsAbout:"Vodka a son propre dossier de mods (vodka\\mods), à part de celui de Larp : les mods de Larp ne s'y chargent pas, et le launcher ne liste pas ceux de Vodka. Ouvre-le pour y poser ou retirer les siens.",
+  modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Dossier des mods de Vodka",vmodsAbout:"Vodka a son propre dossier de mods (vodka\\mods), à part de celui de Larp : les mods de Larp ne s'y chargent pas. Ouvre-le pour y poser les siens, puis reviens : ils apparaissent ici.",modsBogdy:"Mods de VIctory Bogdy",bmods:"Dossier des mods de VIctory Bogdy",bmodsAbout:"VIctory Bogdy a son propre dossier de mods (bogdy\\bin\\mods), à part de ceux de Larp et de Vodka. Ouvre-le pour y poser les siens, puis reviens : ils apparaissent ici. Avec un mod à toi actif dans ce dossier, le jeu ne débloque aucun succès.",modAboutBM:"Le Bogdy Menu est livré avec le moteur : il ne coupe pas les succès.",bogdyHead:"VIctory Bogdy",stBogdy:"Moteur VIctory Bogdy",stBogdyAbout:"La place que prend le moteur VIctory Bogdy installé (dossier bogdy\\bin). Il ne se supprime pas ici.",stBogdyCache:"Cache du launcher VIctory Bogdy",stBogdyCacheAbout:"VIctory Bogdy lit le cache de shaders que son propre launcher a rempli sur ce PC, en dehors du dossier du jeu. Il est compté ici pour voir la place qu'il prend ; il ne se supprime pas depuis ce launcher.",
   stVodka:"Moteur Vodka",stVodkaAbout:"La place que prend le moteur Vodka installé, à côté de Larp.",stShared:"Launcher et autres",stOldHead:"Ce qui ne sert plus",stK_logs:"Journaux",stA_logs:"Les journaux que le moteur écrit à chaque lancement. Ils servent à comprendre un plantage ; les supprimer ne change rien au jeu.",
   svCardAbout:"Les sauvegardes de {0}, telles que le jeu les a écrites : quand elles ont changé pour la dernière fois et la place qu'elles prennent.",svCardNone:"{0} n'a pas encore de sauvegardes de ce jeu.",
   hOpen:"Ouvrir",hToggle:"Activer ou couper",hChange:"Changer",quitAsk:"Quitter le launcher ?",quitAskSub:"Le launcher se ferme. Tes réglages sont déjà enregistrés.",
@@ -3268,7 +3278,7 @@ Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegarde
   trEndX:"Ce tour se revoit quand tu veux dans Réglages, Launcher, ligne « Revoir le tutoriel »."});
 Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:"Achievements",tabShot:"Captures",tabMods:"Mods",tabStore:"Storage",
   gKb:"Keyboard and mouse",grpDisp:"Screen",grpScale:"Scaling and sharpness",grpFx:"Picture effects",grpOther:"Others",grpFlow:"Smoothness",grpLoad:"Load on the PC",grpPanel:"Performance panel",grpStick:"Controller sticks",proRow:"PS5 Pro profile (Vodka)",proAbout:"The game runs as Series X and 47 detail settings are raised at once: reflections, mirrors, shadows, lighting, water, vehicle textures, heavier ray tracing. It is the profile of Vodka 0.8's launcher, not the real console's settings. Needs 12 GB of video memory and costs frames per second. Your settings from before are kept: the same button puts them back. Vodka only.",proOff:"Off",proOn:"On",proOnBack:"On · press to go back",proQ:"Turn the PS5 Pro profile on?",proText:"47 of Vodka's detail settings go to the profile's level. Your current settings are kept so you can go back.",proYes:"Turn on",proBackQ:"Go back to your settings?",proBackText:"The settings the PS5 Pro profile replaced are put back as they were.",proBackYes:"Go back",proDone:"PS5 Pro profile on: {0} settings changed.",proBackDone:"Your settings are back: {0} settings changed.",proRun:"Close the game before changing the profile.",grpPadMap:"Gamepad",grpShadow:"Shadows",grpWater:"Water",grpTex:"Textures",grpDist:"Distance and detail",grpLight:"Lighting and reflections",grpChar:"Characters and effects",grpTech:"Technical",grpEng:"Engines",grpLauncher:"Launcher",grpRun:"At start",grpLarp:"Larp",grpVodka:"Vodka",
-  modsLarp:"Larp's mods",modsVodka:"Vodka's mods",vmods:"Vodka's mods folder",vmodsAbout:"Vodka has its own mods folder (vodka\\mods), apart from Larp's: Larp's mods are not loaded from it, and the launcher does not list Vodka's. Open it to add or take away its mods.",
+  modsLarp:"Larp's mods",modsVodka:"Vodka's mods",vmods:"Vodka's mods folder",vmodsAbout:"Vodka has its own mods folder (vodka\\mods), apart from Larp's: Larp's mods are not loaded from it. Open it to add its mods, then come back: they appear here.",modsBogdy:"VIctory Bogdy's mods",bmods:"VIctory Bogdy's mods folder",bmodsAbout:"VIctory Bogdy has its own mods folder (bogdy\\bin\\mods), apart from Larp's and Vodka's. Open it to add its mods, then come back: they appear here. With a mod of yours active in that folder, the game unlocks no achievement.",modAboutBM:"The Bogdy Menu comes with the engine: it does not turn the achievements off.",bogdyHead:"VIctory Bogdy",stBogdy:"VIctory Bogdy engine",stBogdyAbout:"The space taken by the VIctory Bogdy engine installed (folder bogdy\\bin). It cannot be deleted here.",stBogdyCache:"VIctory Bogdy launcher's cache",stBogdyCacheAbout:"VIctory Bogdy reads the shader cache its own launcher filled on this PC, outside the game's folder. It is counted here to show the space it takes; it cannot be deleted from this launcher.",
   stVodka:"Vodka engine",stVodkaAbout:"The space taken by the Vodka engine installed beside Larp.",stShared:"Launcher and others",stOldHead:"No longer used",stK_logs:"Logs",stA_logs:"The logs the engine writes at each start. They help understand a crash; deleting them changes nothing in the game.",
   svCardAbout:"{0}'s saves, as the game wrote them: when they last changed and the space they take.",svCardNone:"{0} has no saves of this game yet.",
   hOpen:"Open",hToggle:"Turn on or off",hChange:"Change",quitAsk:"Quit the launcher?",quitAskSub:"The launcher closes. Your settings are already saved.",
@@ -3289,7 +3299,7 @@ Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:
   trEndX:"You can take this tour again whenever you like in Settings, Launcher, “Replay the tutorial”."});
 Object.assign(I18N.es,{tabHome:"Inicio",tabSet:"Ajustes",tabSaves:"Partidas",tabAch:"Logros",tabShot:"Capturas",tabMods:"Mods",tabStore:"Almacenamiento",
   gKb:"Teclado y ratón",grpDisp:"Pantalla",grpScale:"Escalado y nitidez",grpFx:"Efectos de imagen",grpOther:"Otros",grpFlow:"Fluidez",grpLoad:"Carga del PC",grpPanel:"Panel de rendimiento",grpStick:"Sticks del mando",proRow:"Perfil PS5 Pro (Vodka)",proAbout:"El juego funciona como Series X y 47 ajustes de detalle suben de golpe: reflejos, espejos, sombras, iluminación, agua, texturas de vehículos, trazado de rayos más exigente. Es el perfil del launcher de Vodka 0.8, no los ajustes de la consola real. Pide 12 GB de memoria de vídeo y cuesta imágenes por segundo. Tus ajustes de antes se guardan: el mismo botón los devuelve. Solo Vodka.",proOff:"Desactivado",proOn:"Activo",proOnBack:"Activo · pulsa para volver",proQ:"¿Activar el perfil PS5 Pro?",proText:"47 ajustes de detalle de Vodka pasan al nivel del perfil. Tus ajustes actuales se guardan para poder volver.",proYes:"Activar",proBackQ:"¿Volver a tus ajustes?",proBackText:"Los ajustes que el perfil PS5 Pro sustituyó vuelven a como estaban.",proBackYes:"Volver",proDone:"Perfil PS5 Pro activado: {0} ajustes cambiados.",proBackDone:"Tus ajustes han vuelto: {0} ajustes cambiados.",proRun:"Cierra el juego antes de cambiar de perfil.",grpPadMap:"Mando",grpShadow:"Sombras",grpWater:"Agua",grpTex:"Texturas",grpDist:"Distancia y detalle",grpLight:"Iluminación y reflejos",grpChar:"Personajes y efectos",grpTech:"Técnico",grpEng:"Motores",grpLauncher:"Launcher",grpRun:"Al iniciar",grpLarp:"Larp",grpVodka:"Vodka",
-  modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Carpeta de mods de Vodka",vmodsAbout:"Vodka tiene su propia carpeta de mods (vodka\\mods), aparte de la de Larp: los mods de Larp no se cargan desde ella y el launcher no lista los de Vodka. Ábrela para poner o quitar sus mods.",
+  modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Carpeta de mods de Vodka",vmodsAbout:"Vodka tiene su propia carpeta de mods (vodka\\mods), aparte de la de Larp: los mods de Larp no se cargan desde ella. Ábrela para poner sus mods y vuelve: aparecen aquí.",modsBogdy:"Mods de VIctory Bogdy",bmods:"Carpeta de mods de VIctory Bogdy",bmodsAbout:"VIctory Bogdy tiene su propia carpeta de mods (bogdy\\bin\\mods), aparte de las de Larp y Vodka. Ábrela para poner sus mods y vuelve: aparecen aquí. Con un mod tuyo activo en esa carpeta, el juego no desbloquea ningún logro.",modAboutBM:"El Bogdy Menu viene con el motor: no desactiva los logros.",bogdyHead:"VIctory Bogdy",stBogdy:"Motor VIctory Bogdy",stBogdyAbout:"El espacio que ocupa el motor VIctory Bogdy instalado (carpeta bogdy\\bin). No se elimina aquí.",stBogdyCache:"Caché del launcher de VIctory Bogdy",stBogdyCacheAbout:"VIctory Bogdy lee la caché de shaders que su propio launcher llenó en este PC, fuera de la carpeta del juego. Se cuenta aquí para ver el espacio que ocupa; no se elimina desde este launcher.",
   stVodka:"Motor Vodka",stVodkaAbout:"El espacio que ocupa el motor Vodka instalado junto a Larp.",stShared:"Launcher y otros",stOldHead:"Lo que ya no sirve",stK_logs:"Registros",stA_logs:"Los registros que el motor escribe en cada inicio. Sirven para entender un cierre; borrarlos no cambia nada en el juego.",
   svCardAbout:"Las partidas de {0}, tal como las escribió el juego: cuándo cambiaron por última vez y el espacio que ocupan.",svCardNone:"{0} todavía no tiene partidas de este juego.",
   hOpen:"Abrir",hToggle:"Activar o desactivar",hChange:"Cambiar",quitAsk:"¿Salir del launcher?",quitAskSub:"El launcher se cierra. Tus ajustes ya están guardados.",
@@ -3361,8 +3371,8 @@ Object.assign(I18N.fr,{vSvTrf:"Transférer",vSvTrfSub:"d'un moteur à l'autre",v
   vAchPct:"{0} % des succès",vAchLast:"Dernier : « {0} », {1}",vAchOff:"Les succès sont désactivés : le jeu n'en signale aucun.",
   vShotEmpty:"Aucune capture pour l'instant : pendant une partie, F4 en enregistre une.",vShotScan:"Lecture des captures…",
   vModsEmpty:"Aucun mod dans le dossier des mods de Larp : « Dossier des mods » l'ouvre pour en ajouter.",vModsNote:"Avec un mod actif, le jeu ne débloque aucun succès.",
-  vModsVodka:"Vodka a son propre dossier : le launcher ne liste pas ses mods.",
-  vStTotal:"{0} utilisés par le launcher et les moteurs",vStCat_larp:"Cache de Larp",vStCat_vodka:"Cache de Vodka",vStCat_shots:"Captures",vStCat_copies:"Copies de sauvegardes",vStCat_rest:"Moteurs, journaux et autres",
+  vModsVodka:"Vodka a son propre dossier : les mods de Larp ne s'y chargent pas.",vModsBogdy:"VIctory Bogdy a son propre dossier. Le Bogdy Menu, livré avec le moteur, ne coupe pas les succès.",
+  vStTotal:"{0} utilisés par le launcher et les moteurs",vStCat_larp:"Cache de Larp",vStCat_vodka:"Cache de Vodka",vStCat_bogdy:"Cache de VIctory Bogdy",vStCat_shots:"Captures",vStCat_copies:"Copies de sauvegardes",vStCat_rest:"Moteurs, journaux et autres",
   vStC_cur:"En service : gardé",vStC_eng:"Le moteur lui-même",vStC_cache:"Se refait au prochain lancement, c'est long",vStC_engine:"Plus de retour au moteur d'avant",
   vStC_file:"Ancien fichier, plus utilisé",vStC_kept:"Gardé de côté par une mise à jour",vStC_captures:"Toutes les captures effacées",vStC_reports:"Aucun effet sur le jeu",
   vStC_logs:"Les anciens journaux effacés",vStC_copies:"Se gèrent dans Sauvegardes"});
@@ -3371,8 +3381,8 @@ Object.assign(I18N.en,{vSvTrf:"Transfer",vSvTrfSub:"from one engine to the other
   vAchPct:"{0}% of the achievements",vAchLast:"Last: “{0}”, {1}",vAchOff:"The achievements are off: the game reports none.",
   vShotEmpty:"No capture yet: during a game, F4 keeps one.",vShotScan:"Reading the captures…",
   vModsEmpty:"No mod in Larp's mods folder: “Mods folder” opens it to add some.",vModsNote:"With a mod active, the game unlocks no achievement.",
-  vModsVodka:"Vodka has its own folder: the launcher does not list its mods.",
-  vStTotal:"{0} used by the launcher and the engines",vStCat_larp:"Larp's cache",vStCat_vodka:"Vodka's cache",vStCat_shots:"Captures",vStCat_copies:"Save copies",vStCat_rest:"Engines, logs and others",
+  vModsVodka:"Vodka has its own folder: Larp's mods are not loaded from it.",vModsBogdy:"VIctory Bogdy has its own folder. The Bogdy Menu, which comes with the engine, does not turn the achievements off.",
+  vStTotal:"{0} used by the launcher and the engines",vStCat_larp:"Larp's cache",vStCat_vodka:"Vodka's cache",vStCat_bogdy:"VIctory Bogdy's cache",vStCat_shots:"Captures",vStCat_copies:"Save copies",vStCat_rest:"Engines, logs and others",
   vStC_cur:"In use: kept",vStC_eng:"The engine itself",vStC_cache:"Rebuilt at the next start, which takes long",vStC_engine:"No more going back to the engine before",
   vStC_file:"An old file, no longer used",vStC_kept:"Put aside by an update",vStC_captures:"Every capture erased",vStC_reports:"No effect on the game",
   vStC_logs:"The old logs erased",vStC_copies:"Managed in Saves"});
@@ -3381,8 +3391,8 @@ Object.assign(I18N.es,{vSvTrf:"Transferir",vSvTrfSub:"de un motor a otro",vSvTo:
   vAchPct:"{0} % de los logros",vAchLast:"Último: «{0}», {1}",vAchOff:"Los logros están desactivados: el juego no comunica ninguno.",
   vShotEmpty:"Ninguna captura por ahora: durante una partida, F4 guarda una.",vShotScan:"Leyendo las capturas…",
   vModsEmpty:"Ningún mod en la carpeta de mods de Larp: «Carpeta de mods» la abre para añadir alguno.",vModsNote:"Con un mod activo, el juego no desbloquea ningún logro.",
-  vModsVodka:"Vodka tiene su propia carpeta: el launcher no lista sus mods.",
-  vStTotal:"{0} usados por el launcher y los motores",vStCat_larp:"Caché de Larp",vStCat_vodka:"Caché de Vodka",vStCat_shots:"Capturas",vStCat_copies:"Copias de partidas",vStCat_rest:"Motores, registros y otros",
+  vModsVodka:"Vodka tiene su propia carpeta: los mods de Larp no se cargan desde ella.",vModsBogdy:"VIctory Bogdy tiene su propia carpeta. El Bogdy Menu, que viene con el motor, no desactiva los logros.",
+  vStTotal:"{0} usados por el launcher y los motores",vStCat_larp:"Caché de Larp",vStCat_vodka:"Caché de Vodka",vStCat_bogdy:"Caché de VIctory Bogdy",vStCat_shots:"Capturas",vStCat_copies:"Copias de partidas",vStCat_rest:"Motores, registros y otros",
   vStC_cur:"En uso: se conserva",vStC_eng:"El propio motor",vStC_cache:"Se rehace en el próximo inicio, tarda",vStC_engine:"Ya no se puede volver al motor anterior",
   vStC_file:"Un archivo antiguo, ya sin uso",vStC_kept:"Apartado por una actualización",vStC_captures:"Se borran todas las capturas",vStC_reports:"Ningún efecto en el juego",
   vStC_logs:"Se borran los registros antiguos",vStC_copies:"Se gestionan en Partidas"});
@@ -3519,26 +3529,29 @@ function vShot(s,pg){pg.innerHTML='<div class="vp" id="v-left"><div class="vhead
 function vMods(s,pg){pg.innerHTML='<div class="vp" id="v-left"><div class="vhead"><h3 id="v-mhead"></h3></div><div class="vscroll" id="v-mods"></div></div>'+
     '<div class="vp vabout" id="v-side"><h2 id="v-mn"></h2><div class="vmuted" id="v-ms"></div><p id="v-ma"></p><div class="vset vopts" id="v-mset"></div><div class="vnote" id="v-mnote"></div></div>';
   const box=$("v-mods"),mods=[];
-  s.rows.forEach((r,i)=>{if(!/^mod:/.test(r.id))return;const d=vFocus(vEl("div","vline",null,box),i);mods.push(i);d._mod=r.id.slice(4);vEl("span","",r.id.slice(4),d);d._tog=vEl("i","vtog",null,d);});
-  if(!mods.length)vEl("div","vempty",T("vModsEmpty"),box);
-  const vm=vIdx("vmods");if(vm>=0){vEl("div","vgrp",T("modsVodka"),box);vLine(vm,box);vEl("div","vfaint",T("vModsVodka"),box).style.padding=".4rem 1.1rem";mods.push(vm);}
-  const set=["modsall","modsdir"].map(vIdx);set.forEach(i=>{if(i>=0)vLine(i,$("v-mset"));});$("v-mnote").textContent=T("vModsNote");
-  vBlock("mods",mods,1,{right:"set"});vBlock("set",set,1,{left:"mods"});V.start="mods";
-  V.fill=s=>{const on=MODS.filter(m=>m[1]).length;$("v-mhead").textContent=T("modsLarp")+(MODS.length?" · "+T("modsCount",on,MODS.length):"");
-    ROWEL.forEach(d=>{if(d&&d._tog){const m=MODS.find(x=>x[0]===d._mod);d._tog.classList.toggle("y",!!(m&&m[1]));d.classList.toggle("off",S.display.larp_mods==="off");}});
+  const sw=(r,i)=>{const d=vFocus(vEl("div","vline",null,box),i);mods.push(i);d._mod=r.id.slice(4);vEl("span","",txt(r.label),d);d._tog=vEl("i","vtog",null,d);};
+  s.rows.forEach((r,i)=>{if(/^mod:[^/]*$/.test(r.id))sw(r,i);});
+  if(!mods.length&&ENG.installed)vEl("div","vempty",T("vModsEmpty"),box);
+  // Each other engine's mods under its name, then the way to its folder.
+  [["vodka","vmods","modsVodka","vModsVodka"],["bogdy","bmods","modsBogdy","vModsBogdy"]].forEach(([e,dir,g,note])=>{const at=vIdx(dir);if(at<0)return;vEl("div","vgrp",T(g),box);
+    s.rows.forEach((r,i)=>{if(r.id.startsWith("mod:"+e+"/"))sw(r,i);});vLine(at,box);vEl("div","vfaint",T(note),box).style.padding=".4rem 1.1rem";mods.push(at);});
+  const set=["modsall","modsdir"].map(vIdx).filter(i=>i>=0);set.forEach(i=>vLine(i,$("v-mset")));$("v-mnote").textContent=T("vModsNote");
+  vBlock("mods",mods,1,set.length?{right:"set"}:{});if(set.length)vBlock("set",set,1,{left:"mods"});V.start="mods";
+  V.fill=s=>{const on=MODS.filter(m=>m[1]).length;$("v-mhead").textContent=ENG.installed?T("modsLarp")+(MODS.length?" · "+T("modsCount",on,MODS.length):""):T("secMods");
+    ROWEL.forEach(d=>{if(d&&d._tog){const m=modGet(d._mod);d._tog.classList.toggle("y",!!(m&&m[1]));d.classList.toggle("off",!d._mod.includes("/")&&S.display.larp_mods==="off");}});
     const at=/^mod:/.test((s.rows[rcur]||{}).id||"")?rcur:V.mem.mods,r=[s.rows[at],s.rows[mods[0]]].find(x=>x&&/^mod:/.test(x.id));
     if(!r){$("v-mn").textContent=T("modsAll");$("v-ms").textContent="";$("v-ma").textContent=T("modsAllAbout");return;}
-    const name=r.id.slice(4),m=MODS.find(x=>x[0]===name)||[name,false];$("v-mn").textContent=name;$("v-ms").textContent=T(m[1]?"modOn":"modOff");
-    $("v-ma").textContent=(MODABOUT[name]?modInfo(name).trim():T("modAbout"));};}
+    const key=r.id.slice(4),m=modGet(key)||[key,false];$("v-mn").textContent=key.slice(key.indexOf("/")+1);$("v-ms").textContent=T(m[1]?"modOn":"modOff");
+    $("v-ma").textContent=bmNote(key)+(MODABOUT[key]?modInfo(key).trim():T("modAbout"));};}
 
 // Stockage: the space taken in all, one bar by kind of content (proportional to the sizes) and its legend; then each line in
 // columns (what, what deleting it does, its size) under its engine.
 const VCACHE=["shaders","pipelines","images","dstorage","cache","blobs","family"];
 // The bar's kinds: [key, colour, size], the empty ones left out; what no kind takes is with the engines.
 function vStCats(){const it=STORE?STORE.items:[],sum=f=>it.filter(f).reduce((a,i)=>a+(i.size||0),0),copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0,
-    larp=sum(i=>i.engine==="larp"&&VCACHE.includes(i.kind)),vodka=sum(i=>i.engine==="vodka"&&VCACHE.includes(i.kind)),shots=sum(i=>i.kind==="captures"),
-    all=sum(()=>true)+(STORE?(STORE.engine||0)+(STORE.vodka||0):0);
-  return [["larp","var(--flamingo)",larp],["vodka","var(--mango)",vodka],["shots","var(--lagoon)",shots],["copies","#8b6fd6",copies],["rest","var(--faint)",all-larp-vodka-shots]].filter(c=>c[2]>0);}
+    larp=sum(i=>i.engine==="larp"&&VCACHE.includes(i.kind)),vodka=sum(i=>i.engine==="vodka"&&VCACHE.includes(i.kind)),out=STORE&&STORE.bogdy_cache?STORE.bogdy_cache.size||0:0,bogdy=sum(i=>i.engine==="bogdy"&&VCACHE.includes(i.kind))+out,shots=sum(i=>i.kind==="captures"),
+    all=sum(()=>true)+(STORE?(STORE.engine||0)+(STORE.vodka||0)+(STORE.bogdy||0)+out:0);
+  return [["larp","var(--flamingo)",larp],["vodka","var(--mango)",vodka],["bogdy","#ff3a4c",bogdy],["shots","var(--lagoon)",shots],["copies","#8b6fd6",copies],["rest","var(--faint)",all-larp-vodka-bogdy-shots]].filter(c=>c[2]>0);}
 const vStWhat=it=>it.state==="current"?"vStC_cur":VCACHE.includes(it.kind)?"vStC_cache":it.kind==="engine"?"vStC_engine":["exe","update","launcher"].includes(it.kind)?"vStC_file":
   ["backup","folder"].includes(it.kind)?"vStC_kept":["captures","reports","logs"].includes(it.kind)?"vStC_"+it.kind:"vStC_file";
 function vStore(s,pg){pg.innerHTML='<div class="vp" id="v-top"><div class="vhead"><h3 id="v-tot"></h3><div class="vbtns" id="v-acts"></div></div><div class="vusage" id="v-bar"></div><div class="vlegend" id="v-leg"></div></div>'+
@@ -3552,6 +3565,8 @@ function vStore(s,pg){pg.innerHTML='<div class="vp" id="v-top"><div class="vhead
     if(r.grp){vEl("div","vgrp",T(r.grp),box);if(r.grp==="stShared")shared=true;}
     if(r.id==="st_engine")return line(txt(r.label),T("vStC_eng"),fsize(STORE.engine),i);
     if(r.id==="st_vodka")return line(txt(r.label),T("vStC_eng"),fsize(STORE.vodka),i);
+    if(r.id==="st_bogdy")return line(txt(r.label),T("vStC_eng"),fsize(STORE.bogdy),i);
+    if(r.id==="st_bogdy_cache")return line(txt(r.label),T("vStC_cur"),fsize(STORE.bogdy_cache.size),i);
     const it=STORE.items.find(x=>"st:"+x.id===r.id);if(it)line(txt(r.label),T(vStWhat(it)),fsize(it.size),i);});
   // The launcher's copies of the saves, counted in the bar: they are managed in Sauvegardes.
   const copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0;

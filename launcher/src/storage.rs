@@ -41,24 +41,25 @@ pub struct Item {
     pub kind: &'static str,
     pub state: State,
     pub size: u64,
-    /// The engine whose folder holds it, `larp` or `vodka`; empty for what is beside them.
+    /// The engine whose folder holds it, `larp`, `vodka` or `bogdy`; empty for what is beside them.
     pub engine: &'static str,
 }
 
 /// The installed engine's size (`larp\bin` without the backups listed apart),
-/// Vodka's (`vodka\bin`, none when it is not installed) and the list.
+/// Vodka's and VIctory Bogdy's (`vodka\bin`, `bogdy\bin`, none when not installed) and the list.
 #[derive(Serialize, Debug)]
 pub struct Storage {
     pub engine: u64,
     pub vodka: Option<u64>,
+    pub bogdy: Option<u64>,
     pub items: Vec<Item>,
 }
 
 /// What is never removed, nor anything holding it: the saves and the
 /// launcher's copies of them, the mods, the logs of Larp and of the launcher
 /// (its settings are among them), each engine itself and its settings.
-/// Vodka's logs may go: they hold its runs' output only.
-const KEPT: [&str; 16] = [
+/// Vodka's and VIctory Bogdy's logs may go: they hold their runs' output only.
+const KEPT: [&str; 22] = [
     "larp\\data",
     "larp\\save-backups",
     "larp\\mods",
@@ -73,6 +74,12 @@ const KEPT: [&str; 16] = [
     "vodka\\mods",
     "vodka\\bin\\vodka.exe",
     "vodka\\engine.txt",
+    "bogdy\\data",
+    "bogdy\\bin\\victory-amd.exe",
+    "bogdy\\bin\\mods",
+    "bogdy\\engine.txt",
+    "bogdy\\adopted.txt",
+    "bogdy\\prepared.json",
     "logs",
     "config.bat",
 ];
@@ -85,7 +92,7 @@ fn link(md: &fs::Metadata) -> bool {
 
 /// The bytes under `path` and when the newest file there was written. Links
 /// are not followed and count for nothing.
-fn measure(path: &Path) -> (u64, Option<SystemTime>) {
+pub(crate) fn measure(path: &Path) -> (u64, Option<SystemTime>) {
     let (mut size, mut newest) = (0, None);
     let mut todo = vec![path.to_path_buf()];
     let mut first = true;
@@ -169,6 +176,7 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
         let engine = match rel.first() {
             Some(&"larp") => "larp",
             Some(&"vodka") => "vodka",
+            Some(&"bogdy") => "bogdy",
             _ => "",
         };
         items.push(Item { id: rel.join("\\"), kind, state, size, engine });
@@ -197,27 +205,31 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
         }
     }
 
-    // Vodka, the second engine, laid out as Larp is: its caches (read by it
-    // while it is installed, left behind otherwise), the engine its update
-    // replaced and what an interrupted one left (old), and its logs, which
-    // only the player removes. Its saves, settings and mods are never listed.
-    let vodka = root.join("vodka");
-    let mut vodka_engine = None;
-    if fs::symlink_metadata(&vodka).is_ok_and(|md| md.is_dir() && !link(&md)) {
-        let bin = vodka.join("bin");
-        let here = bin.join("vodka.exe").is_file();
-        caches(root, "vodka", if here { State::Current } else { State::Old }, &mut add);
-        let found = entries(&vodka);
-        for (name, kind, state) in [("bin_avant_maj", "engine", State::Old), ("update", "update", State::Old), ("logs", "logs", State::Other)] {
-            if found.iter().any(|(n, d)| *d && n == name) {
-                let size = measure(&vodka.join(name)).0;
+    // Vodka and VIctory Bogdy, the other engines, laid out as Larp is: their caches (read by
+    // them while they are installed, left behind otherwise), the engine an update replaced and
+    // what an interrupted one left (old), and their logs, which only the player removes. Their
+    // saves, settings and mods are never listed.
+    let mut others = [("vodka", "vodka.exe", None), ("bogdy", "victory-amd.exe", None)];
+    for (name, exe, size) in &mut others {
+        let home = root.join(*name);
+        if !fs::symlink_metadata(&home).is_ok_and(|md| md.is_dir() && !link(&md)) {
+            continue;
+        }
+        let bin = home.join("bin");
+        let here = bin.join(*exe).is_file();
+        caches(root, name, if here { State::Current } else { State::Old }, &mut add);
+        let found = entries(&home);
+        for (part, kind, state) in [("bin_avant_maj", "engine", State::Old), ("update", "update", State::Old), ("logs", "logs", State::Other)] {
+            if found.iter().any(|(n, d)| *d && n == part) {
+                let size = measure(&home.join(part)).0;
                 if size > 0 || state == State::Old {
-                    add(&["vodka", name], kind, state, size);
+                    add(&[name, part], kind, state, size);
                 }
             }
         }
-        vodka_engine = here.then(|| measure(&bin).0);
+        *size = here.then(|| measure(&bin).0);
     }
+    let (vodka_engine, bogdy_engine) = (others[0].2, others[1].2);
 
     // Beside the launcher: the engine family from before, launchers from before, backups made by hand.
     let family = if installed { State::Old } else { State::Current };
@@ -251,7 +263,7 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
             }
         }
     }
-    Storage { engine, vodka: vodka_engine, items }
+    Storage { engine, vodka: vodka_engine, bogdy: bogdy_engine, items }
 }
 
 /// An engine's caches (`<engine>\cache`): each folder as what it is, in
@@ -516,6 +528,38 @@ mod tests {
         for stays in ["vodka\\bin\\vodka.exe", "vodka\\engine.txt", "vodka\\data\\7952987A\\saves\\s", "vodka\\data\\7952987A\\settings.ini", "vodka\\mods\\m.dll", "vodka\\cache\\shaders\\00\\a", "vodka\\cache\\pipelines\\list.bin", "vodka\\cache\\pipelines\\blobs-windows-v1-bb-0002-plain\\a", "larp\\bin\\larp.exe", "larp\\cache\\shaders\\00\\a"] {
             assert!(root.join(stays).is_file(), "{stays}");
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn victory_bogdys_engine_logs_and_leftovers_are_listed_and_its_own_stay() {
+        let root = std::env::temp_dir().join(format!("cta-storage-bogdy-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let put = |rel: &str, n: usize| {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, vec![0u8; n]).unwrap();
+        };
+        put("larp\\bin\\larp.exe", 1000);
+        put("bogdy\\engine.txt", 10);
+        put("bogdy\\adopted.txt", 5);
+        put("bogdy\\bin\\victory-amd.exe", 3000);
+        put("bogdy\\bin\\mods\\ViceHook.dll", 30);
+        put("bogdy\\bin_avant_maj\\victory-amd.exe", 2900);
+        put("bogdy\\data\\7952987A\\saves\\s", 60);
+        put("bogdy\\logs\\play.log", 41);
+        put("bogdy\\cache\\shaders\\00\\a", 42);
+        let s = scan(&root, None);
+        assert_eq!((s.vodka, s.bogdy), (None, Some(3030)));
+        let of: Vec<_> = s.items.iter().filter(|i| i.engine == "bogdy").map(|i| (i.id.as_str(), i.kind, i.state, i.size)).collect();
+        use State::*;
+        assert_eq!(of, vec![("bogdy\\cache\\shaders", "shaders", Current, 42), ("bogdy\\bin_avant_maj", "engine", Old, 2900), ("bogdy\\logs", "logs", Other, 41)]);
+        for bad in ["bogdy", "bogdy\\bin", "bogdy\\bin\\mods", "bogdy\\bin\\mods\\ViceHook.dll", "bogdy\\data", "bogdy\\engine.txt", "bogdy\\adopted.txt", "bogdy\\cache\\shaders"] {
+            assert!(remove(&root, None, &[bad.to_string()], false).is_err(), "{bad}");
+        }
+        assert_eq!(remove(&root, None, &["bogdy\\logs".to_string()], false), Ok(41));
+        assert_eq!(remove(&root, None, &[], true), Ok(2900));
+        assert!(root.join("bogdy\\bin\\mods\\ViceHook.dll").is_file() && root.join("bogdy\\data\\7952987A\\saves\\s").is_file() && root.join("bogdy\\cache\\shaders\\00\\a").is_file());
         let _ = fs::remove_dir_all(&root);
     }
 

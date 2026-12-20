@@ -673,9 +673,36 @@ fn mod_name(file: &str) -> Option<(&str, bool)> {
     (lower.ends_with(".dll") || lower.ends_with(".asi")).then_some((name, on))
 }
 
+/// The mods folder of an engine by its word (`larp`, `vodka`, `bogdy`): Larp's always, another's when it is installed.
+pub fn engine_mods_dir(root: &Path, engine: &str) -> Option<PathBuf> {
+    match engine {
+        "" | "larp" => Some(mods_dir(root)),
+        "vodka" => crate::vodka::dir(root).map(|d| d.join("mods")),
+        "bogdy" => crate::bogdy::dir(root).map(|_| crate::bogdy::mods_dir(root)),
+        _ => None,
+    }
+}
+
+/// What VIctory Bogdy's package loads the `.asi` files with: no mod to list or put aside (our
+/// achievements file is loaded by it too).
+const BOGDY_HOST: &str = "vicehook.dll";
+
+/// The mods of the other engines installed, each by its word, listed as Larp's are.
+pub fn other_mods(root: &Path) -> BTreeMap<&'static str, Vec<(String, bool)>> {
+    ["vodka", "bogdy"]
+        .into_iter()
+        .filter_map(|e| Some((e, mods_in(&engine_mods_dir(root, e)?).into_iter().filter(|(n, _)| e != "bogdy" || !n.eq_ignore_ascii_case(BOGDY_HOST)).collect())))
+        .collect()
+}
+
 /// The mods in the engine's folder, by name, each with whether it is on.
 pub fn mods(root: &Path) -> Vec<(String, bool)> {
-    let mut out: Vec<(String, bool)> = fs::read_dir(mods_dir(root))
+    mods_in(&mods_dir(root))
+}
+
+/// The mods of a folder, by name, each with whether it is on.
+fn mods_in(dir: &Path) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
@@ -705,10 +732,21 @@ fn no_achievements_with_a_mod_loaded() {
 
 /// What each mod's file says of itself (the description, version and maker
 /// its author wrote in it, when there are any), with its size and date, by
-/// the mod's name. Windows reads the files' own notes; a file is not run.
+/// the mod's name (Larp's) or `<engine>/<name>` (another engine's). Windows reads the files' own
+/// notes; a file is not run.
 pub fn mods_about(root: &Path) -> BTreeMap<String, serde_json::Value> {
+    let mut all = mods_about_in(&mods_dir(root));
+    for engine in ["vodka", "bogdy"] {
+        if let Some(dir) = engine_mods_dir(root, engine) {
+            all.extend(mods_about_in(&dir).into_iter().map(|(name, about)| (format!("{engine}/{name}"), about)));
+        }
+    }
+    all
+}
+
+fn mods_about_in(dir: &Path) -> BTreeMap<String, serde_json::Value> {
     let script = "Get-ChildItem -LiteralPath $env:CTA_DIR -File | Where-Object { $_.Name -match '\\.(dll|asi)(\\.off)?$' } | ForEach-Object { $v=$_.VersionInfo;         [pscustomobject]@{ name=($_.Name -replace '\\.off$',''); about=[string]$v.FileDescription; version=[string]$v.FileVersion; maker=[string]$v.CompanyName; size=$_.Length; at=$_.LastWriteTime.ToString('yyyy-MM-dd') } } | ConvertTo-Json -Compress";
-    let out = Command::new("powershell").args(["-NoProfile", "-Command", script]).env("CTA_DIR", mods_dir(root)).creation_flags(CREATE_NO_WINDOW).output();
+    let out = Command::new("powershell").args(["-NoProfile", "-Command", script]).env("CTA_DIR", dir).creation_flags(CREATE_NO_WINDOW).output();
     let text = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let items = match serde_json::from_str::<serde_json::Value>(&text) {
         Ok(serde_json::Value::Array(a)) => a,
@@ -718,12 +756,12 @@ pub fn mods_about(root: &Path) -> BTreeMap<String, serde_json::Value> {
     items.into_iter().filter_map(|i| Some((i["name"].as_str()?.to_string(), i))).collect()
 }
 
-/// Puts a mod aside or back: its file renamed, nothing else touched.
-pub fn mod_toggle(root: &Path, name: &str) -> Result<(), String> {
-    if name.contains(['\\', '/', ':']) || mod_name(name).is_none_or(|(_, on)| !on) {
+/// Puts a mod of an engine's folder aside or back: its file renamed, nothing else touched.
+pub fn mod_toggle(root: &Path, engine: &str, name: &str) -> Result<(), String> {
+    if name.contains(['\\', '/', ':']) || mod_name(name).is_none_or(|(_, on)| !on) || (engine == "bogdy" && name.eq_ignore_ascii_case(BOGDY_HOST)) {
         return Err("Mod inconnu".into());
     }
-    let dir = mods_dir(root);
+    let dir = engine_mods_dir(root, engine).ok_or("Mod inconnu")?;
     let (on, off) = (dir.join(name), dir.join(format!("{name}{MOD_OFF}")));
     let (from, to) = if on.is_file() { (on, off) } else if off.is_file() { (off, on) } else { return Err("Mod inconnu".into()) };
     if to.exists() {
@@ -3985,15 +4023,32 @@ fn mods_are_listed_and_put_aside() {
     let on = |n: &str| mods(&root).into_iter().find(|m| m.0 == n).map(|m| m.1);
     assert_eq!(mods(&root).len(), 4);
     assert_eq!((on("Trainer.asi"), on("hook.DLL"), on("old.dll"), on("both.asi"), on("readme.txt")), (Some(true), Some(true), Some(false), Some(true), None));
-    mod_toggle(&root, "Trainer.asi").unwrap();
+    mod_toggle(&root, "", "Trainer.asi").unwrap();
     assert!(dir.join("Trainer.asi.off").is_file() && !dir.join("Trainer.asi").exists());
     assert_eq!(on("Trainer.asi"), Some(false));
-    mod_toggle(&root, "Trainer.asi").unwrap();
-    mod_toggle(&root, "old.dll").unwrap();
+    mod_toggle(&root, "", "Trainer.asi").unwrap();
+    mod_toggle(&root, "larp", "old.dll").unwrap();
     assert_eq!((on("Trainer.asi"), on("old.dll")), (Some(true), Some(true)));
     for bad in ["..\\x.dll", "readme.txt", "none.dll", "old.dll.off", ""] {
-        assert!(mod_toggle(&root, bad).is_err(), "{bad}");
+        assert!(mod_toggle(&root, "", bad).is_err(), "{bad}");
     }
+    // The other engines' mods: none while they are not installed; listed and put aside as Larp's once they are,
+    // but for what VIctory Bogdy loads the `.asi` files with.
+    assert!(other_mods(&root).is_empty() && mod_toggle(&root, "bogdy", "BogdyMenu.asi").is_err());
+    for (exe, folder, files) in [("vodka\\bin\\vodka.exe", "vodka\\mods", &["v.dll"][..]), ("bogdy\\bin\\victory-amd.exe", "bogdy\\bin\\mods", &["ViceHook.dll", "BogdyMenu.asi", "ViceHook.log"][..])] {
+        fs::create_dir_all(root.join(exe).parent().unwrap()).unwrap();
+        fs::write(root.join(exe), b"x").unwrap();
+        fs::create_dir_all(root.join(folder)).unwrap();
+        for f in files {
+            fs::write(root.join(folder).join(f), b"x").unwrap();
+        }
+    }
+    let others = other_mods(&root);
+    assert_eq!((others["vodka"].clone(), others["bogdy"].clone()), (vec![("v.dll".to_string(), true)], vec![("BogdyMenu.asi".to_string(), true)]));
+    mod_toggle(&root, "bogdy", "BogdyMenu.asi").unwrap();
+    mod_toggle(&root, "vodka", "v.dll").unwrap();
+    assert!(root.join("bogdy\\bin\\mods\\BogdyMenu.asi.off").is_file() && root.join("vodka\\mods\\v.dll.off").is_file() && on("Trainer.asi") == Some(true));
+    assert!(mod_toggle(&root, "bogdy", "ViceHook.dll").is_err() && mod_toggle(&root, "other", "v.dll").is_err());
     let _ = fs::remove_dir_all(&root);
 }
 

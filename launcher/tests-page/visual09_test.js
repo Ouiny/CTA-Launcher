@@ -120,6 +120,13 @@ for(const lang of ["fr","en","es"]){
     ok(p.ids["v-mods"].children.some(c=>c.className==="vgrp"&&c.textContent===T(p,"modsVodka")),lang+" Vodka's mods under its name");
     p.R("nav('right')");ok(id(p)==="modsall",lang+" ▶ to the options");p.R("nav('a')");ok(p.R("zone")==="opts",lang+" launch without mods offered");p.R("nav('b')");
     p.R("nav('down')");p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="open"&&m.what==="mods"),lang+" the mods' folder");ok(p.ids["v-mnote"].textContent===T(p,"vModsNote"),lang+" the note on achievements");}
+  // The other engines' mods: a switch each under the engine's name, its state and its detail from the host's list.
+  {const p=page(CODE);feed(p,lang);p.host({type:"mods",items:[["A.asi",true]],others:{vodka:[["v.dll",false]],bogdy:[["BogdyMenu.asi",true]]}});go(p,"mods");
+    const C=p.ids["v-mods"].children,M=C.filter(c=>c._tog);
+    ok(J(M.map(m=>[m._mod,m._tog.classList.contains("y")]))===J([["A.asi",true],["vodka/v.dll",false],["bogdy/BogdyMenu.asi",true]]),lang+" a switch for each engine's mods "+J(M.map(m=>m._mod)));
+    ok(J(C.filter(c=>c.className==="vgrp").map(c=>c.textContent))===J([T(p,"modsVodka"),T(p,"modsBogdy")]),lang+" under each engine's name");
+    p.R("nav('down');nav('down');nav('down')");ok(id(p)==="mod:bogdy/BogdyMenu.asi"&&p.ids["v-mn"].textContent==="BogdyMenu.asi"&&p.ids["v-ma"].textContent.startsWith(T(p,"modAboutBM")),lang+" its detail: "+id(p)+" "+p.ids["v-ma"].textContent);
+    p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="mod_toggle"&&m.engine==="bogdy"&&m.name==="BogdyMenu.asi"),lang+" A sends its toggle "+J(p.sent));}
   {const p=page(CODE);feed(p,lang,{empty:true});go(p,"mods");ok(p.ids["v-mods"].children[0].textContent===T(p,"vModsEmpty"),lang+" no mod: "+p.ids["v-mods"].children[0].textContent);}
 
   // Stockage: one bar whose parts add up to the total and follow the sizes, a legend, the lines under their engine.

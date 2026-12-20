@@ -321,7 +321,9 @@ fn engine_info(root: &Path) -> Value {
 /// The sizes on disk as the UI shows them.
 fn storage_info(root: &Path) -> Value {
     let found = storage::scan(root, std::env::current_exe().ok().as_deref());
-    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "items": found.items})
+    // VIctory Bogdy's cache, when it reads the one its own launcher filled: outside the game's folder, shown only.
+    let outside = bogdy::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}));
+    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "bogdy": found.bogdy, "bogdy_cache": outside, "items": found.items})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -1402,7 +1404,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             std::thread::spawn(move || send(&proxy, json!({"type": "sysinfo", "info": stats::machine()})));
         }
         "mods" => {
-            send(&proxy, json!({"type": "mods", "items": backend::mods(&root)}));
+            send(&proxy, json!({"type": "mods", "items": backend::mods(&root), "others": backend::other_mods(&root)}));
             // What each file says of itself comes after: Windows takes a moment to read them.
             std::thread::spawn(move || send(&proxy, json!({"type": "mods_about", "about": backend::mods_about(&root)})));
         }
@@ -1410,10 +1412,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "mod_toggle" => {
             if GAME_PID.load(Ordering::SeqCst) != 0 {
                 error(&proxy, "Ferme le jeu avant de changer les mods.");
-            } else if let Err(e) = backend::mod_toggle(&root, v["name"].as_str().unwrap_or("")) {
+            } else if let Err(e) = backend::mod_toggle(&root, v["engine"].as_str().unwrap_or(""), v["name"].as_str().unwrap_or("")) {
                 error(&proxy, e);
             }
-            send(&proxy, json!({"type": "mods", "items": backend::mods(&root)}));
+            send(&proxy, json!({"type": "mods", "items": backend::mods(&root), "others": backend::other_mods(&root)}));
         }
         "open" => {
             let p = match v["what"].as_str().unwrap_or("") {
