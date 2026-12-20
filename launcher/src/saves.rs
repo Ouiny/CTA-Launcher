@@ -42,7 +42,7 @@ pub const KEEP_DEFAULT: usize = 5;
 
 /// The engines that keep saves, by the folder each has in the game's; the
 /// first is the one the copies are made for.
-pub const ENGINES: [&str; 2] = ["larp", "vodka"];
+pub const ENGINES: [&str; 3] = ["larp", "vodka", "bogdy"];
 
 /// The title's data folder (`larp\data\<title>`).
 pub fn title_dir(root: &Path) -> PathBuf {
@@ -432,7 +432,11 @@ pub fn auto_backup(root: &Path, keep: usize) -> Result<Option<String>, String> {
 
 /// The name of an engine as a copy's label says it.
 fn engine_name(engine: &str) -> &'static str {
-    if engine == "vodka" { "Vodka" } else { "Larp" }
+    match engine {
+        "vodka" => "Vodka",
+        "bogdy" => "VIctory Bogdy",
+        _ => "Larp",
+    }
 }
 
 /// [`auto_backup`] for the saves an engine keeps: the copy of another
@@ -738,7 +742,7 @@ mod tests {
     fn each_engines_saves_are_told_apart_beside_the_current_ones() {
         let root = tree("engines");
         let s = scan(&root);
-        assert_eq!(s.engines.keys().copied().collect::<Vec<_>>(), ["larp", "vodka"]);
+        assert_eq!(s.engines.keys().copied().collect::<Vec<_>>(), ["bogdy", "larp", "vodka"]);
         let (larp, vodka) = (&s.engines["larp"], &s.engines["vodka"]);
         assert!(larp.there && larp.held);
         assert_eq!((larp.current.size, larp.current.print.as_str()), (s.current.size, s.current.print.as_str()), "Larp's are the current ones");

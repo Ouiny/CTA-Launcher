@@ -1,0 +1,485 @@
+//! VIctory Bogdy (git.victorybogdy.com/victory-bogdy/victory-bogdy), a third
+//! engine beside Larp and Vodka: a modified Vodka for AMD Radeon cards,
+//! published by other people under the GPL-3.0, taken as they publish it.
+//! Only its engine package is used; its own launcher is left out.
+//!
+//! It lives in `<root>\bogdy`, laid out as Vodka is in `<root>\vodka`: `bin`
+//! (the package as published: `victory-amd.exe`, `scripts`, `shader-replace`,
+//! its licences and notices, kept whole), `data` (its settings and its saves,
+//! `data\<title>\saves` as the two others), `logs`, and `engine.txt` (the
+//! release installed).
+//!
+//! It is started as its package says to start it without its launcher
+//! (`PLAY.cmd`): its own script `scripts\PLAY_AMD.ps1`, run by PowerShell 7,
+//! which sets the engine's environment for the PC's card and waits for the
+//! game's end. The folders are named to it (`-DataDirectory`,
+//! `-CacheDirectory`, `-LogDirectory`); the shader cache its own launcher
+//! already filled on this PC (`%LOCALAPPDATA%\VIctoryBogdy\bogdy-cache`) is
+//! used when there is one, so that nothing is prepared twice.
+//!
+//! Its releases are told by a catalogue it publishes (`catalog.json`): the
+//! archive of each version in parts, each with its SHA-256, and the SHA-256
+//! of the whole. Every part and the whole are checked before anything is
+//! unpacked.
+
+use crate::backend::{self, Settings};
+use crate::saves;
+use std::fs;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+/// Where its releases are downloaded from: `<this>/<tag>/<file>`.
+const DOWNLOADS: &str = "https://git.victorybogdy.com/victory-bogdy/victory-bogdy/releases/download";
+/// Its engine, and the scripts of its package that start and prepare it.
+const EXE: &str = "victory-amd.exe";
+const PLAY: &str = "PLAY_AMD.ps1";
+const PREPARE: &str = "PREPARE_AMD.ps1";
+/// Its own launcher's folder under `%LOCALAPPDATA%`.
+const THEIRS: &str = "VIctoryBogdy";
+
+/// The engine's folder in the game's, when the engine is there.
+pub fn dir(root: &Path) -> Option<PathBuf> {
+    let d = root.join("bogdy");
+    d.join("bin").join(EXE).is_file().then_some(d)
+}
+
+/// The release installed, as an install or an import of ours noted it (`engine.txt`). Empty for none.
+pub fn installed(root: &Path) -> String {
+    let text = fs::read_to_string(root.join("bogdy").join("engine.txt")).unwrap_or_default();
+    let mut words = text.split_whitespace();
+    match (words.next(), words.next()) {
+        (Some("bogdy"), Some(tag)) if tag_ok(tag) && dir(root).is_some() => tag.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// A release's tag as the catalogue writes it: `v` and a version of digits and dots.
+fn tag_ok(tag: &str) -> bool {
+    tag.len() <= 20 && tag.strip_prefix('v').is_some_and(|v| !v.is_empty() && v.split('.').all(|n| !n.is_empty() && n.len() <= 5 && n.bytes().all(|b| b.is_ascii_digit())))
+}
+
+fn version(tag: &str) -> Vec<u32> {
+    tag.trim_start_matches('v').split('.').map(|n| n.parse().unwrap_or(0)).collect()
+}
+
+/// Its own launcher's folder on this PC.
+fn their_home() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join(THEIRS)).filter(|p| p.is_dir())
+}
+
+/// The engine its own launcher installed under `home`: the version that launcher has selected
+/// (`launcher\config.json`), else the newest one, with its tag. Reads only.
+fn theirs_in(home: &Path) -> Option<(PathBuf, String)> {
+    let versions = home.join("launcher").join("versions");
+    let whole = |tag: &str| {
+        let d = versions.join(tag);
+        (tag_ok(tag) && d.join(EXE).is_file() && d.join("scripts").join(PLAY).is_file()).then(|| (d, tag.to_string()))
+    };
+    let selected = fs::read_to_string(home.join("launcher").join("config.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v["selected"].as_str().map(str::to_string));
+    if let Some(found) = selected.as_deref().and_then(whole) {
+        return Some(found);
+    }
+    let mut tags: Vec<String> = fs::read_dir(&versions).ok()?.flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
+    tags.sort_by_key(|t| std::cmp::Reverse(version(t)));
+    tags.iter().find_map(|t| whole(t))
+}
+
+/// The engine already on this PC, installed by its own launcher: its tag, when there is one to import.
+pub fn elsewhere() -> Option<String> {
+    their_home().and_then(|h| theirs_in(&h)).map(|(_, tag)| tag)
+}
+
+/// A release of the catalogue: its tag, the parts of its archive (name, size, SHA-256) and the whole's size and SHA-256.
+#[derive(Debug, PartialEq)]
+pub struct Release {
+    pub tag: String,
+    pub size: u64,
+    sha256: String,
+    parts: Vec<(String, u64, String)>,
+}
+
+fn sha256_like(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// A file's name with nothing of a path in it.
+fn plain_name(n: &str) -> bool {
+    !n.is_empty() && n.len() <= 120 && !n.starts_with('.') && n.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+}
+
+/// The newest stable release a catalogue names, among those it describes whole: a tag, parts whose
+/// names are plain file names of the archive's, each with its SHA-256, sizes that add up.
+pub fn pick(catalog: &serde_json::Value) -> Option<Release> {
+    let one = |e: &serde_json::Value| {
+        let tag = e["tag"].as_str().filter(|t| tag_ok(t))?;
+        let (zip, sha256, size) = (e["zip_name"].as_str().filter(|n| plain_name(n))?, e["zip_sha256"].as_str().filter(|s| sha256_like(s))?, e["zip_size"].as_u64()?);
+        let parts: Vec<(String, u64, String)> = e["parts"].as_array()?.iter().map(|p| {
+            let name = p["name"].as_str().filter(|n| plain_name(n) && n.starts_with(zip))?;
+            Some((name.to_string(), p["size"].as_u64()?, p["sha256"].as_str().filter(|s| sha256_like(s))?.to_string()))
+        }).collect::<Option<_>>()?;
+        (e["channel"] == "stable" && !parts.is_empty() && parts.len() <= 40 && parts.iter().map(|p| p.1).sum::<u64>() == size && size < 2_000_000_000)
+            .then(|| Release { tag: tag.to_string(), size, sha256: sha256.to_string(), parts })
+    };
+    catalog["engines"].as_array()?.iter().filter_map(one).max_by_key(|r| version(&r.tag))
+}
+
+fn release() -> Result<Release, String> {
+    let text = backend::text_at(&format!("{DOWNLOADS}/engine-catalog/catalog.json"))?;
+    serde_json::from_str(&text).ok().as_ref().and_then(pick).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
+}
+
+/// The newest release: its tag and the size of its archive.
+pub fn latest() -> Result<(String, u64), String> {
+    release().map(|r| (r.tag, r.size))
+}
+
+/// The folder under `at` that holds the engine: `at` itself or the one folder an archive wraps everything in.
+fn unpacked_root(at: &Path) -> Option<PathBuf> {
+    if at.join(EXE).is_file() {
+        return Some(at.to_path_buf());
+    }
+    fs::read_dir(at).ok()?.flatten().map(|e| e.path()).find(|p| p.join(EXE).is_file())
+}
+
+/// What a package must hold to be started: the engine, its two scripts and its replacement shaders.
+fn whole(fresh: &Path) -> Result<(), String> {
+    let scripts = fresh.join("scripts");
+    if !fresh.join(EXE).is_file() || !scripts.join(PLAY).is_file() || !scripts.join(PREPARE).is_file() || !fresh.join("shader-replace").is_dir() {
+        return Err("Ce paquet de VIctory Bogdy est incomplet (moteur, scripts ou shader-replace manquants).".into());
+    }
+    Ok(())
+}
+
+/// Lays the package `fresh` as `<home>\bin`, the one before kept whole in `bin_avant_maj`.
+fn lay(home: &Path, fresh: &Path, tag: &str, moved: bool) -> Result<(), String> {
+    whole(fresh)?;
+    let (bin, before) = (home.join("bin"), home.join("bin_avant_maj"));
+    let _ = fs::remove_dir_all(&before);
+    if bin.exists() {
+        fs::rename(&bin, &before).map_err(|e| format!("Moteur en cours d'utilisation : {e}"))?;
+    }
+    let put = if moved { fs::rename(fresh, &bin).or_else(|_| backend::copy_dir(fresh, &bin)) } else { backend::copy_dir(fresh, &bin) };
+    if let Err(e) = put {
+        let _ = fs::remove_dir_all(&bin);
+        let _ = fs::rename(&before, &bin);
+        return Err(format!("VIctory Bogdy non installé : {e}"));
+    }
+    // What a run of its own launcher left beside the engine and is that launcher's: the game's folder it chose.
+    let _ = fs::remove_file(bin.join("game-folder.txt"));
+    fs::write(home.join("engine.txt"), format!("bogdy {tag}")).map_err(|e| e.to_string())
+}
+
+/// Installs the newest release, or updates to it: each part of the archive downloaded and checked
+/// against the SHA-256 the catalogue names, the parts put together and the whole checked again,
+/// then unpacked and swapped. Nothing of an install already there is touched before everything is
+/// ready. `said` hears each step. The tag.
+pub fn install(root: &Path, mut said: impl FnMut(&str)) -> Result<String, String> {
+    let new = release()?;
+    let home = root.join("bogdy");
+    let tmp = home.join("update");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("x")).map_err(|e| format!("VIctory Bogdy non installé : {e}"))?;
+    let done = (|| {
+        said("download");
+        let zip = tmp.join("bogdy.zip");
+        let mut out = fs::File::create(&zip).map_err(|e| e.to_string())?;
+        for (name, _, sha256) in &new.parts {
+            let part = tmp.join("part");
+            backend::fetch(&format!("{DOWNLOADS}/{}/{name}", new.tag), &part, sha256)?;
+            let mut from = fs::File::open(&part).map_err(|e| e.to_string())?;
+            std::io::copy(&mut from, &mut out).map_err(|e| format!("VIctory Bogdy non installé : {e}"))?;
+            let _ = fs::remove_file(&part);
+        }
+        drop(out);
+        if !backend::file_sha256(&zip).is_some_and(|h| h.eq_ignore_ascii_case(&new.sha256)) {
+            return Err("Archive différente de celle que le catalogue annonce : rien n'a été installé.".to_string());
+        }
+        said("unpack");
+        let unpacked = Command::new(backend::system32("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(backend::CREATE_NO_WINDOW).status().is_ok_and(|s| s.success());
+        if !unpacked {
+            return Err("Archive illisible.".to_string());
+        }
+        let fresh = unpacked_root(&tmp.join("x")).ok_or("L'archive ne contient pas le moteur.")?;
+        said("install");
+        lay(&home, &fresh, &new.tag, true)
+    })();
+    let _ = fs::remove_dir_all(&tmp);
+    done.map(|_| new.tag)
+}
+
+/// Takes the engine its own launcher installed on this PC: a copy, that launcher's files left as they are. The tag.
+pub fn import(root: &Path) -> Result<String, String> {
+    let (from, tag) = their_home().and_then(|h| theirs_in(&h)).ok_or("VIctory Bogdy n'est pas installé sur ce PC.")?;
+    lay(&root.join("bogdy"), &from, &tag, false).map(|_| tag)
+}
+
+/// PowerShell 7, which the engine's scripts need: the one on the PATH, else Microsoft's usual place.
+fn pwsh() -> Option<PathBuf> {
+    let on_path = std::env::var_os("PATH").into_iter().flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).map(|d| d.join("pwsh.exe"));
+    let usual = std::env::var_os("ProgramFiles").map(|p| PathBuf::from(p).join("PowerShell").join("7").join("pwsh.exe"));
+    on_path.chain(usual).find(|p| p.is_absolute() && p.is_file())
+}
+
+/// The shader cache: the one its own launcher filled on this PC when it holds something, ours otherwise.
+fn cache_dir(home: &Path, theirs: Option<&Path>) -> PathBuf {
+    theirs.map(|t| t.join("bogdy-cache")).filter(|c| fs::read_dir(c.join("shaders")).is_ok_and(|mut d| d.next().is_some())).unwrap_or_else(|| home.join("cache"))
+}
+
+/// One of the package's scripts run by PowerShell 7 with the folders named to it, nothing inherited
+/// of another engine's environment.
+fn script_command(root: &Path, game: &Path, script: &str, pwsh: &Path, theirs: Option<&Path>) -> Result<Command, String> {
+    let home = dir(root).ok_or("Moteur VIctory Bogdy introuvable (bogdy\\bin\\victory-amd.exe)")?;
+    let bin = home.join("bin");
+    whole(&bin)?;
+    let folder = game.parent().ok_or("Exe du jeu introuvable")?;
+    let (data, logs, cache) = (home.join("data"), home.join("logs"), cache_dir(&home, theirs));
+    for d in [&data, &logs, &cache] {
+        fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    let mut cmd = Command::new(pwsh);
+    cmd.current_dir(&bin);
+    for (k, _) in std::env::vars() {
+        if ["LARP_", "VICTORY_", "BOGDY_"].iter().any(|p| k.starts_with(p)) {
+            cmd.env_remove(k);
+        }
+    }
+    cmd.env("NO_COLOR", "1");
+    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(bin.join("scripts").join(script));
+    cmd.arg("-GameDirectory").arg(folder).arg("-DataDirectory").arg(&data).arg("-CacheDirectory").arg(&cache).arg("-LogDirectory").arg(&logs);
+    Ok(cmd)
+}
+
+fn game(root: &Path) -> Result<PathBuf, String> {
+    let (game, ok) = backend::game_exe(root);
+    game.filter(|_| ok).map(PathBuf::from).ok_or_else(|| "Exe du jeu introuvable".to_string())
+}
+
+const NO_PWSH: &str = "VIctory Bogdy a besoin de PowerShell 7, absent de ce PC : installe-le depuis le Microsoft Store (« PowerShell »), puis relance.";
+
+/// Starts the game with VIctory Bogdy, what its script says in `<bogdy>\logs\play.log` (the engine's
+/// own log is beside it, named by the script). The process is the script's: it ends when the game
+/// does, with the engine's exit code. The log's path is returned.
+pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
+    let mut cmd = script_command(root, &game(root)?, PLAY, &pwsh().ok_or(NO_PWSH)?, their_home().as_deref())?;
+    cmd.args(["-Console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
+    let logs = root.join("bogdy").join("logs");
+    let log = logs.join("play.log");
+    backend::keep_logs(&logs);
+    let out = fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    cmd.stdin(Stdio::null()).stdout(out).stderr(err);
+    cmd.creation_flags(backend::CREATE_NO_WINDOW);
+    cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
+}
+
+/// The newest file of `logs` whose name ends with `ending`, made since `since`.
+fn newest(logs: &Path, ending: &str, since: std::time::SystemTime) -> Option<PathBuf> {
+    fs::read_dir(logs).ok()?.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(ending))
+        .filter_map(|e| e.metadata().ok().and_then(|m| m.modified().ok()).filter(|t| *t >= since).map(|t| (t, e.path())))
+        .max_by_key(|(t, _)| *t).map(|(_, p)| p)
+}
+
+/// Prepares the game's shaders and pipelines without the game, by the package's own script. The
+/// engine's lines go to a file the script names (`*-prepare.log.stdout.log`), not to the script's
+/// output: that file is read as it grows, each whole line given to `said` (they are Vodka's:
+/// `PROGRESS <done>/<total>`, then `prepared <n>/<total> shaders (...)`). `started` is given the
+/// script's process id. The exit code once it has ended (`None` when it was killed).
+pub fn prepare(root: &Path, started: impl FnOnce(u32), mut said: impl FnMut(&str)) -> Result<Option<i32>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut cmd = script_command(root, &game(root)?, PREPARE, &pwsh().ok_or(NO_PWSH)?, their_home().as_deref())?;
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(backend::CREATE_NO_WINDOW);
+    let logs = root.join("bogdy").join("logs");
+    let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
+    let mut child = cmd.spawn().map_err(|e| format!("Préparation des shaders impossible : {e}"))?;
+    started(child.id());
+    let (mut at, mut rest) = (0u64, String::new());
+    let mut read = |last: bool, said: &mut dyn FnMut(&str)| {
+        let Some(mut f) = newest(&logs, "-prepare.log.stdout.log", since).and_then(|p| fs::File::open(p).ok()) else { return };
+        let mut fresh = Vec::new();
+        if f.seek(SeekFrom::Start(at)).is_ok() && f.read_to_end(&mut fresh).is_ok() {
+            at += fresh.len() as u64;
+            rest.push_str(&String::from_utf8_lossy(&fresh));
+            while let Some(end) = rest.find('\n') {
+                said(rest[..end].trim_end_matches('\r'));
+                rest.drain(..=end);
+            }
+            if last && !rest.trim().is_empty() {
+                said(rest.trim());
+            }
+        }
+    };
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                read(true, &mut said);
+                return Ok(status.code());
+            }
+            Ok(None) => read(false, &mut said),
+            Err(e) => return Err(format!("Préparation des shaders impossible : {e}")),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(400));
+    }
+}
+
+fn prepared_file(root: &Path) -> PathBuf {
+    root.join("bogdy").join("prepared.json")
+}
+
+/// Keeps what a preparation that ended well did, with the engine's version, for [`prepared`] to tell later.
+pub fn prepared_keep(root: &Path, (shaders, total, pipelines): (u64, u64, u64)) {
+    let _ = fs::write(prepared_file(root), serde_json::json!({"tag": installed(root), "mode": "full", "shaders": shaders, "total": total, "pipelines": pipelines}).to_string());
+}
+
+/// The last preparation of ours that ended well, while the version installed is still the one that made it.
+pub fn prepared(root: &Path) -> Option<serde_json::Value> {
+    let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(prepared_file(root)).ok()?).ok()?;
+    let tag = installed(root);
+    (!tag.is_empty() && v["tag"] == tag.as_str() && v["shaders"].as_u64().is_some_and(|n| n > 0)).then_some(v)
+}
+
+/// Removes VIctory Bogdy from the game's folder: the engine, our cache, its logs, its settings and
+/// its saves; what its own launcher keeps elsewhere on the PC is never touched. With `keep_saves`
+/// its saves are first kept as a copy of the launcher's, and nothing is removed when that copy
+/// fails. Refused when the folder is reached through a link or is not inside the game's folder.
+pub fn remove(root: &Path, keep_saves: bool) -> Result<Option<String>, String> {
+    let (home, going) = (root.join("bogdy"), root.join(".bogdy-retire"));
+    if saves::inside(root, &going).is_ok() && fs::symlink_metadata(&going).is_ok_and(|m| m.is_dir()) {
+        let _ = fs::remove_dir_all(&going);
+    }
+    let Ok(md) = fs::symlink_metadata(&home) else { return Ok(None) };
+    if saves::inside(root, &home).is_err() || !md.is_dir() {
+        return Err(format!("Suppression refusée : {}", home.display()));
+    }
+    let kept = if keep_saves { saves::keep_copy_of(root, "bogdy")? } else { None };
+    fs::rename(&home, &going).map_err(|e| format!("VIctory Bogdy non retiré, ferme ce qui utilise ses fichiers : {e}"))?;
+    fs::remove_dir_all(&going).map_err(|e| format!("VIctory Bogdy non retiré, ferme ce qui utilise ses fichiers : {e}"))?;
+    Ok(kept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("cta-bogdy-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn package(at: &Path) {
+        fs::create_dir_all(at.join("scripts")).unwrap();
+        fs::create_dir_all(at.join("shader-replace")).unwrap();
+        for f in [EXE.to_string(), format!("scripts\\{PLAY}"), format!("scripts\\{PREPARE}"), "NOTICE.md".to_string(), "game-folder.txt".to_string()] {
+            fs::write(at.join(f), b"x").unwrap();
+        }
+    }
+
+    #[test]
+    fn the_catalogue_gives_its_newest_stable_release_only_when_described_whole() {
+        let sha = "a".repeat(64);
+        let entry = |tag: &str, channel: Option<&str>, parts: serde_json::Value, size: u64| {
+            let mut e = json!({"tag": tag, "zip_name": format!("bogdy-{tag}.zip"), "zip_sha256": sha, "zip_size": size, "parts": parts});
+            if let Some(c) = channel {
+                e["channel"] = json!(c);
+            }
+            e
+        };
+        let parts = |tag: &str| json!([{"name": format!("bogdy-{tag}.zip.001"), "size": 10, "sha256": sha}, {"name": format!("bogdy-{tag}.zip.002"), "size": 5, "sha256": sha}]);
+        let cat = json!({"schema": 1, "engines": [
+            entry("v2.4.0", None, parts("v2.4.0"), 15),
+            entry("v2.7.0", Some("stable"), parts("v2.7.0"), 15),
+            entry("v3.0.0", Some("stable"), parts("v3.0.0"), 15),
+            entry("v2.10.0", Some("stable"), parts("v2.10.0"), 15),
+            entry("v9.0.0", Some("beta"), parts("v9.0.0"), 15),
+            entry("v8.0.0", Some("stable"), parts("v8.0.0"), 16),
+            entry("v7.0.0", Some("stable"), json!([{"name": "..\\evil.zip.001", "size": 15, "sha256": sha}]), 15),
+            entry("v6.0.0", Some("stable"), json!([{"name": "other.zip.001", "size": 15, "sha256": sha}]), 15),
+            entry("v5.0.0", Some("stable"), json!([{"name": "bogdy-v5.0.0.zip.001", "size": 15, "sha256": "zz"}]), 15),
+            entry("../v4", Some("stable"), parts("v4"), 15),
+        ]});
+        let r = pick(&cat).expect("a release");
+        assert_eq!((r.tag.as_str(), r.size, r.parts.len(), r.parts[1].0.as_str()), ("v3.0.0", 15, 2, "bogdy-v3.0.0.zip.002"));
+        assert_eq!(pick(&json!({"engines": []})), None);
+        assert_eq!(pick(&json!("nothing")), None);
+    }
+
+    #[test]
+    fn the_engine_of_its_own_launcher_is_found_and_imported_as_a_copy() {
+        let base = temp("import");
+        let (home, root) = (base.join("theirs"), base.join("game"));
+        let versions = home.join("launcher").join("versions");
+        for tag in ["v2.7.0", "v3.0.0", "v2.10.0"] {
+            package(&versions.join(tag));
+        }
+        fs::create_dir_all(versions.join("v9.9.9")).unwrap();
+        assert_eq!(theirs_in(&home).unwrap().1, "v3.0.0", "the newest whole one without a selection");
+        fs::write(home.join("launcher").join("config.json"), r#"{"selected":"v2.7.0"}"#).unwrap();
+        assert_eq!(theirs_in(&home).unwrap().1, "v2.7.0", "the one their launcher has selected");
+        fs::write(home.join("launcher").join("config.json"), r#"{"selected":"v9.9.9"}"#).unwrap();
+        assert_eq!(theirs_in(&home).unwrap().1, "v3.0.0", "a selection that is not whole is passed over");
+        assert!(theirs_in(&base.join("nowhere")).is_none());
+
+        assert!(dir(&root).is_none() && installed(&root).is_empty());
+        let (from, tag) = theirs_in(&home).unwrap();
+        lay(&root.join("bogdy"), &from, &tag, false).unwrap();
+        assert_eq!(installed(&root), "v3.0.0");
+        let bin = dir(&root).unwrap().join("bin");
+        assert!(bin.join("NOTICE.md").is_file() && !bin.join("game-folder.txt").exists(), "its notices come along, their launcher's note does not");
+        assert!(from.join(EXE).is_file() && from.join("game-folder.txt").is_file(), "their files are left as they are");
+        // An update keeps the one before, and an incomplete package changes nothing.
+        let fresh = base.join("fresh");
+        package(&fresh);
+        lay(&root.join("bogdy"), &fresh, "v3.1.0", true).unwrap();
+        assert!(installed(&root) == "v3.1.0" && root.join("bogdy").join("bin_avant_maj").join(EXE).is_file() && !fresh.exists());
+        let broken = base.join("broken");
+        fs::create_dir_all(&broken).unwrap();
+        fs::write(broken.join(EXE), b"x").unwrap();
+        assert!(lay(&root.join("bogdy"), &broken, "v3.2.0", true).is_err());
+        assert_eq!(installed(&root), "v3.1.0");
+        fs::write(root.join("bogdy").join("engine.txt"), "bogdy ..\\x").unwrap();
+        assert!(installed(&root).is_empty());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn it_is_started_and_prepared_by_its_own_scripts_with_our_folders() {
+        let base = temp("start");
+        let (root, theirs) = (base.join("game"), base.join("theirs"));
+        package(&root.join("bogdy").join("bin"));
+        let game = base.join("dump").join("game_scarlett_master.exe");
+        let pwsh = base.join("pwsh.exe");
+        let args = |cmd: &Command| cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let cmd = script_command(&root, &game, PLAY, &pwsh, Some(&theirs)).unwrap();
+        let a = args(&cmd);
+        let home = root.join("bogdy");
+        let s = |p: PathBuf| p.to_string_lossy().into_owned();
+        assert_eq!(a[..5], ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]);
+        assert_eq!(a[5..], [s(home.join("bin").join("scripts").join(PLAY)), "-GameDirectory".into(), s(base.join("dump")), "-DataDirectory".into(), s(home.join("data")),
+            "-CacheDirectory".into(), s(home.join("cache")), "-LogDirectory".into(), s(home.join("logs"))]);
+        assert!(home.join("data").is_dir() && home.join("logs").is_dir());
+        // The cache their launcher filled is used once it holds shaders.
+        fs::create_dir_all(theirs.join("bogdy-cache").join("shaders")).unwrap();
+        assert_eq!(cache_dir(&home, Some(&theirs)), home.join("cache"));
+        fs::write(theirs.join("bogdy-cache").join("shaders").join("a"), b"x").unwrap();
+        assert_eq!(cache_dir(&home, Some(&theirs)), theirs.join("bogdy-cache"));
+        assert!(args(&script_command(&root, &game, PREPARE, &pwsh, Some(&theirs)).unwrap()).contains(&s(theirs.join("bogdy-cache"))));
+        fs::remove_dir_all(home.join("bin").join("shader-replace")).unwrap();
+        assert!(script_command(&root, &game, PLAY, &pwsh, None).is_err(), "an incomplete engine is not started");
+        assert!(script_command(&base.join("none"), &game, PLAY, &pwsh, None).is_err());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_log_file_is_picked_by_its_ending_and_its_age() {
+        let logs = temp("logs");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(5);
+        fs::write(logs.join("1-prepare.log.stdout.log"), b"a").unwrap();
+        fs::write(logs.join("2-runtime.log.stdout.log"), b"b").unwrap();
+        assert_eq!(newest(&logs, "-prepare.log.stdout.log", old), Some(logs.join("1-prepare.log.stdout.log")));
+        assert_eq!(newest(&logs, "-prepare.log.stdout.log", std::time::SystemTime::now() + std::time::Duration::from_secs(60)), None);
+        let _ = fs::remove_dir_all(&logs);
+    }
+}

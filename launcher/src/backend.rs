@@ -2780,6 +2780,15 @@ fn curl() -> Command {
     cmd
 }
 
+/// The text a short address answers with (a list, a catalogue), a megabyte at most.
+pub(crate) fn text_at(url: &str) -> Result<String, String> {
+    let out = curl().args(["--max-filesize", "1048576", url]).output().map_err(|e| format!("curl : {e}"))?;
+    if !out.status.success() {
+        return Err("Aucune version publiée à cette adresse (ou pas de connexion).".into());
+    }
+    String::from_utf8(out.stdout).map_err(|_| "Réponse illisible.".to_string())
+}
+
 /// Downloads `url` into `to`. A download that stalls (under 2 kB a second
 /// for 30 seconds) is given up instead of being waited on for ever, and
 /// when the release names the file's SHA-256 a file that differs is refused.

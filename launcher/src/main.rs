@@ -5,6 +5,7 @@
 mod achievements;
 mod analyze;
 mod backend;
+mod bogdy;
 mod capture;
 mod discord;
 mod discord_sdk;
@@ -298,7 +299,10 @@ fn engine_info(root: &Path) -> Value {
     let own_warm = backend::engine_warms(root);
     let preload = !own_warm && backend::engine_words(root).preload;
     json!({"type": "engine", "source": source, "tag": tag, "warm": own_warm || preload, "preload": preload, "installed": backend::larp_dir(root).is_some(), "fork": backend::FORK_OFFERED, "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
-        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root), "pro": backend::ps5_pro_state(root)}, "larp_saves": saves::held(root, "larp")})
+        "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root), "pro": backend::ps5_pro_state(root)}, "larp_saves": saves::held(root, "larp"),
+        // VIctory Bogdy, the third engine: made for AMD Radeon cards (`amd`: this PC's is one), and the one its own launcher already installed on this PC, to import (`elsewhere`).
+        "bogdy": {"installed": bogdy::dir(root).is_some(), "tag": bogdy::installed(root), "saves": saves::held(root, "bogdy"), "prepared": bogdy::prepared(root),
+            "amd": vodka::card_of(backend::engine_for_gpu()) == "amd", "elsewhere": bogdy::elsewhere()}})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -750,6 +754,74 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 match res {
                     Ok(kept) => send(&proxy, json!({"type": "vodka_removed", "error": Value::Null, "kept": kept})),
                     Err(e) => send(&proxy, json!({"type": "vodka_removed", "error": e, "kept": Value::Null})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // VIctory Bogdy, the third engine: its newest release, its install or update, or the import of
+        // the one its own launcher installed on this PC, on the player's click.
+        "bogdy_check" => {
+            std::thread::spawn(move || match bogdy::latest() {
+                Ok((tag, size)) => send(&proxy, json!({"type": "bogdy_latest", "tag": tag, "size": size})),
+                Err(e) => send(&proxy, json!({"type": "bogdy_latest", "error": e})),
+            });
+        }
+        "bogdy_install" | "bogdy_import" => {
+            let import = v["type"] == "bogdy_import";
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = if import { bogdy::import(&root) } else { bogdy::install(&root, |step| send(&proxy, json!({"type": "bogdy_step", "step": step}))) };
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(tag) => send(&proxy, json!({"type": "bogdy_done", "tag": tag})),
+                    Err(e) => send(&proxy, json!({"type": "bogdy_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // Its shaders and pipelines prepared ahead of a run by its own script (one mode: everything), its
+        // count told as it goes; held and stopped as Vodka's is.
+        "bogdy_warm" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let mut did = None;
+                discord::warming(true);
+                let res = bogdy::prepare(&root, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| {
+                    if let Some((done, total)) = vodka::progress(line) {
+                        send(&proxy, json!({"type": "bogdy_warm_progress", "done": done, "of": total}));
+                    }
+                    did = vodka::summary(line).or(did);
+                });
+                if let (Ok(Some(0)), Some(did)) = (&res, did) {
+                    bogdy::prepared_keep(&root, did);
+                }
+                let stopped = VODKA_WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                discord::warming(false);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(code) => send(&proxy, json!({"type": "bogdy_warm_done", "code": code, "error": Value::Null, "stopped": stopped})),
+                    Err(e) => send(&proxy, json!({"type": "bogdy_warm_done", "code": Value::Null, "error": e, "stopped": false})),
+                }
+                send(&proxy, engine_info(&root));
+                let _ = proxy.send_event(UserEvent::Attention);
+            });
+        }
+        // Taken off the game's folder, its saves first kept as a copy when asked (`keep_saves`).
+        "bogdy_remove" => {
+            let keep = v["keep_saves"].as_bool().unwrap_or(true);
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = bogdy::remove(&root, keep);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(kept) => send(&proxy, json!({"type": "bogdy_removed", "error": Value::Null, "kept": kept})),
+                    Err(e) => send(&proxy, json!({"type": "bogdy_removed", "error": e, "kept": Value::Null})),
                 }
                 send(&proxy, engine_info(&root));
             });
@@ -1498,7 +1570,11 @@ fn saves_before_start(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settin
 
 /// [`saves_before_start`] for the saves of the engine about to run.
 fn saves_before_start_of(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str) {
-    let there = if engine == "vodka" { vodka::dir(root).is_some() } else { backend::larp_dir(root).is_some() };
+    let there = match engine {
+        "vodka" => vodka::dir(root).is_some(),
+        "bogdy" => bogdy::dir(root).is_some(),
+        _ => backend::larp_dir(root).is_some(),
+    };
     if s.display.get("save_auto").map(String::as_str) == Some("0") || !there {
         return;
     }
@@ -1545,6 +1621,44 @@ fn engine_for_run(asked: &str, s: &Settings, larp: bool, vodka: bool) -> &'stati
         _ if vodka && !larp => "vodka",
         _ => "larp",
     }
+}
+
+/// Whether a start uses VIctory Bogdy: asked for (by the page for this start, else named by the
+/// settings) and installed, or the only engine installed.
+fn bogdy_for_run(asked: &str, s: &Settings, larp: bool, vodka: bool, bogdy: bool) -> bool {
+    let named = [asked, s.display.get("engine_run").map_or("", String::as_str)].into_iter().find(|e| !e.is_empty()).unwrap_or("");
+    bogdy && (named == "bogdy" || (!larp && !vodka))
+}
+
+/// A run with VIctory Bogdy: its script started, waited for (it ends with the game), and its end
+/// told to the page. Neither the launcher's menu over the game nor our achievements file are part
+/// of it: the engine brings its own menu (F10) and its own mods.
+fn run_bogdy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
+    let (mut child, log) = match bogdy::launch(root, s) {
+        Ok(c) => c,
+        Err(e) => return error(proxy, e),
+    };
+    send(proxy, json!({
+        "type": "running",
+        "exe": "victory-amd.exe",
+        "variant": "VIctory Bogdy",
+        "started": chrono::Local::now().to_rfc3339(),
+    }));
+    discord::playing("VIctory Bogdy", &s.console, None);
+    quick::set_log(None);
+    LIVE_SET.store(false, Ordering::SeqCst);
+    RUN_BEHIND.store(false, Ordering::SeqCst);
+    GAME_PID.store(child.id(), Ordering::SeqCst);
+    STOP_ASKED.store(false, Ordering::SeqCst);
+    let began = std::time::Instant::now();
+    let code = child.wait().ok().and_then(|s| s.code());
+    GAME_PID.store(0, Ordering::SeqCst);
+    game_ended(root, proxy);
+    let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+    let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
+    let seconds = began.elapsed().as_secs();
+    send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string(),
+        "summary": Value::Null, "why": Value::Null, "engine": "bogdy"}));
 }
 
 /// A run with Vodka: started, waited for, and its end told to the page. The
@@ -1600,6 +1714,10 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
     let _ = backend::save_settings(root, &s);
     if !ensure_game(root, proxy) {
         return;
+    }
+    if bogdy_for_run(engine, &s, backend::larp_dir(root).is_some(), vodka::dir(root).is_some(), bogdy::dir(root).is_some()) {
+        saves_before_start_of(root, proxy, &s, "bogdy");
+        return run_bogdy(root, proxy, &s);
     }
     if engine_for_run(engine, &s, backend::larp_dir(root).is_some(), vodka::dir(root).is_some()) == "vodka" {
         saves_before_start_of(root, proxy, &s, "vodka");
@@ -2147,7 +2265,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
 mod tests {
     #[test]
     fn the_engine_of_a_start_is_the_one_asked_then_the_one_fixed_among_those_installed() {
-        use super::{engine_for_run, BTreeMap, Settings};
+        use super::{bogdy_for_run, engine_for_run, BTreeMap, Settings};
         let s = |fixed: &str| Settings {
             profile: String::new(),
             framegen: false,
@@ -2161,6 +2279,8 @@ mod tests {
         assert_eq!(engine_for_run("", &s(""), true, true), "larp");
         assert_eq!(engine_for_run("", &s(""), true, false), "larp");
         assert_eq!(engine_for_run("", &s(""), false, true), "vodka");
+        assert!(bogdy_for_run("bogdy", &s(""), true, true, true) && bogdy_for_run("", &s("bogdy"), true, false, true) && bogdy_for_run("", &s(""), false, false, true));
+        assert!(!bogdy_for_run("bogdy", &s(""), true, true, false) && !bogdy_for_run("", &s(""), true, false, true) && !bogdy_for_run("larp", &s("bogdy"), true, false, true));
         // Fixed in the settings, and the answer to the question going before it.
         assert_eq!(engine_for_run("", &s("vodka"), true, true), "vodka");
         assert_eq!(engine_for_run("larp", &s("vodka"), true, true), "larp");
