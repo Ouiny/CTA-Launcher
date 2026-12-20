@@ -1,5 +1,14 @@
 # Changelog
 
+## Launcher 0.9.9
+
+- **VIctory Bogdy, a third engine.** [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy) is a modified Vodka for AMD Radeon cards (NVIDIA is experimental there). The launcher takes the one its own launcher already installed on the PC, or a folder you name, or downloads it from that project's own releases, each part and the whole archive checked against the SHA-256 its catalogue gives. It starts the game and prepares the shaders through the engine's own scripts, which need PowerShell 7. Shaders already prepared with its own launcher are used again. Seen on a real install: the import of v3.0.0, several runs, the shaders reused. The download to its end and the shader preparation were only tested.
+- **Its saves and settings.** Taken from its own launcher once, as copies (that launcher's files stay as they are). Its options come from the description the engine carries: 157 on v3.0.0, ranged in the settings pages, the 48 neither Larp nor Vodka has in French. They are its own list and are not shared with the two other engines. Seen on a real install: the saves and settings brought over, changes written to its file.
+- **Saves between three engines.** With three engines installed, the Saves page shows a card for each and one choice under them: whose saves, into which engine or both others at once.
+- **An Engines tab.** One card per engine with what it is, its version and its actions, in place of the lines that were in Settings. The launcher takes the colours, name and background of the chosen engine, with an effect when it changes; a fixed theme can still be picked in Settings (a theme picked before this version gives way once to the engine's colours).
+- **Not there yet for VIctory Bogdy:** our achievements file and the menu over the game are not put in with this engine, and the Storage and Mods pages do not know it.
+- A page that had grown, with a large cover picture, was refused by the web view and the launcher closed at once: the picture's room in the page now follows the page's size.
+
 ## Launcher 0.9.8
 
 - **Vodka's settings no longer wait for the game.** Vodka writes its settings file only at a game's start and only when there is none; afterwards only its own menu adds a line. So a Vodka just installed showed no settings before a first start, and a file from an older Vodka never got 0.8's new ones (HDR peak, brightness, black level and HUD brightness, performance alerts, the sticks' sensitivity and curve). The launcher now writes the file itself, or adds what is missing, with the options the installed Vodka names; the values already set stay. Seen on a real install: the file written whole (128 options) for a Vodka 0.8.1 just taken, before any start of the game; completing an older file was only tested.

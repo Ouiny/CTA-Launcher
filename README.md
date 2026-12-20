@@ -1,8 +1,8 @@
 # CTA Launcher
 
-A launcher for the Larp and Vodka engines, with a console-style interface for pad, keyboard and mouse. It sets the engine up, starts the game and stays one button away while you play. French, English and Spanish.
+A launcher for the Larp, Vodka and VIctory Bogdy engines, with a console-style interface for pad, keyboard and mouse. It sets the engine up, starts the game and stays one button away while you play. French, English and Spanish.
 
-It works with two engines: Larp, as the LarpCity project publishes it for your graphics card, and [Vodka](https://github.com/skuza-oss/vodka). The launcher downloads each from its own project and checks the SHA-256 that project publishes. Our own CTA Larp fork is not offered for download at the moment.
+It works with three engines: Larp, as the LarpCity project publishes it for your graphics card, [Vodka](https://github.com/skuza-oss/vodka), and [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy) for AMD Radeon cards (it needs PowerShell 7). The launcher downloads each from its own project and checks the SHA-256 that project publishes. Our own CTA Larp fork is not offered for download at the moment.
 
 No game file and no game artwork is part of this project: you need your own copy of the game.
 
@@ -10,7 +10,7 @@ No game file and no game artwork is part of this project: you need your own copy
 
 1. Download `Claude-Theft-Auto-Launcher.zip` from the [releases](https://github.com/Ouiny/CTA-Launcher/releases) and unpack it into a new, empty folder.
 2. Start `Claude Theft Auto Launcher.exe`.
-3. Give it an engine. **Install the engine** downloads Larp for your card. If you already have Larp or Vodka on this PC, choose **I already have an engine's files**: the launcher finds it or asks for its exe, and copies its program files beside itself. Vodka is installed from **System**.
+3. Give it an engine. **Install the engine** downloads Larp for your card. If you already have Larp, Vodka or VIctory Bogdy on this PC, choose **I already have an engine's files**: the launcher finds it or asks for its exe, and copies its program files beside itself. Vodka is installed from **System**.
 4. Choose **Pick the game's exe** and point it at your game.
 5. Play.
 
@@ -42,7 +42,7 @@ The launcher checks at each start whether a newer launcher or engine exists, and
 - **Achievements.** What the game unlocks is kept on the PC, listed, and announced by a card over the game. No achievement picture is part of this project; the launcher uses yours if you have them.
 - **Mods.** The engine's mods listed and turned on or off; a start without any.
 - **Keyboard.** A drawn keyboard and mouse: pick a key, choose what it does. One list for both engines.
-- **Two engines.** With Larp and Vodka installed, the launcher asks which one to start; settings and keys are shared, and saves move from one to the other from the Saves page.
+- **Three engines.** With more than one installed, the launcher asks which one to start and takes its colours; Larp and Vodka share settings and keys, VIctory Bogdy has its own settings; saves move from one engine to another from the Saves page.
 - **Discord**, off by default: what you are doing, the story's percentage, your friends.
 
 ### The launcher itself
