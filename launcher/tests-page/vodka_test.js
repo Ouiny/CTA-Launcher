@@ -40,7 +40,13 @@ for(const lang of ["fr","en","es"]){
   clear();R(`${row("vodka")}.act()`);ok(!sent.length&&!R(`!!ASK`),lang+" not twice at once");
   host({type:"vodka_done",tag:"v0.7.5"});ok(ids["status"].textContent.includes("v0.7.5"),lang+" done "+ids["status"].textContent);
   host(E({installed:true,tag:"v0.7.5",saves:false}));host({type:"vodka_latest",tag:"v0.7.5",size:20217387});
-  ok(val("vodka")==="v0.7.5",lang+" installed "+val("vodka"));
+  ok(val("vodka")===R(`T("engSame","v0.7.5")`),lang+" installed "+val("vodka"));
+  // An older one than the newest: the row names both, and the home screen proposes the update, or later.
+  host({type:"vodka_latest",tag:"v0.8.1",size:20217387});
+  ok(val("vodka")===R(`T("vodUp","v0.7.5","v0.8.1")`)&&val("vodka").includes("v0.7.5")&&val("vodka").includes("v0.8.1"),lang+" update named "+val("vodka"));
+  ok(R(`homeRows().some(r=>r.id==="vupnow")&&homeRows().some(r=>r.id==="vuplater")`),lang+" update on the home screen");
+  R(`homeRows().find(r=>r.id==="vuplater").act()`);ok(!R(`homeRows().some(r=>r.id==="vupnow")`),lang+" later");R(`VUPLATER=false`);
+  host({type:"vodka_latest",tag:"v0.7.5",size:20217387});ok(!R(`homeRows().some(r=>r.id==="vupnow")`),lang+" nothing proposed when up to date");
   clear();R(`${row("vodka")}.act()`);ok(!R(`!!ASK`)&&!sent.some(m=>m.cmd==="vodka_install"),lang+" nothing newer: nothing to install");
   host({type:"vodka_latest",tag:"v0.7.6",size:20217387});ok(val("vodka").includes("v0.7.6"),lang+" newer "+val("vodka"));
   // The vendor files for the card: one row each, downloaded only after a question that names the source, the size and a missing signature.
