@@ -2786,7 +2786,7 @@ pub(crate) fn text_at(url: &str) -> Result<String, String> {
     if !out.status.success() {
         return Err("Aucune version publiée à cette adresse (ou pas de connexion).".into());
     }
-    String::from_utf8(out.stdout).map_err(|_| "Réponse illisible.".to_string())
+    String::from_utf8(out.stdout).map_err(|_| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
 }
 
 /// Downloads `url` into `to`. A download that stalls (under 2 kB a second
