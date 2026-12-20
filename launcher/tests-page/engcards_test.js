@@ -66,6 +66,14 @@ for(const lang of ["fr","en","es"]){
   host({type:"bogdy_done",tag:"v3.0.1"});
   ok(R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="bgimp")`),lang+" import offered");clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgimp").act()`);ok(last().cmd==="engine_attach",lang+" import sent");host({type:"engine_attached",engine:null});
   host({type:"bogdy_done",tag:"v3.0.0"});
+  // Its options go where the engine says (perf, game, rt), the rest with the picture or the advanced ones; its own ones have French text; a change is sent.
+  {const it=(key,section,values)=>({key,section,label:"L "+key,about:"A",values:["default",...values],value:"default",when:"now",only:""});
+    host({type:"larp_settings",engine:"bogdy",items:[it("picture_mode","picture",["series-x"]),it("fps_mode","perf",["on"]),it("skip_intro","game",["on"]),it("host_ray_tracing","rt",["off"]),it("pad_a","controller",["B"]),it("frame_rate","perf",["60"])]});
+    const where=k=>R(`sections().filter(s=>s.rows.some(r=>r.id==="${k}")).map(s=>s.id).join()`);
+    ok(where("picture_mode")==="image"&&where("fps_mode")==="perf"&&where("frame_rate")==="perf"&&where("skip_intro")==="game"&&where("host_ray_tracing")==="rt"&&where("pad_a")==="adv",lang+" its options ranged "+["picture_mode","fps_mode","skip_intro","host_ray_tracing","pad_a"].map(where));
+    const lab=R(`sections().find(s=>s.id==="perf").rows.find(r=>r.id==="fps_mode").label`);ok(lang==="fr"?lab==="Mode FPS":lab==="L fps_mode",lang+" label "+lab);
+    clear();R(`sections().find(s=>s.id==="perf").rows.find(r=>r.id==="fps_mode").set("on")`);ok(last().cmd==="larp_set"&&last().key==="fps_mode"&&last().value==="on",lang+" change sent "+J(last()));
+    host({type:"larp_settings",engine:"larp",items:[]});}
   // Installed beside the others: the Saves page has its card and every way between the three, asked first.
   host(E({bogdy:BOG({installed:true,tag:"v3.0.0",saves:true})}));{const rows=R(`sections().find(s=>s.id==="saves").rows.map(r=>r.id)`),sv=i=>`sections().find(s=>s.id==="saves").rows.find(r=>r.id==="${i}")`;
     if(R("svEngs().length")===3){ok(["trf_from","trf_to","trf_go"].every(i=>rows.includes(i))&&!rows.some(i=>/^trf(lv|vl|_larp_)/.test(i)),lang+" three engines: a transfer picked "+J(rows));

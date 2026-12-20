@@ -24,6 +24,8 @@
 
 use crate::backend::{self, Settings};
 use crate::saves;
+use serde_json::Value;
+use std::collections::HashMap;
 use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -255,6 +257,116 @@ pub fn settings_ready(root: &Path) {
     if !to.join("settings.ini").exists() && fs::create_dir_all(&to).is_ok() {
         let _ = fs::copy(home.join("bin").join("scripts").join("default-settings.ini"), to.join("settings.ini"));
     }
+}
+
+/// Its options as the engine itself describes them (`settings.schema.json`, written beside its
+/// settings file at each start and carried in its package): every option with its label, what it
+/// does and its values, whatever the settings file holds. That file may name only what was changed
+/// (its own launcher writes it so), so an option it does not name is at `default`.
+///
+/// `section` says where the page puts each: `picture` (display, upscaling, image), `perf`, `game`,
+/// `rt`, else the engine's own group (`textures`, `controller`, `untested`). `amd`: the values the
+/// engine offers on a Radeon when it lists them apart.
+pub fn settings(root: &Path, amd: bool) -> Option<Vec<backend::LarpSetting>> {
+    let home = dir(root)?;
+    let data = home.join("data").join(saves::TITLE);
+    let schema = [data.join("settings.schema.json"), home.join("bin").join("scripts").join("settings.schema.json")].into_iter().find_map(|p| fs::read(p).ok())?;
+    let schema: Value = serde_json::from_str(&String::from_utf8_lossy(&schema)).ok()?;
+    let held = fs::read_to_string(data.join("settings.ini")).unwrap_or_default();
+    Some(settings_of(&schema, &held, amd))
+}
+
+fn settings_of(schema: &Value, held: &str, amd: bool) -> Vec<backend::LarpSetting> {
+    let now: HashMap<&str, &str> = held.lines().filter(|l| !l.trim_start().starts_with(';')).filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim(), v.trim())).collect();
+    let words = |v: &Value| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default();
+    let mut out = Vec::new();
+    for s in schema["settings"].as_array().map(|a| a.as_slice()).unwrap_or_default() {
+        let (Some(key), level) = (s["key"].as_str(), s["level"].as_str().unwrap_or("")) else { continue };
+        if level == "hidden" || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            continue;
+        }
+        let mut values = if amd && s["offers"]["amd"].is_array() { words(&s["offers"]["amd"]) } else { words(&s["values"]) };
+        let told = s["type"].as_str() != Some("choice") || s["read_only"].as_bool() == Some(true);
+        if told {
+            values.clear();
+        } else {
+            values.retain(|v| v != "default");
+            values.insert(0, "default".into());
+        }
+        let value = now.get(key).map_or(if told { "" } else { "default" }, |v| *v).to_string();
+        // A value the file holds and the list does not name stays shown and choosable.
+        if !told && !values.contains(&value) {
+            values.push(value.clone());
+        }
+        let section = match s["group"].as_str().unwrap_or("") {
+            "display" | "upscaling" | "image" => "picture",
+            "performance" => "perf",
+            "game" => "game",
+            "ray_tracing" => "rt",
+            "" => "untested",
+            other => other,
+        };
+        let when = match s["apply"].as_str().unwrap_or("") {
+            "live" => "now",
+            "reset" => "reset",
+            "restart" => "start",
+            _ => "",
+        };
+        out.push(backend::LarpSetting {
+            key: key.into(),
+            section: section.into(),
+            label: s["label"]["en"].as_str().unwrap_or(key).into(),
+            about: s["about"]["en"].as_str().unwrap_or("").into(),
+            values,
+            value,
+            when: when.into(),
+            only: String::new(),
+        });
+    }
+    out
+}
+
+/// Writes one option in its settings file: its line when the file has it, else a new line in the
+/// file's section the engine names for it (made when missing). Through a new file put in its place.
+pub fn set_setting(root: &Path, amd: bool, key: &str, value: &str) -> Result<(), String> {
+    let home = dir(root).ok_or("Moteur introuvable")?;
+    let known = settings(root, amd).ok_or("Moteur introuvable")?;
+    let s = known.iter().find(|s| s.key == key).ok_or("Réglage inconnu")?;
+    if !s.values.iter().any(|v| v == value) {
+        return Err(format!("Valeur refusée pour {key} : {value}"));
+    }
+    let data = home.join("data").join(saves::TITLE);
+    let schema = [data.join("settings.schema.json"), home.join("bin").join("scripts").join("settings.schema.json")].into_iter().find_map(|p| fs::read(p).ok()).ok_or("Moteur introuvable")?;
+    let schema: Value = serde_json::from_str(&String::from_utf8_lossy(&schema)).map_err(|e| e.to_string())?;
+    let section = schema["settings"].as_array().and_then(|a| a.iter().find(|x| x["key"] == key)).and_then(|x| x["section"].as_str()).unwrap_or("picture").to_string();
+    fs::create_dir_all(&data).map_err(|e| e.to_string())?;
+    let path = data.join("settings.ini");
+    let text = fs::read_to_string(&path).unwrap_or_default();
+    let new = path.with_extension("ini.cta");
+    fs::write(&new, written(&text, &section, key, value)).map_err(|e| e.to_string())?;
+    fs::rename(&new, &path).map_err(|e| e.to_string())
+}
+
+/// `text` with `key = value`: in place of its line, else at the end of `[section]`, else in a new one.
+fn written(text: &str, section: &str, key: &str, value: &str) -> String {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let is = |l: &str| !l.trim_start().starts_with(';') && l.split_once('=').is_some_and(|(k, _)| k.trim() == key);
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let line = format!("{key} = {value}");
+    if let Some(i) = lines.iter().position(|l| is(l)) {
+        lines[i] = line;
+    } else if let Some(head) = lines.iter().position(|l| l.trim() == format!("[{section}]")) {
+        let end = lines.iter().enumerate().skip(head + 1).find(|(_, l)| l.trim_start().starts_with('[')).map_or(lines.len(), |(i, _)| i);
+        let at = (head + 1..end).rev().find(|i| !lines[*i].trim().is_empty()).map_or(head + 1, |i| i + 1);
+        lines.insert(at, line);
+    } else {
+        if lines.last().is_some_and(|l| !l.trim().is_empty()) {
+            lines.push(String::new());
+        }
+        lines.push(format!("[{section}]"));
+        lines.push(line);
+    }
+    lines.join(nl) + nl
 }
 
 /// Once, for an engine taken from its own launcher: what the player has there comes along, a copy
@@ -584,6 +696,28 @@ mod tests {
         assert_eq!(adopt(&home, Some(&theirs)), ["saves"]);
         assert!(our_data.join("saves").join("0009").join("a").is_file() && fs::read(our_data.join("settings.ini")).unwrap() == b"mine now" && fs::read_to_string(home.join("adopted.txt")).unwrap() == "settings saves");
         assert!(their_data.join("saves").join("0009").join("a").is_file());
+        // Its options come from its own description, whatever the settings file names; a change is written where the engine reads it.
+        let schema = json!({"settings": [
+            {"key": "frame_rate", "group": "performance", "section": "picture", "label": {"en": "Frame-rate cap"}, "about": {"en": "Frames."}, "type": "choice", "values": ["30", "60", "120"], "apply": "live", "level": "basic"},
+            {"key": "upscaler", "group": "upscaling", "section": "picture", "label": {"en": "Upscaler"}, "about": {"en": "U."}, "type": "choice", "values": ["off", "dlss", "fsr"], "offers": {"amd": ["off", "fsr"]}, "apply": "restart", "level": "basic"},
+            {"key": "pad_a", "group": "controller", "section": "controller", "label": {"en": "Gamepad A"}, "about": {"en": "P."}, "type": "choice", "values": ["A", "B"], "apply": "live", "level": "expert"},
+            {"key": "kept_mips", "group": "textures", "section": "textures", "label": {"en": "Kept"}, "about": {"en": "K."}, "type": "info", "values": [], "read_only": true, "apply": "live", "level": "basic"},
+            {"key": "secret", "group": "game", "section": "picture", "label": {"en": "S"}, "about": {"en": "S"}, "type": "choice", "values": ["a"], "apply": "live", "level": "hidden"}]});
+        fs::write(our_data.join("settings.schema.json"), schema.to_string()).unwrap();
+        fs::write(our_data.join("settings.ini"), "[picture]\nframe_rate = 144\nother = 1\n").unwrap();
+        let list = settings(&root, true).unwrap();
+        let of = |k: &str| list.iter().find(|s| s.key == k).map(|s| (s.section.clone(), s.values.join(","), s.value.clone(), s.when.clone()));
+        assert_eq!(list.len(), 4);
+        assert_eq!(of("frame_rate"), Some(("perf".into(), "default,30,60,120,144".into(), "144".into(), "now".into())));
+        assert_eq!(of("upscaler"), Some(("picture".into(), "default,off,fsr".into(), "default".into(), "start".into())));
+        assert_eq!(of("kept_mips").map(|x| x.1), Some(String::new()));
+        assert_eq!(settings(&root, false).unwrap().iter().find(|s| s.key == "upscaler").unwrap().values.join(","), "default,off,dlss,fsr");
+        set_setting(&root, true, "frame_rate", "60").unwrap();
+        set_setting(&root, true, "upscaler", "fsr").unwrap();
+        set_setting(&root, true, "pad_a", "B").unwrap();
+        assert_eq!(fs::read_to_string(our_data.join("settings.ini")).unwrap(), "[picture]\nframe_rate = 60\nother = 1\nupscaler = fsr\n\n[controller]\npad_a = B\n");
+        assert!(set_setting(&root, true, "upscaler", "dlss").is_err() && set_setting(&root, true, "kept_mips", "1").is_err() && set_setting(&root, true, "secret", "a").is_err());
+        fs::remove_file(our_data.join("settings.schema.json")).unwrap();
         fs::remove_dir_all(home.join("bin").join("shader-replace")).unwrap();
         assert!(script_command(&root, &game, PLAY, &pwsh, None).is_err(), "an incomplete engine is not started");
         assert!(script_command(&base.join("none"), &game, PLAY, &pwsh, None).is_err());

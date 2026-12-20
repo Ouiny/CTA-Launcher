@@ -1385,6 +1385,9 @@ pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
         vodka_complete(root);
     }
     if engine == "bogdy" {
+        if let Some(list) = crate::bogdy::settings(root, crate::vodka::card_of(engine_for_gpu()) == "amd") {
+            return list;
+        }
         crate::bogdy::settings_ready(root);
     }
     let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
@@ -1654,6 +1657,12 @@ fn vodkas_ps5_pro_profile_goes_on_and_back_to_the_players_own_settings() {
 }
 
 pub fn set_engine_setting(root: &Path, engine: &str, key: &str, value: &str) -> Result<(), String> {
+    if engine == "bogdy" {
+        let amd = crate::vodka::card_of(engine_for_gpu()) == "amd";
+        if crate::bogdy::settings(root, amd).is_some() {
+            return crate::bogdy::set_setting(root, amd, key, value);
+        }
+    }
     let known = engine_settings(root, engine);
     let s = known.iter().find(|s| s.key == key).ok_or("Réglage inconnu")?;
     if !s.values.iter().any(|v| v == value) {
