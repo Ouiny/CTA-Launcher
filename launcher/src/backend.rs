@@ -1226,7 +1226,98 @@ pub fn settings_values(root: &Path, engine: &str) -> HashMap<String, String> {
 /// The options of `engine`'s file. Vodka's is taken as it is written (the
 /// engine lists every option it has); what an older Larp file does not say
 /// is added from what its exe names.
+/// What Vodka 0.8 has and a settings file written by an older Vodka does not hold: the engine writes
+/// the whole file only when there is none, and afterwards only its own menu (F10) adds a line. Each
+/// is `(the key it follows, key, label and what it does, values, what follows "Takes effect at once.")`,
+/// in the engine's own words and order (`crates/larp-game/src/settings.rs`, v0.8.1).
+const HDR_LEVELS: &str = "0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100";
+const STICK_SCALES: &str = "25%, 50%, 60%, 70%, 80%, 90%, 100%, 110%, 120%, 130%, 140%, 150%, 175%, 200%";
+const VODKA_NEW: &[(&str, &str, &str, &str, &str)] = &[
+    ("hdr", "hdr_peak_brightness", "HDR peak brightness. Brightest highlights in HDR, in nits. Set it to your display's peak brightness. The game's default is 1000.", "400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2500, 3000, 4000", ""),
+    ("hdr_peak_brightness", "hdr_black_level", "HDR black level. How dark the shadows get in HDR. Lower gives deeper blacks. The game's default is 50.", HDR_LEVELS, ""),
+    ("hdr_black_level", "hdr_brightness", "HDR brightness. Overall brightness of the picture in HDR. Highlights stay under the peak brightness. The game's default is 50.", HDR_LEVELS, ""),
+    ("hdr_brightness", "hdr_paper_white", "HDR HUD brightness. Brightness of the HUD, the game's menus and the F9 and F10 overlays in HDR, in nits. The default is 150.", "80, 100, 120, 150, 180, 203, 250, 300, 400, 500", " LARP_HDR_PAPER_WHITE wins over it."),
+    ("panel_scale", "perf_alerts", "Perf Alerts. Auto warns only when VRAM, memory or shader compiling hurts FPS (F11 hides it). Always shows what limits FPS at the top. Off: none.", "auto, always, off", ""),
+    ("perf_alerts", "left_stick_sensitivity", "Left stick sensitivity. Controller only. Below 100%, a full push reduces movement and steering.", STICK_SCALES, ""),
+    ("left_stick_sensitivity", "left_stick_curve", "Left stick curve. Controller only. Quadratic softens small moves and keeps the full push.", "linear, quadratic", ""),
+    ("left_stick_curve", "right_stick_sensitivity", "Right stick sensitivity. Controller only. Below 100%, a full push turns the camera more slowly.", STICK_SCALES, ""),
+    ("right_stick_sensitivity", "right_stick_curve", "Right stick curve. Controller only. Quadratic softens small moves and keeps the full push.", "linear, quadratic", ""),
+];
+
+/// `text` (Vodka's settings file) with the options of [`VODKA_NEW`] it lacks and the engine names
+/// (`knows`), each at `default` after the key it follows in the engine's list, else at the end of the
+/// first section; none when nothing is to add.
+fn vodka_file_completed(text: &str, knows: &dyn Fn(&str) -> bool) -> Option<String> {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let key_of = |l: &str| (!l.trim_start().starts_with(';')).then(|| l.split_once('=').map(|(k, _)| k.trim().to_string())).flatten();
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let mut added = false;
+    for (after, key, label, values, tail) in VODKA_NEW {
+        if lines.iter().any(|l| key_of(l).as_deref() == Some(*key)) || !knows(key) {
+            continue;
+        }
+        let at = lines.iter().position(|l| key_of(l).as_deref() == Some(*after)).map(|i| i + 1).or_else(|| {
+            // The end of the first section: before the second header, past the empty lines above it.
+            let second = lines.iter().enumerate().filter(|(_, l)| l.trim_start().starts_with('[')).nth(1).map(|(i, _)| i)?;
+            Some(lines[..second].iter().rposition(|l| key_of(l).is_some()).map_or(second, |i| i + 1))
+        });
+        let Some(at) = at else { continue };
+        let block = [String::new(), format!("; {label}"), format!("; Values: default, {values}. Takes effect at once.{tail}"), format!("{key} = default")];
+        lines.splice(at..at, block);
+        added = true;
+    }
+    added.then(|| lines.join(nl) + nl)
+}
+
+/// Adds to Vodka's settings file the options its exe names and the file lacks ([`VODKA_NEW`]), so
+/// they can be set without a change in the game's own menu first. The exe is read once per file size.
+fn vodka_complete(root: &Path) {
+    static KNOWN: std::sync::Mutex<Option<(PathBuf, u64, Vec<&'static str>)>> = std::sync::Mutex::new(None);
+    let Some(path) = engine_settings_file(root, "vodka") else { return };
+    let Ok(text) = fs::read_to_string(&path) else { return };
+    let lacks = |key: &str| !text.lines().any(|l| !l.trim_start().starts_with(';') && l.split_once('=').is_some_and(|(k, _)| k.trim() == key));
+    if !VODKA_NEW.iter().any(|n| lacks(n.1)) {
+        return;
+    }
+    let Some(exe) = crate::vodka::dir(root).map(|d| d.join("bin").join("vodka.exe")) else { return };
+    let Ok(size) = fs::metadata(&exe).map(|m| m.len()) else { return };
+    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if !known.as_ref().is_some_and(|(p, s, _)| *p == exe && *s == size) {
+        let bytes = fs::read(&exe).unwrap_or_default();
+        let names = VODKA_NEW.iter().map(|n| n.1).filter(|k| bytes.windows(k.len()).any(|w| w == k.as_bytes())).collect();
+        *known = Some((exe, size, names));
+    }
+    let names = known.as_ref().map(|k| k.2.clone()).unwrap_or_default();
+    if let Some(new) = vodka_file_completed(&text, &|k| names.contains(&k)) {
+        let tmp = path.with_extension("ini.cta");
+        if fs::write(&tmp, new).is_ok() {
+            let _ = fs::rename(&tmp, &path);
+        }
+    }
+}
+
+#[test]
+fn a_vodka_file_written_before_0_8_gets_the_new_options_the_engine_names() {
+    let old = "; Layer.\n[picture]\n\n; HDR. x.\n; Values: default, off, on. Takes effect at once.\nhdr = on\n\n; Performance overlay size. x.\n; Values: default, 75%, 100%. Takes effect at once.\npanel_scale = default\n\n; Untested.\n[untested]\n\n; A. x.\n; Values: default, low. Takes effect at once.\nlod_scale = low\n";
+    let new = vodka_file_completed(old, &|_| true).unwrap();
+    let got = parse_larp_settings(&new);
+    let keys: Vec<&str> = got.iter().map(|s| s.key.as_str()).collect();
+    assert_eq!(keys, ["hdr", "hdr_peak_brightness", "hdr_black_level", "hdr_brightness", "hdr_paper_white", "panel_scale", "perf_alerts", "left_stick_sensitivity", "left_stick_curve", "right_stick_sensitivity", "right_stick_curve", "lod_scale"]);
+    let of = |k: &str| got.iter().find(|s| s.key == k).unwrap();
+    assert_eq!((of("hdr").value.as_str(), of("lod_scale").value.as_str(), of("perf_alerts").value.as_str()), ("on", "low", "default"));
+    assert_eq!(of("perf_alerts").values, ["default", "auto", "always", "off"]);
+    assert_eq!((of("hdr_black_level").values.len(), of("left_stick_curve").section.as_str(), of("right_stick_curve").label.as_str()), (22, "picture", "Right stick curve"));
+    // Once there, nothing more; an engine that names none adds none; without the key they follow, the first section's end.
+    assert_eq!((vodka_file_completed(&new, &|_| true), vodka_file_completed(old, &|_| false)), (None, None));
+    let end = vodka_file_completed(&old.replace("panel_scale", "other"), &|k| k == "perf_alerts").unwrap();
+    assert!(end.contains("other = default\n\n; Perf Alerts.") && end.contains("perf_alerts = default\n\n; Untested.\n[untested]"), "{end}");
+    assert!(vodka_file_completed(&old.replace('\n', "\r\n"), &|_| true).unwrap().contains("\r\nright_stick_curve = default\r\n"));
+}
+
 pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
+    if engine == "vodka" {
+        vodka_complete(root);
+    }
     let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
     if engine == "vodka" {
         return out;

@@ -49,7 +49,7 @@ o=opts();ok(o.length===3&&o[2][0]==="larp"&&o[2][2]==="v4.6.1",lang+" old listed
 host({type:"engine",source:"",tag:"",warm:false,installed:false,suggest:"larp"});
 o=opts();ok(o[0][0]==="cta"&&o[1][0]==="larp",lang+" unknown card "+J(o));
 // news
-const n=T(sysRow("news")+".about");ok(n.startsWith("Launcher 0.9.7\n\n•")&&n.split("\n").length>=7,lang+" news");ok(T(sysRow("news")+".val")==="0.8.1",lang+" version");
+const n=T(sysRow("news")+".about");ok(n.startsWith("Launcher 0.9.8\n\n•")&&n.split("\n").length>=7,lang+" news");ok(T(sysRow("news")+".val")==="0.8.1",lang+" version");
 host({type:"self",version:"0.8.1",tag:"v0.8.1"});ok(T(sysRow("news")+".val")==="0.8.1",lang+" version self");
 // quit row over a running game
 host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
@@ -75,7 +75,7 @@ host({type:"finished",code:0,seconds:100});R("draw()");ok(hb()===qt,lang+" back 
 // the window of what's new: at the first start of a version, closed by A, not shown again
 {const news=()=>ids["news"].classList.contains("show");
 host({type:"init",version:"0.8.1",settings:{console:"series-s",display:{lang:"fr"},overrides:{}},root:"C:\\g",running:false});
-ok(news()&&R("NEWS"),"news opens at first start");ok(ids["n-ver"].textContent==="Launcher 0.9.7"&&ids["n-list"].children.length>=5&&!/^•/.test(ids["n-list"].children[0].textContent),"news content "+ids["n-ver"].textContent+" "+ids["n-list"].children.length);
+ok(news()&&R("NEWS"),"news opens at first start");ok(ids["n-ver"].textContent==="Launcher 0.9.8"&&ids["n-list"].children.length>=5&&!/^•/.test(ids["n-list"].children[0].textContent),"news content "+ids["n-ver"].textContent+" "+ids["n-list"].children.length);
 clear();R(`nav("down")`);ok(news(),"other keys do nothing");R(`nav("a")`);ok(!news()&&J(sent).includes('"news_seen":"0.8.1"'),"A closes and notes it "+J(sent).slice(0,200));
 host({type:"init",version:"0.8.1",settings:{console:"series-s",display:{lang:"fr",news_seen:"0.8.1"},overrides:{}},root:"C:\\g",running:false});ok(!news(),"not shown again");
 host({type:"init",version:"0.8.2",settings:{console:"series-s",display:{lang:"fr",news_seen:"0.8.1"},overrides:{}},root:"C:\\g",running:false});ok(news(),"shown for the next version");R(`nav("b")`);ok(!news(),"B closes");
