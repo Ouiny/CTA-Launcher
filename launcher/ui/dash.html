@@ -293,8 +293,8 @@ html[data-motion="reduced"] .vscroll,html[data-motion="none"] .vscroll{scroll-be
 .vengs{display:grid;grid-template-columns:minmax(0,1fr) 12rem minmax(0,1fr);gap:1.4rem;align-items:stretch}
 .vengs.one{grid-template-columns:minmax(0,1fr)}
 .vengs.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem}
-.vengs.three .vswap{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;text-align:left}
-.vengs.three .vswap small{grid-column:1/-1}
+.vengs.three .vswap{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:1.2rem;text-align:left}
+.vengs.three .vswap .vbtn.off{opacity:.5}
 .vslot{gap:.35rem;padding:1.3rem 1.6rem}
 .vslot .vname{display:flex;align-items:center;gap:.8rem;font:700 1.5rem var(--display)}
 .vslot .vstat{display:flex;gap:2.2rem;margin-top:.5rem;flex-wrap:wrap}
@@ -1462,7 +1462,7 @@ function selfAct(){if(SELF.busy)return SND.no();if(SELF.done){if(RUN)return SND.
 Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dérivé de Larp et publié par d'autres (skuza-oss/vodka). Il s'installe à côté de Larp, avec ses propres réglages et son propre cache de shaders ; ses réglages se changent dans son menu en jeu. Son auteur annonce le support AMD comme expérimental.",
   vodNone:"Non installé",vodHand:"Installé",vodRuntime:"Fichier Direct3D…",vodDone:"Vodka {0} installé.",askVodka:"Télécharge Vodka {0} ({1} Mo) depuis GitHub (skuza-oss/vodka) et l'installe à côté de Larp. Larp n'est pas touché.",
   engRun:"Moteur au lancement",engRunAbout:"Le moteur qui démarre le jeu quand Larp et Vodka sont installés tous les deux.",engRunAsk:"Demander à chaque fois",engRunLarp:"Larp",engRunVodka:"Vodka",
-  trfAB:"Sauvegardes : de {0} vers {1}",trfLV:"Sauvegardes : de Larp vers Vodka",trfVL:"Sauvegardes : de Vodka vers Larp",trfAbout:"Remplace les sauvegardes du moteur d'arrivée par celles du moteur de départ. Celles qui étaient en place sont copiées avant (page Sauvegardes). Les réglages ne sont pas transférés.",
+  trfAB:"Sauvegardes : de {0} vers {1}",trfFrom:"Prendre les sauvegardes de",trfTo:"Les mettre dans",trfBoth:"Les deux autres",trfGo:"Transférer",trfAnd:" et ",trfPickAbout:"Choisis le moteur dont tu veux garder les sauvegardes, puis celui qui les reçoit (ou les deux autres d'un coup), puis Transférer.",trfLV:"Sauvegardes : de Larp vers Vodka",trfVL:"Sauvegardes : de Vodka vers Larp",trfAbout:"Remplace les sauvegardes du moteur d'arrivée par celles du moteur de départ. Celles qui étaient en place sont copiées avant (page Sauvegardes). Les réglages ne sont pas transférés.",
   trfNone:"Aucune sauvegarde",askTrf:"Les sauvegardes de {1} seront remplacées par celles de {0}. Celles de {1} sont copiées avant.",trfDone:"Sauvegardes de {0} copiées vers {1}.",trfDoneKept:"Sauvegardes de {0} copiées vers {1}. Celles d'avant sont dans les copies.",
   vrtNeed:"Fichiers d'un fabricant que Vodka utilise avec la carte de ce PC. Téléchargés depuis leur source d'origine, chaque fichier vérifié avant d'être installé.",vrtOpt:"Fichiers en option pour Vodka. Téléchargés depuis leur source d'origine, chaque fichier vérifié avant d'être installé.",
   vrtHere:"Installé",vrtLarp:"Ceux de Larp sont utilisés",vrtNone:"Non installé",vrtNoneNeed:"Manquant",vrtGetting:"Téléchargement…",vrtDone:"{0} installé pour Vodka.",
@@ -1471,7 +1471,7 @@ Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dériv
 Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived from Larp and published by other people (skuza-oss/vodka). It installs beside Larp, with its own settings and its own shader cache; its settings are changed from its in-game menu. Its author calls AMD support experimental.",
   vodNone:"Not installed",vodHand:"Installed",vodRuntime:"Direct3D file…",vodDone:"Vodka {0} installed.",askVodka:"Downloads Vodka {0} ({1} MB) from GitHub (skuza-oss/vodka) and installs it beside Larp. Larp is not touched.",
   engRun:"Engine at start",engRunAbout:"The engine that starts the game when both Larp and Vodka are installed.",engRunAsk:"Ask every time",engRunLarp:"Larp",engRunVodka:"Vodka",
-  trfAB:"Saves: from {0} to {1}",trfLV:"Saves: from Larp to Vodka",trfVL:"Saves: from Vodka to Larp",trfAbout:"Replaces the saves of the engine they go to with those of the engine they come from. The ones in place are copied first (Saves page). Settings are not carried.",
+  trfAB:"Saves: from {0} to {1}",trfFrom:"Take the saves of",trfTo:"Put them in",trfBoth:"Both others",trfGo:"Transfer",trfAnd:" and ",trfPickAbout:"Pick the engine whose saves you want to keep, then the one that receives them (or both others at once), then Transfer.",trfLV:"Saves: from Larp to Vodka",trfVL:"Saves: from Vodka to Larp",trfAbout:"Replaces the saves of the engine they go to with those of the engine they come from. The ones in place are copied first (Saves page). Settings are not carried.",
   trfNone:"No saves",askTrf:"{1}'s saves will be replaced by {0}'s. {1}'s are copied first.",trfDone:"{0}'s saves copied to {1}.",trfDoneKept:"{0}'s saves copied to {1}. The ones before are in the copies.",
   vrtNeed:"A vendor's files Vodka uses with this PC's card. Downloaded from their original source, each file checked before it is installed.",vrtOpt:"Optional files for Vodka. Downloaded from their original source, each file checked before it is installed.",
   vrtHere:"Installed",vrtLarp:"Larp's are used",vrtNone:"Not installed",vrtNoneNeed:"Missing",vrtGetting:"Downloading…",vrtDone:"{0} installed for Vodka.",
@@ -1480,7 +1480,7 @@ Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived
 Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivado de Larp y publicado por otras personas (skuza-oss/vodka). Se instala junto a Larp, con sus propios ajustes y su propia caché de shaders; sus ajustes se cambian desde su menú en el juego. Su autor considera experimental el soporte de AMD.",
   vodNone:"No instalado",vodHand:"Instalado",vodRuntime:"Archivo de Direct3D…",vodDone:"Vodka {0} instalado.",askVodka:"Descarga Vodka {0} ({1} MB) desde GitHub (skuza-oss/vodka) y lo instala junto a Larp. Larp no se toca.",
   engRun:"Motor al iniciar",engRunAbout:"El motor que inicia el juego cuando Larp y Vodka están instalados.",engRunAsk:"Preguntar cada vez",engRunLarp:"Larp",engRunVodka:"Vodka",
-  trfAB:"Partidas: de {0} a {1}",trfLV:"Partidas: de Larp a Vodka",trfVL:"Partidas: de Vodka a Larp",trfAbout:"Sustituye las partidas del motor de destino por las del motor de origen. Las que había se copian antes (página Partidas). Los ajustes no se transfieren.",
+  trfAB:"Partidas: de {0} a {1}",trfFrom:"Tomar las partidas de",trfTo:"Ponerlas en",trfBoth:"Los otros dos",trfGo:"Transferir",trfAnd:" y ",trfPickAbout:"Elige el motor cuyas partidas quieres conservar, luego el que las recibe (o los otros dos a la vez), y Transferir.",trfLV:"Partidas: de Larp a Vodka",trfVL:"Partidas: de Vodka a Larp",trfAbout:"Sustituye las partidas del motor de destino por las del motor de origen. Las que había se copian antes (página Partidas). Los ajustes no se transfieren.",
   trfNone:"Sin partidas",askTrf:"Las partidas de {1} se sustituirán por las de {0}. Las de {1} se copian antes.",trfDone:"Partidas de {0} copiadas a {1}.",trfDoneKept:"Partidas de {0} copiadas a {1}. Las anteriores están en las copias.",
   vrtNeed:"Archivos de un fabricante que Vodka usa con la tarjeta de este PC. Se descargan de su fuente original y cada archivo se comprueba antes de instalarse.",vrtOpt:"Archivos opcionales para Vodka. Se descargan de su fuente original y cada archivo se comprueba antes de instalarse.",
   vrtHere:"Instalado",vrtLarp:"Se usan los de Larp",vrtNone:"No instalado",vrtNoneNeed:"Falta",vrtGetting:"Descargando…",vrtDone:"{0} instalado para Vodka.",
@@ -1501,8 +1501,12 @@ const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST
   // The engines installed, and every way saves can go between two of them (Larp and Vodka's two keep their names).
   svEngs=()=>[ENG.installed?"larp":"",vod().installed?"vodka":"",ENG.bogdy&&ENG.bogdy.installed?"bogdy":""].filter(Boolean),
   svPairs=()=>{const e=svEngs(),o=[];e.forEach(a=>e.forEach(b=>{if(a!==b)o.push({id:a==="larp"&&b==="vodka"?"trflv":a==="vodka"&&b==="larp"?"trfvl":"trf_"+a+"_"+b,a,b});}));return o;},
-  trf=(a,b)=>{if(EST||VST)return SND.no();if(RUN||WARMING)return busyNo();if(!svHeld(a))return SND.no();
-    ask(T("trfAB",vname(a),vname(b)),T("askTrf",vname(a),vname(b)),"",()=>{SND.pick();post("save_transfer",{from:a,to:b});});};
+  trf=(a,b,more)=>{if(EST||VST)return SND.no();if(RUN||WARMING)return busyNo();if(!svHeld(a))return SND.no();const to=[b,...(more||[])],names=to.map(vname).join(T("trfAnd"));
+    ask(T("trfAB",vname(a),names),T("askTrf",vname(a),names),"",()=>{SND.pick();post("save_transfer",{from:a,to:b,also:to.slice(1)});});},
+  // With three engines the transfer is picked, not listed: whose saves, into which engine (or both others), then go.
+  trfFrom=()=>{const e=svEngs();return e.includes(TRFA)?TRFA:e.find(svHeld)||e[0];},trfOthers=()=>svEngs().filter(e=>e!==trfFrom()),
+  trfTo=()=>TRFB==="all"||trfOthers().includes(TRFB)?TRFB:trfOthers()[0],trfGo=()=>{const o=trfTo()==="all"?trfOthers():[trfTo()];trf(trfFrom(),o[0],o.slice(1));};
+let TRFA="",TRFB="";
 let ENG={source:"",tag:"",warm:true,installed:true},LATEST=null,EARM=false,EST="";
 // The engine the update row is about: the chosen one, else the installed one, else the official.
 // Each engine and the key of its name; the one proposed where none is chosen or installed is the one made for this PC's card.
@@ -2452,7 +2456,7 @@ case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.it
   case "vodka_runtime_done":{const it=VRT.find(x=>x.id===m.id);VRTBUSY="";STK="";$("status").textContent=m.error?said(m.error):T("vrtDone",it?it.label:m.id);m.error?SND.no():SND.pick();draw();break;}
   case "vodka_step":VST={download:"engDl",unpack:"engUnpack",runtime:"vodRuntime",install:"engInst"}[m.step]||VST;rebuild();break;
   case "vodka_done":VST="";STK="";$("status").textContent=m.error?said(m.error):T("vodDone",m.tag);m.error?SND.no():SND.pick();vcheck();break;
-  case "transfer_done":STK="";$("status").textContent=m.error?said(m.error):T(m.undo?"trfDoneKept":"trfDone",vname(m.from),vname(m.to));m.error?SND.no():SND.pick();break;
+  case "transfer_done":STK="";$("status").textContent=m.error?said(m.error):T(m.undo?"trfDoneKept":"trfDone",vname(m.from),[m.to,...(m.also||[])].map(vname).join(T("trfAnd")));m.error?SND.no():SND.pick();break;
   case "xess_step":XST={step:m.step,done:m.done,total:m.total};draw();break;
   case "xess_done":{const p=XPEND;XST=null;XPEND=null;STK="";if(m.error){$("status").textContent=said(m.error);SND.no();}
     else{setStatus(m.removed?"xessGone":"xessDone");SND.pick();if(p&&!m.removed){const c=lget(p.key);if(c)c.value=p.value;post("larp_set",p);}}rebuild();break;}
@@ -2678,8 +2682,13 @@ function svCards(){const E=SAVES&&SAVES.engines,card=e=>{const x=E[e]||{};return
     about:()=>T(x.held?"svCardAbout":"svCardNone",vname(e))+"\n\n"+e+"\\data\\7952987A\\saves",
     val:()=>x.held?svWhen(x.modified)+" · "+fsize(x.size):T("svNone")};};
   const e=svEngs(),cards=E?e.map(card):[],ways=svPairs().map(w=>({id:w.id,card:"swap",label:T("trfAB",vname(w.a),vname(w.b)),about:T("trfAbout"),val:()=>svHeld(w.a)?"":T("trfNone"),act:()=>trf(w.a,w.b)}));
-  // Two engines: the transfers between their cards; three: after the cards.
-  return e.length===2?[...cards.slice(0,1),...ways,...cards.slice(1)]:[...cards,...ways];}
+  // Two engines: the two transfers between their cards; three: whose saves, where to, go.
+  if(e.length===2)return [...cards.slice(0,1),...ways,...cards.slice(1)];
+  if(e.length<3)return cards;
+  return [...cards,
+    {id:"trf_from",card:"swap",label:T("trfFrom"),about:T("trfPickAbout"),val:()=>vname(trfFrom()),opts:()=>svEngs().map(x=>[x,vname(x),svHeld(x)?"":T("trfNone")]),get:trfFrom,set:v=>{TRFA=v;draw();}},
+    {id:"trf_to",card:"swap",label:T("trfTo"),about:T("trfPickAbout"),val:()=>trfTo()==="all"?T("trfBoth"):vname(trfTo()),opts:()=>[...trfOthers().map(x=>[x,vname(x),""]),["all",T("trfBoth"),trfOthers().map(vname).join(T("trfAnd"))]],get:trfTo,set:v=>{TRFB=v;draw();}},
+    {id:"trf_go",card:"swap",label:T("trfGo"),about:T("trfAbout"),val:()=>svHeld(trfFrom())?"":T("trfNone"),act:trfGo}];}
 const svSec=()=>svEngs().length?[{id:"saves",name:T("secSaves"),rows:svRows()}]:[];
 // The host's answers; the list asked again at the start, when an engine appears and after a run (the game saved).
 {const h=window.host;window.host=m=>{h(m);
@@ -3441,10 +3450,12 @@ function vSaves(s,pg){pg.innerHTML='<div class="vengs" id="v-engs"></div><div cl
     const st=vEl("div","vstat",null,c),n=(x.containers||[]).length||(e==="larp"&&!(SAVES.engines&&SAVES.engines.larp)?SAVES.current.containers.length:0);
     [[x.held?String(n):"0",T("vSvFiles")],[x.held?fsize(x.size):"—",T("vSvSize")]].forEach(([v,l])=>{const d=vEl("div","vfaint",null,st);vEl("b","",v,d);d.appendChild(document.createTextNode?document.createTextNode(l):vEl("span","",l));});
     vEl("div","vfaint",e+"\\data\\7952987A\\saves",c);};
-  // The transfers: between the two cards, one arrow each way, the way the saves go; with three engines under the cards, each naming both ends.
-  const swap=()=>{const w=vEl("div","vswap",null,engs);vEl("small","",T("vSvTrf")+" "+T("vSvTrfSub"),w);
-    ways.forEach(x=>{const i=vIdx(x.id);if(i<0)return;const d=vFocus(vEl("div","vtrf",null,w),i);d.trf=x.id;d.from=x.a;vEl("i","",shown.length>2||x.a===shown[0]?"→":"←",d);
-      vEl("span","",shown.length>2?vname(x.a)+" "+T("vSvTo",vname(x.b)):T("vSvTo",vname(x.b)),d);d.title=T("trfAB",vname(x.a),vname(x.b));});};
+  // The transfers: between the two cards, one arrow each way, the way the saves go; with three engines one line under the cards: whose saves, where to, go.
+  const swap=()=>{const w=vEl("div","vswap",null,engs);
+    if(shown.length>2){vEl("small","",T("vSvTrf")+" "+T("vSvTrfSub"),w);const b=vEl("div","vbtns",null,w);pick.forEach((i,n)=>{if(i<0)return;const d=vLine(i,b,"vbtn");if(n===2){d.trf="trf_go";d._nov=true;}});return;}
+    vEl("small","",T("vSvTrf")+" "+T("vSvTrfSub"),w);
+    ways.forEach(x=>{const i=vIdx(x.id);if(i<0)return;const d=vFocus(vEl("div","vtrf",null,w),i);d.trf=x.id;d.from=x.a;vEl("i","",x.a===shown[0]?"→":"←",d);
+      vEl("span","",T("vSvTo",vname(x.b)),d);d.title=T("trfAB",vname(x.a),vname(x.b));});},pick=["trf_from","trf_to","trf_go"].map(vIdx);
   if(shown.length===2){card(shown[0]);swap();card(shown[1]);}else{shown.forEach(card);if(two)swap();}
   $("v-lhead").textContent=T("vSvCopies");
   const acts=["sv_backup","sv_auto","sv_keep","sv_import","sv_opensaves","sv_opencopies"].map(vIdx);
@@ -3455,10 +3466,10 @@ function vSaves(s,pg){pg.innerHTML='<div class="vengs" id="v-engs"></div><div cl
   else if(!(SAVES.backups||[]).length)vEl("div","vempty",T("svNoCopyAbout"),box);
   else SAVES.backups.forEach(b=>{const i=vIdx("svb:"+b.id);if(i<0)return;const d=vFocus(vEl("div","vline vcopy",null,box),i);copies.push(i);
     vEl("span","",svWhen(b.made),d);vEl("span","vmuted",vCap(T("svK_"+b.kind))+(svLabel(b.label)?" · "+svLabel(b.label):""),d);vEl("em","",fsize(b.size),d);});
-  vBlock("trf",ways.map(x=>vIdx(x.id)),shown.length>2?3:1,{down:"acts"});
+  vBlock("trf",shown.length>2?pick:ways.map(x=>vIdx(x.id)),shown.length>2?"strip":1,{down:"acts"});
   vBlock("acts",acts,"strip",{up:"trf",down:"copies"});vBlock("copies",copies,1,{up:"acts"});V.start=copies.length?"copies":"acts";
   // A transfer with nothing to carry is shown faint.
-  V.fill=()=>ROWEL.forEach((d,i)=>{if(d&&d.trf)d.classList.toggle("off",!svHeld(d.from));});}
+  V.fill=()=>ROWEL.forEach((d,i)=>{if(d&&d.trf)d.classList.toggle("off",!svHeld(d.trf==="trf_go"?trfFrom():d.from));});}
 
 // Succès: how many are unlocked and the one in focus on the left, with the page's settings; every achievement as a tile on
 // the right (its picture when the player gave one, else a mark), in a grid the arrows walk through.

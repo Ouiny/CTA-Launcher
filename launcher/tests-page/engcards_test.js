@@ -67,9 +67,12 @@ for(const lang of ["fr","en","es"]){
   ok(R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="bgimp")`),lang+" import offered");clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgimp").act()`);ok(last().cmd==="engine_attach",lang+" import sent");host({type:"engine_attached",engine:null});
   host({type:"bogdy_done",tag:"v3.0.0"});
   // Installed beside the others: the Saves page has its card and every way between the three, asked first.
-  host(E({bogdy:BOG({installed:true,tag:"v3.0.0",saves:true})}));{const rows=R(`sections().find(s=>s.id==="saves").rows.map(r=>r.id)`),n=rows.filter(i=>/^trf/.test(i)).length,eng=R("svEngs().length");
-    ok(rows.includes("trf_bogdy_larp")&&rows.includes("trf_larp_bogdy")&&n===eng*(eng-1),lang+" save transfer rows "+J(rows));
-    clear();R(`sections().find(s=>s.id==="saves").rows.find(r=>r.id==="trf_bogdy_larp").act();askNav("left");askNav("a")`);ok(last().cmd==="save_transfer"&&last().from==="bogdy"&&last().to==="larp",lang+" transfer sent "+J(last()));}
+  host(E({bogdy:BOG({installed:true,tag:"v3.0.0",saves:true})}));{const rows=R(`sections().find(s=>s.id==="saves").rows.map(r=>r.id)`),sv=i=>`sections().find(s=>s.id==="saves").rows.find(r=>r.id==="${i}")`;
+    if(R("svEngs().length")===3){ok(["trf_from","trf_to","trf_go"].every(i=>rows.includes(i))&&!rows.some(i=>/^trf(lv|vl|_larp_)/.test(i)),lang+" three engines: a transfer picked "+J(rows));
+      R(`${sv("trf_from")}.set("bogdy");${sv("trf_to")}.set("larp")`);clear();R(`${sv("trf_go")}.act();askNav("left");askNav("a")`);ok(last().cmd==="save_transfer"&&last().from==="bogdy"&&last().to==="larp"&&!last().also.length,lang+" transfer sent "+J(last()));
+      R(`${sv("trf_to")}.set("all")`);clear();R(`${sv("trf_go")}.act()`);ok(/Larp/.test(ids["a-text"].textContent)&&/Vodka/.test(ids["a-text"].textContent),lang+" both named "+ids["a-text"].textContent);R(`askNav("left");askNav("a")`);
+      ok(last().cmd==="save_transfer"&&last().from==="bogdy"&&[last().to,...last().also].sort().join()==="larp,vodka",lang+" into both others "+J(last()));
+      R(`${sv("trf_from")}.set("larp")`);ok(R(`${sv("trf_to")}.opts().map(o=>o[0]).join()`)==="vodka,bogdy,all",lang+" the source is never a destination");}}
   // Installed: three engines, asked at each start: Play sends to Moteurs; chosen, it starts with "bogdy"; its warm-up and removal.
   host(E({bogdy:BOG({installed:true,tag:"v3.0.0",amd:false})}));R(`S.display.engine_run=""`);R(`sec=0;rcur=0;zone="list";rebuild()`);
   clear();R("play()");ok(!sent.some(m=>m.cmd==="launch")&&R("SECS[sec].id")==="eng",lang+" three engines, asked: to Moteurs "+R("SECS[sec].id"));

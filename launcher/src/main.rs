@@ -853,12 +853,19 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             if RUNNING.swap(true, Ordering::SeqCst) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
+            // Into one engine, or into several one after the other (`also`); the first that fails ends it.
+            let also: Vec<String> = v["also"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
             std::thread::spawn(move || {
-                let res = saves::transfer(&root, &from, &to);
+                let mut res = saves::transfer(&root, &from, &to);
+                for more in &also {
+                    if res.is_ok() {
+                        res = saves::transfer(&root, &from, more).and(res);
+                    }
+                }
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
-                    Ok(undo) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "undo": undo})),
-                    Err(e) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "error": e})),
+                    Ok(undo) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "also": also, "undo": undo})),
+                    Err(e) => send(&proxy, json!({"type": "transfer_done", "from": from, "to": to, "also": also, "error": e})),
                 }
                 send(&proxy, engine_info(&root));
             });
