@@ -1,12 +1,17 @@
 # Changelog
 
+## Launcher 0.9.10
+
+- **Achievements with VIctory Bogdy.** Our achievements file goes in that engine's mods folder when achievements are on, as with Vodka: they are kept in the file the engines share, with the story's progress and the game's photos. The two mods the engine's package carries (ViceHook and the Bogdy Menu) do not count as mods of yours, so achievements stay on with them; any other mod in the folder turns them off. Tried in a real run with v3.0.0: the file loaded, one achievement unlocked and seven noted, a picture at the unlock and a game photo kept.
+- **The menu over the game with VIctory Bogdy.** The launcher followed the script that starts the engine instead of the game itself, so the pause, the way back to the game and the pictures aimed at the wrong program. It now takes the engine's own process once the script has started it. Tried in a real run: the menu, the pause and the way back.
+
 ## Launcher 0.9.9
 
 - **VIctory Bogdy, a third engine.** [VIctory Bogdy](https://git.victorybogdy.com/victory-bogdy/victory-bogdy) is a modified Vodka for AMD Radeon cards (NVIDIA is experimental there). The launcher takes the one its own launcher already installed on the PC, or a folder you name, or downloads it from that project's own releases, each part and the whole archive checked against the SHA-256 its catalogue gives. It starts the game and prepares the shaders through the engine's own scripts, which need PowerShell 7. Shaders already prepared with its own launcher are used again. Seen on a real install: the import of v3.0.0, several runs, the shaders reused. The download to its end and the shader preparation were only tested.
 - **Its saves and settings.** Taken from its own launcher once, as copies (that launcher's files stay as they are). Its options come from the description the engine carries: 157 on v3.0.0, ranged in the settings pages, the 48 neither Larp nor Vodka has in French. They are its own list and are not shared with the two other engines. Seen on a real install: the saves and settings brought over, changes written to its file.
 - **Saves between three engines.** With three engines installed, the Saves page shows a card for each and one choice under them: whose saves, into which engine or both others at once.
 - **An Engines tab.** One card per engine with what it is, its version and its actions, in place of the lines that were in Settings. The launcher takes the colours, name and background of the chosen engine, with an effect when it changes; a fixed theme can still be picked in Settings (a theme picked before this version gives way once to the engine's colours).
-- **Not there yet for VIctory Bogdy:** our achievements file and the menu over the game are not put in with this engine, and the Storage and Mods pages do not know it.
+- **Not there yet for VIctory Bogdy:** our achievements file and the menu over the game are not put in with this engine (done in 0.9.10), and the Storage and Mods pages do not know it.
 - A page that had grown, with a large cover picture, was refused by the web view and the launcher closed at once: the picture's room in the page now follows the page's size.
 
 ## Launcher 0.9.8
