@@ -411,6 +411,68 @@ pub fn adopt_theirs(root: &Path) -> Vec<&'static str> {
     dir(root).map(|home| adopt(&home, their_home().as_deref())).unwrap_or_default()
 }
 
+/// Its mods folder, in its package.
+pub fn mods_dir(root: &Path) -> PathBuf {
+    root.join("bogdy").join("bin").join("mods")
+}
+
+/// The mods its package carries itself: no mods of the player's.
+const OWN_MODS: [&str; 2] = ["vicehook.dll", "bogdymenu.asi"];
+
+/// Whether a run keeps achievements: asked for, and no mod of the player's in its folder.
+pub fn achievements_kept(root: &Path, s: &Settings) -> bool {
+    s.display.get("larp_achievements").map(String::as_str) == Some("1")
+        && crate::succes::others(&mods_dir(root)).iter().all(|n| OWN_MODS.contains(&n.to_ascii_lowercase().as_str()))
+}
+
+#[repr(C)]
+struct ProcessEntry {
+    size: u32,
+    usage: u32,
+    pid: u32,
+    heap: usize,
+    module: u32,
+    threads: u32,
+    parent: u32,
+    priority: i32,
+    flags: u32,
+    exe: [u16; 260],
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> *mut std::ffi::c_void;
+    fn Process32FirstW(snapshot: *mut std::ffi::c_void, entry: *mut ProcessEntry) -> i32;
+    fn Process32NextW(snapshot: *mut std::ffi::c_void, entry: *mut ProcessEntry) -> i32;
+    fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
+}
+
+/// The engine the play script of process `shell` started: the game's own process, the one a menu
+/// over the game holds, gives the keyboard back to and asks for pictures.
+pub fn engine_of(shell: u32) -> Option<u32> {
+    // SAFETY: a snapshot of the process list, read entry by entry into a struct of the size given, then closed.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(2, 0);
+        if snap as isize == -1 {
+            return None;
+        }
+        let mut e: ProcessEntry = std::mem::zeroed();
+        e.size = std::mem::size_of::<ProcessEntry>() as u32;
+        let mut found = None;
+        let mut more = Process32FirstW(snap, &mut e);
+        while more != 0 {
+            let name = String::from_utf16_lossy(&e.exe[..e.exe.iter().position(|c| *c == 0).unwrap_or(e.exe.len())]);
+            if e.parent == shell && name.eq_ignore_ascii_case(EXE) {
+                found = Some(e.pid);
+                break;
+            }
+            more = Process32NextW(snap, &mut e);
+        }
+        CloseHandle(snap);
+        found
+    }
+}
+
 /// PowerShell 7, which the engine's scripts need: the one on the PATH, else Microsoft's usual place.
 fn pwsh() -> Option<PathBuf> {
     let on_path = std::env::var_os("PATH").into_iter().flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).map(|d| d.join("pwsh.exe"));
@@ -460,6 +522,15 @@ const NO_PWSH: &str = "VIctory Bogdy a besoin de PowerShell 7, absent de ce PC :
 pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     let mut cmd = script_command(root, &game(root)?, PLAY, &pwsh().ok_or(NO_PWSH)?, their_home().as_deref())?;
     cmd.args(["-Console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
+    // The achievements, when asked for: our file in its mods folder keeps them in the file the engines
+    // share (the script's variables go on to the engine it starts); taken out of the folder otherwise.
+    if let Some(file) = crate::succes::ready_in(&mods_dir(root), achievements_kept(root, s), root)? {
+        cmd.env(crate::succes::WHERE, file);
+        cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
+        if s.display.get("shot_game").map(String::as_str) == Some("0") {
+            cmd.env(crate::succes::PHOTO_GAME, "0");
+        }
+    }
     let logs = root.join("bogdy").join("logs");
     let log = logs.join("play.log");
     backend::keep_logs(&logs);
@@ -718,6 +789,16 @@ mod tests {
         assert_eq!(fs::read_to_string(our_data.join("settings.ini")).unwrap(), "[picture]\nframe_rate = 60\nother = 1\nupscaler = fsr\n\n[controller]\npad_a = B\n");
         assert!(set_setting(&root, true, "upscaler", "dlss").is_err() && set_setting(&root, true, "kept_mips", "1").is_err() && set_setting(&root, true, "secret", "a").is_err());
         fs::remove_file(our_data.join("settings.schema.json")).unwrap();
+        // Achievements: kept when asked for and only the package's own mods are there.
+        let asked = |v: &str| { let mut s = Settings { profile: String::new(), framegen: false, safe: false, cpu_path: String::new(), console: "series-x".into(), overrides: Default::default(), display: Default::default() }; s.display.insert("larp_achievements".into(), v.into()); s };
+        fs::create_dir_all(mods_dir(&root)).unwrap();
+        fs::write(mods_dir(&root).join("ViceHook.dll"), b"x").unwrap();
+        fs::write(mods_dir(&root).join("BogdyMenu.asi"), b"x").unwrap();
+        assert!(achievements_kept(&root, &asked("1")) && !achievements_kept(&root, &asked("0")));
+        fs::write(mods_dir(&root).join("trainer.asi"), b"x").unwrap();
+        assert!(!achievements_kept(&root, &asked("1")));
+        fs::remove_file(mods_dir(&root).join("trainer.asi")).unwrap();
+        assert_eq!(engine_of(std::process::id()), None);
         fs::remove_dir_all(home.join("bin").join("shader-replace")).unwrap();
         assert!(script_command(&root, &game, PLAY, &pwsh, None).is_err(), "an incomplete engine is not started");
         assert!(script_command(&base.join("none"), &game, PLAY, &pwsh, None).is_err());

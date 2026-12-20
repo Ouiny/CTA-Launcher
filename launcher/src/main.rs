@@ -1672,13 +1672,37 @@ fn run_bogdy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
         "variant": "VIctory Bogdy",
         "started": chrono::Local::now().to_rfc3339(),
     }));
-    discord::playing("VIctory Bogdy", &s.console, None);
+    // The achievements are counted on Discord when this run keeps them (our file in its mods folder).
+    let counted = bogdy::achievements_kept(root, s);
+    discord::playing("VIctory Bogdy", &s.console, counted.then(|| achievements_unlocked(root)));
+    if let Some(t) = achievements::story(root) {
+        discord::story(t);
+    }
     backend::settings_engine_ask("bogdy");
     quick::set_log(None);
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
-    GAME_PID.store(child.id(), Ordering::SeqCst);
+    let shell = child.id();
+    GAME_PID.store(shell, Ordering::SeqCst);
     STOP_ASKED.store(false, Ordering::SeqCst);
+    // The script starts the engine a little later: once it is there, the game is that process (the one
+    // the menu over the game holds and gives the keyboard back to), not the script that waits for it.
+    std::thread::spawn(move || {
+        for _ in 0..240 {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            if GAME_PID.load(Ordering::SeqCst) != shell {
+                return;
+            }
+            if let Some(engine) = bogdy::engine_of(shell) {
+                let _ = GAME_PID.compare_exchange(shell, engine, Ordering::SeqCst, Ordering::SeqCst);
+                return;
+            }
+        }
+    });
+    if counted {
+        let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
+        watch_shots(root, proxy, succes::log(root), wants("shot_ach"));
+    }
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
     GAME_PID.store(0, Ordering::SeqCst);
