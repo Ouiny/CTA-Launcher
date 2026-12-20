@@ -32,11 +32,12 @@ const row=id=>`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="${id}")`;
 
 // --- Colour themes ---
 {const p=page();p.init({});
-  ok(p.root._a["data-theme"]==="bay","no theme chosen: the first one, got "+p.root._a["data-theme"]);
-  const names=p.R("THEMES");ok(names.length>=5&&names[0]==="bay","themes "+names);
-  for(const t of names.slice(1))ok(html.includes(`html[data-theme="${t}"]{`),"no styles for the theme "+t);
+  ok(p.root._a["data-theme"]==="engine","no theme chosen: the first one (the chosen engine's colours), got "+p.root._a["data-theme"]);
+  const names=p.R("THEMES");ok(names.length>=5&&names[0]==="engine"&&names[1]==="bay","themes "+names);
+  ok(html.includes('html[data-theme="engine"][data-engine]'),"no styles for the engine theme");
+  for(const t of names.slice(2))ok(html.includes(`html[data-theme="${t}"]{`),"no styles for the theme "+t);
   ok(/<html[^>]* data-theme="__THEME__"/.test(html),"the host has no place to write the theme before the page starts");
-  ok(p.R(row("theme")+".opts().length")===names.length&&p.R(row("theme")+".get()")==="bay","row options");
+  ok(p.R(row("theme")+".opts().length")===names.length&&p.R(row("theme")+".get()")==="engine","row options");
   p.sent.length=0;p.R(row("theme")+`.set("gold")`);
   ok(p.root._a["data-theme"]==="gold","chosen theme applied at once: "+p.root._a["data-theme"]);
   ok(p.R("S.display.dash_theme")==="gold"&&p.sent.some(m=>m.cmd==="save"&&m.settings.display.dash_theme==="gold"),"chosen theme saved "+JSON.stringify(p.sent.map(m=>m.cmd)));
@@ -47,7 +48,7 @@ const row=id=>`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="${id}")`;
   for(const l of ["fr","en","es"]){p.R(`S.display.lang="${l}";relang()`);const o=p.R(row("theme")+".opts()");
     ok(o.every(x=>x[1]&&x[2]&&!/^ths?_/.test(x[1]+x[2])),l+" theme names "+JSON.stringify(o));}}
 {const p=page({root:{"data-theme":"neon"}});p.init({dash_theme:"neon"});ok(p.root._a["data-theme"]==="neon","stored theme restored");
-  const q=page();q.init({dash_theme:"<x>"});ok(q.root._a["data-theme"]==="bay","an unknown theme is the first one");}
+  const q=page();q.init({dash_theme:"<x>"});ok(q.root._a["data-theme"]==="engine","an unknown theme is the first one");}
 // --- The opening ---
 const gone=p=>p.document.getElementById("intro").classList.contains("gone"),out=p=>p.document.getElementById("intro").classList.contains("out"),run=p=>{for(let i=0;i<p.timers.length;i++){const t=p.timers[i];if(t.f){const f=t.f;t.f=null;f();}}};
 ok(/<html[^>]* data-intro="__INTRO__"/.test(html)&&/id="intro"/.test(html)&&/Made by UniqueDreamers<\/p>/.test(html)&&/Claude<\/span>.*Theft<\/span>.*Auto<\/span>/.test(html)&&/<html[^>]* data-mute="__MUTE__"/.test(html)&&/aria-label="VI"/.test(html),"the opening's block, its name and numeral, the host's places for turning it and its sound off");

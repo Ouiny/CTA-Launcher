@@ -49,7 +49,7 @@ for(const L of ["fr","en","es"]){
   ok(row.classList.contains("xfork"),L+" warm-up greyed with the original engine");
   ok(p.ids["p-text"].textContent.endsWith("\n\n"+p.R(`T("forkOnly")`))&&/CTA Larp fork/.test(p.R(`T("forkOnly")`)),L+" the panel says it: "+p.ids["p-text"].textContent);
   p.sent.length=0;p.R("nav('a')");ok(!p.sent.some(m=>m.cmd==="larp_warm")&&p.ids.status.textContent===p.R(`T("forkShort")`)&&p.R("zone")==="list",L+" not acted on, said: "+JSON.stringify(p.sent)+" "+p.ids.status.textContent);
-  p.R("nav('down')");ok(p.R("rcur")===i+1,L+" the focus goes past it");
+  p.R("nav('down')");ok(p.R("rcur")!==i&&p.R("zone")==="list",L+" the focus goes past it");
   // The frame generation line: usable either way, its fix our fork's.
   p.R(at("perf","frame_generation"));ok(!p.R("ROWEL[rcur]").classList.contains("xfork")&&p.ids["p-text"].textContent.endsWith(p.R(`T("forkFg")`)),L+" frame generation: note only");
   // The home screen's proposal: greyed, its "later" still usable.

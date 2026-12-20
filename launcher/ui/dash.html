@@ -629,6 +629,137 @@ body:not(.ingame) .hints .fkh,.nof1 .fk1,.nof2 .fk2{display:none}
 .su-foot{display:flex;align-items:center;gap:.9rem;margin-top:.4rem;padding-top:1.1rem;border-top:1px solid var(--edge)}.su-foot .sp{flex:1}
 .su-need{color:var(--dim);font-size:.98rem}.su-need.err{color:#ff9b9b}
 @media (prefers-reduced-motion:reduce){.setup.show .box,.su-bar i{animation:none}}
+/* --- Moteurs: each engine's identity, and the whole page wearing the chosen one's. ---
+   An engine's identity is one block of --e-* variables under [data-engine="<id>"]: its night, its two accents (the
+   gradient of what has the focus), its signal colour, its texts, the same as numbers for glows and veils, the dark text
+   over its gradient and its motif. The root carries data-engine (the chosen engine, "none" when none is, "other" for an
+   engine the page has no identity for); with the colour theme "engine" (Système, Apparence) the page takes those colours.
+   The cards of the Moteurs page carry it too and always show their own engine's. Adding an engine: one block here. */
+[data-engine="larp"]{--e-night:#041319;--e-dusk:#0b2f3b;--e-a1:#2ee6d6;--e-a2:#8fb8ff;--e-ok:#b6ff6a;--e-foam:#eefcfd;
+  --e-dim:rgba(226,248,250,.68);--e-faint:rgba(226,248,250,.5);--e-glow:46,230,214;--e-warm:143,184,255;--e-shade:4,19,25;--e-deep:5,24,31;--e-lift:9,34,43;
+  --e-sky:#020c10;--e-sun:#d6fff9;--e-ink:#03191f;--e-ink2:rgba(3,25,31,.74);
+  /* Larp: the lagoon. Ripples spreading from the bottom right corner. */
+  --e-pat:repeating-radial-gradient(circle at 88% 122%,rgba(var(--glow),.2) 0 .16vh,transparent .22vh 3.6vh)}
+[data-engine="vodka"]{--e-night:#06080f;--e-dusk:#161d33;--e-a1:#9ec4ff;--e-a2:#eef3ff;--e-ok:#6ff7c8;--e-foam:#f5f8ff;
+  --e-dim:rgba(232,238,255,.68);--e-faint:rgba(232,238,255,.5);--e-glow:158,196,255;--e-warm:238,243,255;--e-shade:6,8,15;--e-deep:9,12,22;--e-lift:16,21,38;
+  --e-sky:#03040a;--e-sun:#ffffff;--e-ink:#0a1124;--e-ink2:rgba(10,17,36,.74);
+  /* Vodka: frost. Facets of ice, three sets of fine lines crossing. */
+  --e-pat:repeating-linear-gradient(60deg,rgba(var(--glow),.16) 0 .12vh,transparent .16vh 7vh),repeating-linear-gradient(-60deg,rgba(var(--glow),.16) 0 .12vh,transparent .16vh 7vh),repeating-linear-gradient(0deg,rgba(var(--warm),.08) 0 .12vh,transparent .16vh 6.06vh)}
+[data-engine="bogdy"]{--e-night:#13040a;--e-dusk:#3b0a18;--e-a1:#ff3a4c;--e-a2:#ffc340;--e-ok:#59f0a8;--e-foam:#fff4f1;
+  --e-dim:rgba(255,236,232,.68);--e-faint:rgba(255,236,232,.5);--e-glow:255,58,76;--e-warm:255,195,64;--e-shade:19,4,10;--e-deep:25,6,14;--e-lift:38,10,20;
+  --e-sky:#0a0206;--e-sun:#ffe7a0;--e-ink:#1d0306;--e-ink2:rgba(29,3,6,.74);
+  /* VIctory Bogdy: racing red and gold. Victory chevrons. */
+  --e-pat:linear-gradient(135deg,rgba(var(--warm),.15) 25%,transparent 25%) -2.2vh 0/4.4vh 4.4vh,linear-gradient(225deg,rgba(var(--warm),.15) 25%,transparent 25%) -2.2vh 0/4.4vh 4.4vh,linear-gradient(315deg,rgba(var(--glow),.15) 25%,transparent 25%) 0 0/4.4vh 4.4vh,linear-gradient(45deg,rgba(var(--glow),.15) 25%,transparent 25%) 0 0/4.4vh 4.4vh}
+[data-engine="other"]{--e-night:#0b0c0f;--e-dusk:#1c1f26;--e-a1:#c7cedb;--e-a2:#eef1f6;--e-ok:#8fd3a8;--e-foam:#f4f6fa;
+  --e-dim:rgba(238,241,246,.66);--e-faint:rgba(238,241,246,.5);--e-glow:199,206,219;--e-warm:238,241,246;--e-shade:11,12,15;--e-deep:15,17,21;--e-lift:22,25,31;
+  --e-sky:#060709;--e-sun:#f4f6fa;--e-ink:#15171c;--e-ink2:rgba(21,23,28,.74);
+  /* An engine the page has no identity for: graphite, a grid of dots. */
+  --e-pat:radial-gradient(rgba(var(--glow),.22) .14vh,transparent .2vh) 0 0/3vh 3vh}
+html[data-theme="engine"][data-engine]:not([data-engine="none"]){--night:var(--e-night);--dusk:var(--e-dusk);--flamingo:var(--e-a1);--mango:var(--e-a2);--lagoon:var(--e-ok);
+  --foam:var(--e-foam);--dim:var(--e-dim);--faint:var(--e-faint);--glow:var(--e-glow);--warm:var(--e-warm);--shade:var(--e-shade);--deep:var(--e-deep);--lift:var(--e-lift);
+  --sky:var(--e-sky);--sun:var(--e-sun);--on-grad:var(--e-ink);--on-grad-dim:var(--e-ink2)}
+/* The theme's colours registered, so that a change of engine (or of theme) blends them rather than jumping: everything
+   drawn with them, glows and veils included, crossfades on its own. Only while a change plays (html.eswap). */
+@property --night{syntax:"<color>";inherits:true;initial-value:#0c0716}
+@property --dusk{syntax:"<color>";inherits:true;initial-value:#24113f}
+@property --flamingo{syntax:"<color>";inherits:true;initial-value:#ff4fa3}
+@property --mango{syntax:"<color>";inherits:true;initial-value:#ffa34d}
+@property --lagoon{syntax:"<color>";inherits:true;initial-value:#3fe0c5}
+@property --foam{syntax:"<color>";inherits:true;initial-value:#f4eefc}
+@property --dim{syntax:"<color>";inherits:true;initial-value:#b9aacd}
+@property --faint{syntax:"<color>";inherits:true;initial-value:#7d6f93}
+@property --sky{syntax:"<color>";inherits:true;initial-value:#0a0719}
+@property --sun{syntax:"<color>";inherits:true;initial-value:#ffd27a}
+@property --on-grad{syntax:"<color>";inherits:true;initial-value:#1a0714}
+@property --on-grad-dim{syntax:"<color>";inherits:true;initial-value:rgba(26,7,20,.72)}
+@property --glow{syntax:"<number>#";inherits:true;initial-value:255,79,163}
+@property --warm{syntax:"<number>#";inherits:true;initial-value:255,163,77}
+@property --shade{syntax:"<number>#";inherits:true;initial-value:12,7,22}
+@property --deep{syntax:"<number>#";inherits:true;initial-value:18,10,32}
+@property --lift{syntax:"<number>#";inherits:true;initial-value:22,13,38}
+html.eswap{--eT:.78s;transition:--night var(--eT) var(--ease),--dusk var(--eT) var(--ease),--flamingo var(--eT) var(--ease),--mango var(--eT) var(--ease),--lagoon var(--eT) var(--ease),
+  --foam var(--eT) var(--ease),--dim var(--eT) var(--ease),--faint var(--eT) var(--ease),--sky var(--eT) var(--ease),--sun var(--eT) var(--ease),--on-grad var(--eT) var(--ease),
+  --on-grad-dim var(--eT) var(--ease),--glow var(--eT) var(--ease),--warm var(--eT) var(--ease),--shade var(--eT) var(--ease),--deep var(--eT) var(--ease),--lift var(--eT) var(--ease)}
+html.eswap[data-motion="reduced"]{--eT:.28s}html.eswap[data-motion="none"]{transition:none}
+/* The motif behind the page: the engine's pattern in the bottom right corner and its name, huge and outlined. */
+.emotif{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+html:not([data-engine]) .emotif,html[data-engine="none"] .emotif{visibility:hidden}
+.emotif .ep{position:absolute;inset:0;background:var(--e-pat,none);opacity:.85;
+  -webkit-mask:radial-gradient(130% 100% at 100% 100%,#000 8%,transparent 60%);mask:radial-gradient(130% 100% at 100% 100%,#000 8%,transparent 60%)}
+.emotif .ew{position:absolute;right:3vh;bottom:-4.6vh;font:800 30vh/.8 var(--display);letter-spacing:-.01em;color:transparent;white-space:nowrap;
+  -webkit-text-stroke:.22vh rgba(var(--glow),.2);will-change:transform,opacity}
+.emotif .ew.was{opacity:0}
+body.onhome .emotif{opacity:.5}
+/* The change of engine, one movement of about 0.8 s: a band of light in the colours under way sweeps the screen from left to
+   right (its colours turning from the old engine's to the new one's as the palette blends under it), the old name leaves to
+   the left while the new one comes in from the right, the new pattern rises, the cards of the Moteurs page settle one after
+   the other. Only transform and opacity move. A new change while it plays starts it again from where the colours are. */
+.eflip{position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden;visibility:hidden}
+.eflip.go{visibility:visible}
+.eflip i,.eflip b{position:absolute;top:-25%;bottom:-25%;left:0;will-change:transform;transform:translateX(-100vw) skewX(-16deg)}
+.eflip i{width:46vw;background:linear-gradient(90deg,transparent,rgba(var(--glow),.42) 30%,rgba(255,255,255,.7) 50%,rgba(var(--warm),.42) 70%,transparent)}
+.eflip b{width:96vw;background:linear-gradient(90deg,transparent,rgba(var(--glow),.2) 35%,rgba(var(--warm),.16) 75%,transparent)}
+.eflip.go i{animation:esweep .7s cubic-bezier(.72,0,.18,1) both}
+.eflip.go b{animation:esweep .86s cubic-bezier(.6,0,.2,1) .03s both}
+@keyframes esweep{from{transform:translateX(-100vw) skewX(-16deg)}to{transform:translateX(150vw) skewX(-16deg)}}
+.emotif.go .ew.was{animation:ewout .46s cubic-bezier(.5,0,.25,1) both}
+.emotif.go .ew.now{animation:ewin .8s cubic-bezier(.2,.8,.2,1) .1s both}
+.emotif.go .ep{animation:epin .8s ease-out both}
+@keyframes ewout{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-16vh)}}
+@keyframes ewin{from{opacity:0;transform:translateX(20vh)}to{opacity:1;transform:none}}
+@keyframes epin{from{opacity:0}to{opacity:.85}}
+html.eswap .ecard{animation:ecard .62s var(--ease) both}
+html.eswap .ecard:nth-child(2){animation-delay:.06s}html.eswap .ecard:nth-child(3){animation-delay:.12s}html.eswap .ecard:nth-child(n+4){animation-delay:.18s}
+html.eswap .ecard.chosen{animation-name:ecardpick}
+@keyframes ecard{from{opacity:.4;transform:translateY(.8rem)}to{opacity:1;transform:none}}
+@keyframes ecardpick{0%{opacity:.6;transform:scale(.97)}60%{opacity:1;transform:scale(1.02)}100%{transform:none}}
+/* Fewer animations: the colours fade quickly, a soft veil instead of the sweep, the names crossfade in place. None: at once. */
+html[data-motion="reduced"] .eflip i,html[data-motion="reduced"] .eflip b{width:100%;left:0;top:0;bottom:0;transform:none}
+html[data-motion="reduced"] .eflip.go i{animation:efade .3s linear both}html[data-motion="reduced"] .eflip.go b{animation:none;opacity:0}
+html[data-motion="reduced"] .emotif.go .ew.was{animation:efadeout .25s linear both}
+html[data-motion="reduced"] .emotif.go .ew.now,html[data-motion="reduced"] .emotif.go .ep{animation:efadein .3s linear both}
+html[data-motion="reduced"] .ecard,html[data-motion="none"] .ecard{animation:none!important}
+html[data-motion="none"] .eflip{display:none}html[data-motion="none"] .emotif .ew,html[data-motion="none"] .emotif .ep{animation:none!important}
+@keyframes efade{0%{opacity:0}40%{opacity:.3}100%{opacity:0}}
+@keyframes efadeout{from{opacity:1}to{opacity:0}}@keyframes efadein{from{opacity:0}}
+/* The chosen engine named at the top, in its own colour. */
+.echip{display:none;align-items:center;gap:.55rem;padding:.28rem .85rem;border-radius:2rem;border:1px solid rgba(var(--e-glow,var(--glow)),.5);
+  font:600 .9rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--foam);white-space:nowrap}
+.echip.on{display:flex}
+.echip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--e-a1,var(--flamingo));box-shadow:0 0 .7rem var(--e-a1,var(--flamingo))}
+/* The Moteurs page: a card per engine side by side, then the one in view's actions and settings, and on the right what is
+   common to all and the text of the line in focus. */
+.page.veng{grid-template-rows:auto minmax(0,1fr)}
+.ecards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1.4rem}
+.ecard{--glow:var(--e-glow);--warm:var(--e-warm);position:relative;overflow:hidden;min-height:14.5rem;padding:1.4rem 1.6rem 1.3rem;border-radius:1.3rem;cursor:pointer;
+  display:flex;flex-direction:column;gap:.5rem;color:var(--e-foam);border:1px solid rgba(var(--e-glow),.3);
+  background:linear-gradient(155deg,rgba(var(--e-glow),.26),rgba(var(--e-deep),.94) 58%);transition:transform var(--t-fast,.12s) var(--ease)}
+.ecard::before{content:"";position:absolute;inset:0;background:var(--e-pat);opacity:.75;pointer-events:none;
+  -webkit-mask:linear-gradient(200deg,#000,transparent 72%);mask:linear-gradient(200deg,#000,transparent 72%)}
+.ecard>*{position:relative}
+.ecard .eword{position:absolute;right:-.5rem;bottom:-1.7rem;font:800 7.5rem/.8 var(--display);color:transparent;-webkit-text-stroke:2px rgba(var(--e-glow),.24);white-space:nowrap;pointer-events:none}
+.etop{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.ename{font:700 2rem/1 var(--display);letter-spacing:.02em}
+.echp{font:600 .8rem var(--display);letter-spacing:.08em;text-transform:uppercase;padding:.25rem .7rem;border-radius:1rem;border:1.5px solid rgba(var(--e-glow),.6);color:var(--e-a1);white-space:nowrap}
+.ecard.chosen .echp{background:linear-gradient(100deg,var(--e-a2),var(--e-a1));color:var(--e-ink);border-color:transparent}
+.ecard.up .echp{border-color:var(--e-a2);color:var(--e-a2)}
+.ecard.off .echp{border-color:rgba(255,255,255,.28);color:var(--e-dim)}
+.ewho{color:var(--e-dim);font-size:1.05rem;line-height:1.35}
+.evar{color:var(--e-faint);font-size:.95rem}.evar:empty,.ewarn:empty{display:none}
+.ewarn{color:#ffb3b3;font-size:.95rem;line-height:1.35}
+.efacts{display:flex;gap:.6rem 1.8rem;flex-wrap:wrap;margin-top:auto;padding-top:.6rem}
+.efacts small{display:block;font:600 .72rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--e-faint)}
+.efacts b{display:block;font:600 1.2rem var(--display);font-variant-numeric:tabular-nums;color:var(--e-foam)}
+.efacts .up b{color:var(--e-a2)}.efacts .todo b{color:var(--e-a2)}
+.ecard.off{background:linear-gradient(155deg,rgba(var(--e-glow),.1),rgba(var(--e-deep),.9) 58%)}.ecard.off .ename{opacity:.78}
+.ecard.chosen{box-shadow:0 0 0 .2rem var(--e-a1),0 1.4rem 3.6rem -1rem rgba(var(--e-glow),.6)}
+.ecard.on{transform:translateY(-.35rem);box-shadow:0 0 0 .25rem var(--foam),0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
+.ecard.chosen.on{box-shadow:0 0 0 .2rem var(--e-a1),0 0 0 .45rem var(--foam),0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
+html[data-motion="reduced"] .ecard.on{transform:none}
+.erest{display:grid;grid-template-columns:minmax(0,1fr) minmax(22rem,30rem);gap:1.4rem;min-height:0}
+.epane{display:none;flex-direction:column;min-height:0;flex:1}.epane.show{display:flex}
+.epane .vbtns{margin-bottom:.4rem}
+.eside .vdet{margin-top:auto}
 /* Motion: a few durations and the page's one easing (--ease) for everything that moves, so that the focus, the sections,
    the values and the windows move alike. Only transform and opacity are animated, never the layout. The focus moves on the
    press; what shows it glides after it and never holds it up. Système, Apparence, "Animations": all of it, reduced (fades,
@@ -703,8 +834,9 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
 <body>
 <div class="sky"></div><div class="sun"></div><div class="haze"></div>
 <div class="cover"></div><video class="vid" id="vid" muted loop playsinline disablepictureinpicture></video><div class="vdim"></div>
+<div class="emotif" id="emotif" aria-hidden="true"><div class="ep"></div><span class="ew was" id="ew-was"></span><span class="ew now" id="ew-now"></span></div>
 <div class="frame">
-<div class="top"><span class="brand"><b>VI</b><i></i>Claude Theft Auto</span><span class="sig hsig">Made by UniqueDreamers</span><div class="sp"></div>
+<div class="top"><span class="brand"><b>VI</b><i></i>Claude Theft Auto</span><span class="sig hsig">Made by UniqueDreamers</span><span class="echip" id="echip"><i></i><span id="echip-t"></span></span><div class="sp"></div>
   <div class="pad" id="pad"><svg class="dev"><use id="padicon" href="#i-keys"/></svg><span id="padname">Clavier</span>
     <div class="batt" id="batt"><div class="cell"><b id="battfill"></b></div><svg class="bolt" viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg><svg class="plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4"/></svg><span id="batttext"></span></div></div><div id="clock"></div></div>
 <div class="tabs" id="tabs"></div>
@@ -712,6 +844,7 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
 <div class="hints"><span><kbd class="a" id="k-a">A</kbd><span id="h-a">Choisir</span></span><span id="h-bk"><kbd class="b" id="k-b">B</kbd><span id="h-b">Retour</span></span><span><kbd class="x" id="k-x">X</kbd><span id="h-snd">Couper le son</span></span><span id="h-min"><kbd class="y" id="k-y">Y</kbd><span id="h-y">Réduire</span></span><span class="fkh fk1"><kbd class="fk" id="h-f1">F1</kbd>Retour au jeu</span><span class="fkh fk2"><kbd class="fk" id="h-f2">F2</kbd>Menu rapide</span>
   <div class="sp"></div><span id="status"></span></div>
 </div>
+<div class="eflip" id="eflip" aria-hidden="true"><b></b><i></i></div>
 <div class="stage" id="stage"><div class="bg"></div><div class="box"><div class="art"></div><h2>Claude Theft Auto</h2><p id="st-text"></p><div class="bar"></div></div></div>
 <div class="news" id="news"><div class="box"><h2 id="n-title"></h2><div class="v" id="n-ver"></div><ul id="n-list"></ul><div class="ok" id="n-ok"></div><div class="sig nsig">Made by UniqueDreamers</div></div></div>
 <div class="news shotv" id="shotv"><div class="sv-nav" id="sv-l">&#8249;</div><img id="sv-img" alt=""><div class="sv-nav" id="sv-r">&#8250;</div><div class="sv-bar" id="sv-bar"></div></div>
@@ -993,7 +1126,7 @@ Object.assign(I18N.es,{mus:"Música del launcher",musOwn:"La tuya",musBad:"No se
   th_gold:"Lingote",ths_gold:"Oro sobre noche parda",th_heat:"Alerta roja",ths_heat:"Rojo y naranja sobre noche burdeos",th_chrome:"Cromo",ths_chrome:"Acero claro sobre noche gris"});
 // The colour theme: the chosen one (`display.dash_theme`), the first when none is; written on the page's root, where the styles read it.
 // The host writes it there too before the page starts, so that the first picture already has its colours.
-const THEMES=["bay","neon","palm","gold","heat","chrome"],themeOf=()=>{const t=S&&S.display&&S.display.dash_theme;return THEMES.includes(t)?t:"bay";};
+const THEMES=["engine","bay","neon","palm","gold","heat","chrome"],themeOf=()=>{const t=S&&S.display&&S.display.dash_theme;return THEMES.includes(t)?t:"engine";};
 function theme(){const h=document.documentElement;if(h.setAttribute)h.setAttribute("data-theme",themeOf());}
 // --- The background video: the player's own, at the address the host serves its copy from ("" without one) ---
 // Loaded and played only where it is seen: not while the game runs (then unloaded: it costs nothing during play), paused
@@ -1264,7 +1397,8 @@ const ADVPIC=["nvapi_cvv","texture_upgrades_a_frame","max_tex_upgrades_per_frame
   grouped=(rows,groups,rest)=>{const of=r=>{const k=LTWIN[r.id]||r.id,i=groups.findIndex(([,m])=>typeof m==="function"?m(k):m.includes(k));return i<0?groups.length:i;},out=[];
     [...groups,[rest]].forEach(([g],i)=>{const rs=rows.filter(r=>of(r)===i);if(rs.length){Object.assign(rs[0],{grp:g});out.push(...rs);}});return out;};
 function play(eng){eng=typeof eng==="string"?eng:"";if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}
-  if(!eng&&bothEngines()&&!S.display.engine_run)return ask(T("engPick"),T("engPickText"),"Vodka",()=>play("vodka"),"Larp",()=>play("larp"));SND.launch();
+  if(!eng&&manyEng()&&!engIds().includes(S.display.engine_run)){const ids=engIds();if(ids.length===2){const [a,b]=ids;return ask(T("engPick"),T("engPickText2",engName(a),engName(b)),engName(b),()=>play(b),engName(a),()=>play(a));}
+    const i=SECS.findIndex(s=>s.id==="eng");if(i>=0){sec=i;zone="list";rcur=0;draw();}SND.no();return setStatus("ePickMany");}SND.launch();
   $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");PLAYENG=eng;post("launch",{engine:eng});draw();}
 function summary(){const g=k=>{const s=lget(k);return s&&s.value!=="default"?s.value:null;},on=k=>g(k)&&g(k)!=="off"?lv(g(k)):null; // on: set and not off
   return [S.console==="series-x"?"Series X":"Series S",g("frame_rate")?T("sumFps",lv(g("frame_rate"))):null,on("upscaler"),
@@ -1291,6 +1425,7 @@ ERRS.push(["Téléchargement annulé : rien n'a été installé.","Download canc
   ["XeSS en cours d'utilisation, ferme le jeu : ","XeSS is in use, close the game: ","XeSS está en uso, cierra el juego: "],["XeSS non installé : ","XeSS not installed: ","XeSS no instalado: "],
   ["Ferme le jeu avant de changer XeSS.","Close the game before changing XeSS.","Cierra el juego antes de cambiar XeSS."]);
 ERRS.push(["Ferme le jeu avant de changer de profil.","Close the game before changing the profile.","Cierra el juego antes de cambiar de perfil."],["Profil inconnu","Unknown profile","Perfil desconocido"],["Vodka n'a pas encore écrit ses réglages : lance le jeu une fois avec Vodka.","Vodka has not written its settings yet: start the game once with Vodka.","Vodka aún no ha escrito sus ajustes: inicia el juego una vez con Vodka."],["Rien à remettre : les réglages d'avant le profil ne sont pas gardés.","Nothing to put back: the settings from before the profile are not kept.","Nada que devolver: los ajustes de antes del perfil no están guardados."],["Moteur introuvable","Engine not found","Motor no encontrado"]);
+ERRS.push(["Moteur VIctory Bogdy introuvable (bogdy\\bin\\victory-amd.exe)","VIctory Bogdy engine not found (bogdy\\bin\\victory-amd.exe)","Motor VIctory Bogdy no encontrado (bogdy\\bin\\victory-amd.exe)"],["Ce paquet de VIctory Bogdy est incomplet (moteur, scripts ou shader-replace manquants).","This VIctory Bogdy package is incomplete (engine, scripts or shader-replace missing).","Este paquete de VIctory Bogdy está incompleto (faltan el motor, los scripts o shader-replace)."],["VIctory Bogdy non installé : ","VIctory Bogdy not installed: ","VIctory Bogdy no instalado: "],["Archive différente de celle que le catalogue annonce : rien n'a été installé.","The archive differs from the one the catalogue announces: nothing was installed.","El archivo no es el que anuncia el catálogo: no se instaló nada."],["L'archive ne contient pas le moteur.","The archive does not contain the engine.","El archivo no contiene el motor."],["VIctory Bogdy n'est pas installé sur ce PC.","VIctory Bogdy is not installed on this PC.","VIctory Bogdy no está instalado en este PC."],["VIctory Bogdy a besoin de PowerShell 7, absent de ce PC : installe-le depuis le Microsoft Store (« PowerShell »), puis relance.","VIctory Bogdy needs PowerShell 7, which this PC lacks: install it from the Microsoft Store (“PowerShell”), then start again.","VIctory Bogdy necesita PowerShell 7, que falta en este PC: instálalo desde Microsoft Store («PowerShell») y vuelve a iniciar."],["VIctory Bogdy non retiré, ferme ce qui utilise ses fichiers : ","VIctory Bogdy not removed, close what is using its files: ","VIctory Bogdy no retirado, cierra lo que usa sus archivos: "]);
 ERRS.push(["Vodka non installé : ","Vodka not installed: ","Vodka no instalado: "],["Fichier Direct3D de Microsoft différent de celui attendu : rien n'a été installé.","Microsoft's Direct3D file differs from the expected one: nothing was installed.","El archivo Direct3D de Microsoft no es el esperado: no se instaló nada."],
   ["L'archive ne contient pas vodka.exe.","The archive does not hold vodka.exe.","El archivo no contiene vodka.exe."],["L'archive ne contient pas le dossier shader-replace.","The archive does not hold the shader-replace folder.","El archivo no contiene la carpeta shader-replace."],
   ["Moteur Vodka introuvable (vodka\\bin\\vodka.exe)","Vodka engine not found (vodka\\bin\\vodka.exe)","Motor Vodka no encontrado (vodka\\bin\\vodka.exe)"],["Dossier shader-replace de Vodka introuvable : réinstalle Vodka.","Vodka's shader-replace folder not found: install Vodka again.","No se encontró la carpeta shader-replace de Vodka: reinstala Vodka."],
@@ -1352,8 +1487,8 @@ Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivad
 // PLAYENG: the engine the last start was asked with, so that a restart does not ask again.
 // VRT: the vendor files Vodka's release lists for this PC's card, as the host says them; VRTBUSY: the one being downloaded.
 let VLATEST=null,VST="",PLAYENG="",VRT=[],VRTBUSY="",DSC={};
-const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST&&!VLATEST.error&&VLATEST.tag!==vod().tag,vname=e=>e==="vodka"?"Vodka":"Larp",bothEngines=()=>vod().installed&&ENG.installed,
-  vcheck=()=>{VLATEST=null;post("vodka_check");post("vodka_runtimes");},
+const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST&&!VLATEST.error&&VLATEST.tag!==vod().tag,vname=e=>e==="vodka"?"Vodka":e==="bogdy"?"VIctory Bogdy":"Larp",bothEngines=()=>vod().installed&&ENG.installed,
+  vcheck=()=>{VLATEST=null;post("vodka_check");post("vodka_runtimes");if(ENG.bogdy){BLATEST=null;post("bogdy_check");}},
   // One set of vendor files for Vodka: asked first, naming what, from where and how much; one the list names no signer for is told as such.
   vrtRow=it=>({id:"vrt_"+it.id,label:it.label,about:T(it.needed?"vrtNeed":"vrtOpt"),val:()=>VRTBUSY===it.id?T("vrtGetting"):T(it.state==="here"?"vrtHere":it.state==="larp"?"vrtLarp":it.needed?"vrtNoneNeed":"vrtNone"),isSet:()=>it.state!=="none",
     act:()=>{if(VST||EST||VRTBUSY||it.state==="here")return SND.no();if(RUN||WARMING)return busyNo();
@@ -1386,18 +1521,18 @@ function pickGame(){SND.pick();setStatus("gdirPicking");post("pick_game");}
 // with, an update or a warm-up proposed, the achievement under way, quit, then what is new.
 function homeRows(){const r=[];
   if(WARMING)r.push({id:"min",icon:"min",label:()=>T("wMin"),sub:()=>T("wMinSub"),act:mini,bar:()=>VWARM?(VWP[1]?VWP[0]/VWP[1]:0):WM[1]?WM[0]/WM[1]:0,
-      head:()=>VWARM?[T("vwRun"),VWP[1]?T("warmCount",num(VWP[0]),num(VWP[1]),Math.floor(VWP[0]*100/VWP[1])):VWL||T("warmStart")]:[T("warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):WM[0]?T("warmMade",num(WM[0])):T(ENG.preload?"warmPreload":"warmStart")]},
-    {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:()=>VWARM?vwarmStop():warmStop()});
-  if(!ENG.installed&&!eOffer()){if(!vod().installed)r.push({id:"vinst",main:true,icon:"folder",off:()=>!!VST,label:()=>T(VST||"vodInstall"),sub:()=>T("vodInstallSub"),act:vodInstall,head:()=>[T("engMissing"),T("engMissingAny")]});}
-  else if(!ENG.installed)r.push({id:"einst",main:true,icon:"folder",off:()=>!!EST,label:()=>T(EST||"engInstall"),sub:()=>T("engInstallSub",eName(esrc()))+(eHasFork()&&eCard()==="city-arc"?" · "+T("engArcShort"):""),
+      head:()=>VWARM?[T("vwRun"),VWP[1]?T("warmCount",num(VWP[0]),num(VWP[1]),Math.floor(VWP[0]*100/VWP[1])):VWL||T("warmStart")]:[T(BWARM?"bwRun":"warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):WM[0]?T("warmMade",num(WM[0])):T(ENG.preload?"warmPreload":"warmStart")]},
+    {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:()=>BWARM?bwarmStop():VWARM?vwarmStop():warmStop()});
+  if(!ENG.installed&&!eOffer()){if(!engIds().length)r.push({id:"vinst",main:true,icon:"folder",off:()=>!!VST,label:()=>T(VST||"vodInstall"),sub:()=>T("vodInstallSub"),act:vodInstall,head:()=>[T("engMissing"),T("engMissingAny")]});}
+  else if(!ENG.installed&&!engIds().length)r.push({id:"einst",main:true,icon:"folder",off:()=>!!EST,label:()=>T(EST||"engInstall"),sub:()=>T("engInstallSub",eName(esrc()))+(eHasFork()&&eCard()==="city-arc"?" · "+T("engArcShort"):""),
     act:()=>{if(EST)return SND.no();SND.pick();EST="engDl";S.display.larp_source=eHasFork()?eFork():eCard();post("engine_update",{source:S.display.larp_source});rebuild();},head:()=>[T("engMissing"),T("engMissingSub")]});
-  if(!ENG.installed&&!vod().installed)r.push({id:"eatt",icon:"folder",off:()=>!!EST||ATT,label:()=>T("attRow"),sub:()=>T("attSub"),act:engAttach});
+  if(!engIds().length)r.push({id:"eatt",icon:"folder",off:()=>!!EST||ATT,label:()=>T("attRow"),sub:()=>T("attSub"),act:engAttach});
   else if(GAME&&!GAME.ok)r.push({id:"pick",main:true,icon:"folder",label:()=>T("gdirPick"),sub:()=>T("gdirPickSub"),act:pickGame,
     head:()=>[T("gdirMissing"),GAME.exe?T("gdirGone",GAME.exe):T("gdirHelp")]});
   else r.push({id:"play",main:true,icon:"resume",off:()=>WARMING,label:()=>T(RUN&&OVER==="home"?"resume":RUN?"inGame":"play"),
     sub:()=>T(RUN?"subRunning":WARMING?"subWarm":"subPlay"),act:play});
   // With both engines installed, the one the game starts with, just under Play.
-  if(r.some(x=>x.id==="play")&&bothEngines()&&!RUN)r.push({id:"engsel",eng:true,label:()=>T("engCtl"),sub:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engCtlAsk"),act:()=>engStep(1)});
+  if(r.some(x=>x.id==="play")&&manyEng()&&!RUN)r.push({id:"engsel",eng:true,label:()=>T("engCtl"),sub:()=>engRunName()||T("engCtlAsk"),act:()=>engStep(1)});
   if((SELF.newer||SELF.done)&&!SELF.later&&!RUN)r.push({id:"selfnow",icon:"warm",off:()=>!!SELF.busy,label:()=>T(SELF.done?"selfRestart":SELF.busy?"selfDl":"selfNow"),sub:()=>T("selfNowSub"),act:selfAct,
       head:()=>[T("selfHead",SELF.tag),T("selfHeadSub",SELF.version)]});
   // A newer Vodka than the one installed, when its version is known: proposed like the launcher's own update.
@@ -1407,7 +1542,7 @@ function homeRows(){const r=[];
   if(!LATER&&!WARMING&&!RUN&&vNeed())r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,head:()=>[T("vwNeed"),T("vwNeedSub")]},
     {id:"wlater",icon:"later",label:()=>T("wLater"),sub:()=>T("wLaterSub"),act:()=>{SND.back();LATER=true;rebuild();}});
   // Larp's count of shaders left, proposed only when Larp may start the game (named when the engine is asked at each start).
-  if(PROPOSE&&!LATER&&!WARMING&&!RUN&&warmEng()!=="vodka")r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,
+  if(PROPOSE&&!LATER&&!WARMING&&!RUN&&!["vodka","bogdy"].includes(warmEng()))r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,
       head:()=>[T("wPropose",num(PROPOSE[0]))+(warmEng()?"":" · Larp"),T("wProposeSub")]},
     {id:"wlater",icon:"later",label:()=>T("wLater"),sub:()=>T("wLaterSub"),act:()=>{SND.back();LATER=true;rebuild();}});
   if(RECASK&&!RUN&&!WARMING&&recTodo().length)r.push({id:"recnow",icon:"sliders",label:()=>T("recNow"),sub:()=>T("recNowSub"),act:recApply,head:()=>[T("recPropose"),recList()]},
@@ -1425,11 +1560,11 @@ function homeQuit(){if(RUN)return ask(T("gClose"),T("gCloseSub"),T("gClose"),()=
 // Whether the home screen shows the engine control (the pad's X then changes the engine there, not the sound).
 function homeEng(){return !!S&&!!SECS[sec]&&SECS[sec].id==="home"&&SECS[sec].rows.some(r=>r.eng);}
 // The engine the game starts with, one step through asking each time, Larp and Vodka; saved at once, like Système's line.
-function engStep(d){if(!bothEngines()||RUN)return SND.no();const o=["","larp","vodka"],i=Math.max(0,o.indexOf(S.display.engine_run||""));
+function engStep(d){if(!manyEng()||RUN)return SND.no();const o=[""].concat(engIds()),i=Math.max(0,o.indexOf(S.display.engine_run||""));
   S.display.engine_run=o[(i+d+o.length)%o.length];post("save");SND.move();draw();}
 // The home screen's state: its key and the colour of its dot (none: ready or running, warn: something to do first, off: cannot start).
-function homeState(){if(RUN)return ["hsRun",""];if(!ENG.installed)return ["hsNoEngine","off"];if(GAME&&!GAME.ok)return ["hsNoGame","off"];
-  if(WARMING)return ["hsWarm","warn"];if(PROPOSE&&warmEng()!=="vodka")return ["hsShaders","warn"];if(vNeed())return ["vwNeed","warn"];
+function homeState(){if(RUN)return ["hsRun",""];if(!engIds().length)return ["hsNoEngine","off"];if(GAME&&!GAME.ok)return ["hsNoGame","off"];
+  if(WARMING)return ["hsWarm","warn"];if(PROPOSE&&!["vodka","bogdy"].includes(warmEng()))return ["hsShaders","warn"];if(vNeed())return ["vwNeed","warn"];
   if(SELF.newer||SELF.done||(LATEST&&!LATEST.error&&!eSame())||(vod().installed&&vNew()))return ["hsUpdate","warn"];return ["hsReady",""];}
 // The three cards of the "what's new" panel: the first three points of the version's notes, each its title (before the
 // first colon) over the rest.
@@ -1800,8 +1935,8 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
    // Moteurs: which engine starts the game, then Larp's lines, then Vodka's, each under its name.
    {id:"eng",name:T("grpEng"),rows:[
      warmRow(),
-     ...(bothEngines()?[{id:"engrun",label:T("engRun"),about:T("engRunAbout"),val:()=>T({larp:"engRunLarp",vodka:"engRunVodka"}[S.display.engine_run]||"engRunAsk"),isSet:()=>!!S.display.engine_run,
-       opts:()=>[["",T("engRunAsk"),""],["larp",T("engRunLarp"),""],["vodka",T("engRunVodka"),""]],get:()=>S.display.engine_run||"",set:v=>{S.display.engine_run=v;PLAYENG="";WPICK="";post("settings_engine",{engine:v});post("save");}}]:[]),
+     ...(manyEng()?[{id:"engrun",label:T("engRun"),about:T("engRunAbout"),val:()=>engRunName()||T("engRunAsk"),isSet:()=>!!engRunName(),
+       opts:()=>[["",T("engRunAsk"),""]].concat(engIds().map(id=>[id,engName(id),""])),get:()=>S.display.engine_run||"",set:v=>{engRunSet(v);}}]:[]),
      // Which engine runs the game: our fork in the build for this PC's card (it goes over the LarpCity it starts from, installed first), that LarpCity as it is published, and the one installed if it is neither.
      ...(eOffer()?[
      {id:"engine",grp:"grpLarp",label:T("eng"),about:()=>T("engAbout")+(eCard()==="city-arc"?"\n\n"+T("engArcWarn"):""),val:()=>eName(esrc()),
@@ -1855,7 +1990,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      {id:"padinfo",info:true,label:T("pad"),about:T("padAbout"),
        val:()=>$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?", "+$("batttext").textContent:"")},
      // Apparence: the colour theme, the opening, the cover, then a video in its place.
-     {id:"theme",grp:"grpLook",label:T("theme"),about:T("themeAbout"),val:()=>T("th_"+themeOf()),isSet:()=>themeOf()!=="bay",
+     {id:"theme",grp:"grpLook",label:T("theme"),about:T("themeAbout"),val:()=>T("th_"+themeOf()),isSet:()=>themeOf()!=="engine",
        opts:()=>THEMES.map(t=>[t,T("th_"+t),T("ths_"+t)]),get:themeOf,set:v=>{S.display.dash_theme=v;post("save");theme();}},
      {id:"anim",label:T("anim"),about:T("animAbout"),val:()=>T(S.display.dash_intro==="0"?"animOff":"animOn"),isSet:()=>S.display.dash_intro==="0",
        opts:()=>[["",T("animOn"),""],["0",T("animOff"),""]],get:()=>S.display.dash_intro==="0"?"0":"",set:v=>{S.display.dash_intro=v;post("save");}},
@@ -1884,8 +2019,8 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by=keys=>key
      {id:"root",label:T("root"),about:T("rootAbout"),val:()=>T("open"),act:()=>{SND.pick();post("open",{what:"root"});}}])},
   ].filter(s=>s.rows.length).map(s=>Object.assign(s,{tab:TABOF[s.id]||"set"}));}
 // The seven tabs in their order; each section belongs to one, the settings' groups (every section not named here) to Réglages.
-const TABS=["home","set","saves","ach","shot","mods","store"],TABOF={home:"home",saves:"saves",ach:"ach",shot:"shot",mods:"mods",store:"store"},
-  TABN={home:"tabHome",set:"tabSet",saves:"tabSaves",ach:"tabAch",shot:"tabShot",mods:"tabMods",store:"tabStore"};
+const TABS=["home","eng","set","saves","ach","shot","mods","store"],TABOF={home:"home",eng:"eng",saves:"saves",ach:"ach",shot:"shot",mods:"mods",store:"store"},
+  TABN={home:"tabHome",eng:"tabEng",set:"tabSet",saves:"tabSaves",ach:"tabAch",shot:"tabShot",mods:"tabMods",store:"tabStore"};
 // The quick menu's first level. Each line's `when` keeps it out while it does not apply.
 const GUIDE=[
  {id:"resume",icon:"resume",name:()=>T("gResume"),act:()=>{SND.back();post("overlay",{mode:"none"});}},
@@ -3164,17 +3299,18 @@ let VWARM="",VWL="",VWGOT=false,VRMB=false,WPICK="",VWP=[0,0];
 const VWMODES=["full","balanced","fast"],vwMode=()=>VWMODES.includes(S.display.vodka_prep)?S.display.vodka_prep:"full",
   // Vodka will run the game and holds no preparation made by its installed version.
   vNeed=()=>warmEng()==="vodka"&&!vod().prepared,vCount=()=>VWP[1]?num(VWP[0])+" / "+num(VWP[1]):"",
-  engOk=e=>e==="larp"?!!ENG.installed:e==="vodka"?!!vod().installed:false,
-  warmEng=()=>[WPICK,PLAYENG,S&&S.display.engine_run].find(engOk)||(vod().installed&&!ENG.installed?"vodka":ENG.installed&&vod().installed?"":"larp");
+  engOk=e=>e==="larp"?!!ENG.installed:e==="vodka"?!!vod().installed:e==="bogdy"?!!(ENG.bogdy&&ENG.bogdy.installed):false,
+  warmEng=()=>[WPICK,PLAYENG,S&&S.display.engine_run].find(engOk)||(engIds().length===1&&engIds()[0]==="bogdy"?"bogdy":vod().installed&&!ENG.installed?"vodka":ENG.installed&&vod().installed?"":"larp");
 // The line of Réglages, Moteurs: Larp's warm-up started at once, Vodka's by its mode (the remembered one, else full, preselected).
 function warmRow(){const e=warmEng(),name=()=>bothEngines()&&warmEng()?" · "+vname(warmEng()):"";
   const base={id:"warm",grp:bothEngines()?"grpRun":"",label:()=>T(WARMING?"warmStop":"warm")+name(),isSet:()=>WARMING,
-    about:()=>warmEng()==="vodka"?T("vwAbout"):warmEng()?T("warmAbout"):T("warmAboutAsk")};
-  if(WARMING)return Object.assign(base,{val:()=>VWARM?(vCount()||VWL||"…"):WM[1]?num(WM[0])+" / "+num(WM[1]):WM[0]?num(WM[0]):"…",act:()=>VWARM?vwarmStop():warmStop()});
+    about:()=>warmEng()==="bogdy"?T("bwAbout"):warmEng()==="vodka"?T("vwAbout"):warmEng()?T("warmAbout"):T("warmAboutAsk")};
+  if(e==="bogdy"&&!WARMING)return Object.assign(base,{val:()=>ENG.bogdy.prepared?T("eShOk"):T("vwNever"),act:bwarmGo});
+  if(WARMING)return Object.assign(base,{val:()=>VWARM?(vCount()||VWL||"…"):WM[1]?num(WM[0])+" / "+num(WM[1]):WM[0]?num(WM[0]):"…",act:()=>BWARM?bwarmStop():VWARM?vwarmStop():warmStop()});
   if(e==="vodka")return Object.assign(base,{val:()=>T("vw_"+vwMode())+" · "+(vod().prepared?T("vwOk",num(vod().prepared.shaders)):T("vwNever")),opts:()=>VWMODES.map(m=>[m,T("vw_"+m),T("vw_"+m+"Sub"),false,m==="full"?T("vwRec"):""]),get:vwMode,set:v=>vwarmGo(v)});
   return Object.assign(base,{val:()=>e==="larp"&&!ENG.warm?T("warmNo"):T("warmGo"),act:startWarm});}
 // A warm-up asked from anywhere: the engine asked first when it is asked at each start; Vodka's modes opened on its line.
-function startWarm(){if(RUN)return SND.no();if(WARMING)return busyNo();const e=warmEng();if(e==="larp")return warmGo();if(e==="vodka")return vwarmOpen();
+function startWarm(){if(RUN)return SND.no();if(WARMING)return busyNo();const e=warmEng();if(e==="larp")return warmGo();if(e==="vodka")return vwarmOpen();if(e==="bogdy")return bwarmGo();
   ask(T("engPick"),T("vwWhich"),"Vodka",()=>{WPICK="vodka";vwarmOpen();},"Larp",()=>{WPICK="larp";rebuild();warmGo();});}
 function vwarmOpen(){rebuild();const i=SECS.findIndex(s=>s.id==="eng");if(i<0)return SND.no();sec=i;zone="list";rcur=Math.max(0,SECS[i].rows.findIndex(r=>r.id==="warm"));draw();enter();}
 function vwarmGo(m){if(VST||EST||VRTBUSY||VRMB)return SND.no();if(RUN||WARMING)return busyNo();
@@ -3231,7 +3367,7 @@ Object.assign(I18N.es,{vSvTrf:"Transferir",vSvTrfSub:"de un motor a otro",vSvTo:
   vStC_cur:"En uso: se conserva",vStC_eng:"El propio motor",vStC_cache:"Se rehace en el próximo inicio, tarda",vStC_engine:"Ya no se puede volver al motor anterior",
   vStC_file:"Un archivo antiguo, ya sin uso",vStC_kept:"Apartado por una actualización",vStC_captures:"Se borran todas las capturas",vStC_reports:"Ningún efecto en el juego",
   vStC_logs:"Se borran los registros antiguos",vStC_copies:"Se gestionan en Partidas"});
-const VISTABS=["saves","ach","shot","mods","store"];
+const VISTABS=["eng","saves","ach","shot","mods","store"];
 // V: the page drawn. blocks: its blocks of lines ({k: name, ids: the lines' indexes, cols: how many side by side, up/down/left/
 // right: the neighbouring block}); lines: the elements whose name and value are written again at each drawing ([element, line]);
 // mem: the line last in focus in each block; fill: what the page writes again at each drawing; start: the block opened first.
@@ -3250,7 +3386,7 @@ function vLine(i,at,cls){const d=vEl("div",cls||"vline",null,at);d._l=vEl("span"
 // A block of lines for the moves; only the lines given an element that takes the focus are in it.
 const vBlock=(k,ids,cols,links)=>V.blocks.push(Object.assign({k,ids:ids.filter(i=>i>=0&&!!ROWEL[i]),cols:cols||1},links||{}));
 function visPage(s,pg){const fresh=V.id!==s.id;ROWEL=[];V={id:s.id,blocks:[],lines:[],mem:V.id===s.id?V.mem:{},fill:null,start:""};pg.classList.add("vis");pg.classList.add("v"+s.id);
-  ({saves:vSaves,ach:vAch,shot:vShot,mods:vMods,store:vStore})[s.id](s,pg);
+  ({eng:vEng,saves:vSaves,ach:vAch,shot:vShot,mods:vMods,store:vStore})[s.id](s,pg);
   // A page opened anew (the focus put on its first line, as a tab does) starts on its first block: the copies, the tiles, the
   // pictures, the mods, the list. A line asked for by name (the tour) keeps the focus.
   if(fresh&&zone!=="opts"&&rcur===0&&!TOUR)rcur=vStart();
@@ -3414,6 +3550,211 @@ function shotDel(i){const sh=(SHOTS||[])[i];if(!sh)return SND.no();ask(T("askDel
   if(/^svb:/.test(r.id||""))set("h-a",T("hChoose"));};}
 // The key line's B for the mouse: back, or on the home screen quit.
 {const e=$("h-bk");if(e){if(e.classList)e.classList.add("click");e.onclick=()=>{if(ASK||NEWS||TOUR)return;nav("b");};}}
+// --- Moteurs: one card per engine, the chosen one giving the whole page its identity ---
+// What the page shows of each engine comes from engList(), an adapter over what the host already sends in its "engine"
+// message: Larp at its top level, ENG.vodka, ENG.bogdy; and any further engine in ENG.others, a list of
+// {id, name, installed, tag, latest, prepared, about} (the page can only show it and choose it: installing it needs its own
+// messages, as Vodka and VIctory Bogdy have). Its look is one block of --e-* variables in the styles ([data-engine="<id>"]).
+Object.assign(I18N.fr,{eChosenL:"Moteur choisi",tabEng:"Moteurs",eWhoLarp:"Le moteur de base, pour toutes les cartes",eWhoVodka:"Dérivé de Larp, avec plus d'options",
+  eWhoBogdy:"Dérivé de Vodka, pour cartes AMD Radeon uniquement",eWhoOther:"Un autre moteur",
+  eChosen:"Choisi",eInst:"Installé",eNotInst:"Non installé",eUpd:"Mise à jour",eVerNow:"Installé",eVerNew:"Disponible",eShaders:"Shaders",
+  eVerUnknown:"Version inconnue",eUpToDate:"À jour",eShOk:"Prêts",eShN:"{0} à préparer",eShTodo:"À préparer",
+  eChoose:"Choisir ce moteur",eChooseAbout:"Le jeu démarrera avec ce moteur, et le launcher prend ses couleurs. Pour qu'il demande à chaque lancement : « Moteur au lancement », à droite.",
+  eSetOf:"Réglages de {0}",eNoSet:"Pas d'autre réglage ici pour ce moteur.",eInGame:"Ses autres réglages se changent dans son propre menu, en jeu.",eCommon:"Pour tous les moteurs",
+  ePickMany:"Plusieurs moteurs sont installés : choisis celui du jeu sur sa carte.",eNotAmd:"Ta carte n'est pas une AMD Radeon : ce moteur n'est pas fait pour elle.",
+  eNoAct:"Le launcher ne sait pas encore installer ce moteur.",engPickText2:"{0} et {1} sont installés. Ce choix se fixe dans Moteurs.",eUpdBtn:"Mettre à jour",
+  engPickText:"Larp et Vodka sont installés. Ce choix se fixe dans Moteurs.",engRunAbout:"Le moteur qui démarre le jeu quand plusieurs sont installés. Le launcher prend ses couleurs.",
+  bogdy:"Moteur VIctory Bogdy",bogdyAbout:"Un moteur dérivé de Vodka, fait pour les cartes AMD Radeon. Il s'installe à côté des autres, avec ses propres réglages et son propre cache de shaders.",
+  bInstall:"Installer VIctory Bogdy",askBogdy:"Télécharge VIctory Bogdy {0} ({1} Mo) et l'installe à côté des autres moteurs. Ils ne sont pas touchés.",
+  askBogdyAny:"Télécharge la dernière version de VIctory Bogdy et l'installe à côté des autres moteurs. Ils ne sont pas touchés.",
+  bImport:"Reprendre celui déjà installé",bImportAbout:"Son propre launcher a déjà installé VIctory Bogdy sur ce PC : le launcher le reprend au lieu de le télécharger.",
+  askBImport:"Reprend VIctory Bogdy {0}, déjà installé sur ce PC par son propre launcher.",bDone:"VIctory Bogdy {0} installé.",
+  bRemove:"Retirer VIctory Bogdy",bRemoveAbout:"Retire VIctory Bogdy de ce PC. Les autres moteurs ne sont pas touchés.",bRmAsk:"Retire VIctory Bogdy de ce PC. Les autres moteurs ne sont pas touchés.",
+  bKeepT:"Garder ses sauvegardes ?",bKeepX:"Une copie de ses sauvegardes reste dans Sauvegardes.",bKeep:"Garder une copie",bNoKeep:"Ne rien garder",
+  bRmDone:"VIctory Bogdy retiré.",bRmDoneKept:"VIctory Bogdy retiré, ses sauvegardes gardées.",
+  bwRun:"Préparation des shaders de VIctory Bogdy",bwAbout:"Prépare les shaders de VIctory Bogdy avant de jouer : le jeu démarre ensuite sans attendre.",
+  bwDone:"Shaders de VIctory Bogdy prêts.",bwStopped:"Préparation arrêtée.",bwFail:"La préparation s'est arrêtée (code {0}).",
+  th_engine:"Suit le moteur",ths_engine:"Les couleurs du moteur choisi : elles changent avec lui",
+  trUpX:"Dans Moteurs, la carte de chaque moteur montre sa version et la nouvelle, et le met à jour d'ici ; le launcher se met à jour dans Système. Tes sauvegardes et tes réglages sont gardés."});
+Object.assign(I18N.en,{eChosenL:"Engine chosen",tabEng:"Engines",eWhoLarp:"The base engine, for every card",eWhoVodka:"Derived from Larp, with more options",
+  eWhoBogdy:"Derived from Vodka, for AMD Radeon cards only",eWhoOther:"Another engine",
+  eChosen:"Chosen",eInst:"Installed",eNotInst:"Not installed",eUpd:"Update",eVerNow:"Installed",eVerNew:"Available",eShaders:"Shaders",
+  eVerUnknown:"Unknown version",eUpToDate:"Up to date",eShOk:"Ready",eShN:"{0} to prepare",eShTodo:"To prepare",
+  eChoose:"Choose this engine",eChooseAbout:"The game will start with this engine, and the launcher takes its colours. To be asked at every start: “Engine at start”, on the right.",
+  eSetOf:"{0} settings",eNoSet:"No other setting here for this engine.",eInGame:"Its other settings are changed in its own menu, in game.",eCommon:"For every engine",
+  ePickMany:"Several engines are installed: choose the game's on its card.",eNotAmd:"Your card is not an AMD Radeon: this engine is not made for it.",
+  eNoAct:"The launcher cannot install this engine yet.",engPickText2:"{0} and {1} are installed. This choice is fixed in Engines.",eUpdBtn:"Update",
+  engPickText:"Larp and Vodka are installed. This choice is fixed in Engines.",engRunAbout:"The engine that starts the game when several are installed. The launcher takes its colours.",
+  bogdy:"VIctory Bogdy engine",bogdyAbout:"An engine derived from Vodka, made for AMD Radeon cards. It installs beside the others, with its own settings and its own shader cache.",
+  bInstall:"Install VIctory Bogdy",askBogdy:"Downloads VIctory Bogdy {0} ({1} MB) and installs it beside the other engines. They are not touched.",
+  askBogdyAny:"Downloads the latest VIctory Bogdy and installs it beside the other engines. They are not touched.",
+  bImport:"Take the one already installed",bImportAbout:"Its own launcher already installed VIctory Bogdy on this PC: the launcher takes it instead of downloading it.",
+  askBImport:"Takes VIctory Bogdy {0}, already installed on this PC by its own launcher.",bDone:"VIctory Bogdy {0} installed.",
+  bRemove:"Remove VIctory Bogdy",bRemoveAbout:"Removes VIctory Bogdy from this PC. The other engines are not touched.",bRmAsk:"Removes VIctory Bogdy from this PC. The other engines are not touched.",
+  bKeepT:"Keep its saves?",bKeepX:"A copy of its saves stays in Saves.",bKeep:"Keep a copy",bNoKeep:"Keep nothing",
+  bRmDone:"VIctory Bogdy removed.",bRmDoneKept:"VIctory Bogdy removed, its saves kept.",
+  bwRun:"Preparing VIctory Bogdy's shaders",bwAbout:"Prepares VIctory Bogdy's shaders before playing: the game then starts without waiting.",
+  bwDone:"VIctory Bogdy's shaders ready.",bwStopped:"Preparation stopped.",bwFail:"The preparation stopped (code {0}).",
+  th_engine:"Follows the engine",ths_engine:"The chosen engine's colours: they change with it",
+  trUpX:"In Engines, each engine's card shows its version and the new one, and updates it from here; the launcher updates in System. Your saves and settings are kept."});
+Object.assign(I18N.es,{eChosenL:"Motor elegido",tabEng:"Motores",eWhoLarp:"El motor de base, para todas las tarjetas",eWhoVodka:"Derivado de Larp, con más opciones",
+  eWhoBogdy:"Derivado de Vodka, solo para tarjetas AMD Radeon",eWhoOther:"Otro motor",
+  eChosen:"Elegido",eInst:"Instalado",eNotInst:"No instalado",eUpd:"Actualización",eVerNow:"Instalado",eVerNew:"Disponible",eShaders:"Shaders",
+  eVerUnknown:"Versión desconocida",eUpToDate:"Al día",eShOk:"Listos",eShN:"{0} por preparar",eShTodo:"Por preparar",
+  eChoose:"Elegir este motor",eChooseAbout:"El juego se iniciará con este motor y el launcher toma sus colores. Para que pregunte en cada inicio: «Motor al iniciar», a la derecha.",
+  eSetOf:"Ajustes de {0}",eNoSet:"No hay otros ajustes aquí para este motor.",eInGame:"Sus otros ajustes se cambian en su propio menú, en el juego.",eCommon:"Para todos los motores",
+  ePickMany:"Hay varios motores instalados: elige el del juego en su tarjeta.",eNotAmd:"Tu tarjeta no es una AMD Radeon: este motor no está hecho para ella.",
+  eNoAct:"El launcher aún no sabe instalar este motor.",engPickText2:"{0} y {1} están instalados. Esta elección se fija en Motores.",eUpdBtn:"Actualizar",
+  engPickText:"Larp y Vodka están instalados. Esta elección se fija en Motores.",engRunAbout:"El motor que inicia el juego cuando hay varios instalados. El launcher toma sus colores.",
+  bogdy:"Motor VIctory Bogdy",bogdyAbout:"Un motor derivado de Vodka, hecho para las tarjetas AMD Radeon. Se instala junto a los demás, con sus propios ajustes y su propia caché de shaders.",
+  bInstall:"Instalar VIctory Bogdy",askBogdy:"Descarga VIctory Bogdy {0} ({1} MB) y lo instala junto a los demás motores. No se tocan.",
+  askBogdyAny:"Descarga la última versión de VIctory Bogdy y la instala junto a los demás motores. No se tocan.",
+  bImport:"Recuperar el ya instalado",bImportAbout:"Su propio launcher ya instaló VIctory Bogdy en este PC: el launcher lo recupera en lugar de descargarlo.",
+  askBImport:"Recupera VIctory Bogdy {0}, ya instalado en este PC por su propio launcher.",bDone:"VIctory Bogdy {0} instalado.",
+  bRemove:"Quitar VIctory Bogdy",bRemoveAbout:"Quita VIctory Bogdy de este PC. Los demás motores no se tocan.",bRmAsk:"Quita VIctory Bogdy de este PC. Los demás motores no se tocan.",
+  bKeepT:"¿Conservar sus partidas?",bKeepX:"Una copia de sus partidas queda en Partidas.",bKeep:"Conservar una copia",bNoKeep:"No conservar nada",
+  bRmDone:"VIctory Bogdy quitado.",bRmDoneKept:"VIctory Bogdy quitado, sus partidas conservadas.",
+  bwRun:"Preparando los shaders de VIctory Bogdy",bwAbout:"Prepara los shaders de VIctory Bogdy antes de jugar: luego el juego se inicia sin esperar.",
+  bwDone:"Shaders de VIctory Bogdy listos.",bwStopped:"Preparación detenida.",bwFail:"La preparación se detuvo (código {0}).",
+  th_engine:"Sigue al motor",ths_engine:"Los colores del motor elegido: cambian con él",
+  trUpX:"En Motores, la tarjeta de cada motor muestra su versión y la nueva, y lo actualiza desde aquí; el launcher se actualiza en Sistema. Tus partidas y tus ajustes se conservan."});
+ERRS.push(["VIctory Bogdy non retiré, ferme ce qui utilise ses fichiers : ","VIctory Bogdy not removed, close whatever is using its files: ","VIctory Bogdy no quitado, cierra lo que esté usando sus archivos: "]);
+// BLATEST: VIctory Bogdy's newest release; BST: the step of its install under way; BRMB: its removal under way; BWARM: its
+// warm-up under way (its counts in WM, as Larp's). LWC: Larp's last count of shaders left ([missing, of]).
+// ETHEME: the identity on the page's root; EWORD: the name drawn behind it; EVIEW: the engine whose actions the page shows.
+let BLATEST=null,BST="",BRMB=false,BWARM=false,BCHK=false,LWC=null,ETHEME="",EWORD="",EVIEW="",ETIMER=0;
+const ETHEMES=["larp","vodka","bogdy"],EWHO={larp:"eWhoLarp",vodka:"eWhoVodka",bogdy:"eWhoBogdy"},
+  bog=()=>ENG.bogdy||null,engBusy=()=>!!(EST||VST||BST||ATT||VRMB||BRMB||VRTBUSY),
+  engTheme=id=>!id?"none":ETHEMES.includes(id)?id:"other";
+// Every engine the page knows, installed or not, in a fixed order: name, who it is for, the version installed and the one
+// available (the update named "vA → vB"), whether its shaders are prepared when the page knows it, what it is doing.
+function engList(){const L=[],lat=x=>x&&!x.error?x.tag||"":"",sh=(inst,p)=>!inst?null:p?{ok:true,n:p.shaders||0}:{ok:false,n:0};
+  const ll=lat(LATEST),ls=ENG.installed&&ENG.warm&&LWC?{ok:!LWC[0],n:LWC[0]}:null;
+  L.push({id:"larp",name:"Larp",word:"LARP",installed:!!ENG.installed,tag:ENG.installed?ENG.tag||"":"",latest:eOffer()?ll:"",isNew:!!ENG.installed&&!!ll&&!eSame(),
+    checking:eOffer()&&!LATEST,busy:EST?T(EST):"",variant:ENG.installed&&ENG.source?eName(ENG.source):"",shaders:ls,warn:""});
+  const v=vod(),vl=lat(VLATEST);
+  L.push({id:"vodka",name:"Vodka",word:"VODKA",installed:!!v.installed,tag:v.tag||"",latest:vl,isNew:!!v.installed&&vNew(),checking:!VLATEST,
+    busy:VST?T(VST):VRMB?T("vrmBusy"):"",variant:"",shaders:sh(v.installed,v.prepared),warn:""});
+  const b=bog();if(b){const bl=lat(BLATEST);L.push({id:"bogdy",name:"VIctory Bogdy",word:"BOGDY",installed:!!b.installed,tag:b.tag||"",latest:bl,
+    isNew:!!b.installed&&!!bl&&bl!==b.tag,checking:!BLATEST,busy:BST?T(BST):BRMB?T("vrmBusy"):BWARM?T("bwRun"):"",variant:"",shaders:sh(b.installed,b.prepared),
+    warn:b.amd===false?T("eNotAmd"):""});}
+  (Array.isArray(ENG.others)?ENG.others:[]).forEach(o=>{if(!o||typeof o.id!=="string"||!/^[a-z0-9-]{1,24}$/.test(o.id)||L.some(x=>x.id===o.id))return;
+    const name=String(o.name||o.id).slice(0,40);L.push({id:o.id,name,word:name.split(/\s+/).pop().toUpperCase().slice(0,10),installed:!!o.installed,tag:String(o.tag||""),
+      latest:String(o.latest||""),isNew:!!o.installed&&!!o.latest&&o.latest!==o.tag,checking:false,busy:"",variant:"",
+      shaders:o.prepared===undefined?null:sh(o.installed,o.prepared),warn:"",about:String(o.about||""),extra:true});});
+  return L;}
+function engIds(){return engList().filter(e=>e.installed).map(e=>e.id);}
+function manyEng(){return engIds().length>1;}
+function engName(id){const e=engList().find(x=>x.id===id);return e?e.name:vname(id);}
+// The engine the game starts with: the one the settings fix when it is installed, else the only one installed, else (asked at
+// each start) the one running; "" when none.
+function engChosen(){if(!S||!S.display)return "";const ids=engIds(),r=S.display.engine_run;if(r&&ids.includes(r))return r;if(ids.length===1)return ids[0];
+  if(RUN&&PLAYENG&&ids.includes(PLAYENG))return PLAYENG;return "";}
+function engRunName(){const r=S.display.engine_run;return r&&engIds().includes(r)?engName(r):"";}
+function engRunSet(v){S.display.engine_run=v;PLAYENG="";WPICK="";post("settings_engine",{engine:v});post("save");}
+function engChoose(id){if(RUN)return SND.no();if(engChosen()===id&&S.display.engine_run===id)return SND.no();engRunSet(id);SND.pick();rebuild();}
+function engAbout(id){const e=engList().find(x=>x.id===id)||{};return id==="larp"?T("engAbout"):id==="vodka"?T("vodkaAbout"):id==="bogdy"?T("bogdyAbout"):e.about||T("eWhoOther");}
+// A card's A: choose it (installed and not chosen), install it (not installed), else go to its actions.
+function engCardAct(id){const e=engList().find(x=>x.id===id);if(!e)return SND.no();
+  if(e.installed){if(manyEng()&&engChosen()!==id)return engChoose(id);return visNav("down");}
+  if(engBusy())return SND.no();if(id==="larp")return eOffer()?elinstAct():engAttach();if(id==="vodka")return vodInstall();if(id==="bogdy")return bInstall();
+  SND.no();setStatus("eNoAct");}
+function elinstAct(){if(EST)return SND.no();if(RUN||WARMING)return busyNo();SND.pick();EST="engDl";S.display.larp_source=eHasFork()?eFork():eCard();
+  post("engine_update",{source:S.display.larp_source});rebuild();}
+// VIctory Bogdy: installed or updated from its releases (asked first), taken from its own launcher's install, warmed, removed.
+function bInstall(){const b=bog();if(!b||engBusy())return SND.no();if(RUN||WARMING)return busyNo();const l=BLATEST&&!BLATEST.error?BLATEST:null;
+  if(b.installed&&!(l&&l.tag!==b.tag)){SND.no();if(!BLATEST){BLATEST=null;post("bogdy_check");}return;}
+  ask(T("bogdy"),(l?T("askBogdy",l.tag,Math.max(1,Math.round((l.size||0)/1048576))):T("askBogdyAny"))+(b.amd===false?"\n\n"+T("eNotAmd"):""),"",
+    ()=>{BST="engDl";SND.pick();post("bogdy_install");rebuild();});}
+function bImport(){const b=bog();if(!b||!b.elsewhere||engBusy())return SND.no();if(RUN||WARMING)return busyNo();
+  ask(T("bImport"),T("askBImport",b.elsewhere),"",()=>{BST="engInst";SND.pick();post("bogdy_import");rebuild();});}
+function bwarmGo(){const b=bog();if(!b||!b.installed||engBusy())return SND.no();if(RUN)return SND.no();if(WARMING)return busyNo();
+  SND.pick();WARMING=true;BWARM=true;WM=[0,0];PROPOSE=null;setStatus("");post("bogdy_warm");if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();}
+function bwarmStop(){SND.back();post("vodka_warm_stop");}
+function bRemove(){if(engBusy())return SND.no();if(RUN||WARMING)return busyNo();
+  ask(T("bRemove"),T("bRmAsk"),T("bRemove"),()=>ask(T("bKeepT"),T("bKeepX"),T("bKeep"),()=>bRmGo(true),T("bNoKeep"),()=>bRmGo(false),0));}
+function bRmGo(keep){SND.pick();BRMB=true;post("bogdy_remove",{keep_saves:keep});draw();}
+// The lines of the Moteurs page added to the section: a card per engine, "choose" for each installed one when there are
+// several, Larp's install when it is missing, VIctory Bogdy's actions; Vodka's line named by what it does.
+{const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="eng");if(!s)return a;const rows=[],L=engList(),b=bog(),e1=id=>()=>engList().find(x=>x.id===id)||{};
+  L.forEach(e=>rows.push({id:"ec:"+e.id,ecard:e.id,label:()=>engName(e.id),about:()=>engAbout(e.id),
+    val:()=>{const x=e1(e.id)();return x.installed?x.tag||T("eVerUnknown"):T("eNotInst");},isSet:()=>engChosen()===e.id,act:()=>engCardAct(e.id)}));
+  if(manyEng())engIds().forEach(id=>rows.push({id:"ech:"+id,label:()=>T(engChosen()===id?"eChosenL":"eChoose"),about:T("eChooseAbout"),val:()=>"",isSet:()=>engChosen()===id,act:()=>engChoose(id)}));
+  if(eOffer()&&!ENG.installed)rows.push({id:"elinst",label:()=>T(EST||"engInstall"),about:()=>T("engAbout"),val:()=>T("engInstallSub",eName(esrc())),act:elinstAct});
+  if(b){rows.push({id:"bginst",label:()=>T(BST||(b.installed?"eUpdBtn":"bInstall")),about:T("bogdyAbout"),isSet:()=>!!e1("bogdy")().isNew,
+      val:()=>{const x=e1("bogdy")();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.installed?(x.latest?T("eUpToDate"):x.tag):x.latest;},act:bInstall});
+    if(!b.installed&&b.elsewhere)rows.push({id:"bgimp",label:T("bImport"),about:T("bImportAbout"),val:()=>b.elsewhere,act:bImport});
+    if(b.installed)rows.push({id:"bgwarm",label:()=>T(BWARM?"warmStop":"warm"),about:T("bwAbout"),isSet:()=>BWARM,
+      val:()=>BWARM?(WM[1]?num(WM[0])+" / "+num(WM[1]):"…"):b.prepared?(b.prepared.shaders?T("vwOk",num(b.prepared.shaders)):T("eShOk")):T("vwNever"),act:()=>BWARM?bwarmStop():bwarmGo()},
+      {id:"bgrm",label:T("bRemove"),about:T("bRemoveAbout"),val:()=>BRMB?T("vrmBusy"):"",act:bRemove});}
+  const vr=s.rows.find(r=>r.id==="vodka");if(vr)vr.label=()=>T(vod().installed?"eUpdBtn":"vodInstall");
+  s.rows=rows.concat(s.rows);return a;};}
+// What belongs to each engine on the page: its actions (a strip) and its settings (a list); and what is common to all.
+const EACTS={larp:["ech:larp","elinst","engup","engback"],vodka:["ech:vodka","vodka","vodkarm"],bogdy:["ech:bogdy","bginst","bgimp","bgwarm","bgrm"]},
+  ESETS={larp:["engine","xess","wk","hold","cc","logs"],vodka:[]},ECOMMON=["engrun","warm","engbeta","engatt"];
+// The facts of a card: [label, value, class].
+function engFacts(e){const up=e.isNew?(e.tag||T("eVerUnknown"))+" → "+e.latest:"";
+  return [[T("eVerNow"),e.installed?e.tag||T("eVerUnknown"):"—",""],
+    [T(e.isNew?"eUpd":"eVerNew"),e.busy?e.busy:up?up:e.checking?T("engChecking"):e.latest?(e.installed?T("eUpToDate"):e.latest):"—",up||e.busy?"up":""],
+    [T("eShaders"),!e.shaders?"—":e.shaders.ok?(e.shaders.n?T("vwOk",num(e.shaders.n)):T("eShOk")):e.shaders.n?T("eShN",num(e.shaders.n)):T("eShTodo"),e.shaders&&!e.shaders.ok?"todo":""]];}
+function vEng(s,pg){const L=engList();
+  pg.innerHTML='<div class="ecards" id="e-cards"></div><div class="erest"><div class="vp edet" id="e-det"></div>'+
+    '<div class="vp eside" id="e-side"><h3 id="e-ch"></h3><div id="e-common"></div><div class="vdet"><b id="e-at"></b><p id="e-ax"></p></div></div></div>';
+  const cards=$("e-cards"),cids=[];V.first=-1;
+  L.forEach(e=>{const i=vIdx("ec:"+e.id);if(i<0)return;const c=vFocus(vEl("div","ecard",null,cards),i);c.engine=e.id;if(c.setAttribute)c.setAttribute("data-engine",engTheme(e.id));
+    vEl("div","eword",e.word,c);const top=vEl("div","etop",null,c);vEl("span","ename",e.name,top);c._chip=vEl("span","echp","",top);
+    vEl("div","ewho",T(EWHO[e.id]||"eWhoOther"),c);c._var=vEl("div","evar","",c);c._warn=vEl("div","ewarn","",c);
+    const f=vEl("div","efacts",null,c);c._f=[0,1,2].map(()=>{const d=vEl("div","",null,f);return [d,vEl("small","",null,d),vEl("b","",null,d)];});
+    cids.push(i);if(e.id===engChosen())V.first=i;});
+  vBlock("cards",cids,"strip",{});
+  const det=$("e-det");V.panes=[];
+  L.forEach(e=>{const box=vEl("div","epane",null,det);box.engine=e.id;V.panes.push(box);
+    const head=vEl("div","vhead",null,box);vEl("h3","",e.name,head);const strip=vEl("div","vbtns",null,head);
+    const acts=(EACTS[e.id]||["ech:"+e.id]).map(vIdx).filter(i=>i>=0&&!(s.rows[i].id==="engup"&&!ENG.installed));acts.forEach(i=>vLine(i,strip,"vbtn"));
+    const sets=(ESETS[e.id]||[]).concat(e.id==="vodka"?s.rows.filter(r=>/^vrt_/.test(r.id)).map(r=>r.id):[]).map(vIdx).filter(i=>i>=0);
+    vEl("div","vgrp",T("eSetOf",e.name),box);const list=vEl("div","vscroll",null,box);sets.forEach(i=>vLine(i,list));
+    if(!sets.length)vEl("div","vfaint",T(e.id==="vodka"&&e.installed?"eInGame":"eNoSet"),list).style.padding=".4rem 1.1rem";
+    vBlock("a:"+e.id,acts,"strip",{up:"cards",down:"s:"+e.id,right:"common"});vBlock("s:"+e.id,sets,1,{up:"a:"+e.id,right:"common"});});
+  const com=ECOMMON.map(vIdx).filter(i=>i>=0);com.forEach(i=>vLine(i,$("e-common")));vBlock("common",com,1,{up:"cards"});V.start="cards";
+  V.fill=s=>{const L=engList(),ch=engChosen(),r=s.rows[rcur]||{};if(r.ecard)EVIEW=r.ecard;if(!L.some(e=>e.id===EVIEW))EVIEW=ch||(L.find(e=>e.installed)||L[0]).id;
+    ROWEL.forEach(c=>{if(!c||!c._f)return;const e=L.find(x=>x.id===c.engine);if(!e)return;
+      c.classList.toggle("chosen",e.id===ch);c.classList.toggle("off",!e.installed);c.classList.toggle("up",!!e.isNew);
+      c._chip.textContent=e.id===ch?T("eChosen"):!e.installed?T("eNotInst"):e.isNew?T("eUpd"):T("eInst");c._var.textContent=e.variant;c._warn.textContent=e.warn;
+      engFacts(e).forEach(([l,v,k],j)=>{c._f[j][1].textContent=l;c._f[j][2].textContent=v;c._f[j][0].className=k;});});
+    (V.panes||[]).forEach(p=>p.classList.toggle("show",p.engine===EVIEW));
+    const nb=["a:"+EVIEW,"s:"+EVIEW].find(k=>V.blocks.some(b=>b.k===k&&b.ids.length))||"",cb=V.blocks.find(b=>b.k==="cards"),mb=V.blocks.find(b=>b.k==="common");
+    if(cb)cb.down=nb||"common";if(mb)mb.left=nb;
+    $("e-ch").textContent=T("eCommon");$("e-at").textContent=txt(r.label)||"";const n=forkNote(r);$("e-ax").textContent=(txt(r.about)||"")+(n?"\n\n"+n:"");
+    if(zone!=="opts"){const p=$("p-text");if(p)p.textContent=txt(r.about)||"";}};}
+// The page opens on the chosen engine's card.
+{const vs=vStart;vStart=function(){if(V.id==="eng"&&V.first>=0&&V.blocks.some(b=>b.ids.includes(V.first)))return V.first;return vs();};}
+// The chosen engine's identity put on the page's root: at the first drawing at once (the name drawn behind it coming in
+// quietly), then at each change with the whole movement (see the styles). The attribute is set at once, so that rapid
+// changes always end on the last one; the movement starts again from where the colours are.
+function engApply(){if(!S||!KNOWN.engine)return;const id=engChosen(),t=engTheme(id),h=document.documentElement,chip=$("echip");
+  if(chip&&chip.classList){chip.classList.toggle("on",!!id);if(chip.setAttribute)chip.setAttribute("data-engine",t);$("echip-t").textContent=id?engName(id):"";}
+  if(t===ETHEME&&EWORD===(id?(engList().find(e=>e.id===id)||{}).word||"":""))return;
+  const was=ETHEME,ow=EWORD,lv=motionLevel(),re=e=>{if(!e||!e.classList)return;e.classList.remove("go");void e.offsetWidth;e.classList.add("go");};
+  ETHEME=t;EWORD=id?(engList().find(e=>e.id===id)||{}).word||"":"";
+  const play=!!was&&lv!=="none"&&!!h&&!!h.classList;if(play)h.classList.add("eswap");
+  if(h&&h.setAttribute)h.setAttribute("data-engine",t);
+  $("ew-now").textContent=EWORD;$("ew-was").textContent=was?ow:"";
+  if(lv==="none")return;re($("emotif"));if(!play)return;re($("eflip"));
+  if(typeof clearTimeout==="function")clearTimeout(ETIMER);
+  ETIMER=setTimeout(()=>{["eflip","emotif"].forEach(k=>{const e=$(k);if(e&&e.classList)e.classList.remove("go");});if(h.classList)h.classList.remove("eswap");},1000);}
+{const d=draw;draw=function(){d.apply(this,arguments);try{engApply();}catch(e){}};}
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="engine"&&m.bogdy&&!BCHK){BCHK=true;post("bogdy_check");}
+  if(m.type==="larp_warm_check"){LWC=[m.missing|0,m.of|0];draw();}
+  if(m.type==="larp_warm_done"&&!m.error&&!m.stopped)LWC=[0,LWC?LWC[1]:0];
+  if(m.type==="bogdy_latest"){BLATEST=m;draw();}
+  if(m.type==="bogdy_step"){BST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||BST;rebuild();}
+  if(m.type==="bogdy_done"){BST="";STK=null;$("status").textContent=m.error?said(m.error):T("bDone",m.tag||"");m.error?SND.no():SND.pick();BLATEST=null;post("bogdy_check");rebuild();}
+  if(m.type==="bogdy_warm_progress"){WM=[m.done|0,m.of|0];draw();}
+  if(m.type==="bogdy_warm_done"){BWARM=false;WARMING=false;STK=null;$("status").textContent=m.error?said(m.error):m.stopped?T("bwStopped"):m.code===0?T("bwDone"):T("bwFail",m.code==null?"?":m.code);
+    m.error||(!m.stopped&&m.code!==0)?SND.no():SND.pick();if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();post("storage");}
+  if(m.type==="bogdy_removed"){BRMB=false;STK=null;$("status").textContent=m.error?said(m.error):T(m.kept?"bRmDoneKept":"bRmDone");m.error?SND.no():SND.pick();post("saves");post("storage");rebuild();}
+  if(m.type==="error"){if(BRMB)BRMB=false;if(BST)BST="";if(BWARM&&!WM[1]){BWARM=false;WARMING=false;rebuild();}draw();}};}
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

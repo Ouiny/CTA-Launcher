@@ -1,0 +1,88 @@
+// Moteurs: one card per engine from the host's message (Larp, Vodka, VIctory Bogdy when the host names it, any other in
+// `others`), the update named "vA → vB", the chosen engine put on the page's root (data-engine) and its change played once,
+// rapid changes ending on the last one, an unknown engine in the neutral identity, VIctory Bogdy's actions, the pad's moves.
+const vm=require("vm"),fs=require("fs");
+const code=fs.readFileSync(__dirname+"/dash_script.js","utf8");
+function el(id){const e={id,_t:"",className:"",children:[],_q:{},_a:{},dataset:{},classList:{_s:new Set(),toggle(c,v){if(v===undefined)v=!this._s.has(c);v?this._s.add(c):this._s.delete(c);},add(c){this._s.add(c)},remove(c){this._s.delete(c)},contains(c){return this._s.has(c)}},
+  style:{},offsetWidth:0,offsetHeight:0,set textContent(v){this._t=String(v)},get textContent(){return this._t},set innerHTML(v){this._h=v;this.children=[];String(v).replace(/id="([^"]+)"/g,(_,x)=>{delete ids[x];});},get innerHTML(){return this._h||""},
+  appendChild(c){this.children.push(c);return c},getBoundingClientRect(){return {left:0,top:0,right:100,bottom:100,width:100,height:100}},querySelector(s){return this._q[s]||(this._q[s]=el(s))},querySelectorAll(){return this.children},insertAdjacentHTML(){},
+  setAttribute(k,v){this._a[k]=String(v)},getAttribute(k){return k in this._a?this._a[k]:null},scrollIntoView(){},nextSibling:{nodeValue:"?"}};return e;}
+const ids={},root=el("html");root.lang="";root._a["data-intro"]="0";
+const document={getElementById:id=>ids[id]||(ids[id]=el(id)),createElement:()=>el(""),body:el("body"),documentElement:root,hasFocus:()=>true};
+const sent=[],L={};const nav={language:"fr-FR",getGamepads:()=>[],keyboard:{getLayoutMap:()=>({then(){}})}};
+const ctx={document,navigator:nav,window:{ipc:{postMessage:m=>sent.push(JSON.parse(m))}},matchMedia:()=>({matches:false}),
+  addEventListener(t,f){(L[t]=L[t]||[]).push(f);},requestAnimationFrame(){},setInterval(){},setTimeout(){return 0},clearTimeout(){},performance:{now:()=>0},AudioContext:function(){throw 0},console};
+ctx.window.document=document;vm.createContext(ctx);ctx.globalThis=ctx;vm.runInContext(code,ctx);
+const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
+const bad=[],ok=(c,what)=>{if(!c)bad.push(what);},J=x=>JSON.stringify(x),clear=()=>{sent.length=0;},last=()=>sent[sent.length-1]||{};
+const eng=()=>root._a["data-engine"],E=(more)=>Object.assign({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-4",warm:true,installed:true,city:true,suggest:"city-amd",
+  xess:{engine:false,installed:false,ultrawide:false,size:1},vodka:{installed:true,tag:"v0.7.5",saves:false,prepared:null},larp_saves:true},more||{});
+const BOG=(b)=>Object.assign({installed:false,tag:"",saves:false,prepared:null,amd:true,elsewhere:null},b||{});
+const cards=()=>R(`SECS.find(s=>s.id==="eng").rows.filter(r=>r.ecard).map(r=>r.ecard)`),goEng=()=>R(`sec=SECS.findIndex(s=>s.id==="eng");zone="list";rcur=0;shown="";draw()`);
+const cardEl=id=>R(`ROWEL.find(d=>d&&d.engine==="${id}")`);
+for(const lang of ["fr","en","es"]){
+  host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});root.classList.remove("eswap");R('ETHEME=""');
+  // Larp alone: one card, chosen, the theme its own at once (no movement at the start).
+  host(E({vodka:{installed:false,tag:"",saves:false}}));R("draw()");
+  ok(J(cards())===J(["larp","vodka"]),lang+" cards without VIctory Bogdy: "+J(cards()));
+  ok(eng()==="larp"&&!root.classList.contains("eswap"),lang+" Larp alone: its identity at once "+eng());
+  ok(ids["echip-t"].textContent==="Larp"&&ids.echip.classList.contains("on"),lang+" the engine named at the top");
+  ok(R(`SECS.find(s=>s.tab==="eng").id`)==="eng"&&R(`tabsShown()[1]`)==="eng",lang+" Moteurs is the second tab");
+  // Both installed, asked at each start: no engine chosen, the neutral identity; choosing one on its card changes it, played.
+  host(E());R("draw()");ok(eng()==="none",lang+" asked at each start: none "+eng());
+  goEng();
+  const cl=cardEl("vodka");ok(cl&&cl._a["data-engine"]==="vodka",lang+" the card wears its engine's identity");
+  clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:vodka");draw();nav("a")`);
+  ok(R("S.display.engine_run")==="vodka"&&sent.some(m=>m.cmd==="save")&&sent.some(m=>m.cmd==="settings_engine"&&m.engine==="vodka"),lang+" A on a card chooses it "+J(sent.map(m=>m.cmd)));
+  ok(eng()==="vodka"&&root.classList.contains("eswap")&&ids.eflip.classList.contains("go"),lang+" the change plays: "+eng());
+  ok(cardEl("vodka").classList.contains("chosen")&&!cardEl("larp").classList.contains("chosen"),lang+" the chosen card marked");
+  ok(ids["ew-now"].textContent==="VODKA"&&ids["ew-was"].textContent==="",lang+" the name behind the page");
+  // Two rapid changes: the root ends on the last one.
+  R(`engChoose("larp");engChoose("vodka");engChoose("larp")`);ok(eng()==="larp"&&ids["ew-now"].textContent==="LARP"&&ids["ew-was"].textContent==="VODKA",lang+" rapid changes end on the last: "+eng());
+  R(`engChoose("vodka")`);R(`engChoose("larp")`);ok(eng()==="larp",lang+" two rapid switches end on Larp "+eng());
+  // The update named on the card, vA → vB.
+  host({type:"vodka_latest",tag:"v0.7.6",size:20217387});goEng();
+  const f=cardEl("vodka")._f.map(x=>[x[1].textContent,x[2].textContent]);ok(f[0][1]==="v0.7.5"&&f[1][1]==="v0.7.5 → v0.7.6"&&cardEl("vodka").classList.contains("up"),lang+" update named "+J(f));
+  host({type:"engine_latest",source:"city-amd-cta",tag:"city-1.3.1-4"});R("draw()");ok(cardEl("larp")._f[1][2].textContent===R(`T("eUpToDate")`),lang+" Larp up to date");
+  host({type:"larp_warm_check",missing:0,of:20000});ok(cardEl("larp")._f[2][2].textContent===R(`T("eShOk")`),lang+" Larp's shaders ready");
+  host({type:"larp_warm_check",missing:700,of:20000});ok(/700/.test(cardEl("larp")._f[2][2].textContent),lang+" Larp's shaders to prepare "+cardEl("larp")._f[2][2].textContent);
+  // The pad: from the cards down to the actions of the engine in view, right to what is common; up back to the cards.
+  R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:vodka");zone="list";draw();nav("down")`);ok(/^ech:vodka|^vodka$/.test(R("SECS[sec].rows[rcur].id")),lang+" down from Vodka's card: its actions "+R("SECS[sec].rows[rcur].id"));
+  R(`nav("right");nav("right");nav("right");nav("right")`);ok(["engrun","warm","engbeta","engatt"].includes(R("SECS[sec].rows[rcur].id")),lang+" right: what is common "+R("SECS[sec].rows[rcur].id"));
+  R(`nav("up");nav("up");nav("up");nav("up");nav("up")`);ok(R("zone")==="tabs"||!!R("SECS[sec].rows[rcur].ecard"),lang+" up: the cards then the tabs");
+  // VIctory Bogdy named by the host: a third card, its install asked first then sent; its import when its own launcher has it.
+  host(E({bogdy:BOG({elsewhere:"v3.0.0"})}));ok(J(cards())===J(["larp","vodka","bogdy"])&&R("BCHK"),lang+" a third card "+J(cards()));
+  host({type:"bogdy_latest",tag:"v3.0.1",size:104857600});goEng();
+  ok(cardEl("bogdy")._a["data-engine"]==="bogdy"&&cardEl("bogdy").classList.contains("off"),lang+" Bogdy's card, not installed");
+  clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:bogdy");draw();nav("a")`);ok(R("!!ASK")&&/v3\.0\.1/.test(ids["a-text"].textContent)&&!sent.some(m=>m.cmd==="bogdy_install"),lang+" install asked first "+ids["a-text"].textContent);
+  R(`askNav("left");askNav("a")`);ok(last().cmd==="bogdy_install",lang+" then sent "+J(last()));
+  host({type:"bogdy_step",step:"download"});ok(cardEl("bogdy")._f[1][2].textContent===R(`T("engDl")`),lang+" its step on the card");
+  host({type:"bogdy_done",tag:"v3.0.1"});
+  ok(R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="bgimp")`),lang+" import offered");clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgimp").act();askNav("left");askNav("a")`);ok(last().cmd==="bogdy_import",lang+" import sent");
+  host({type:"bogdy_done",tag:"v3.0.0"});
+  // Installed: three engines, asked at each start: Play sends to Moteurs; chosen, it starts with "bogdy"; its warm-up and removal.
+  host(E({bogdy:BOG({installed:true,tag:"v3.0.0",amd:false})}));R(`S.display.engine_run=""`);R(`sec=0;rcur=0;zone="list";rebuild()`);
+  clear();R("play()");ok(!sent.some(m=>m.cmd==="launch")&&R("SECS[sec].id")==="eng",lang+" three engines, asked: to Moteurs "+R("SECS[sec].id"));
+  goEng();ok(cardEl("bogdy")._warn.textContent===R(`T("eNotAmd")`),lang+" not an AMD card: said");
+  R(`engChoose("bogdy")`);ok(eng()==="bogdy"&&ids["echip-t"].textContent==="VIctory Bogdy",lang+" Bogdy chosen: its identity");
+  ok(R(`SECS[0].rows.find(r=>r.id==="engsel").sub()`)==="VIctory Bogdy",lang+" named under Play");
+  clear();R("play()");ok(last().cmd==="launch"&&last().engine==="",lang+" starts (the host reads engine_run) "+J(last()));host({type:"finished",code:0,seconds:1});host({type:"idle"});R("RUN=false");
+  clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgwarm").act()`);ok(last().cmd==="bogdy_warm"&&R("WARMING&&BWARM"),lang+" its warm-up");
+  host({type:"bogdy_warm_progress",done:5,of:10});ok(R(`SECS[0].rows[0].head()[1]`).includes("5"),lang+" its count on the home screen");
+  clear();R(`SECS[0].rows.find(r=>r.id==="wstop").act()`);ok(last().cmd==="vodka_warm_stop",lang+" stopped "+J(last()));
+  host({type:"bogdy_warm_done",code:0,stopped:true});ok(!R("WARMING")&&!R("BWARM"),lang+" warm-up over");
+  clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgrm").act();askNav("left");askNav("a");askNav("a")`);ok(last().cmd==="bogdy_remove"&&last().keep_saves===true,lang+" removal asked, saves kept "+J(last()));
+  host({type:"bogdy_removed",kept:true});ok(!R("BRMB"),lang+" removed");
+  // An engine the page has no identity for: its card from `others`, the neutral identity when chosen.
+  host(E({others:[{id:"zz",name:"Zed Engine",installed:true,tag:"1.0"},{id:"BAD ID"}]}));ok(J(cards())===J(["larp","vodka","zz"]),lang+" others "+J(cards()));
+  R(`engChoose("zz")`);ok(eng()==="other"&&ids["ew-now"].textContent==="ENGINE",lang+" unknown engine: neutral identity "+eng());
+  host(E());R("draw()");ok(eng()==="none",lang+" gone: none");
+  R(`S.display.engine_run="larp"`);R("draw()");}
+// Fewer animations: the attribute changes, nothing plays.
+R(`S.display.dash_motion="none";motionApply()`);root.classList.remove("eswap");ids.eflip.classList.remove("go");R(`engChoose("vodka")`);
+ok(eng()==="vodka"&&!root.classList.contains("eswap")&&!ids.eflip.classList.contains("go"),"no animations: at once");
+// The styles: an identity block per known engine, and the theme mapping on the root.
+const html=fs.readFileSync(__dirname+"/../ui/dash.html","utf8");
+for(const e of ["larp","vodka","bogdy","other"])ok(html.includes(`[data-engine="${e}"]{--e-night:`),"identity block "+e);
+ok(/@property --flamingo\{syntax:"<color>"/.test(html)&&/prefers-reduced-motion|data-motion="reduced"\] \.eflip/.test(html),"registered colours and fewer animations");
+console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
