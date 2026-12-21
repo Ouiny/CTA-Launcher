@@ -27,6 +27,7 @@ mod settings_sync;
 mod storage;
 mod succes;
 mod toast;
+mod virage;
 mod vodka;
 mod vodka_keys;
 mod attach;
@@ -1308,6 +1309,50 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "bench" => {
             std::thread::spawn(move || send(&proxy, json!({"type": "bench", "runs": bench::history(&root)})));
         }
+        // The VIrage benchmark (virage.rs): the tool's state, the runs kept and what stands behind each engine's start.
+        "virage_check" => {
+            std::thread::spawn(move || send(&proxy, virage_state(&root)));
+        }
+        // The tool downloaded, asked by the player after the page said what and from where. Not twice at once.
+        "virage_get" => {
+            if VIRAGE_GET.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            VIRAGE_STOP.store(false, Ordering::SeqCst);
+            std::thread::spawn(move || {
+                let said = |step: &str, got: u64| send(&proxy, json!({"type": "virage_step", "kind": "get", "step": step, "got": got}));
+                let res = virage::install(&root, said, &VIRAGE_STOP);
+                VIRAGE_GET.store(false, Ordering::SeqCst);
+                if let Err(e) = res {
+                    error(&proxy, e);
+                }
+                send(&proxy, virage_state(&root));
+            });
+        }
+        // A benchmark: the engine asked for, or with `all` every engine installed one after the other, stopping at
+        // the first run that did not finish. Refused while the game, a warm-up or anything else holds the launcher.
+        "virage_run" => {
+            let Some(s) = settings else { return };
+            if VIRAGE_GET.load(Ordering::SeqCst) {
+                return error(&proxy, "Le téléchargement de VIrage n'est pas fini.");
+            }
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            let engine = v["engine"].as_str().unwrap_or("").to_string();
+            let track = v["track"].as_str().unwrap_or(virage::TRACKS[0]).to_string();
+            let all = v["all"].as_bool().unwrap_or(false);
+            std::thread::spawn(move || {
+                run_virage(&root, &proxy, &s, &engine, &track, all);
+                RUNNING.store(false, Ordering::SeqCst);
+                send(&proxy, json!({"type": "idle"}));
+                send(&proxy, virage_state(&root));
+            });
+        }
+        // Ends the run under way (the queue with it), or the download.
+        "virage_stop" => {
+            VIRAGE_STOP.store(true, Ordering::SeqCst);
+        }
         // What the engine, its caches and what updates left take on disk, measured off the interface's thread.
         "storage" => {
             std::thread::spawn(move || send(&proxy, storage_info(&root)));
@@ -1634,7 +1679,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // Closes the running game (asked twice in the interface).
         "stop_game" => {
             let pid = GAME_PID.load(Ordering::SeqCst);
-            if pid != 0 {
+            // A benchmark is ended by its own loop, which ends the queue with it and keeps what the run measured.
+            if pid != 0 && VIRAGE_ON.load(Ordering::SeqCst) {
+                VIRAGE_STOP.store(true, Ordering::SeqCst);
+            } else if pid != 0 {
                 use std::os::windows::process::CommandExt;
                 STOP_ASKED.store(true, Ordering::SeqCst);
                 // Never closed while held still.
@@ -1795,6 +1843,70 @@ fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
     backend::settings_join(root);
     // The run's figures kept for the Benchmark page.
     bench::ended(root, { let p = proxy.clone(); move |m| send(&p, m) });
+}
+
+/// A VIrage benchmark runs (its runner is the launcher's "game" meanwhile).
+static VIRAGE_ON: AtomicBool = AtomicBool::new(false);
+/// The benchmark under way, its queue or the tool's download is asked to end.
+static VIRAGE_STOP: AtomicBool = AtomicBool::new(false);
+/// The tool is being downloaded.
+static VIRAGE_GET: AtomicBool = AtomicBool::new(false);
+
+/// The Benchmark page's VIrage part: the tool, the runs kept (one left marked under way by a launcher that
+/// closed during it said interrupted), and what stands behind each engine's start.
+fn virage_state(root: &Path) -> Value {
+    let mut v = virage::state(root);
+    let runs = virage::history(root);
+    let runs = if VIRAGE_ON.load(Ordering::SeqCst) { runs } else { virage::interrupted(runs) };
+    v["runs"] = json!(runs);
+    v["table"] = virage::table();
+    v["running"] = json!(VIRAGE_ON.load(Ordering::SeqCst));
+    v["getting"] = json!(VIRAGE_GET.load(Ordering::SeqCst));
+    v
+}
+
+/// The VIrage benchmark of `engine`, or with `all` of every engine installed in turn until one does not finish:
+/// each run started as a game is (its runner the process the stop button ends, the launcher's menus never
+/// holding it still), its passes told to the page (`virage_step`), its record at its end (`virage_done`).
+fn run_virage(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str, track: &str, all: bool) {
+    let Some(tool) = virage::find(root) else { return error(proxy, "VIrage n'est pas installé.") };
+    let installed: Vec<&str> = [
+        ("larp", backend::larp_dir(root).is_some()),
+        ("vodka", vodka::dir(root).is_some()),
+        ("bogdy", bogdy::dir(root).is_some()),
+        ("mandy", mandy::dir(root).is_some()),
+    ].into_iter().filter(|x| x.1).map(|x| x.0).collect();
+    let queue = virage::queue(&installed, engine, all);
+    if queue.is_empty() {
+        return error(proxy, "Moteur non installé.");
+    }
+    let budget = s.display.get("larp_stream_budget").and_then(|b| b.parse::<u32>().ok());
+    VIRAGE_STOP.store(false, Ordering::SeqCst);
+    VIRAGE_ON.store(true, Ordering::SeqCst);
+    for (i, e) in queue.iter().enumerate() {
+        send(proxy, json!({"type": "running", "exe": "virage.exe", "variant": "VIrage", "virage": e, "started": chrono::Local::now().to_rfc3339()}));
+        send(proxy, json!({"type": "virage_step", "kind": "begin", "engine": e, "n": i + 1, "of": queue.len()}));
+        RUN_BEHIND.store(true, Ordering::SeqCst);
+        STOP_ASKED.store(false, Ordering::SeqCst);
+        let rec = virage::run(root, &tool, e, track, &s.console, budget, |pid| GAME_PID.store(pid, Ordering::SeqCst), |mut step| {
+            step["type"] = json!("virage_step");
+            step["engine"] = json!(e);
+            send(proxy, step);
+        }, &VIRAGE_STOP);
+        let was_on = GAME_PID.swap(0, Ordering::SeqCst) != 0;
+        if was_on {
+            game_ended(root, proxy);
+            let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+        }
+        RUN_BEHIND.store(false, Ordering::SeqCst);
+        STOP_ASKED.store(false, Ordering::SeqCst);
+        let more = virage::goes_on(&rec) && i + 1 < queue.len() && !VIRAGE_STOP.load(Ordering::SeqCst);
+        send(proxy, json!({"type": "virage_done", "run": rec, "n": i + 1, "of": queue.len(), "next": if more { json!(queue[i + 1]) } else { Value::Null }}));
+        if !more {
+            break;
+        }
+    }
+    VIRAGE_ON.store(false, Ordering::SeqCst);
 }
 
 /// The engine of the run and its settings file's values when it started.

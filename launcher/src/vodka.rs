@@ -514,6 +514,12 @@ fn runtime(root: &Path, folder: &str, file: &str) -> Option<PathBuf> {
     [root.join("vodka"), root.join("larp")].into_iter().map(|e| e.join("bin").join(folder)).find(|d| d.join(file).is_file())
 }
 
+/// The vendor folders a run names to the engine (`LARP_DLSS_PATH` and the rest), for a start made by another
+/// program (VIrage's benchmark runner, `virage.rs`).
+pub(crate) fn runtimes_env(root: &Path) -> Vec<(&'static str, PathBuf)> {
+    RUNTIMES.iter().filter_map(|(var, folder, file)| runtime(root, folder, file).map(|d| (*var, d))).collect()
+}
+
 /// The engine's command with the environment every use of it has, as Vodka's
 /// launcher gives it to a run and to a shader preparation alike: its folders
 /// made and named by the `LARP_*` variables, the vendor folders, and nothing

@@ -647,6 +647,17 @@ fn run_env(bin: &Path, home: &Path, game: &Path, launch: &HashMap<String, String
     env
 }
 
+/// What a run of ours gives the engine, for a start made by another program (`virage.rs`): its folder,
+/// the shader cache it reads and the variables of a run ([`run_env`]).
+pub(crate) fn bench_env(root: &Path) -> Option<(PathBuf, PathBuf, Vec<(String, PathBuf)>)> {
+    let home = dir(root)?;
+    let game = game(root).ok()?;
+    let launch = values_in(&fs::read_to_string(home.join("launch.ini")).unwrap_or_default());
+    let env = run_env(&home.join("bin"), &home, &game, &launch, true);
+    let cache = cache_dir(&home);
+    Some((home, cache, env))
+}
+
 /// Its keys' file (`controls.ini`), named to it, in its data folder beside its settings.
 pub fn controls_file(home: &Path) -> PathBuf {
     home.join("data").join(saves::TITLE).join("controls.ini")

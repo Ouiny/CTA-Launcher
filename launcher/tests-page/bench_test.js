@@ -34,7 +34,7 @@ for(const lang of ["fr","en","es"]){
     ok(p.sent.filter(m=>m.cmd==="bench").length===1,lang+" the runs asked once "+J(p.sent.map(m=>m.cmd)));
     ok(p.ids["v-bcmp"].children[0].textContent===T(p,"bnLoad"),lang+" reading");p.R("draw()");ok(p.sent.filter(m=>m.cmd==="bench").length===1,lang+" not asked again");
     p.host({type:"bench",runs:[]});open(p);ok(p.ids["v-bcmp"].children[0].textContent===T(p,"bnNone"),lang+" no run: "+p.ids["v-bcmp"].children[0].textContent);
-    ok(p.R("SECS[sec].rows.map(r=>r.id).join()")==="bn_eng,bn_dur,bn_go",lang+" the controls "+p.R("SECS[sec].rows.map(r=>r.id).join()"));
+    ok(p.R("SECS[sec].rows.map(r=>r.id).join()")==="bn_eng,vr_tool,vr_go,vr_all,vr_track,bn_dur,bn_go",lang+" the controls "+p.R("SECS[sec].rows.map(r=>r.id).join()"));
     ok(p.ids["v-bfair"].textContent===T(p,"bnFair")&&T(p,"bnFair").length>40,lang+" the fair comparison told");}
   // 2. No engine installed.
   {const p=page();feed(p,lang,false);p.host({type:"engine",installed:false,source:"",tag:"",vodka:{installed:false,tag:"",saves:false}});p.host({type:"bench",runs:[]});open(p);
