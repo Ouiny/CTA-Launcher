@@ -31,7 +31,7 @@ host({type:"larp_bindings",data:FIX.default});R("kmap()");
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);
 // The board, LarpCity's switches in place of larp-amd's, its five mouse buttons.
 ok(ids.page.className==="page kbp g3"&&!ids.kboard.classList.contains("off"),"board shown, not faded by larp-amd's switch");
-ok(R("kbChips().map(r=>r.id).join()")==="kcprofile,kcdrive,kbreset,kbview","chips: "+R("kbChips().map(r=>r.id).join()"));
+ok(R("kbChips().map(r=>r.id).join()")==="kcprofile,kcdrive,kbreset,kbview,kbpadgo","chips: "+R("kbChips().map(r=>r.id).join()"));
 ok(R("KEYS.filter(k=>k.mouse).map(k=>k.name).join()")==="Mouse1,Mouse2,Mouse3,Mouse5,Mouse4","mouse buttons");
 // Letters by the layout's key: the AZERTY key printed Z is W's place and moves forward (move_up = W, Z is not bound... see below).
 console.log("legends:",["KeyW","KeyQ","KeyA","KeyS","KeyE","KeyG","Space","Digit1","F5","F10","BracketLeft","Tab"].map(c=>c+"="+J(kk(c))).join(" "));
@@ -66,9 +66,9 @@ ok(mm("Mouse1").imp==="shoot_key"&&J(mm("Mouse1").acts)===J(["flight_fire"]),"Mo
 ok(mm("Mouse2").imp===""&&J(mm("Mouse2").acts)===J(["aim_key"]),"Mouse2 is aim_key: "+J(mm("Mouse2")));
 // The list: profile, driving, unknown key, Classic put back.
 R('KBVIEW="list"');R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";rcur=0;draw();`);console.log("rows:",rows().slice(0,90));
-ok(rows().startsWith("kbview,kcprofile,kcdrive,kbbad,kb_move_up")&&rows().endsWith("kbreset"),"list rows");
+ok(rows().startsWith("kbview,kbpadgo,kcprofile,kcdrive,kbbad,kb_move_up")&&rows().endsWith("kcmouse,kbreset,padtest,pad_buzz"),"list rows");
 ok(val("kcprofile")==="Personnalisé"&&val("kcdrive")==="Désactivé"&&val("kbbad")==="6 : cover = Q, Foo","list values: "+[val("kcprofile"),val("kcdrive"),val("kbbad")]);
-const heads=ids.rows.children.filter(c=>c.className==="grp").map(c=>c.textContent);console.log("groups:",heads.join(" | "));ok(heads.length===8,"group heads "+heads.length);
+const heads=ids.rows.children.filter(c=>c.className==="grp").map(c=>c.textContent);console.log("groups:",heads.join(" | "));ok(heads.length===9,"group heads "+heads.length);
 go("kcprofile");clear();R("nav('a')");console.log("profile opts:",J(R("SECS[sec].rows[rcur].opts()")));
 const pick=v=>R(`SECS[sec].rows[rcur].set("${v}")`);pick("modern");ok(last().cmd==="larp_bind_reset"&&last().profile==="modern","modern: "+J(last()));
 go("kcdrive");clear();R(`SECS[sec].rows[rcur].set("1")`);ok(last().cmd==="larp_bind"&&last().driving===true,"driving on: "+J(last()));

@@ -28,7 +28,7 @@ layout=new Map([["KeyW","z"],["KeyA","q"],["KeyQ","a"],["KeyZ","w"],["KeyS","s"]
 host({type:"larp_bindings",data:REAL});R("kmap()");
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";draw();`);
 ok(ids.page.className==="page kbp g3","board not the main view: "+ids.page.className);
-ok(R("kbChips().map(r=>r.id).join()")==="kbdarner,kbonly,kbreset,kbview","chips: "+R("kbChips().map(r=>r.id).join()"));
+ok(R("kbChips().map(r=>r.id).join()")==="kbdarner,kbonly,kbreset,kbview,kbpadgo","chips: "+R("kbChips().map(r=>r.id).join()"));
 ok(R("KEYS.length")===R("KPHYS.length")+3,"keys count");
 console.log("keys:",R("KEYS.length"),"| AZERTY:",["KeyW","KeyQ","KeyA","KeyM","Semicolon","Digit1","Minus","BracketLeft","BracketRight","ShiftRight","Enter","Space","Backspace","F6","MetaLeft"].map(c=>c+"="+J(kk(c))).join(" "));
 ok(J(kk("KeyW"))==J({leg:"Z",small:"",name:"W",acts:["MoveUp"]}),"W place");
@@ -78,7 +78,7 @@ R(`KCH=3;zone="list";draw();`);N("a");ok(R("KBVIEW")==="list"&&ids.page.classNam
 // A refused file, a key not drawn, and changes refused while the game runs.
 const items=JSON.parse(JSON.stringify(REAL.items));items.find(b=>b.control==="MoveUp").keys.push("0x68","WheelUp");
 host({type:"larp_bindings",data:{items,file:true,problem:"14 : B = Pause"}});
-ok(R("kbChips().map(r=>r.id).join()")==="kbdarner,kbonly,kbbad,kbreset,kbview"&&/kchip bad/.test(ids.kbar.innerHTML),"problem chip");
+ok(R("kbChips().map(r=>r.id).join()")==="kbdarner,kbonly,kbbad,kbreset,kbview,kbpadgo"&&/kchip bad/.test(ids.kbar.innerHTML),"problem chip");
 console.log("legend:",ids.klegend.innerHTML.replace(/<[^>]+>/g," ").replace(/\s+/g," "));ok(/Pavé 8 → Avancer/.test(ids.klegend.innerHTML),"other keys");
 host({type:"running"});host({type:"overlay",mode:"home"});R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";`);at("KeyG");clear();N("a");
 ok(!R("POP")&&sent.length===0&&ids.status.textContent==="Ferme le jeu avant de changer les touches.","while running: "+ids.status.textContent);console.log("running info:",info().join(" | "));

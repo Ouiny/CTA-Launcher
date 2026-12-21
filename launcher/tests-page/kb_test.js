@@ -24,7 +24,7 @@ const rows=()=>R("SECS[sec].rows.map(r=>r.id).join(',')"),go=id=>R(`zone="list";
 host({type:"init",settings:{console:"series-s",display:{lang:"fr"},overrides:{}},root:"C:\\g",running:false});
 ok(sent.some(m=>m.cmd==="larp_bindings"),"larp_bindings not asked at init");
 host({type:"larp_settings",items:[{key:"frame_rate",section:"picture",value:"60",values:["default","30","60"]}]});
-ok(!R("SECS.some(s=>s.id==='kb')"),"kb section before the keys came");
+ok(R("SECS.find(s=>s.id==='kb').rows.map(r=>r.id).join()")==="padtest,pad_buzz","before the keys came, only the controller part: "+R("SECS.find(s=>s.id==='kb').rows.map(r=>r.id).join()"));
 // An AZERTY keyboard: the places of W, A, Q and Z print Z, Q, A and W.
 layout=new Map([["KeyW","z"],["KeyA","q"],["KeyQ","a"],["KeyZ","w"],["KeyS","s"],["KeyD","d"],["KeyR","r"],["KeyF","f"]]);
 host({type:"larp_bindings",data:REAL});R("kmap()");R('KBVIEW="list"');

@@ -562,6 +562,10 @@ fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
     for (var, value) in crate::backend::vodka_passed(root) {
         cmd.env(var, value);
     }
+    // The controller options chosen in the launcher that Vodka names (`pad_options`).
+    for (var, value) in crate::pad_options::env("vodka", &s.display) {
+        cmd.env(var, value);
+    }
     // The achievements, when asked for: our file in its mods folder keeps them
     // in the one file both engines share; taken out of the folder otherwise.
     if let Some(file) = crate::succes::ready(root, s)? {

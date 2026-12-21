@@ -528,6 +528,14 @@ const NO_PWSH: &str = "VIctory Bogdy a besoin de PowerShell 7, absent de ce PC :
 /// own log is beside it, named by the script). The process is the script's: it ends when the game
 /// does, with the engine's exit code. The log's path is returned.
 pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
+    // The controller options chosen in the launcher that it keeps in its settings file (`pad_options`):
+    // written through the same writer as its other options, before the start reads the file.
+    let held = backend::engine_settings(root, "bogdy");
+    for (key, value) in crate::pad_options::file("bogdy", &s.display) {
+        if !held.iter().any(|h| h.key == key && h.value == value) {
+            let _ = backend::set_engine_setting(root, "bogdy", key, &value);
+        }
+    }
     let mut cmd = script_command(root, &game(root)?, PLAY, &pwsh().ok_or(NO_PWSH)?, their_home().as_deref())?;
     cmd.args(["-Console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
     // The achievements, when asked for: our file in its mods folder keeps them in the file the engines

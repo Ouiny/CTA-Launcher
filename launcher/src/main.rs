@@ -16,6 +16,7 @@ mod friends;
 mod ingame;
 mod notice;
 mod pad;
+mod pad_options;
 mod pointer;
 mod quick;
 mod stats;
