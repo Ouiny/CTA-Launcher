@@ -351,6 +351,27 @@ html[data-motion="reduced"] .vscroll,html[data-motion="none"] .vscroll{scroll-be
 .vst{display:grid;grid-template-columns:minmax(14rem,24rem) minmax(0,1fr) 7.5rem}
 .vst .vmuted{font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vst>em{text-align:right}
+/* lot bench: the Benchmark page. Every colour is the theme's but each engine's own pair (--bn1, --bn2), set by its line. */
+.page.vbench{grid-template-columns:minmax(0,1fr) minmax(22rem,26rem)}
+.bnrow{--bn1:var(--faint);--bn2:var(--dim);display:grid;grid-template-columns:minmax(9rem,13rem) repeat(3,minmax(0,1fr)) minmax(7rem,9rem);gap:1.1rem;align-items:center;
+  padding:.9rem 1.1rem;border-radius:.8rem;border-left:.3rem solid var(--bn1);background:rgba(255,255,255,.03)}
+.bnrow[data-bn="larp"]{--bn1:#2ee6d6;--bn2:#8fb8ff}.bnrow[data-bn="vodka"]{--bn1:#ff7a00;--bn2:#ffb347}
+.bnrow[data-bn="bogdy"]{--bn1:#ff2d3f;--bn2:#b3122a}.bnrow[data-bn="mandy"]{--bn1:#ff4f8b;--bn2:#ffa24a}
+.bnrow+.bnrow{margin-top:.5rem}
+.bnrow.bnhd{background:none;border-left-color:transparent;padding:0 1.1rem .1rem;font:700 .78rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.bnname{min-width:0}.bnname b{display:block;font:700 1.25rem var(--display);background:linear-gradient(90deg,var(--bn1),var(--bn2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bnname small,.bncell small{display:block;color:var(--dim);font-size:.85rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bncell{min-width:0}.bncell b{font:600 1.15rem var(--display);font-variant-numeric:tabular-nums;color:var(--foam);white-space:nowrap}
+.bncell.best b::after{content:"★";margin-left:.4rem;color:var(--mango);font-size:.9rem}
+.bnbar{position:relative;height:.45rem;border-radius:1rem;background:rgba(255,255,255,.1);margin:.35rem 0 .25rem}
+.bnbar u{display:block;height:100%;border-radius:1rem;background:linear-gradient(90deg,var(--bn1),var(--bn2));transform-origin:left;animation:bnGrow var(--t-med) var(--ease) both}
+.bnbar i{position:absolute;top:-.2rem;bottom:-.2rem;width:.18rem;margin-left:-.09rem;border-radius:.1rem;background:var(--foam)}
+@keyframes bnGrow{from{transform:scaleX(0)}}
+html[data-motion="reduced"] .bnbar u,html[data-motion="none"] .bnbar u{animation:none}
+@media (prefers-reduced-motion:reduce){.bnbar u{animation:none}}
+.bnno{grid-column:2/-1;color:var(--dim);font-size:1rem}
+.bnctl{margin:1.2rem 0 .4rem}.bnctl .vline{font-size:1.08rem}
+#v-bpick .vline{flex-direction:column;align-items:flex-start;gap:.1rem}#v-bpick .vline em{font-size:.95rem;white-space:normal}
 .hints #h-bk.click{cursor:pointer}
 .kbar{display:flex;gap:.6rem;flex-wrap:wrap}
 .kchip{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:2rem;background:rgba(var(--deep),.55);border:2px solid var(--edge);font:600 1rem var(--display);white-space:nowrap;transition:background .15s}
@@ -3415,7 +3436,7 @@ function vLine(i,at,cls){const d=vEl("div",cls||"vline",null,at);d._l=vEl("span"
 // A block of lines for the moves; only the lines given an element that takes the focus are in it.
 const vBlock=(k,ids,cols,links)=>V.blocks.push(Object.assign({k,ids:ids.filter(i=>i>=0&&!!ROWEL[i]),cols:cols||1},links||{}));
 function visPage(s,pg){const fresh=V.id!==s.id;ROWEL=[];V={id:s.id,blocks:[],lines:[],mem:V.id===s.id?V.mem:{},fill:null,start:""};pg.classList.add("vis");pg.classList.add("v"+s.id);
-  ({eng:vEng,saves:vSaves,ach:vAch,shot:vShot,mods:vMods,store:vStore})[s.id](s,pg);
+  ({eng:vEng,saves:vSaves,ach:vAch,shot:vShot,mods:vMods,store:vStore,bench:vBench})[s.id](s,pg);
   // A page opened anew (the focus put on its first line, as a tab does) starts on its first block: the copies, the tiles, the
   // pictures, the mods, the list. A line asked for by name (the tour) keeps the focus.
   if(fresh&&zone!=="opts"&&rcur===0&&!TOUR)rcur=vStart();
@@ -3791,6 +3812,131 @@ function engApply(){if(!S||!KNOWN.engine)return;const id=engChosen(),t=engTheme(
     m.error||(!m.stopped&&m.code!==0)?SND.no():SND.pick();if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();post("storage");}
   if(m.type==="bogdy_removed"){BRMB=false;STK=null;$("status").textContent=m.error?said(m.error):T(m.kept?"bRmDoneKept":"bRmDone");m.error?SND.no():SND.pick();post("saves");post("storage");rebuild();}
   if(m.type==="error"){if(BRMB)BRMB=false;if(BST)BST="";if(BWARM&&!WM[1]){BWARM=false;WARMING=false;rebuild();}draw();}};}
+/* lot bench */
+// --- Benchmark: each engine's run side by side (the game's frame rate, the pictures shown, the longest gap, the scene's load),
+// whether their settings match, and the timed benchmark started from here. The runs come from the host's "bench" message
+// (the history it keeps in logs\launcher\bench.json); its "bench_live" messages tell the benchmark under way.
+Object.assign(I18N.fr,{bnTab:"Benchmark",bnEng:"Moteur",bnEngAbout:"Le moteur mesuré. Il démarre le jeu comme le bouton Jouer.",bnDur:"Durée",
+  bnDurAbout:"Le temps mesuré à partir du premier instant en jeu (les menus et chargements ne comptent pas). Le jeu continue ensuite.",bnMin:"{0} min",bnSec:"{0} s",bnMinSec:"{0} min {1} s",
+  bnGo:"Lancer le benchmark",bnGoAbout:"Démarre le jeu avec ce moteur. Un message en jeu dit quand la mesure commence et quand elle finit.",
+  bnFair:"Pour comparer équitablement, joue le même endroit ou le même trajet sur chaque moteur.",bnCmp:"Comparaison",bnPicks:"Mesures comparées",
+  bnPickAbout:"La mesure de ce moteur dans la comparaison. Par défaut le dernier benchmark, sinon la dernière partie d'au moins 2 min en jeu.",bnPickNone:"Aucune choisie",
+  bnKBench:"Benchmark",bnKSession:"Partie",bnCut:"interrompu",bnHFps:"Images/s du jeu",bnHShown:"Images affichées/s",bnHGap:"Plus long trou",bnHLoad:"Scène",
+  bnLow:"10 % les plus bas : {0}",bnNoFg:"sans génération",bnOver:"{0} > 50 ms, {1} > 100 ms",bnDraws:"{0} draws/image",bnCpu:"CPU {0} ms/image",bnFpsV:"{0} fps",bnShownV:"{0} img/s",bnMs:"{0} ms",
+  bnNoEng:"Aucun moteur installé",bnNoEngAbout:"Installe un moteur dans Moteurs pour mesurer ses performances.",bnLoad:"Lecture des mesures…",
+  bnNone:"Aucune mesure encore. Lance un benchmark à droite, ou joue au moins 2 minutes : chaque partie est mesurée.",bnOne:"Mesure un autre moteur pour comparer.",
+  bnNoLong:"Pas de mesure de 2 min ou plus : choisis-en une à droite.",bnNoRun:"Pas encore mesuré.",bnSame:"Mêmes réglages : la comparaison tient. ★ le meilleur.",
+  bnDiff:"Réglages différents, pas de gagnant : {0}.",bnScene:" Les scènes diffèrent aussi (draws/image).",bnF_console:"profil console",bnF_output:"résolution de sortie",
+  bnF_render:"résolution de rendu",bnF_fg:"génération d'images",bnF_rt:"ray tracing",bnFgOff:"sans",bnRtOn:"activé",bnRtOff:"désactivé",
+  bnBusy:"Le jeu tourne déjà : quitte-le avant un benchmark.",bnLvAsked:"Démarrage…",bnLvOn:"Mesure en cours ({0})",bnLvDone:"Mesure finie, quitte le jeu quand tu veux",
+  bnToastOn:"Benchmark lancé",bnToastOnSub:"Mesure sur {0}",bnToastDone:"Benchmark terminé",bnToastDoneSub:"Le jeu continue",bnEmpty:"Benchmark : rien mesuré en jeu."});
+Object.assign(I18N.en,{bnTab:"Benchmark",bnEng:"Engine",bnEngAbout:"The engine measured. It starts the game as Play does.",bnDur:"Length",
+  bnDurAbout:"The time measured from the first moment in the game (menus and loading do not count). The game goes on afterwards.",bnMin:"{0} min",bnSec:"{0} s",bnMinSec:"{0} min {1} s",
+  bnGo:"Start the benchmark",bnGoAbout:"Starts the game with this engine. A message in the game says when the measure starts and when it ends.",
+  bnFair:"For a fair comparison, play the same place or route on each engine.",bnCmp:"Comparison",bnPicks:"Runs compared",
+  bnPickAbout:"This engine's run in the comparison. By default the latest benchmark, else the latest game with 2 min or more in the game.",bnPickNone:"None chosen",
+  bnKBench:"Benchmark",bnKSession:"Game",bnCut:"cut short",bnHFps:"Game fps",bnHShown:"Pictures shown/s",bnHGap:"Longest gap",bnHLoad:"Scene",
+  bnLow:"lowest 10%: {0}",bnNoFg:"no generation",bnOver:"{0} > 50 ms, {1} > 100 ms",bnDraws:"{0} draws/frame",bnCpu:"CPU {0} ms/frame",bnFpsV:"{0} fps",bnShownV:"{0} pics/s",bnMs:"{0} ms",
+  bnNoEng:"No engine installed",bnNoEngAbout:"Install an engine in Engines to measure how it runs.",bnLoad:"Reading the runs…",
+  bnNone:"No run yet. Start a benchmark on the right, or play for 2 minutes or more: every game is measured.",bnOne:"Measure another engine to compare.",
+  bnNoLong:"No run of 2 min or more: pick one on the right.",bnNoRun:"Not measured yet.",bnSame:"Same settings: the comparison holds. ★ the best.",
+  bnDiff:"Different settings, no winner: {0}.",bnScene:" The scenes differ too (draws/frame).",bnF_console:"console profile",bnF_output:"output resolution",
+  bnF_render:"render resolution",bnF_fg:"frame generation",bnF_rt:"ray tracing",bnFgOff:"off",bnRtOn:"on",bnRtOff:"off",
+  bnBusy:"The game is already running: quit it before a benchmark.",bnLvAsked:"Starting…",bnLvOn:"Measuring ({0})",bnLvDone:"Measure done, quit the game whenever you like",
+  bnToastOn:"Benchmark started",bnToastOnSub:"Measuring for {0}",bnToastDone:"Benchmark done",bnToastDoneSub:"The game goes on",bnEmpty:"Benchmark: nothing measured in the game."});
+Object.assign(I18N.es,{bnTab:"Benchmark",bnEng:"Motor",bnEngAbout:"El motor medido. Inicia el juego como el botón Jugar.",bnDur:"Duración",
+  bnDurAbout:"El tiempo medido desde el primer momento en el juego (los menús y las cargas no cuentan). Después el juego sigue.",bnMin:"{0} min",bnSec:"{0} s",bnMinSec:"{0} min {1} s",
+  bnGo:"Iniciar el benchmark",bnGoAbout:"Inicia el juego con este motor. Un mensaje en el juego dice cuándo empieza la medida y cuándo termina.",
+  bnFair:"Para comparar con justicia, juega el mismo lugar o recorrido en cada motor.",bnCmp:"Comparación",bnPicks:"Medidas comparadas",
+  bnPickAbout:"La medida de este motor en la comparación. Por defecto el último benchmark, si no la última partida con 2 min o más en el juego.",bnPickNone:"Ninguna elegida",
+  bnKBench:"Benchmark",bnKSession:"Partida",bnCut:"interrumpido",bnHFps:"Imágenes/s del juego",bnHShown:"Imágenes mostradas/s",bnHGap:"Mayor pausa",bnHLoad:"Escena",
+  bnLow:"10 % más bajo: {0}",bnNoFg:"sin generación",bnOver:"{0} > 50 ms, {1} > 100 ms",bnDraws:"{0} draws/imagen",bnCpu:"CPU {0} ms/imagen",bnFpsV:"{0} fps",bnShownV:"{0} img/s",bnMs:"{0} ms",
+  bnNoEng:"Ningún motor instalado",bnNoEngAbout:"Instala un motor en Motores para medir su rendimiento.",bnLoad:"Leyendo las medidas…",
+  bnNone:"Aún no hay medidas. Inicia un benchmark a la derecha, o juega al menos 2 minutos: cada partida se mide.",bnOne:"Mide otro motor para comparar.",
+  bnNoLong:"Ninguna medida de 2 min o más: elige una a la derecha.",bnNoRun:"Aún sin medir.",bnSame:"Mismos ajustes: la comparación vale. ★ el mejor.",
+  bnDiff:"Ajustes distintos, sin ganador: {0}.",bnScene:" Las escenas también difieren (draws/imagen).",bnF_console:"perfil de consola",bnF_output:"resolución de salida",
+  bnF_render:"resolución de render",bnF_fg:"generación de imágenes",bnF_rt:"ray tracing",bnFgOff:"sin",bnRtOn:"activado",bnRtOff:"desactivado",
+  bnBusy:"El juego ya está en marcha: ciérralo antes de un benchmark.",bnLvAsked:"Iniciando…",bnLvOn:"Midiendo ({0})",bnLvDone:"Medida terminada, sal del juego cuando quieras",
+  bnToastOn:"Benchmark iniciado",bnToastOnSub:"Midiendo durante {0}",bnToastDone:"Benchmark terminado",bnToastDoneSub:"El juego sigue",bnEmpty:"Benchmark: nada medido en el juego."});
+// BENCH: the runs kept (null until the host sent them); BNASK: asked once; BN: the engine and the minutes chosen, the run compared
+// for each engine (its id), the benchmark under way ({state: asked|on|done, engine, seconds}); BNNEXT: the minutes the next
+// start carries to the host.
+let BENCH=null,BNASK=false,BNNEXT=0;const BN={eng:"",min:5,pick:{},live:null};
+// The engines in their order; one more engine is one more name here (or it comes last, in the order of the runs).
+const BNORDER=["larp","vodka","bogdy","mandy"],BNNAME={mandy:"Mandy"};
+function bnName(e){const x=engList().find(y=>y.id===e);return x?x.name:BNNAME[e]||vCap(e);}
+function bnEng(){const ids=engIds();return ids.includes(BN.eng)?BN.eng:ids[0]||"";}
+function bnRuns(e){return (BENCH||[]).filter(r=>r.engine===e);}
+// The engines shown: those installed and those with runs kept.
+function bnEngines(){const all=new Set([...engIds(),...(BENCH||[]).map(r=>r.engine)]);return [...BNORDER.filter(e=>all.has(e)),...[...all].filter(e=>!BNORDER.includes(e))];}
+// The run compared: the one picked, else the latest benchmark, else the latest game with 2 min or more in the game.
+function bnPicked(e){const l=bnRuns(e),p=l.find(r=>r.id===BN.pick[e]);return p||l.find(r=>r.kind==="bench")||l.find(r=>r.seconds>=120)||null;}
+const bnDur=s=>s<60?T("bnSec",s):s%60?T("bnMinSec",Math.floor(s/60),s%60):T("bnMin",s/60);
+function bnDate(at){const d=new Date(at);return isNaN(d.getTime())?String(at||""):d.toLocaleString(LOC[lang()],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});}
+const bnLabel=r=>bnDate(r.at)+" · "+T(r.kind==="bench"?"bnKBench":"bnKSession")+(r.complete===false?" ("+T("bnCut")+")":"")+" · "+bnDur(r.seconds),
+  bnSub=r=>T("bnFpsV",num(r.fps.median))+((r.setup||{}).render?" · "+r.setup.render:"");
+// The settings that make two runs comparable, each as the player reads it (null when the log did not say).
+const BNF=[["console",s=>s.console?s.console.replace(/^series-(\w)$/,(_,c)=>"Series "+c.toUpperCase()):null],["output",s=>s.output||null],["render",s=>s.render||null],
+  ["fg",s=>!s.fg?null:s.fg==="off"?T("bnFgOff"):s.fg.toUpperCase()+(s.fg_factor?" "+s.fg_factor+"x":"")],["rt",s=>s.rt==null?null:T(s.rt?"bnRtOn":"bnRtOff")]];
+// What differs between the runs, named with each one's value; a setting a log did not say is not held against it.
+function bnDiff(runs){return BNF.map(([k,f])=>{const v=[...new Set(runs.map(r=>f(r.setup||{})).filter(x=>x!=null))];return v.length>1?T("bnF_"+k)+" ("+v.join(" / ")+")":"";}).filter(Boolean);}
+function bnLiveText(){const L=BN.live;if(L&&L.state==="asked")return T("bnLvAsked");if(L&&L.state==="on")return T("bnLvOn",bnDur(L.seconds|0));if(L&&L.state==="done")return T("bnLvDone");
+  const e=bnEng();return T("bnMin",BN.min)+(e?" · "+bnName(e):"");}
+// A benchmark: the game started through the usual start with this engine, the minutes carried by its "launch" message.
+function bnGo(){const e=bnEng();if(!e){SND.no();return setStatus("bnNoEng");}if(RUN){SND.no();return setStatus("bnBusy");}if(WARMING){SND.no();return setStatus("warmBusy");}
+  BN.live={state:"asked",engine:e,seconds:BN.min*60};BNNEXT=BN.min;try{play(e);}finally{BNNEXT=0;}if(!RUN)BN.live=null;draw();}
+{const p0=post;post=function(cmd,extra){if(cmd==="launch"&&BNNEXT)extra=Object.assign({},extra||{},{bench:BNNEXT});return p0(cmd,extra);};}
+function benchSec(){const rows=[];
+  if(engIds().length)rows.push({id:"bn_eng",label:T("bnEng"),about:T("bnEngAbout"),val:()=>bnName(bnEng()),opts:()=>engIds().map(e=>[e,bnName(e),""]),get:()=>bnEng(),set:v=>{BN.eng=v;draw();}},
+    {id:"bn_dur",label:T("bnDur"),about:T("bnDurAbout"),val:()=>T("bnMin",BN.min),opts:()=>[2,5,10].map(m=>[String(m),T("bnMin",m),""]),get:()=>String(BN.min),set:v=>{BN.min=+v;draw();}},
+    {id:"bn_go",label:T("bnGo"),about:T("bnGoAbout")+"\n\n"+T("bnFair"),val:()=>bnLiveText(),act:bnGo});
+  else rows.push({id:"bn_none",label:T("bnNoEng"),about:T("bnNoEngAbout"),info:true,val:()=>""});
+  // Each engine's runs kept: the one compared, and all of them (date, kind, time in the game) to pick another.
+  bnEngines().forEach(e=>{if(bnRuns(e).length)rows.push({id:"bn_pick:"+e,label:bnName(e),about:T("bnPickAbout"),val:()=>{const r=bnPicked(e);return r?bnLabel(r):T("bnPickNone");},
+    opts:()=>bnRuns(e).map(r=>[r.id,bnLabel(r),bnSub(r)]),get:()=>(bnPicked(e)||{}).id||"",set:v=>{BN.pick[e]=v;draw();}});});
+  return {id:"bench",name:T("bnTab"),tab:"bench",rows};}
+{const sc=sections;sections=function(){const a=sc(),i=a.findIndex(s=>s.id==="store");a.splice(i<0?a.length:i,0,benchSec());return a;};}
+TABS.splice(TABS.indexOf("store"),0,"bench");TABOF.bench="bench";TABN.bench="bnTab";VISTABS.push("bench");
+// The comparison: one line per engine in its colours, a bar per figure (the lowest tenth marked on the frame rate's), the best
+// marked when the settings match, else what differs; the scene's load beside so the player sees whether they compare.
+function bnCompare(box,note){const E=bnEngines().map(e=>[e,bnPicked(e)]),R=E.filter(x=>x[1]).map(x=>x[1]);
+  const key=JSON.stringify([lang(),BENCH===null,engIds(),E.map(x=>x[0]+":"+(x[1]?x[1].id:""))]);if(box._key===key)return;box._key=key;box.innerHTML="";note.textContent="";
+  if(!E.length)return vEl("div","vempty",T("bnNoEngAbout"),box);
+  if(BENCH===null)return vEl("div","vempty",T("bnLoad"),box);
+  if(!R.length)return vEl("div","vempty",T("bnNone"),box);
+  const diff=bnDiff(R),fair=R.length>1&&!diff.length,top=f=>Math.max(...R.map(r=>f(r)||0),.001),
+    best=(f,low)=>{const v=R.map(f).filter(x=>x!=null);return fair&&v.length>1?(low?Math.min(...v):Math.max(...v)):null;};
+  const fpsTop=top(r=>r.fps.median),shTop=top(r=>r.shown),gapTop=top(r=>r.gap),bf=best(r=>r.fps.median),bs=best(r=>r.shown),bg=best(r=>r.gap,true);
+  const hd=vEl("div","bnrow bnhd",null,box);["",T("bnHFps"),T("bnHShown"),T("bnHGap"),T("bnHLoad")].forEach(t=>vEl("span","",t,hd));
+  const cell=(row,v,sub,w,mark,isBest)=>{const c=vEl("div","bncell"+(isBest?" best":""),null,row);vEl("b","",v,c);
+    if(w!=null){const b=vEl("div","bnbar",null,c);vEl("u","",null,b).style.width=(Math.max(0,Math.min(1,w))*100).toFixed(1)+"%";if(mark!=null)vEl("i","",null,b).style.left=(Math.min(1,mark)*100).toFixed(1)+"%";}
+    vEl("small","",sub,c);return c;};
+  E.forEach(([e,r])=>{const row=vEl("div","bnrow",null,box);row.engine=e;row.setAttribute("data-bn",e);const n=vEl("div","bnname",null,row);vEl("b","",bnName(e),n);
+    vEl("small","",r?bnLabel(r):"",n);if(!r)return vEl("div","bnno",T(bnRuns(e).length?"bnNoLong":"bnNoRun"),row);
+    cell(row,T("bnFpsV",num(r.fps.median)),T("bnLow",num(r.fps.low10)),r.fps.median/fpsTop,r.fps.low10/fpsTop,r.fps.median===bf);
+    r.shown!=null?cell(row,T("bnShownV",num(r.shown)),r.setup&&r.setup.fg?r.setup.fg.toUpperCase()+(r.setup.fg_factor?" "+r.setup.fg_factor+"x":""):"",r.shown/shTop,null,r.shown===bs):cell(row,"—",T("bnNoFg"),null,null,false);
+    r.gap!=null?cell(row,T("bnMs",num(r.gap)),r.over50!=null?T("bnOver",num(r.over50),num(r.over100||0)):"",r.gap/gapTop,null,r.gap===bg):cell(row,"—","",null,null,false);
+    cell(row,T("bnDraws",num(r.draws)),T("bnCpu",num(r.cpu_ms)),null,null,false);});
+  const d=R.map(r=>r.draws||0).filter(x=>x>0),scene=d.length>1&&Math.max(...d)>Math.min(...d)*1.35;
+  note.textContent=(R.length<2?T("bnOne"):diff.length?T("bnDiff",diff.join(", ")):T("bnSame"))+(R.length>1&&scene?T("bnScene"):"");}
+function vBench(s,pg){pg.innerHTML='<div class="vp" id="v-left"><div class="vhead"><h3 id="v-bhead"></h3></div><div class="vscroll" id="v-bcmp"></div><div class="vnote" id="v-bnote"></div></div>'+
+    '<div class="vp" id="v-side"><h2 id="v-bt"></h2><div class="vmuted" id="v-bfair"></div><div class="bnctl" id="v-bctl"></div><div class="vgrp" id="v-bph"></div><div class="vscroll" id="v-bpick"></div></div>';
+  const ctl=["bn_eng","bn_dur","bn_go","bn_none"].map(vIdx).filter(i=>i>=0),picks=s.rows.map((r,i)=>/^bn_pick:/.test(r.id)?i:-1).filter(i=>i>=0);
+  ctl.forEach(i=>vLine(i,$("v-bctl")));picks.forEach(i=>vLine(i,$("v-bpick")));
+  vBlock("ctl",ctl,1,{down:"pick"});vBlock("pick",picks,1,{up:"ctl"});V.start="ctl";
+  if(BENCH===null&&!BNASK){BNASK=true;post("bench");}
+  V.fill=()=>{$("v-bhead").textContent=T("bnCmp");$("v-bt").textContent=T("bnTab");$("v-bfair").textContent=T("bnFair");$("v-bph").textContent=picks.length?T("bnPicks"):"";
+    bnCompare($("v-bcmp"),$("v-bnote"));};}
+// The benchmark told over the game when the measure starts and when it ends (the game goes on), and on its line.
+function bnToast(head,name,left){const css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue(k).trim();
+  post("toast",{card:{head,name,left,count:1,total:1,picture:"",a:col("--flamingo"),b:col("--mango"),night:col("--night"),calm:!!S.display.dash_motion}});}
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="bench"){BENCH=Array.isArray(m.runs)?m.runs:[];const r=m.added&&BENCH.find(x=>x.id===m.added);if(r&&r.kind==="bench"){BN.pick[r.engine]=r.id;BN.live=null;}rebuild();}
+  if(m.type==="bench_live"){const e=m.engine||"",dur=bnDur(m.seconds|0);
+    if(m.state==="on"){BN.live={state:"on",engine:e,seconds:m.seconds|0};bnToast(T("bnToastOn"),bnName(e)+" · "+dur,T("bnToastOnSub",dur));}
+    else if(m.state==="done"){BN.live={state:"done",engine:e,seconds:m.seconds|0};const f=m.run&&m.run.fps?T("bnFpsV",num(m.run.fps.median)):dur;bnToast(T("bnToastDone"),bnName(e)+" · "+f,T("bnToastDoneSub"));}
+    else{BN.live=null;if(m.state==="empty")setStatus("bnEmpty");}draw();}
+  if(m.type==="idle"&&BN.live&&BN.live.state==="asked"){BN.live=null;draw();}};}
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>
