@@ -448,120 +448,104 @@ kbd.a{background:#7be07b}kbd.b{background:#ff6b6b}kbd.x{background:#6bb6ff}kbd.y
 .key .hints kbd.a,.key .hints kbd.b,.key .hints kbd.x,.key .hints kbd.y{width:auto;min-width:1.9rem;padding:0 .45rem;border-radius:.45rem;border-color:var(--edge);color:var(--foam);font-size:.72rem}
 #status{color:var(--foam);font-weight:600}
 
-/* The opening, over the page while it starts underneath: the launcher's own night and striped sun in the theme's colours.
-   A horizon is drawn, the sun's cap comes up behind it, the name rises word by word, who made it is set under the line on
-   the water; then the two halves part along the horizon and the page is there. Any key, button or click parts them at once. */
-.intro{position:fixed;inset:0;z-index:90;overflow:hidden;background:#000;--hz:64%;--big:min(31vh,23vw);--small:min(22vh,16vw);--snap:cubic-bezier(.7,0,.2,1)}
+/* lot m-anim: the opening */
+/* The opening, over the page while it starts underneath, in the chosen engine's colours: a blade of light cuts the black,
+   opens into a slit where the name rips past at speed, three kicks with the engine's revs; then the hit: the slit blows
+   open, the numeral slams in over the launcher's striped sun with the city's lights rushing out of it; then a second
+   blade cuts the screen on the slant, the two halves part on the page and the numeral flies to its place in the page's
+   corner. Everything is moved by its transform or its opacity (Web Animations, driven by the script) and one canvas.
+   Any key, button or click parts the halves at once. Its colours, in one place: --eng-a, --eng-b (the two accents),
+   --eng-ink, --eng-night, --eng-glow and --eng-warm (the accents as numbers), --eng-sun; each falls back on the theme. */
+.intro,.lfx{--ia:var(--eng-a,var(--flamingo));--ib:var(--eng-b,var(--mango));--ik:var(--eng-ink,var(--on-grad));--in:var(--eng-night,var(--night));
+  --ig:var(--eng-glow,var(--glow));--iw:var(--eng-warm,var(--warm));--isun:var(--eng-sun,var(--sun))}
+.intro{position:fixed;inset:0;z-index:90;overflow:hidden;pointer-events:auto;contain:strict;
+  --rise:12.47vw;--vi:min(30vh,21vw);--sd:min(84vh,62vw);--hz:calc(44% + var(--vi)*.52);
+  /* the engine's colours arriving after the start blend in rather than jump */
+  transition:--flamingo .45s,--mango .45s,--night .45s,--glow .45s,--warm .45s,--sun .45s,--on-grad .45s}
 .intro.gone,html[data-intro="0"] .intro{display:none}
-/* the camera: everything in it moves forward slowly, the whole time */
-.i-cam{position:absolute;inset:0;transform-origin:50% var(--hz);animation:ix-push 6.2s linear forwards}
-@keyframes ix-push{from{transform:scale(1)}to{transform:scale(1.075)}}
-.i-sky{position:absolute;left:0;right:0;top:0;height:var(--hz);opacity:0;overflow:hidden;
-  background:radial-gradient(60% 70% at 50% 104%,rgba(var(--warm),.5),rgba(var(--glow),.2) 42%,transparent 72%),linear-gradient(180deg,var(--sky),var(--night) 50%,var(--dusk))}
-.i-sun{position:absolute;left:50%;bottom:0;width:74vh;height:74vh;margin-left:-37vh;border-radius:50%;opacity:.3;
-  background:linear-gradient(180deg,var(--sun),var(--mango) 22%,var(--flamingo) 52%);transform:translateY(70%);
-  -webkit-mask:repeating-linear-gradient(180deg,#000 0 2.2vh,transparent 2.2vh 2.9vh);mask:repeating-linear-gradient(180deg,#000 0 2.2vh,transparent 2.2vh 2.9vh)}
-.i-town{position:absolute;left:-4%;right:-4%;bottom:0;height:24vh;display:flex;align-items:flex-end;justify-content:center;filter:blur(.6px)}
-.i-town b{flex:none;display:block;background:
-  repeating-linear-gradient(90deg,transparent 0 .5vh,rgba(var(--warm),.5) .5vh .75vh,transparent .75vh 1.3vh),#05040d;
-  -webkit-mask:repeating-linear-gradient(180deg,#000 0 .5vh,rgba(0,0,0,.72) .5vh 1.1vh);box-shadow:inset 0 0 0 100vh rgba(5,4,13,.9)}
-.i-ground{position:absolute;left:0;right:0;top:var(--hz);bottom:0;opacity:0;overflow:hidden;perspective:36vh;
-  background:linear-gradient(180deg,rgba(var(--glow),.26),rgba(var(--warm),.06) 30%,transparent 62%),#04030a}
-.i-ground i{position:absolute;left:-60%;right:-60%;top:0;height:320%;transform-origin:50% 0;transform:rotateX(75deg);
-  background:repeating-linear-gradient(180deg,rgba(var(--glow),.5) 0 .3vh,transparent .3vh 9vh),repeating-linear-gradient(90deg,rgba(var(--warm),.24) 0 .18vh,transparent .18vh 12vh);
-  -webkit-mask:linear-gradient(180deg,transparent 2%,#000 34%);mask:linear-gradient(180deg,transparent 2%,#000 34%)}
-.i-line{position:absolute;left:50%;top:var(--hz);height:.32vh;margin-top:-.16vh;width:0;transform:translateX(-50%);border-radius:1vh;background:var(--grad);box-shadow:0 0 3vh .4vh rgba(var(--glow),.85)}
-
-/* the mark stands on the road and is mirrored in it */
-.i-shade{position:absolute;left:50%;top:var(--hz);width:min(150vh,96vw);height:62vh;margin:-40vh 0 0 calc(min(150vh,96vw)/-2);background:radial-gradient(50% 50% at 50% 50%,rgba(3,2,10,.82),rgba(3,2,10,.5) 50%,transparent 72%);pointer-events:none}
-.i-lock{position:absolute;left:0;right:0;top:0;height:var(--hz);display:flex;align-items:flex-end;justify-content:center}
-.i-name{display:grid;grid-template-columns:0fr;text-transform:uppercase;padding-bottom:.5vh;
-  -webkit-box-reflect:below .2vh linear-gradient(transparent 38%,rgba(0,0,0,.34))}
-.i-name>div{overflow:hidden;min-width:0}
-.i-name span{display:block;overflow:hidden;white-space:nowrap;text-align:right;font:700 min(7.05vh,5.1vw)/1.03 var(--display);font-stretch:78%;letter-spacing:.03em;padding-right:min(3vh,2.1vw)}
-.i-name span i{display:inline-block;font-style:normal;transform:translateY(112%)}
-.i-name span:nth-child(2) i{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.i-vi{flex:none;height:var(--big);aspect-ratio:1.645;opacity:0;transform:scale(1.5);transform-origin:50% 100%;
-  -webkit-box-reflect:below .2vh linear-gradient(transparent 38%,rgba(0,0,0,.4))}
-.i-vi svg{width:100%;height:100%;overflow:visible;display:block}
-.i-vi text{font:800 200px var(--display);font-stretch:75%;letter-spacing:-4px}
-.i-vi .fill{fill:url(#ixg);opacity:0}
-.i-vi .sheen{opacity:0}
-.i-vi .ca{opacity:0;mix-blend-mode:screen}
-.i-vi .edge{fill:none;stroke:url(#ixg);stroke-width:3;stroke-linejoin:round;stroke-dasharray:1500;stroke-dashoffset:1500}
-.i-vi .run{fill:none;stroke:#fff;stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:130 1370;opacity:0;filter:url(#ixbl)}
-.i-vi .run.two{stroke:var(--lagoon);stroke-dasharray:80 1420}
-.i-tag{position:absolute;left:0;right:0;top:var(--hz);margin-top:17vh;text-align:center;font:600 min(1.9vh,1.5vw) var(--display);text-transform:uppercase;letter-spacing:1em;text-indent:1em;color:rgba(243,236,255,.6);opacity:0}
-
-/* light: the car that goes by, the ring of the landing, the patrol car */
-.i-car{position:absolute;left:0;top:var(--hz);margin-top:-5.4vh;width:1px;height:1px;opacity:0;mix-blend-mode:screen;pointer-events:none}
-.i-car u{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,244,214,.9) 18%,rgba(var(--warm),.35) 42%,transparent 70%)}
-.i-car u:nth-of-type(1){left:-7vh;top:-7vh;width:14vh;height:14vh}
-.i-car u:nth-of-type(2){left:5vh;top:-6vh;width:12vh;height:12vh}
-.i-car s{position:absolute;left:-75vw;top:-.35vh;width:150vw;height:.7vh;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9) 48%,#fff 50%,rgba(255,255,255,.9) 52%,transparent);filter:blur(.25vh)}
-.i-car s+s{top:-2.5vh;height:5vh;opacity:.22;filter:blur(1.6vh)}
-.i-car em{position:absolute;right:6vh;top:1.3vh;width:46vw;height:.55vh;border-radius:1vh;background:linear-gradient(90deg,transparent,#ff2a2a 85%,#ff9a9a);box-shadow:0 0 3vh .8vh rgba(255,30,30,.7)}
-.i-wash{position:absolute;inset:0;background:radial-gradient(50% 60% at 50% var(--hz),rgba(255,255,255,.5),transparent 70%);opacity:0;mix-blend-mode:screen;pointer-events:none}
-.i-ring{position:absolute;left:50%;top:var(--hz);width:30vh;height:8vh;margin:-4vh 0 0 -15vh;border-radius:50%;border:.35vh solid rgba(255,255,255,.9);box-shadow:0 0 4vh rgba(var(--glow),.9),inset 0 0 3vh rgba(var(--glow),.6);opacity:0;pointer-events:none}
-.i-cop{position:absolute;inset:0;opacity:0;mix-blend-mode:screen;pointer-events:none}
-.i-cop.r{background:radial-gradient(55% 80% at -4% var(--hz),rgba(255,25,50,.9),transparent 66%)}
-.i-cop.u{background:radial-gradient(55% 80% at 104% var(--hz),rgba(35,95,255,.95),transparent 66%)}
-.i-fx{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
-
-/* the film: grain, dark corners, the two bars */
-.i-grain{position:absolute;inset:-50%;opacity:.09;pointer-events:none;animation:ix-grain .5s steps(5) infinite;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
-@keyframes ix-grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-2%,-3%)}80%{transform:translate(5%,2%)}100%{transform:translate(0,0)}}
-.i-vig{position:absolute;inset:0;background:radial-gradient(120% 95% at 50% 55%,transparent 48%,rgba(0,0,0,.78));pointer-events:none}
-.i-bars::before,.i-bars::after{content:"";position:absolute;left:0;right:0;height:8.5vh;background:#000;transition:transform .7s var(--snap)}
-.i-bars::before{top:0}.i-bars::after{bottom:0}
-.i-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-
-/* ---- the steps, set on .intro by the script ---- */
-.s1 .i-sky,.s1 .i-ground{opacity:1;transition:opacity 1.8s ease-out}
-.s1 .i-sun{transform:translateY(46%);transition:transform 6s cubic-bezier(.2,.6,.3,1)}
-.s1 .i-vi{opacity:1;transform:scale(1);transition:transform 1.25s var(--ease),opacity .2s}
-.s1 .i-vi .edge{animation:ix-draw 1.1s var(--snap) forwards}
-@keyframes ix-draw{to{stroke-dashoffset:0}}
-.s2 .i-ground i{animation:ix-road .26s linear infinite}
-@keyframes ix-road{to{background-position:0 9vh,0 0}}
-.s2 .i-car{animation:ix-car .7s cubic-bezier(.35,0,.15,1) forwards}
-@keyframes ix-car{0%{opacity:0;transform:translateX(-30vw) scale(.7)}10%{opacity:1}55%{transform:translateX(52vw) scale(1.25)}90%{opacity:1}100%{opacity:0;transform:translateX(135vw) scale(.8)}}
-.s2 .i-wash{animation:ix-wash .7s ease-out}
-@keyframes ix-wash{0%{opacity:0}50%{opacity:.85}100%{opacity:0}}
-.s3 .i-vi .fill{opacity:1}
-.s3 .i-vi{animation:ix-slam .55s var(--ease)}
-@keyframes ix-slam{0%{transform:scale(1.2)}100%{transform:scale(1)}}
-.s3 .i-lock{animation:ix-shake .32s linear}
-@keyframes ix-shake{0%{transform:translate(0,0)}20%{transform:translate(-.5vh,.35vh)}40%{transform:translate(.45vh,-.3vh)}60%{transform:translate(-.25vh,.2vh)}80%{transform:translate(.15vh,-.1vh)}100%{transform:none}}
-.s3 .i-vi .ca.r{animation:ix-car1 .3s steps(3,end)}.s3 .i-vi .ca.c{animation:ix-car2 .3s steps(3,end)}
-@keyframes ix-car1{0%{opacity:.9;transform:translate(-9px,0)}60%{opacity:.6;transform:translate(-3px,1px)}100%{opacity:0;transform:none}}
-@keyframes ix-car2{0%{opacity:.9;transform:translate(9px,0)}60%{opacity:.6;transform:translate(3px,-1px)}100%{opacity:0;transform:none}}
-.s3 .i-flash{animation:ix-flash .4s ease-out}
-@keyframes ix-flash{0%{opacity:.6}100%{opacity:0}}
-.s3 .i-ring{animation:ix-ring .9s var(--ease) forwards}
-@keyframes ix-ring{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(7)}}
-.s3 .i-vi .sheen{opacity:1;animation:ix-sheen 1.15s .12s cubic-bezier(.4,0,.2,1) both}
-@keyframes ix-sheen{from{transform:translateX(-260px) skewX(-22deg)}to{transform:translateX(330px) skewX(-22deg)}}
-.s3 .i-vi .run{opacity:1;animation:ix-run 2.3s linear infinite}
-.s3 .i-vi .run.two{animation-delay:-1.15s}
-@keyframes ix-run{to{stroke-dashoffset:-1500}}
-.s4 .i-cop.r{animation:ix-cop .42s steps(1,end) 4}
-.s4 .i-cop.u{animation:ix-cop .42s steps(1,end) 4;animation-delay:.21s}
-@keyframes ix-cop{0%{opacity:1}20%{opacity:0}32%{opacity:.85}50%{opacity:0}100%{opacity:0}}
-.s5 .i-name{grid-template-columns:1fr;transition:grid-template-columns .85s var(--snap)}
-.s5 .i-name span i{transform:none;transition:transform .75s var(--ease);transition-delay:calc(.16s + var(--n)*.028s)}
-.s5 .i-vi{height:var(--small);transition:height .85s var(--snap)}
-.s5 .i-line{width:min(132vh,84vw);transition:width .95s var(--snap)}
-.s5 .i-ground i{animation-duration:1.1s}
-.s5 .i-vi .sheen{animation:ix-sheen2 1.1s .75s cubic-bezier(.4,0,.2,1) both}
-@keyframes ix-sheen2{from{transform:translateX(-260px) skewX(-22deg)}to{transform:translateX(330px) skewX(-22deg)}}
-.s6 .i-tag{opacity:1;letter-spacing:.46em;text-indent:.46em;transition:opacity .8s ease-out,letter-spacing 1.4s var(--ease),text-indent 1.4s var(--ease)}
-.intro.out .i-bars::before{transform:translateY(-101%)}.intro.out .i-bars::after{transform:translateY(101%)}
-.intro.out{transition:opacity .5s .1s ease-in;opacity:0;pointer-events:none}
-.intro.fast.out{transition:opacity .22s ease-in}
-.intro.out .i-cam{transition:filter .5s;filter:brightness(1.8) blur(.6vh)}
+.intro *{pointer-events:none}
+/* the night, in two halves along the slant of the last cut (they overlap a little so no seam shows) */
+.oi-p{position:absolute;inset:0;will-change:transform;
+  background:radial-gradient(60% 50% at 50% 46%,rgba(var(--ig),.20),transparent 70%),radial-gradient(130% 70% at 50% 118%,rgba(var(--iw),.16),transparent 62%),
+    radial-gradient(140% 110% at 50% 50%,transparent 45%,rgba(0,0,0,.72)),linear-gradient(180deg,#000,var(--in) 55%,#000)}
+.oi-pa{clip-path:polygon(0 0,100% 0,100% calc(50% - var(--rise) + 2px),0 calc(50% + var(--rise) + 2px))}
+.oi-pb{clip-path:polygon(0 calc(50% + var(--rise) - 2px),100% calc(50% - var(--rise) - 2px),100% 100%,0 100%)}
+.oi-cam,.oi-push,.oi-fly{position:absolute;inset:0}
+.oi-push{transform-origin:50% 44%}
+.oi-fx{position:absolute;inset:0;width:100%;height:100%}
+/* the striped sun behind the numeral, the shock ring of the hit */
+.oi-sun{position:absolute;left:50%;top:44%;width:var(--sd);aspect-ratio:1;margin:calc(var(--sd)/-2) 0 0 calc(var(--sd)/-2);border-radius:50%;opacity:0;
+  clip-path:inset(0 0 calc(var(--sd)/2 - var(--vi)*.52) 0);
+  background:linear-gradient(180deg,var(--isun),var(--ib) 34%,var(--ia) 72%,transparent 100%);
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.5vh);mask:repeating-linear-gradient(180deg,#000 0 2.6vh,transparent 2.6vh 3.5vh)}
+.oi-hz{position:absolute;left:0;right:0;top:var(--hz);height:.34vh;margin-top:-.17vh;transform:scaleX(0);
+  background:linear-gradient(90deg,transparent,var(--ia) 22%,#fff 50%,var(--ib) 78%,transparent);box-shadow:0 0 3vh .5vh rgba(var(--ig),.75)}
+.oi-sea{position:absolute;left:50%;top:var(--hz);width:var(--sd);height:24vh;margin-left:calc(var(--sd)/-2);opacity:0;
+  background:radial-gradient(50% 100% at 50% 0,rgba(var(--iw),.55),rgba(var(--ig),.25) 50%,transparent 80%);
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 .45vh,transparent .45vh 1.9vh);mask:repeating-linear-gradient(180deg,#000 0 .45vh,transparent .45vh 1.9vh)}
+.oi-ring{position:absolute;left:50%;top:44%;width:40vh;height:40vh;margin:-20vh 0 0 -20vh;border-radius:50%;border:.5vh solid rgba(255,255,255,.95);
+  box-shadow:0 0 3vh rgba(var(--ig),.9),inset 0 0 3vh rgba(var(--ig),.7);opacity:0}
+/* the name ripping past in the slit (shown under the closed lids while the opening waits, so that it is drawn before it
+   is needed; its first movement puts it out of sight) */
+.oi-w{position:absolute;left:0;top:50%;height:0;white-space:nowrap;will-change:transform}
+.oi-w b{display:block;transform:translateY(-50%);font:800 min(34vh,21vw)/1 var(--display);font-stretch:75%;letter-spacing:-.01em;text-transform:uppercase;font-style:normal}
+.oi-w.o b{color:transparent;-webkit-text-stroke:.45vh var(--ia)}
+.oi-w.f b{background:linear-gradient(90deg,var(--ia),var(--ib));-webkit-background-clip:text;background-clip:text;color:transparent}
+.oi-w.w b{color:transparent;-webkit-text-stroke:.45vh #fff}
+/* the name and who made it, under the numeral at the peak */
+.oi-name{position:absolute;left:0;right:0;top:calc(var(--hz) + min(5vh,3.6vw));display:flex;justify-content:center;gap:1.1em;
+  font:700 min(4.6vh,3.3vw)/1 var(--display);letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:#fff}
+.oi-name>div{overflow:hidden;padding:.12em 0}
+.oi-name span{display:block;transform:translateY(115%)}
+.oi-name>div:nth-child(2) span{background:linear-gradient(90deg,var(--ia),var(--ib));-webkit-background-clip:text;background-clip:text;color:transparent}
+.oi-tag{position:absolute;left:0;right:0;top:calc(var(--hz) + min(12.5vh,9vw));text-align:center;opacity:0;
+  font:600 min(1.8vh,1.35vw) var(--display);letter-spacing:.7em;text-indent:.7em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+/* the patrol's lights, from both edges */
+.oi-cop{position:absolute;inset:0;opacity:0}
+.oi-cop.r{background:radial-gradient(45% 75% at -6% 50%,rgba(255,30,60,.85),transparent 70%)}
+.oi-cop.u{background:radial-gradient(45% 75% at 106% 50%,rgba(40,100,255,.9),transparent 70%)}
+/* the slit: two lids, each with its lit edge, and the first blade between them */
+.oi-lid{position:absolute;left:0;right:0;height:51vh;background:#000;will-change:transform}
+.oi-lid.t{top:0}.oi-lid.b{bottom:0}
+.oi-lid::after{content:"";position:absolute;left:0;right:0;height:.36vh;background:linear-gradient(90deg,transparent,var(--ia) 18%,#fff 50%,var(--ib) 82%,transparent);
+  box-shadow:0 0 2.4vh .3vh rgba(var(--ig),.85)}
+.oi-lid.t::after{bottom:-.18vh}.oi-lid.b::after{top:-.18vh}
+.oi-blade{position:absolute;left:0;right:0;top:50%;height:.6vh;margin-top:-.3vh;transform:scaleX(0);transform-origin:0 50%;border-radius:1vh;
+  background:linear-gradient(90deg,var(--ia),#fff 60%,var(--ib));box-shadow:0 0 4vh 1vh rgba(var(--ig),.9),0 0 1vh .2vh #fff}
+/* the numeral: the same letters as the page's mark in its corner, so that it can become it */
+.oi-vi{position:absolute;left:50%;top:44%;width:0;height:0}
+.oi-vi svg{position:absolute;left:calc(var(--vi)*-.9);top:calc(var(--vi)*-.62);width:calc(var(--vi)*1.8);height:calc(var(--vi)*1.24);overflow:visible}
+.oi-vi text{font:700 200px var(--display);letter-spacing:0}
+.oi-vi .fill{fill:url(#oic)}
+.oi-vi .back{fill:none;stroke:var(--in);stroke-width:22;stroke-linejoin:round}
+.oi-vi .solid{fill:none;stroke:var(--ia);stroke-width:9;stroke-linejoin:round;opacity:0}
+.oi-vi .edge{fill:none;stroke:url(#oig);stroke-width:9;stroke-linejoin:round}
+.oi-vi .ca{opacity:0}
+/* the last cut, on the slant, and its two lit edges that go with the halves */
+.oi-cl{position:absolute;left:-10%;right:-10%;top:50%;height:.5vh;margin-top:-.25vh;opacity:0;will-change:transform;
+  background:linear-gradient(90deg,transparent,var(--ia) 20%,#fff 50%,var(--ib) 80%,transparent);box-shadow:0 0 3vh .6vh rgba(var(--ig),.9)}
+.oi-flash{position:absolute;inset:0;background:radial-gradient(80% 80% at 50% 50%,#fff,rgba(var(--ig),.6) 60%,rgba(var(--ig),.25));opacity:0}
+html:has(.intro:not(.gone)) .top .brand b{opacity:0}
 @media (prefers-reduced-motion:reduce){.intro{display:none}}
+/* end lot m-anim: the opening */
+/* lot m-anim: the launch moment */
+/* Play pressed: the opening's last cut played backwards and faster. A blade on the slant, the two halves of the night slam
+   shut on it, the numeral strikes with the engine's name under it, then rushes into the camera while the halves part on
+   the starting screen. 1.3 s over the page, made when Play is pressed and removed after; the launch is sent first. */
+.lfx{position:fixed;inset:0;z-index:89;overflow:hidden;pointer-events:none;contain:strict;--rise:12.47vw;--vi:min(34vh,24vw)}
+.lfx>*{position:absolute;inset:0}
+.lf-p{will-change:transform;background:radial-gradient(60% 50% at 50% 50%,rgba(var(--ig),.24),transparent 70%),radial-gradient(140% 110% at 50% 50%,transparent 45%,rgba(0,0,0,.75)),linear-gradient(180deg,#000,var(--in) 55%,#000)}
+.lf-pa{clip-path:polygon(0 0,100% 0,100% calc(50% - var(--rise) + 2px),0 calc(50% + var(--rise) + 2px))}
+.lf-pb{clip-path:polygon(0 calc(50% + var(--rise) - 2px),100% calc(50% - var(--rise) - 2px),100% 100%,0 100%)}
+.lfx>.lf-cl{left:-10%;right:-10%;top:50%;bottom:auto;height:.5vh;margin-top:-.25vh;transform:rotate(-14deg) scaleX(0);
+  background:linear-gradient(90deg,transparent,var(--ia) 20%,#fff 50%,var(--ib) 80%,transparent);box-shadow:0 0 3vh .6vh rgba(var(--ig),.9)}
+.lf-ring{left:50%;top:50%;right:auto;bottom:auto;width:36vh;height:36vh;margin:-18vh 0 0 -18vh;border-radius:50%;border:.5vh solid #fff;box-shadow:0 0 3vh rgba(var(--ig),.9),inset 0 0 3vh rgba(var(--ig),.7);opacity:0}
+.lf-vi{display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0}
+.lf-vi b{font:700 calc(var(--vi)*1.3)/1 var(--display);color:transparent;background:linear-gradient(180deg,#fff,var(--isun) 42%,var(--ib) 70%,var(--ia));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-stroke:calc(var(--vi)*.03) var(--in);paint-order:stroke fill}
+.lf-vi span{margin-top:2.4vh;font:700 min(3.4vh,2.5vw)/1 var(--display);letter-spacing:.5em;text-indent:.5em;text-transform:uppercase;color:#fff;opacity:0}
+.lf-flash{background:radial-gradient(80% 80% at 50% 50%,#fff,rgba(var(--ig),.6) 60%,rgba(var(--ig),.25));opacity:0}
+/* end lot m-anim: the launch moment */
 /* The game's own screen: our cover over everything while the game starts and runs.
    The game's window (no frame, the whole screen) comes up over it, and it is what
    is there again when the game closes: one screen from the tile to the game and back. */
@@ -894,42 +878,43 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div class="glive" id="g-live"></div><div class="gcrumb" id="g-crumb"></div><div id="g-opts"></div><div class="gnote" id="g-note"></div>
   <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="glr"><kbd class="lr" id="g-lr">◀ ▶</kbd>Valeur</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span><span class="sig gsig">Made by UniqueDreamers</span></div></div>
 <div class="flash" id="flash"></div>
+<!-- lot m-anim: the opening -->
 <div class="intro" id="intro" aria-hidden="true">
-<div class="i-cam">
-<div class="i-sky"><div class="i-sun"></div><div class="i-town" id="i-town"></div></div>
-<div class="i-ground"><i></i></div>
-<div class="i-shade"></div>
-<div class="i-lock">
-<div class="i-name"><div><span>Claude</span><span>Theft</span><span>Auto</span></div></div>
-<div class="i-vi">
-<svg viewBox="0 30 250 152" role="img" aria-label="VI">
+<div class="oi-p oi-pa"></div><div class="oi-p oi-pb"></div>
+<div class="oi-cam">
+<div class="oi-push">
+<div class="oi-sun"></div><div class="oi-sea"></div><div class="oi-hz"></div>
+<canvas class="oi-fx" id="oi-fx"></canvas>
+<div class="oi-ring"></div>
+<div class="oi-w o"><b>Claude</b></div><div class="oi-w f"><b>Theft</b></div><div class="oi-w w"><b>Auto</b></div>
+<div class="oi-name"><div><span>Claude</span></div><div><span>Theft</span></div><div><span>Auto</span></div></div>
+<p class="oi-tag">Made by UniqueDreamers</p>
+<div class="oi-cop r"></div><div class="oi-cop u"></div>
+</div>
+<div class="oi-lid t"></div><div class="oi-lid b"></div>
+<div class="oi-blade"></div>
+<div class="oi-fly"><div class="oi-vi">
+<svg viewBox="-125 -156 250 172" role="img" aria-label="VI">
 <defs>
-<linearGradient id="ixg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--flamingo)"/><stop offset=".55" stop-color="var(--mango)"/><stop offset="1" stop-color="var(--sun)"/></linearGradient>
-<linearGradient id="ixsh" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<filter id="ixbl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<clipPath id="ixcut"><text x="125" y="178" text-anchor="middle">VI</text></clipPath>
+<linearGradient id="oig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--ia)"/><stop offset=".55" stop-color="var(--ib)"/><stop offset="1" stop-color="var(--isun)"/></linearGradient>
+<linearGradient id="oic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".42" stop-color="var(--isun)"/><stop offset=".7" stop-color="var(--ib)"/><stop offset="1" stop-color="var(--ia)"/></linearGradient>
+<linearGradient id="oish" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="oicut"><text x="0" y="0" text-anchor="middle">VI</text></clipPath>
 </defs>
-<text class="ca r" x="125" y="178" text-anchor="middle" fill="#ff2a4a">VI</text>
-<text class="ca c" x="125" y="178" text-anchor="middle" fill="#28e0ff">VI</text>
-<text class="fill" x="125" y="178" text-anchor="middle">VI</text>
-<g clip-path="url(#ixcut)"><rect class="sheen" x="0" y="20" width="70" height="180" fill="url(#ixsh)"/></g>
-<text class="edge" x="125" y="178" text-anchor="middle">VI</text>
-<text class="run" x="125" y="178" text-anchor="middle">VI</text>
-<text class="run two" x="125" y="178" text-anchor="middle">VI</text>
+<text class="back" x="0" y="0" text-anchor="middle">VI</text>
+<text class="ca r" x="0" y="0" text-anchor="middle" fill="#ff2a4a">VI</text>
+<text class="ca c" x="0" y="0" text-anchor="middle" fill="#28e0ff">VI</text>
+<text class="fill" x="0" y="0" text-anchor="middle">VI</text>
+<g clip-path="url(#oicut)"><rect class="sheen" x="-60" y="-200" width="60" height="260" fill="url(#oish)" transform="translate(-300 0) skewX(-22)"/></g>
+<text class="edge" x="0" y="0" text-anchor="middle">VI</text>
+<text class="solid" x="0" y="0" text-anchor="middle">VI</text>
 </svg>
+</div></div>
 </div>
+<div class="oi-cl a"></div><div class="oi-cl b"></div>
+<div class="oi-flash"></div>
 </div>
-<div class="i-line"></div>
-<p class="i-tag">Made by UniqueDreamers</p>
-<div class="i-ring"></div>
-<div class="i-wash"></div>
-<div class="i-car"><em></em><s></s><s></s><u></u><u></u></div>
-<canvas class="i-fx" id="i-fx"></canvas>
-<div class="i-cop r"></div><div class="i-cop u"></div>
-</div>
-<div class="i-grain"></div><div class="i-vig"></div><div class="i-bars"></div>
-<div class="i-flash"></div>
-</div>
+<!-- end lot m-anim: the opening -->
 <div class="tour" id="tour"><div class="tspot none" id="t-spot"></div><div class="tcard" id="t-card"><div class="tc-top"><span id="t-n"></span><span class="sp"></span><span class="tc-skip" id="t-skip"></span></div>
   <div class="tc-body" id="t-body"><h3 id="t-title"></h3><p id="t-text"></p><div class="tc-do" id="t-do"></div></div><div class="tc-dots" id="t-dots"></div>
   <div class="tc-foot"><span class="tc-btn" id="t-back"></span><span class="sp"></span><span class="tc-btn main" id="t-next"></span></div></div></div>
@@ -2487,42 +2472,140 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
   if(k==="b"&&s.tab==="set"){zone="groups";SND.back();return draw();}
   if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;rcur=0;SND.back();return draw();}return homeQuit();}
 }
+// lot m-anim: the opening
 // --- The opening: played once when the page starts, over it, while the page asks the host for everything underneath ---
 // Not played when turned off (the host writes `display.dash_intro` on the page's root before it starts), when the system
 // asks for less motion, or where that cannot be asked. It ends by itself; any key, pad button or click ends it at once
-// and is taken by it alone, so that what is under it is not acted on by a press meant to skip.
-let INTRO=false,INTROT=[],INTROG=null;
-// Its sounds: when each starts, how loud, where in its file, and after how long it fades (0: to its end).
-const ISND={moteur:[0,1.5,.25,0],impact:[1.1,1.1,0,0],sirene:[1.4,.3,0,1.7],ouverture:[2.55,2.4,0,0],signature:[3.05,1.35,0,0]};
+// and is taken by it alone, so that what is under it is not acted on by a press meant to skip. Every movement is a Web
+// Animation on one clock that starts with it (INTRO0), plus one canvas drawn from that clock; at the end all of them are
+// cancelled, the canvas let go and the block emptied: nothing of it runs beside the game.
+let INTRO=false,INTROT=[],INTROG=null,INTROA=[],INTRO0=0,INTROSEEK=null,INTROHAND=false,INTROFLY=false,ICV=null;
+// Its beats, in seconds from its start: the blade (0), three kicks of the slit, the hit, the name, who made it, the cut on
+// the slant, the halves parting, the end (the page alone).
+const IBEAT={kick1:.12,kick2:.5,kick3:.82,hit:1.1,name:1.28,tag:1.55,cut:2.3,part:2.38,end:3};
+// Its sounds: [file, when (s, on the beats above), how loud, from where in the file (s), fade after (s; 0: to its end)].
+// Timed on the files' loudness: impact strikes at once (the blade, then the hit); moteur's revs climb from 0.95 s into the
+// file to their top at 1.4 s, so heard from 0.25 s in from the start their top lands on the hit; sirene goes with the
+// patrol's lights; signature with who made it; ouverture swells to its top 0.5 s in, landing on the cut.
+const ICUE=[["impact",0,.5,0,0],["moteur",0,1.5,.25,0],["impact",1.1,1.15,0,0],["sirene",1.22,.28,0,.9],["signature",1.5,1.2,0,0],["ouverture",1.8,2.2,0,0]];
+const IEASE={snap:"cubic-bezier(.76,0,.2,1)",out:"cubic-bezier(.16,1,.3,1)",kick:"cubic-bezier(.2,1.7,.4,1)",fall:"cubic-bezier(.55,0,1,.45)"};
+const iq=s=>{const b=$("intro");return b&&b.querySelector?b.querySelector(s):null;};
+// One movement of the opening: `steps` are [second, keyframe] on its clock; it holds its first and last frames around them.
+function iseq(e,steps,o){if(!e||typeof e.animate!=="function")return null;const at=steps[0][0],dur=Math.max(.001,steps[steps.length-1][0]-at);
+  try{const a=e.animate(steps.map(([t,k])=>Object.assign({offset:(t-at)/dur},k)),Object.assign({delay:at*1000,duration:dur*1000,fill:"both"},o||{}));
+    INTROA.push(a);return a;}catch(x){return null;}}
+// How far each half goes to leave the window, across the slant (14 degrees).
+function iDist(){const W=typeof innerWidth==='number'&&innerWidth||1920,H=typeof innerHeight==='number'&&innerHeight||1080,s=Math.sin(14*Math.PI/180),c=Math.cos(14*Math.PI/180),D=(W*s+H*c)/2*1.08+40;return {x:s*D,y:c*D};}
+// The clock: the movements, all made in one go, start together at the next frame; their start is the opening's.
+function iNow(){if(INTROSEEK!==null)return INTROSEEK;const a=INTROA[0];if(!a||a.startTime==null||!document.timeline)return 0;INTRO0=a.startTime;return (document.timeline.currentTime-INTRO0)/1000;}
 function introEnd(fast){if(!INTRO)return;INTRO=false;musSync();INTROT.forEach(clearTimeout);INTROT=[];const b=$("intro");b.classList.add("out");
+  const quick=fast===true||!INTROHAND;
   if(fast===true){b.classList.add("fast");try{if(INTROG)INTROG.gain.setTargetAtTime(0,AC.currentTime,.06);}catch(e){}}
-  setTimeout(()=>b.classList.add("gone"),fast===true?260:650);}
-// The town on the horizon (the same every time) and the name cut into letters, which come one after the other.
-function introDress(){try{let s=7,h="";const r=()=>(s=(s*16807)%2147483647)/2147483647;
-  for(let i=0;i<64;i++){const mid=1-Math.abs(i-32)/32,w=(1.6+r()*3.2).toFixed(2),ht=(2+r()*7+mid*mid*r()*15).toFixed(2);h+=`<b style="width:${w}vh;height:${ht}vh"></b>`;}
-  $("i-town").innerHTML=h;
-  document.querySelectorAll(".i-name span").forEach((w,k)=>{w.innerHTML=[...w.textContent].map((c,i)=>`<i style="--n:${k*2+i}">${c}</i>`).join("");});}catch(e){}}
-// Sparks where the numeral lands: they fall and bounce once on the road.
-function introSparks(){try{const cv=$("i-fx"),cx=cv.getContext("2d"),W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,st=getComputedStyle(document.documentElement);
-  const cols=[st.getPropertyValue("--mango").trim(),st.getPropertyValue("--flamingo").trim(),"#ffffff"],hz=H*.64,parts=[];
-  for(let i=0;i<90;i++){const a=-Math.PI*(.04+Math.random()*.92),v=H*(.25+Math.random()*.95);parts.push({x:W/2+(Math.random()-.5)*H*.42,y:hz-2,vx:Math.cos(a)*v*1.5,vy:Math.sin(a)*v*.75,l:1,d:.8+Math.random()*1.2,c:cols[i%3],w:1+Math.random()*2});}
-  let last=performance.now();
-  (function step(now){const dt=Math.min(.04,Math.max(0,(now-last)/1000));last=now;cx.clearRect(0,0,W,H);let alive=false;
-    for(const p of parts){if(p.l<=0)continue;alive=true;const ox=p.x,oy=p.y;p.vy+=H*1.5*dt;p.vx*=.985;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>hz){p.y=hz;p.vy*=-.32;p.vx*=.6;}p.l-=dt*p.d;
-      cx.globalAlpha=Math.max(0,p.l);cx.strokeStyle=p.c;cx.lineWidth=p.w;cx.lineCap="round";cx.beginPath();cx.moveTo(ox,oy);cx.lineTo(p.x,p.y);cx.stroke();}
-    if(alive&&INTRO)requestAnimationFrame(step);else cx.clearRect(0,0,W,H);})(last);}catch(e){}}
-// Its steps, each a class on it, and its sounds with them.
-function introGo(){if(!INTRO)return;const b=$("intro");INTROT.forEach(clearTimeout);INTROT=[];
-  [[.05,"s1"],[.8,"s2"],[1.22,"s3"],[1.45,"s4"],[2.85,"s5"],[3.5,"s6"]].forEach(([t,c])=>INTROT.push(setTimeout(()=>b.classList.add(c),t*1000)));
-  INTROT.push(setTimeout(introSparks,1240));INTROT.push(setTimeout(introEnd,5700));
-  if(!MUTE&&Object.keys(ISND).some(k=>SFX[k])){try{INTROG=AC.createGain();INTROG.connect(AC.destination);Object.keys(ISND).forEach(k=>{const [at,v,off,fade]=ISND[k];sfx(k,v,at+.05,off,fade,INTROG);});}catch(e){}}}
-// It waits for its sounds, half a second at most, on a black screen: then picture and sound start together.
+  if(quick)introQuick();setTimeout(introGone,quick?300:0);}
+// Cut short (or ended before its own exit): what is there freezes, the halves part in a quarter of a second.
+function introQuick(){INTROA.forEach(a=>{try{a.pause();}catch(e){}});const D=iDist(),q=(e,kf,d)=>{if(e&&typeof e.animate==="function")try{INTROA.push(e.animate(kf,{duration:d,fill:"forwards",easing:"cubic-bezier(.6,0,.2,1)"}));}catch(x){}};
+  q(iq(".oi-pa"),[{transform:`translate(${-D.x}px,${-D.y}px)`}],280);q(iq(".oi-pb"),[{transform:`translate(${D.x}px,${D.y}px)`}],280);
+  [".oi-cam",".oi-cl.a",".oi-cl.b",".oi-flash"].forEach(s=>q(iq(s),[{opacity:0}],170));}
+// Gone: every movement cancelled, the canvas let go, the block emptied and hidden.
+function introGone(){const b=$("intro");INTROA.forEach(a=>{try{a.cancel();}catch(e){}});INTROA=[];
+  try{const c=$("oi-fx");if(c&&c.getContext){c.width=0;c.height=0;}}catch(e){}ICV=null;b.classList.add("gone");b.innerHTML="";}
+// The numeral flies to the page's own mark in its corner, and is that mark when it lands: measured once, when the page is
+// laid out under it (a moment before the cut).
+function introFly(){if(INTROFLY||!INTRO)return;INTROFLY=true;try{const f=iq(".oi-fly"),src=iq(".oi-vi .edge"),dst=document.querySelector&&document.querySelector(".top .brand b");
+  if(!f||!src||!dst||!src.getBoundingClientRect)return;const a=src.getBoundingClientRect(),z=dst.getBoundingClientRect();
+  const C=IBEAT.cut,fade=[[C,{opacity:1,transform:"none",easing:IEASE.snap}]];
+  if(!z.width||!z.height||!a.height){const m=iseq(f,fade.concat([[C+.5,{opacity:0,transform:"scale(.3)"}]]));if(m&&INTROA[0]&&INTROA[0].startTime!=null)m.startTime=INTROA[0].startTime;return;}
+  const s=z.height/a.height,tx=(z.left+z.width/2)-s*(a.left+a.width/2),ty=(z.top+z.height/2)-s*(a.top+a.height/2);
+  f.style.transformOrigin="0 0";
+  const m=iseq(f,fade.concat([[C+.62,{opacity:1,transform:`translate(${tx}px,${ty}px) scale(${s})`}]]));if(m&&INTROA[0]&&INTROA[0].startTime!=null)m.startTime=INTROA[0].startTime;}catch(e){}}
+// The canvas: light streaks rushing sideways through the slit, then out of the numeral, and the sparks of the hit. Drawn
+// from the clock (not stepped), at most 2.4 million pixels whatever the window and the screen's scale.
+function introCanvas(){try{const cv=$("oi-fx");if(!cv||!cv.getContext)return;const cx=cv.getContext("2d");if(!cx)return;
+  const w=cv.clientWidth||innerWidth,h=cv.clientHeight||innerHeight,k=Math.min(1,devicePixelRatio||1,Math.sqrt(2.4e6/(w*h)));
+  cv.width=Math.max(1,Math.round(w*k));cv.height=Math.max(1,Math.round(h*k));let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647,st=[],ra=[],sp=[];
+  for(let i=0;i<120;i++)st.push({y:(r()-.5)*.46,v:.55+r()*1.3,l:.05+r()*.3,p:r()*4,c:[0,1,2,0,1,4,3][i%7],w:.6+r()*2.4,o:.35+r()*.6});
+  for(let i=0;i<190;i++)ra.push({a:r()*Math.PI*2,P:.45+r()*.9,ph:r(),c:[0,1,2,1,0,3][i%6],w:.5+r()*2,o:.4+r()*.6});
+  for(let i=0;i<130;i++){const a=r()*Math.PI*2;sp.push({a,v:.35+r()*1.4,d:2.5+r()*3,life:.35+r()*.75,c:[0,1,2][i%3],w:.8+r()*1.8});}
+  ICV={cv,cx,W:cv.width,H:cv.height,st,ra,sp,cols:null,n:0};
+  const loop=()=>{if(!INTRO||!ICV)return;if(INTROSEEK===null)introDraw(iNow());requestAnimationFrame(loop);};requestAnimationFrame(loop);}catch(e){ICV=null;}}
+function introDraw(t){const V=ICV;if(!V)return;const {cx,W,H}=V,B=IBEAT,U=H/1000;
+  if(!V.cols||V.n++%12===0){const cs=getComputedStyle($("intro")),g=(n,d)=>(cs.getPropertyValue(n)||"").trim()||d;V.cols=[g("--ia","#ff4fa3"),g("--ib","#ffa34d"),"#ffffff",g("--isun","#ffd27a"),"#ff2b2b"];}
+  cx.globalCompositeOperation="source-over";cx.clearRect(0,0,W,H);cx.globalCompositeOperation="lighter";cx.lineCap="round";const C=V.cols,line=(x1,y1,x2,y2)=>{cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();};
+  // the slit: streaks going by, faster at each kick
+  if(t>.06&&t<B.hit+.25){const f=Math.min(1,(t-.06)/.08)*Math.min(1,(B.hit+.25-t)/.2),tau=t+.9*t*t;
+    for(const q of V.st){const len=q.l*W*(.6+t),x=W+len-((q.p+q.v*tau)%2.2)/2.2*(W*1.6+len)*1.2,y=H*(.5+q.y);
+      cx.globalAlpha=f*q.o;cx.strokeStyle=C[q.c];cx.lineWidth=q.w*U;line(x,y,x+len,y);
+      if(q.c===4){line(x,y+6*U,x+len,y+6*U);}}}
+  // the hit: everything rushes out of the numeral, very fast at first
+  if(t>=B.hit&&t<B.end){const e=t-B.hit,tau=e+1.1*(1-Math.exp(-e*7)),f=Math.min(1,(B.cut+.3-t)/.4),ox=W/2,oy=H*.44,R0=H*.07;
+    for(const q of V.ra){const u=((tau/q.P+q.ph)%1+1)%1,r1=R0*Math.exp(3.3*u),r2=r1*(1.12+.6*u+(e<.3?(.3-e)*2:0));
+      cx.globalAlpha=Math.max(0,f)*q.o*Math.sin(Math.PI*u);cx.strokeStyle=C[q.c];cx.lineWidth=q.w*U*(.5+u*1.6);
+      line(ox+Math.cos(q.a)*r1*1.6,oy+Math.sin(q.a)*r1,ox+Math.cos(q.a)*r2*1.6,oy+Math.sin(q.a)*r2);}
+    for(const q of V.sp){if(e>q.life)continue;const at=x=>(1-Math.exp(-q.d*x))/q.d*q.v*H,g=x=>.9*H*x*x,p0=Math.max(0,e-.035);
+      const x1=ox+Math.cos(q.a)*(H*.16+at(p0))*1.5,y1=oy+Math.sin(q.a)*(H*.1+at(p0))+g(p0),x2=ox+Math.cos(q.a)*(H*.16+at(e))*1.5,y2=oy+Math.sin(q.a)*(H*.1+at(e))+g(e);
+      cx.globalAlpha=1-e/q.life;cx.strokeStyle=C[q.c];cx.lineWidth=q.w*U*1.4;line(x1,y1,x2,y2);}}
+  cx.globalAlpha=1;}
+// Every movement, laid on the clock at once (each holds its first frame until its time).
+function introScene(){const B=IBEAT,E=IEASE,D=iDist();
+  iseq(iq(".oi-blade"),[[0,{transform:"scaleX(0)",opacity:1,easing:E.out}],[.11,{transform:"scaleX(1)",opacity:1}],[.14,{transform:"scaleX(1)",opacity:1,easing:"ease-out"}],[.34,{transform:"scaleX(1) scaleY(.2)",opacity:0}]]);
+  const lid=(e,s)=>iseq(e,[[0,{transform:"translateY(0)"}],[B.kick1,{transform:"translateY(0)",easing:E.kick}],[B.kick1+.14,{transform:`translateY(${s*7}vh)`,easing:"linear"}],
+    [B.kick2,{transform:`translateY(${s*7.8}vh)`,easing:E.kick}],[B.kick2+.13,{transform:`translateY(${s*13}vh)`,easing:"linear"}],[B.kick3,{transform:`translateY(${s*13.8}vh)`,easing:E.kick}],
+    [B.kick3+.13,{transform:`translateY(${s*21}vh)`,easing:"linear"}],[B.hit-.02,{transform:`translateY(${s*23}vh)`,easing:"cubic-bezier(.5,0,.3,1)"}],[B.hit+.12,{transform:`translateY(${s*56}vh)`}]]);
+  lid(iq(".oi-lid.t"),-1);lid(iq(".oi-lid.b"),1);
+  // the name rips past: fast in, slower in the middle where it can be read, fast out
+  const rip="cubic-bezier(.05,.75,.95,.25)";
+  iseq(iq(".oi-w.o"),[[.1,{opacity:1,transform:"translateX(-75vw) skewX(-14deg)",easing:rip}],[.58,{opacity:1,transform:"translateX(105vw) skewX(-14deg)"}]]);
+  iseq(iq(".oi-w.f"),[[.46,{opacity:1,transform:"translateX(102vw) skewX(14deg)",easing:rip}],[.9,{opacity:1,transform:"translateX(-75vw) skewX(14deg)"}]]);
+  iseq(iq(".oi-w.w"),[[.76,{opacity:1,transform:"translateX(-75vw) skewX(-14deg)",easing:rip}],[1.08,{opacity:1,transform:"translateX(105vw) skewX(-14deg)"}]]);
+  // the hit
+  iseq(iq(".oi-vi"),[[B.hit-.1,{opacity:0,transform:"scale(3.4)",easing:E.fall}],[B.hit,{opacity:1,transform:"scale(.92)",easing:E.out}],[B.hit+.3,{opacity:1,transform:"scale(1)",easing:"linear"}],[B.cut,{opacity:1,transform:"scale(1.035)"}]]);
+  iseq(iq(".oi-vi .ca.r"),[[B.hit,{opacity:.95,transform:"translate(-16px,3px)",easing:"steps(5,end)"}],[B.hit+.34,{opacity:0,transform:"translate(0,0)"}]]);
+  iseq(iq(".oi-vi .ca.c"),[[B.hit,{opacity:.95,transform:"translate(16px,-3px)",easing:"steps(5,end)"}],[B.hit+.34,{opacity:0,transform:"translate(0,0)"}]]);
+  iseq(iq(".oi-vi .sheen"),[[B.hit+.22,{transform:"translate(-300px,0) skewX(-22deg)",easing:"cubic-bezier(.4,0,.2,1)"}],[B.hit+.95,{transform:"translate(330px,0) skewX(-22deg)"}]]);
+  iseq(iq(".oi-vi .fill"),[[B.cut,{opacity:1,easing:"ease-in"}],[B.cut+.42,{opacity:0}]]);
+  iseq(iq(".oi-sun"),[[B.hit-.02,{opacity:0,transform:"translateY(8%) scale(.3)",easing:"cubic-bezier(.2,1.5,.4,1)"}],[B.hit+.24,{opacity:1,transform:"translateY(0) scale(1)",easing:"linear"}],[B.cut,{opacity:1,transform:"translateY(-3%) scale(1.04)"}]]);
+  iseq(iq(".oi-hz"),[[B.hit,{transform:"scaleX(0)",easing:E.out}],[B.hit+.4,{transform:"scaleX(1)"}]]);
+  iseq(iq(".oi-sea"),[[B.hit+.05,{opacity:0,easing:"ease-out"}],[B.hit+.5,{opacity:1}]]);
+  iseq(iq(".oi-vi .solid"),[[B.cut+.2,{opacity:0}],[B.cut+.55,{opacity:1}]]);
+  iseq(iq(".oi-vi .back"),[[B.cut,{opacity:1}],[B.cut+.3,{opacity:0}]]);
+  iseq(iq(".oi-ring"),[[B.hit-.001,{opacity:0,transform:"scale(.25)"}],[B.hit,{opacity:1,transform:"scale(.25)",easing:"cubic-bezier(.1,.8,.3,1)"}],[B.hit+.6,{opacity:0,transform:"scale(5.5)"}]]);
+  [...(($("intro").querySelectorAll&&$("intro").querySelectorAll(".oi-name span"))||[])].forEach((e,i)=>iseq(e,[[B.name+i*.07,{transform:"translateY(115%)",easing:E.out}],[B.name+.45+i*.07,{transform:"translateY(0)"}]]));
+  iseq(iq(".oi-tag"),[[B.tag,{opacity:0,transform:"translateY(1.4vh) scaleX(1.3)",easing:E.out}],[B.tag+.6,{opacity:1,transform:"translateY(0) scaleX(1)"}]]);
+  const cop=(e,d)=>iseq(e,[[1.22+d,{opacity:0}],[1.23+d,{opacity:.85}],[1.31+d,{opacity:.08}],[1.39+d,{opacity:.75}],[1.47+d,{opacity:0}],[1.6+d,{opacity:.6}],[1.68+d,{opacity:0}],[1.78+d,{opacity:.4}],[1.95+d,{opacity:0}]],{easing:"linear"});
+  cop(iq(".oi-cop.r"),0);cop(iq(".oi-cop.u"),.07);
+  iseq(iq(".oi-flash"),[[0,{opacity:.3,easing:"ease-out"}],[.14,{opacity:0}],[B.hit-.01,{opacity:0}],[B.hit,{opacity:.9,easing:"cubic-bezier(.1,.6,.3,1)"}],[B.hit+.42,{opacity:0}],
+    [B.cut,{opacity:0}],[B.cut+.03,{opacity:.4,easing:"ease-out"}],[B.cut+.3,{opacity:0}]]);
+  const sh=(t,x,y)=>[t,{transform:`translate(${x}vh,${y}vh)`}];
+  iseq(iq(".oi-cam"),[sh(0,0,0),sh(.03,-.6,.4),sh(.07,.5,-.3),sh(.11,-.2,.1),sh(.15,0,0),sh(B.kick2,0,0),sh(B.kick2+.03,.3,-.2),sh(B.kick2+.08,0,0),sh(B.kick3,0,0),sh(B.kick3+.03,-.4,.25),sh(B.kick3+.09,0,0),
+    sh(B.hit,0,0),sh(B.hit+.03,-1.2,.8),sh(B.hit+.07,1.05,-.7),sh(B.hit+.12,-.6,.5),sh(B.hit+.18,.4,-.2),sh(B.hit+.26,-.15,.1),sh(B.hit+.34,0,0)],{easing:"linear"});
+  // the cut on the slant, the camera through the picture, the halves parting
+  iseq(iq(".oi-push"),[[B.cut,{transform:"scale(1)",opacity:1,easing:"cubic-bezier(.55,0,.8,.3)"}],[B.cut+.24,{transform:"scale(1.9)",opacity:0}]]);
+  const cl=(e,s)=>iseq(e,[[B.cut-.02,{opacity:1,transform:"rotate(-14deg) scaleX(0)",easing:E.out}],[B.cut+.07,{opacity:1,transform:"rotate(-14deg) scaleX(1)"}],
+    [B.part,{opacity:1,transform:"translate(0,0) rotate(-14deg) scaleX(1)",easing:E.snap}],[B.end-.05,{opacity:1,transform:`translate(${s*D.x}px,${s*D.y}px) rotate(-14deg) scaleX(1)`}]]);
+  cl(iq(".oi-cl.a"),-1);cl(iq(".oi-cl.b"),1);
+  iseq(iq(".oi-pa"),[[B.part,{transform:"translate(0,0)",easing:E.snap}],[B.end-.05,{transform:`translate(${-D.x}px,${-D.y}px)`}]]);
+  iseq(iq(".oi-pb"),[[B.part,{transform:"translate(0,0)",easing:E.snap}],[B.end-.05,{transform:`translate(${D.x}px,${D.y}px)`}]]);}
+// Its start: picture and sound together, on one clock.
+function introGo(){if(!INTRO)return;INTROT.forEach(clearTimeout);INTROT=[];
+  try{introScene();}catch(e){}introCanvas();
+  INTROT.push(setTimeout(introFly,(IBEAT.cut-.08)*1000));INTROT.push(setTimeout(()=>{INTROHAND=true;introEnd();},IBEAT.end*1000));
+  if(!MUTE&&ICUE.some(c=>SFX[c[0]])){try{INTROG=AC.createGain();INTROG.connect(AC.destination);ICUE.forEach(([n,at,v,off,fade])=>sfx(n,v,at+.05,off,fade,INTROG));}catch(e){}}}
+// It waits on a black screen for its sounds, for the engine's colours (the root's data-engine, set when the host has
+// answered) and for the page's first drawing under it to be done (the heaviest moment of the start: it waits for two
+// frames in a row that came on time), 1.2 s at most: then picture and sound start together, with the frames flowing.
 function introStart(){const h=document.documentElement,off=h.getAttribute&&h.getAttribute("data-intro")==="0";
   if(off||typeof matchMedia!=="function"||matchMedia("(prefers-reduced-motion:reduce)").matches)return $("intro").classList.add("gone");
-  INTRO=true;if(h.getAttribute("data-mute")==="1")MUTE=true;introDress();INTROT.push(setTimeout(introEnd,6300));
-  let gone=false;const go=()=>{if(gone)return;gone=true;introGo();};Promise.all(Object.keys(ISND).map(sfxLoad)).then(go);setTimeout(go,500);}
+  INTRO=true;if(h.getAttribute("data-mute")==="1")MUTE=true;INTROT.push(setTimeout(introEnd,4000));
+  let gone=false,tries=0;const go=()=>{if(gone)return;gone=true;introGo();},after=()=>{let last=0,n=0;const f=t=>{if(gone)return;n=last&&t-last<34?n+1:0;last=t;if(n>=2)return go();requestAnimationFrame(f);};requestAnimationFrame(f);},
+    wait=()=>{if(gone)return;if(h.getAttribute("data-engine")||++tries>12)return after();setTimeout(wait,40);};
+  Promise.all([...new Set(ICUE.map(c=>c[0]))].map(sfxLoad)).then(wait);setTimeout(go,1200);}
+// Its clock held at `ms` (for looking at one of its frames): nothing moves until it ends.
+function introSeek(ms){if(!INTRO)return "not playing";INTROT.forEach(clearTimeout);INTROT=[];if(ms>=(IBEAT.cut-.08)*1000)introFly();INTROSEEK=ms/1000;
+  INTROA.forEach(a=>{try{a.pause();a.currentTime=ms;}catch(e){}});introDraw(ms/1000);return INTROA.length+" movements at "+ms+" ms";}
+window.__introSeek=introSeek;
 ["keydown","mousedown","click","wheel"].forEach(t=>addEventListener(t,e=>{if(!INTRO)return;e.preventDefault();e.stopImmediatePropagation();introEnd(true);},{capture:true,passive:false}));
 introStart();
+// end lot m-anim: the opening
 // The pointer the page draws (ownPtr): where the page sees the mouse, shown when the mouse moves over the window, put
 // away when it leaves the window or a key or the pad is used (and kept away from a move of a pixel or two, as the
 // launcher makes to have Windows draw its arrow again).
@@ -4145,6 +4228,48 @@ function bnToast(head,name,left){const css=getComputedStyle(document.documentEle
     else if(m.state==="done"){BN.live={state:"done",engine:e,seconds:m.seconds|0};const f=m.run&&m.run.fps?T("bnFpsV",num(m.run.fps.median)):dur;bnToast(T("bnToastDone"),bnName(e)+" · "+f,T("bnToastDoneSub"));}
     else{BN.live=null;if(m.state==="empty")setStatus("bnEmpty");}draw();}
   if(m.type==="idle"&&BN.live&&BN.live.state==="asked"){BN.live=null;draw();}};}
+// lot m-anim: the launch moment
+// --- Play pressed: a moment over the page, 1.3 s, while the game starts underneath ---
+// The launch is sent to the host first, exactly as before (play() is called untouched): this only plays over it. Shown when
+// the startup animation is on (Système) and motion is full (the page's own setting, then Windows'); made when Play is
+// pressed and removed at its end, or at once (a quarter of a second) when the launch fails or comes back, or the game
+// runs: nothing of it stays while the game runs.
+let LFX=null,LFXA=[],LFXT=[];
+const LBEAT={shut:.34,out:.95,end:1.3};
+function lseq(e,steps,o){if(!e||typeof e.animate!=="function")return null;const at=steps[0][0],dur=Math.max(.001,steps[steps.length-1][0]-at);
+  try{const a=e.animate(steps.map(([t,k])=>Object.assign({offset:(t-at)/dur},k)),Object.assign({delay:at*1000,duration:dur*1000,fill:"both"},o||{}));LFXA.push(a);return a;}catch(x){return null;}}
+function launchOn(){return !!S&&!!S.display&&S.display.dash_intro!=="0"&&motionLevel()==="full";}
+function launchFx(eng){if(LFX||!launchOn()||!document.body||!document.createElement)return;
+  const b=document.createElement("div");b.className="lfx";if(b.setAttribute)b.setAttribute("aria-hidden","true");
+  b.innerHTML='<div class="lf-p lf-pa"></div><div class="lf-p lf-pb"></div><div class="lf-cl"></div><div class="lf-ring"></div><div class="lf-vi"><b>VI</b><span></span></div><div class="lf-flash"></div>';
+  document.body.appendChild(b);LFX=b;const q=s=>b.querySelector?b.querySelector(s):null,B=LBEAT,E=IEASE,D=iDist(),nm=q(".lf-vi span");
+  if(nm)nm.textContent=eng?engName(eng):"";
+  const cl=q(".lf-cl"),R="rotate(-14deg)";
+  lseq(cl,[[0,{opacity:1,transform:R+" scaleX(0)",easing:E.out}],[.12,{opacity:1,transform:R+" scaleX(1)"}],[B.out+.05,{opacity:1,transform:R+" scaleX(1)",easing:"ease-in"}],[B.end-.1,{opacity:0,transform:R+" scaleX(1.05)"}]]);
+  const shut=(e,s)=>lseq(e,[[.04,{transform:`translate(${s*D.x}px,${s*D.y}px)`,easing:"cubic-bezier(.7,0,.84,0)"}],[B.shut,{transform:"translate(0,0)"}],
+    [B.out+.05,{transform:"translate(0,0)",easing:E.snap}],[B.end,{transform:`translate(${s*D.x}px,${s*D.y}px)`}]]);
+  shut(q(".lf-pa"),-1);shut(q(".lf-pb"),1);
+  lseq(q(".lf-flash"),[[0,{opacity:.22,easing:"ease-out"}],[.12,{opacity:0}],[B.shut-.01,{opacity:0}],[B.shut,{opacity:.75,easing:"cubic-bezier(.1,.6,.3,1)"}],[B.shut+.3,{opacity:0}]]);
+  lseq(q(".lf-ring"),[[B.shut-.001,{opacity:0,transform:"scale(.25)"}],[B.shut,{opacity:1,transform:"scale(.25)",easing:"cubic-bezier(.1,.8,.3,1)"}],[B.shut+.5,{opacity:0,transform:"scale(5)"}]]);
+  lseq(q(".lf-vi"),[[B.shut-.08,{opacity:0,transform:"scale(3)",easing:E.fall}],[B.shut+.02,{opacity:1,transform:"scale(.93)",easing:E.out}],[B.shut+.25,{opacity:1,transform:"scale(1)",easing:"linear"}],
+    [B.out,{opacity:1,transform:"scale(1.05)",easing:"cubic-bezier(.55,0,.8,.3)"}],[B.out+.27,{opacity:0,transform:"scale(6)"}]]);
+  lseq(nm,[[B.shut+.08,{opacity:0,transform:"translateY(1.5vh) scaleX(1.3)",easing:E.out}],[B.shut+.42,{opacity:1,transform:"none"}]]);
+  lafter(()=>launchEnd(false),B.end*1000+20);}
+// Its end: everything cancelled and the overlay removed; quick (the halves part in a quarter of a second) when cut short.
+const lclear=()=>{if(typeof clearTimeout==="function")LFXT.forEach(t=>clearTimeout(t));LFXT=[];},lafter=(f,ms)=>{if(typeof setTimeout==="function")LFXT.push(setTimeout(f,ms));};
+function launchEnd(quick){const b=LFX;if(!b)return;lclear();
+  const gone=()=>{LFXA.forEach(a=>{try{a.cancel();}catch(e){}});LFXA=[];if(b.remove)b.remove();else if(b.parentNode)b.parentNode.removeChild(b);if(LFX===b)LFX=null;};
+  if(!quick)return gone();LFXA.forEach(a=>{try{a.pause();}catch(e){}});const D=iDist(),q=s=>b.querySelector?b.querySelector(s):null,
+    k=(e,kf,d)=>{if(e&&typeof e.animate==="function")try{LFXA.push(e.animate(kf,{duration:d,fill:"forwards",easing:"cubic-bezier(.6,0,.2,1)"}));}catch(x){}};
+  k(q(".lf-pa"),[{transform:`translate(${-D.x}px,${-D.y}px)`}],230);k(q(".lf-pb"),[{transform:`translate(${D.x}px,${D.y}px)`}],230);
+  [".lf-cl",".lf-vi",".lf-ring",".lf-flash"].forEach(s=>k(q(s),[{opacity:0}],150));
+  lafter(()=>{LFXT=[];gone();},250);}
+// Its clock held at `ms` (for looking at one of its frames).
+function launchSeek(ms){if(!LFX)return "not playing";lclear();LFXA.forEach(a=>{try{a.pause();a.currentTime=ms;}catch(e){}});return LFXA.length+" movements at "+ms+" ms";}
+window.__launchSeek=launchSeek;
+{const p0=play;play=function(){const was=RUN,r=p0.apply(this,arguments);if(!was&&RUN)launchFx(PLAYENG||engChosen());return r;};}
+{const h=window.host;window.host=m=>{h(m);if(LFX&&m&&["error","finished","running"].includes(m.type))launchEnd(true);};}
+// end lot m-anim: the launch moment
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

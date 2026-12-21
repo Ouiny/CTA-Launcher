@@ -59,7 +59,7 @@ ok(/prefers-reduced-motion:reduce\)\{\.intro\{display:none\}/.test(html)&&/html\
 {const p=page({motion:true});
   ok(p.R("INTRO")===true&&!gone(p)&&!out(p),"plays at the start");
   ok(p.sent.some(m=>m.cmd==="init"),"the page asks the host while it plays: "+JSON.stringify(p.sent.map(m=>m.cmd)));
-  const t=p.timers.find(t=>t.f&&t.ms>=5000&&t.ms<=7000);ok(!!t,"ends by itself after about six seconds: "+p.timers.map(t=>t.ms));
+  const t=p.timers.find(t=>t.f&&t.ms>=2500&&t.ms<=4500);ok(!!t,"ends by itself after about three seconds: "+p.timers.map(t=>t.ms));
   p.init({});ok(p.R("SECS.length")>0&&p.R("INTRO")===true,"the page is built under it");
   run(p);ok(p.R("INTRO")===false&&out(p)&&gone(p)&&!p.document.getElementById("intro").classList.contains("fast"),"ended by itself, then removed");}
 {const p=page({motion:true});p.init({});p.R(`sec=0;rcur=0;zone="list";draw()`);p.sent.length=0;
