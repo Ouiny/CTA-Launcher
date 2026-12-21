@@ -39,7 +39,7 @@ for(const lang of ["fr","en","es"]){
   // 1. Asked once at the page's opening; looked for meanwhile; its lines first, the timed benchmark after.
   {const p=page();feed(p,lang);p.sent.length=0;open(p);
     ok(p.sent.filter(m=>m.cmd==="virage_check").length===1,lang+" asked once "+J(p.sent.map(m=>m.cmd)));p.R("draw()");ok(p.sent.filter(m=>m.cmd==="virage_check").length===1,lang+" not again");
-    ok(p.R("SECS[sec].rows.map(r=>r.id).join()")==="bn_eng,vr_tool,vr_go,vr_all,vr_track,bn_dur,bn_go",lang+" the lines "+p.R("SECS[sec].rows.map(r=>r.id).join()"));
+    ok(p.R("SECS[sec].rows.map(r=>r.id).join()")==="bn_eng,vr_tool,vr_go,vr_stats,vr_all,vr_track,bn_dur,bn_go",lang+" the lines "+p.R("SECS[sec].rows.map(r=>r.id).join()"));
     ok(row(p,"vr_tool")===T(p,"vrToolLook"),lang+" looking");ok(p.ids["v-vcmp"].children[0].textContent===T(p,"bnLoad"),lang+" reading");
     ok(p.ids["v-vhead"].textContent===T(p,"vrHead")&&p.ids["v-bhead"].textContent===T(p,"vrSessions"),lang+" VIrage first, the games after");
     ok(p.R("SECS[sec].rows.find(r=>r.id==='vr_go').about").includes("11")&&row(p,"vr_go")===T(p,"vrMin",11),lang+" its length said: "+row(p,"vr_go"));}

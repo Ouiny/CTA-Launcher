@@ -195,7 +195,7 @@ mod tests {
         fs::write(crate::saves::saves_dir(&root).join("slot"), "a save").unwrap();
         let zip = report(&root, &json!({"launcher": "0.8.1"})).unwrap();
         assert!(zip.starts_with(reports_dir(&root)) && zip.metadata().unwrap().len() > 100);
-        let list = Command::new("tar").arg("-tf").arg(&zip).output().unwrap();
+        let list = Command::new("tar").arg("-tf").arg(&zip).creation_flags(0x0800_0000).output().unwrap();
         let names = String::from_utf8_lossy(&list.stdout).replace("./", "");
         let mut names: Vec<&str> = names.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
         names.sort();
