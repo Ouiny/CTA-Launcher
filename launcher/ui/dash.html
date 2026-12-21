@@ -485,6 +485,9 @@ kbd.a{background:#7be07b}kbd.b{background:#ff6b6b}kbd.x{background:#6bb6ff}kbd.y
 .key .hints kbd.a,.key .hints kbd.b,.key .hints kbd.x,.key .hints kbd.y{width:auto;min-width:1.9rem;padding:0 .45rem;border-radius:.45rem;border-color:var(--edge);color:var(--foam);font-size:.72rem}
 #status{color:var(--foam);font-weight:600}
 
+/* lot m-stats: the system line of a VIrage run, flagged when the machine was at its limit. */
+.vssys.lim{color:#ff9b9b}
+/* end lot m-stats */
 /* lot m-anim: the opening */
 /* The opening, over the page while it starts underneath, in the chosen engine's colours: a blade of light cuts the black,
    opens into a slit where the name rips past at speed, three kicks with the engine's revs; then the hit: the slit blows
@@ -4507,7 +4510,7 @@ function vrGo(all){if(VR.live)return ask(T("vrStopT"),T("vrStopTxt"),T("vrStop")
   const names=l=>l.map(bnName).join(", "),prep=q.filter(e=>{const x=engList().find(y=>y.id===e);return x&&x.shaders&&!x.shaders.ok;}),un=q.filter(e=>vrConf(e)==="untested");
   const txt=[T("vrAskTxt",names(q),VRMIN*q.length)];if(prep.length)txt.push(T("vrAskPrep",names(prep)));if(un.length)txt.push(T("vrAskUntested",names(un)));if(t.source==="mandy")txt.push(T("vrAskMandyCopy"));
   ask(q.length>1?T("vrAskAll",q.length):T("vrAskT"),txt.join("\n\n"),T("vrAskGo"),()=>{SND.pick();VR.live={state:"asked",engine:q[0],n:1,of:q.length};
-    post("virage_run",{engine:q[0],track:VR.track,all:!!all});draw();});}
+    post("virage_run",{engine:q[0],track:VR.track,all:!!all,stats:vsOn()});draw();});}
 // Its lines, first in the page's controls (the engine line is the timed benchmark's, shared).
 {const bs=benchSec;benchSec=function(){const s=bs();if(!engIds().length)return s;const i=s.rows.findIndex(r=>r.id==="bn_eng")+1,more=[
     {id:"vr_tool",label:T("vrTool"),about:()=>T("vrToolAbout")+(VR.tool&&VR.tool.state==="present"&&!VR.tool.newest?"\n\n"+T("vrNewer",(VR.tool.offer||{}).version||""):""),val:vrToolText,act:vrToolAct},
@@ -4564,6 +4567,75 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
     r.status==="complete"?SND.pick():SND.no();rebuild();}
   if(m.type==="idle"&&VR.live&&VR.live.state==="asked"){VR.live=null;draw();}
   if(m.type==="error"&&VR.get&&!VR.get.got){VR.get=null;draw();}};}
+/* lot m-stats */
+// --- What the PC did during a VIrage benchmark (sysstats.rs): sampled by the launcher once a second, sent live as
+// "virage_step" kind "sys" ({sample}), summed up in the run's record ("system"). The engine's own performance panel is
+// shown during the run unless the player turns it off here (S.display.virage_stats "0"); it is sent with "virage_run" (stats).
+Object.assign(I18N.fr,{vsStats:"Afficher les statistiques pendant le passage",
+  vsStatsAbout:"Le panneau de performances du moteur s'affiche pendant le benchmark (images/s, temps d'image, carte, mémoire), pour ce benchmark seulement : tes réglages ne changent pas. Il coûte un peu d'images/s. Le coût est le même à chaque passage d'un même moteur ; d'un moteur à l'autre il dépend de ce que montre son panneau : Larp et Vodka leur panneau complet, VIctory Bogdy son panneau F9, Mandy sa ligne d'images/s (F3 pour son panneau).\n\nLe launcher relève en plus, une fois par seconde, le processeur, la mémoire, le fichier d'échange, la carte, sa mémoire et sa température quand son pilote la donne. La température du processeur n'est pas lisible sans pilote à part : elle reste « — ».",
+  vsYes:"Oui",vsNo:"Non",vsGB:"{0} Go",vsPct:"{0} %",vsDeg:"{0} °C",vsDash:"—",
+  vsLive:"processeur {0} · carte {1} · RAM {2} · mémoire carte {3} · carte {4} · processeur {5}",
+  vsSumHead:"Système pendant les passages : ",vsSumCpu:"processeur {0} (pic {1})",vsSumGpu:"carte {0} (pic {1})",vsSumRam:"RAM pic {0} sur {1}",
+  vsSumVram:"mémoire carte pic {0}",vsSumVramOf:"mémoire carte pic {0} sur {1}",vsSumCommit:"mémoire engagée pic {0} sur {1}",vsSumTemp:"carte au plus {0}",vsSumNoTemp:"température non lue",
+  vsRamFull:"RAM saturée",vsVramFull:"mémoire de la carte saturée",vsPaging:"fichier d'échange très sollicité",
+  vsFlagNote:" Mesuré à la limite de la machine pour : {0} : ce résultat dit aussi la mémoire qui manquait, pas seulement le moteur.",
+  vsPanel:"panneau du moteur affiché",vsClosed:"arrêté par toi (fenêtre du jeu fermée), passages finis gardés",
+  vrX_gpu_lost:"la carte graphique a décroché (Windows l'a réinitialisée) et le moteur s'est fermé",
+  vsMarkCleared:" Le repère « mode sans échec » laissé par ce plantage a été retiré : ta prochaine partie Larp démarre normalement.",
+  vsMarkKept:" Larp avait déjà un repère « mode sans échec » avant le benchmark (une partie mal finie) : il est laissé, ta prochaine partie Larp démarrera une fois en mode sans échec."});
+Object.assign(I18N.en,{vsStats:"Show the statistics during the pass",
+  vsStatsAbout:"The engine's performance panel shows during the benchmark (fps, frame time, card, memory), for this benchmark only: your settings do not change. It costs a few fps. The cost is the same on every pass of one engine; from one engine to another it depends on what its panel shows: Larp and Vodka their full panel, VIctory Bogdy its F9 panel, Mandy its fps line (F3 for its panel).\n\nThe launcher also reads, once a second, the processor, the memory, the page file, the card, its memory and its temperature when its driver gives it. The processor's temperature cannot be read without a driver of its own: it stays \"—\".",
+  vsYes:"Yes",vsNo:"No",vsGB:"{0} GB",vsPct:"{0} %",vsDeg:"{0} °C",vsDash:"—",
+  vsLive:"CPU {0} · GPU {1} · RAM {2} · card memory {3} · GPU {4} · CPU {5}",
+  vsSumHead:"System during the passes: ",vsSumCpu:"CPU {0} (peak {1})",vsSumGpu:"GPU {0} (peak {1})",vsSumRam:"RAM peak {0} of {1}",
+  vsSumVram:"card memory peak {0}",vsSumVramOf:"card memory peak {0} of {1}",vsSumCommit:"committed memory peak {0} of {1}",vsSumTemp:"card at most {0}",vsSumNoTemp:"temperature not read",
+  vsRamFull:"RAM full",vsVramFull:"card memory full",vsPaging:"page file in heavy use",
+  vsFlagNote:" Measured at the machine's limit for: {0}: this result also tells the memory that was missing, not only the engine.",
+  vsPanel:"engine panel shown",vsClosed:"stopped by you (game window closed), finished passes kept",
+  vrX_gpu_lost:"the graphics card dropped out (Windows reset it) and the engine closed",
+  vsMarkCleared:" The \"safe mode\" marker this crash left was removed: your next Larp game starts normally.",
+  vsMarkKept:" Larp already had a \"safe mode\" marker before the benchmark (a game that ended badly): it is left, your next Larp game starts once in safe mode."});
+Object.assign(I18N.es,{vsStats:"Mostrar las estadísticas durante la pasada",
+  vsStatsAbout:"El panel de rendimiento del motor se muestra durante el benchmark (imágenes/s, tiempo de imagen, tarjeta, memoria), solo para este benchmark: tus ajustes no cambian. Cuesta algunas imágenes/s. El coste es el mismo en cada pasada de un mismo motor; de un motor a otro depende de lo que muestra su panel: Larp y Vodka su panel completo, VIctory Bogdy su panel F9, Mandy su línea de imágenes/s (F3 para su panel).\n\nEl launcher lee además, una vez por segundo, el procesador, la memoria, el archivo de paginación, la tarjeta, su memoria y su temperatura cuando su controlador la da. La temperatura del procesador no se puede leer sin un controlador aparte: queda «—».",
+  vsYes:"Sí",vsNo:"No",vsGB:"{0} GB",vsPct:"{0} %",vsDeg:"{0} °C",vsDash:"—",
+  vsLive:"procesador {0} · tarjeta {1} · RAM {2} · memoria tarjeta {3} · tarjeta {4} · procesador {5}",
+  vsSumHead:"Sistema durante las pasadas: ",vsSumCpu:"procesador {0} (pico {1})",vsSumGpu:"tarjeta {0} (pico {1})",vsSumRam:"RAM pico {0} de {1}",
+  vsSumVram:"memoria tarjeta pico {0}",vsSumVramOf:"memoria tarjeta pico {0} de {1}",vsSumCommit:"memoria comprometida pico {0} de {1}",vsSumTemp:"tarjeta como mucho {0}",vsSumNoTemp:"temperatura no leída",
+  vsRamFull:"RAM llena",vsVramFull:"memoria de la tarjeta llena",vsPaging:"archivo de paginación muy usado",
+  vsFlagNote:" Medido al límite de la máquina para: {0}: este resultado dice también la memoria que faltaba, no solo el motor.",
+  vsPanel:"panel del motor mostrado",vsClosed:"detenido por ti (ventana del juego cerrada), pasadas terminadas guardadas",
+  vrX_gpu_lost:"la tarjeta gráfica se desconectó (Windows la reinició) y el motor se cerró",
+  vsMarkCleared:" Se quitó la marca «modo seguro» que dejó este cierre: tu próxima partida de Larp empieza normalmente.",
+  vsMarkKept:" Larp ya tenía una marca «modo seguro» antes del benchmark (una partida mal terminada): se deja, tu próxima partida de Larp empezará una vez en modo seguro."});
+const vsOn=()=>!(S&&S.display&&S.display.virage_stats==="0"),
+  vsGb=mb=>mb==null?T("vsDash"):T("vsGB",num(Math.round(mb/102.4)/10)),vsP=v=>v==null?T("vsDash"):T("vsPct",num(Math.round(v))),vsT=v=>v==null?T("vsDash"):T("vsDeg",num(Math.round(v)));
+// The live line: a sample's figures, "—" for what this PC does not give.
+function vsLiveLine(s){return s?T("vsLive",vsP(s.cpu),vsP(s.gpu),s.ram_mb==null?T("vsDash"):vsGb(s.ram_mb)+" / "+vsGb(s.ram_total_mb),vsGb(s.vram_mb),vsT(s.gpu_temp),T("vsDash")):"";}
+// A run's summary in one line, and what was at its limit.
+function vsFlags(y){return y?[y.ram_full&&T("vsRamFull"),y.vram_full&&T("vsVramFull"),y.paging&&T("vsPaging")].filter(Boolean):[];}
+function vsSum(y){if(!y||!y.samples)return "";const p=[];if(y.cpu_avg!=null)p.push(T("vsSumCpu",vsP(y.cpu_avg),vsP(y.cpu_peak)));if(y.gpu_avg!=null)p.push(T("vsSumGpu",vsP(y.gpu_avg),vsP(y.gpu_peak)));
+  if(y.ram_peak_mb!=null)p.push(T("vsSumRam",vsGb(y.ram_peak_mb),vsGb(y.ram_total_mb)));
+  if(y.vram_peak_mb!=null)p.push(y.vram_total_mb?T("vsSumVramOf",vsGb(y.vram_peak_mb),vsGb(y.vram_total_mb)):T("vsSumVram",vsGb(y.vram_peak_mb)));
+  if(y.commit_peak_mb!=null)p.push(T("vsSumCommit",vsGb(y.commit_peak_mb),vsGb(y.commit_limit_mb)));p.push(y.gpu_temp_max!=null?T("vsSumTemp",vsT(y.gpu_temp_max)):T("vsSumNoTemp"));
+  return p.concat(vsFlags(y)).join(" · ");}
+// A run closed by the player is his stop, not a failure.
+{const w=vrWhy;vrWhy=function(r){return r&&r.status==="stopped"&&r.closed?T("vsClosed"):w(r);};}
+{const f=vrLiveText;vrLiveText=function(){const t=f();const L=VR.live;return t&&L&&L.state==="on"&&L.sys?t+" · "+vsLiveLine(L.sys):t;};}
+// The option, after the start's line.
+{const bs=benchSec;benchSec=function(){const s=bs(),i=s.rows.findIndex(r=>r.id==="vr_go");if(i<0)return s;
+  s.rows.splice(i+1,0,{id:"vr_stats",label:T("vsStats"),about:()=>T("vsStatsAbout"),val:()=>T(vsOn()?"vsYes":"vsNo"),isSet:()=>!vsOn(),opts:()=>[["",T("vsYes"),""],["0",T("vsNo"),""]],
+    get:()=>vsOn()?"":"0",set:v=>{if(VR.live)return SND.no();if(v)S.display.virage_stats=v;else delete S.display.virage_stats;post("save");draw();}});return s;};}
+// The comparison: under each engine's name its system line, flagged when the machine was at its limit; the passes' note says it too.
+{const c=vrCompare;vrCompare=function(box,note){c(box,note);if(box._vs===box._key)return;box._vs=box._key;const lim=[];
+  (box.children||[]).forEach(row=>{if(!row.engine||row.pass!=null)return;const r=vrPicked(row.engine),y=r&&r.system;if(!y)return;const n=(row.children||[])[0];if(!n)return;
+    const fl=vsFlags(y);vEl("small","vssys"+(fl.length?" lim":""),vsSum(y),n);if(fl.length)lim.push(bnName(row.engine)+" ("+fl.join(", ")+")");});
+  if(lim.length)note.textContent+=T("vsFlagNote",lim.join(", "));
+  const last=vrLast(bnEng());if(last&&(last.system||last.panel)){const t=[vsSum(last.system),last.panel?T("vsPanel"):""].filter(Boolean).join(" · ");
+    if(t)vEl("div","vnote vssum",T("vsSumHead")+t,box);}};}
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="virage_step"&&m.kind==="sys"&&VR.live){VR.live.sys=m.sample||null;draw();}
+  if(m.type==="virage_done"){const r=m.run||{};if(r.safe_mode==="cleared"||r.safe_mode==="kept"){STK=null;$("status").textContent+=T(r.safe_mode==="cleared"?"vsMarkCleared":"vsMarkKept");}}};}
+/* end lot m-stats */
 // lot m-anim: the launch moment
 // --- Play pressed: a moment over the page, 1.3 s, while the game starts underneath ---
 // The launch is sent to the host first, exactly as before (play() is called untouched): this only plays over it. Shown when

@@ -17,8 +17,8 @@ use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::backend;
@@ -363,6 +363,9 @@ pub struct Plan {
     pub mods_env: Option<&'static str>,
     /// The oldest VIrage that names the engine, when it is not the oldest pinned.
     pub needs: Option<&'static str>,
+    /// The variable and value that show the engine's own full performance panel from the start, when it
+    /// has one ([`panel_env`]).
+    pub panel: Option<(&'static str, &'static str)>,
     pub confidence: &'static str,
 }
 
@@ -403,8 +406,11 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
             if backend::city_engine(root) {
                 env.extend(backend::larp_passed(root).into_iter().map(|(k, v)| (k.to_string(), v)));
             }
-            env.extend([("LARP_NO_MODS".into(), "1".into()), ("LARP_FRAME_GENERATION".into(), "off".into())]);
-            Ok(Plan { engine: "larp", exe: bin.join("larp.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: None, needs: None, confidence: "named" })
+            // Not the engine's Safe Mode after a crash (its marker is in the cache, shared with the player's games):
+            // it changes the window and the mods, and the measure would not be the engine's as it plays.
+            env.extend([("LARP_NO_MODS".into(), "1".into()), ("LARP_FRAME_GENERATION".into(), "off".into()), ("LARP_SAFE_MODE".into(), "0".into())]);
+            // Its panel (F9): `medium` is the whole one (`mini` the one line), as the launcher's own start names them.
+            Ok(Plan { engine: "larp", exe: bin.join("larp.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: None, needs: None, panel: Some(("LARP_PERF_OVERLAY", "medium")), confidence: "named" })
         }
         // vodka::engine_command + command: `vodka.exe run <game> --execute --console <c>`, LARP_* folders, its
         // shader replacements and vendor folders, LARP_MODS_DIR its own mods folder (here the run's, empty)
@@ -417,7 +423,7 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
             env.extend(crate::vodka::runtimes_env(root).into_iter().map(|(k, v)| (k.to_string(), s(&v))));
             env.extend(backend::vodka_passed(root).into_iter().map(|(k, v)| (k.to_string(), v)));
             env.extend([("LARP_NO_MODS".into(), "1".into()), ("LARP_FRAME_GENERATION".into(), "off".into())]);
-            Ok(Plan { engine: "vodka", exe: bin.join("vodka.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: Some("LARP_MODS_DIR"), needs: Some("0.7.3"), confidence: "named" })
+            Ok(Plan { engine: "vodka", exe: bin.join("vodka.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: Some("LARP_MODS_DIR"), needs: Some("0.7.3"), panel: Some(("LARP_PERF_OVERLAY", "1")), confidence: "named" })
         }
         // bogdy::launch runs PLAY_AMD.ps1, which starts `victory-amd.exe run <game> --execute --console <c> -- -skipToIIS`
         // with BOGDY_CACHE_DIR / BOGDY_DATA_DIR / BOGDY_GAME_DIR and BOGDY_FSR_PATH, BOGDY_PRELOAD_THREADS=max, and
@@ -434,7 +440,7 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
                 ("BOGDY_NO_MODS".into(), "1".into()),
                 ("BOGDY_FRAME_GENERATION".into(), "off".into()),
             ];
-            Ok(Plan { engine: "bogdy", exe: bin.join("victory-amd.exe"), args, prefixes: vec!["BOGDY_", "VICTORY_"], dll_env: None, cache, settings: title(&home), env, mods_env: None, needs: None, confidence: "untested" })
+            Ok(Plan { engine: "bogdy", exe: bin.join("victory-amd.exe"), args, prefixes: vec!["BOGDY_", "VICTORY_"], dll_env: None, cache, settings: title(&home), env, mods_env: None, needs: None, panel: Some(("BOGDY_PERF_OVERLAY", "1")), confidence: "untested" })
         }
         // mandy::command + run_env, and what Mandy's own launcher gives VIrage (benchmark.rs of Mandy 2.1.2): its DLL
         // loaded by the engine itself from LEONIDA_BENCHMARK_DLL (`--no-inject --load-dlls-env LEONIDA_BENCHMARK_DLL`),
@@ -444,7 +450,7 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
             let cache = cache_inside(root, cache, home.join("cache"));
             let mut env: Vec<(String, String)> = run_env.into_iter().filter(|(k, _)| k != "LEONIDA_DATA_DIR" && k != "LEONIDA_CACHE_DIR").map(|(k, v)| (k, s(&v))).collect();
             env.extend([("LEONIDA_LUA".into(), "0".into()), ("LEONIDA_NO_MODS".into(), "1".into()), ("LEONIDA_FRAME_GENERATION".into(), "off".into())]);
-            Ok(Plan { engine: "mandy", exe: home.join("bin").join("leonida.exe"), args, prefixes: vec!["LEONIDA_"], dll_env: Some("LEONIDA_BENCHMARK_DLL"), cache, settings: title(&home), env, mods_env: None, needs: None, confidence: "mandy" })
+            Ok(Plan { engine: "mandy", exe: home.join("bin").join("leonida.exe"), args, prefixes: vec!["LEONIDA_"], dll_env: Some("LEONIDA_BENCHMARK_DLL"), cache, settings: title(&home), env, mods_env: None, needs: None, panel: None, confidence: "mandy" })
         }
         _ => Err("Moteur inconnu pour VIrage.".into()),
     }
@@ -682,6 +688,19 @@ pub struct Record {
     pub passes: Vec<PassRec>,
     #[serde(default)]
     pub dir: String,
+    /// What the PC did during the passes flown (`sysstats`), when it was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system: Option<crate::sysstats::Summary>,
+    /// The engine's own full performance panel was shown during the run (it costs a little).
+    #[serde(default)]
+    pub panel: bool,
+    /// The game's window was closed during the run, by the player: the run is `stopped`, its passes flown kept.
+    #[serde(default)]
+    pub closed: bool,
+    /// Larp's Safe Mode marker after the run: `cleared` (left by the run's own crash, taken away so that the
+    /// player's next game starts as usual), `kept` (there before the run, from a game of the player's: left).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safe_mode: Option<String>,
 }
 
 fn r2(x: Option<f64>) -> Option<f64> {
@@ -800,6 +819,96 @@ pub fn comparable(a: &Record, b: &Record) -> bool {
     fit(a) && fit(b) && a.track_sha256 == b.track_sha256
 }
 
+// --- How a run ended, read further than VIrage's words ---
+
+/// The variable that shows the engine's own full performance panel during the run, when asked for and
+/// the engine has one that a variable turns on (Mandy's shows its small line, the frame rate, at every
+/// start, and its full panel only with F3).
+pub fn panel_env(plan: &Plan, asked: bool) -> Option<(&'static str, &'static str)> {
+    plan.panel.filter(|_| asked)
+}
+
+/// The exit codes of a graphics card lost: removed (`DXGI_ERROR_DEVICE_REMOVED`), hung, reset, or its driver changed.
+const GPU_LOST: [u64; 4] = [0x887A_0005, 0x887A_0006, 0x887A_0007, 0x887A_0020];
+
+/// Whether the game ended because the graphics card stopped answering: its exit code (as VIrage reports
+/// it, `failure.game_exit_code`, or in its reason `... (2289696773)`) or the engine's own log saying so.
+pub fn gpu_lost(exit: Option<u64>, reason: Option<&str>, log: &str) -> bool {
+    let from_reason = reason.and_then(|r| r.rsplit_once('(')).and_then(|(_, c)| c.trim_end_matches(')').trim().parse::<u64>().ok());
+    [exit, from_reason].into_iter().flatten().any(|c| GPU_LOST.contains(&(c & 0xFFFF_FFFF)))
+        || log.contains("host GPU device removed")
+        || log.contains("host GPU failure")
+        || log.contains("DXGI_ERROR_DEVICE_REMOVED")
+}
+
+/// Whether the game's window was closed while the passes flew: VIrage says the game left by itself
+/// (`game_exited`, exit code 0) and the engine's log says why (`title: suspending (window closed)`,
+/// Mandy's `constraining then suspending (window closed)`). Nothing of the launcher closes it.
+pub fn closed_by_player(rec: &Record, exit: Option<u64>, log: &str) -> bool {
+    rec.failure.as_deref() == Some("game_exited") && exit.is_none_or(|c| c == 0) && log.contains("suspending (window closed)")
+}
+
+/// The end of `rec` read with the engine's log: a card lost named (`gpu_lost`), a window closed by the
+/// player counted as stopped by him, the passes already flown kept either way.
+pub fn read_end(mut rec: Record, report: Option<&Value>, log: &str) -> Record {
+    let exit = report.and_then(|v| v["failure"]["game_exit_code"].as_u64());
+    if rec.status == "failed" && rec.failure.as_deref() == Some("game_exited") {
+        if gpu_lost(exit, rec.reason.as_deref(), log) {
+            rec.failure = Some("gpu_lost".into());
+        } else if closed_by_player(&rec, exit, log) {
+            rec.status = "stopped".into();
+            rec.closed = true;
+        }
+    }
+    rec
+}
+
+/// The last part of an engine's log, where its end is told.
+fn log_tail(path: &Path) -> String {
+    let Ok(b) = fs::read(path) else { return String::new() };
+    let from = b.len().saturating_sub(512 << 10);
+    String::from_utf8_lossy(&b[from..]).into_owned()
+}
+
+/// Larp's Safe Mode marker: written by the engine at its start in its cache, taken away at a clean end;
+/// found at a start, that start is in Safe Mode (no mods, in a window). The cache of a benchmark is the
+/// player's own, so the marker is too.
+pub fn safe_marker(plan: &Plan) -> Option<PathBuf> {
+    (plan.engine == "larp").then(|| plan.cache.join("safe-mode.marker"))
+}
+
+/// After a Larp run: a marker the run left (it did not end cleanly) is taken away, so that the player's
+/// next game does not start in Safe Mode because of a benchmark; one that was there before (a game of
+/// his that ended badly) is left, or put back if the run's clean end took it. What was done, if anything.
+pub fn settle_marker(path: &Path, before: Option<&[u8]>) -> Option<&'static str> {
+    let now = path.is_file();
+    match (before, now) {
+        (None, true) => fs::remove_file(path).ok().map(|_| "cleared"),
+        (Some(b), false) => fs::write(path, b).ok().map(|_| "kept"),
+        (Some(_), true) => Some("kept"),
+        (None, false) => None,
+    }
+}
+
+/// What a run is asked for besides its engine and route: the engine's own panel shown.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RunOpts {
+    pub panel: bool,
+}
+
+/// The pass being measured, from a step of the runner: its flight (`phase flight`, its checkpoints);
+/// 0 while it is set up, warms up, ends or the game loads. `None`: the step says nothing of it.
+pub fn measured_pass(step: &Value) -> Option<u32> {
+    if step["kind"] != "pass" {
+        return None;
+    }
+    let n = step["pass"].as_u64().unwrap_or(0) as u32;
+    Some(match (step["what"].as_str().unwrap_or(""), step["name"].as_str().unwrap_or("")) {
+        ("phase", "flight") | ("checkpoint", _) => n,
+        _ => 0,
+    })
+}
+
 // --- The history ---
 
 /// The runs kept for each engine.
@@ -889,7 +998,7 @@ pub fn engine_version(root: &Path, engine: &str) -> String {
 /// its output followed (`said` given each step of [`step`]), `stop` asked by the launcher ending it.
 /// The record, kept in the history with its first state and its last.
 #[allow(clippy::too_many_arguments)]
-pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, budget: Option<u32>, started: impl FnOnce(u32), mut said: impl FnMut(Value), stop: &AtomicBool) -> Record {
+pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, budget: Option<u32>, opts: RunOpts, started: impl FnOnce(u32), mut said: impl FnMut(Value), stop: &AtomicBool) -> Record {
     let at = chrono::Local::now();
     let stamp = at.format("%Y%m%d-%H%M%S").to_string();
     let mut rec = Record {
@@ -913,7 +1022,7 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     }
     let (game, ok) = backend::game_exe(root);
     let Some(game) = game.filter(|_| ok).map(PathBuf::from) else { return fail(rec, "Exe du jeu introuvable".into()) };
-    let plan = match plan(root, engine, console, budget) {
+    let mut plan = match plan(root, engine, console, budget) {
         Ok(p) => p,
         Err(e) => return fail(rec, e),
     };
@@ -930,6 +1039,13 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
         Err(e) => return fail(rec, e),
     };
     rec.setup = setup_of(&copy, console, &plan.env);
+    // The engine's own panel, for this run only (its variable, never the player's settings).
+    if let Some((k, v)) = panel_env(&plan, opts.panel) {
+        plan.env.push((k.to_string(), v.to_string()));
+        rec.panel = true;
+    }
+    let marker = safe_marker(&plan);
+    let marker_before = marker.as_deref().and_then(|m| fs::read(m).ok());
     let track_file = tool.dir.join("tracks").join(format!("{track}.toml"));
     let mut cmd = command(tool, &plan, &dirs, &track_file, &game);
     let (out, err) = match (fs::File::create(dirs.dir.join("runner.log")), fs::File::create(dirs.dir.join("runner-errors.log"))) {
@@ -950,6 +1066,15 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     };
     started(child.id());
     said(json!({"kind": "start"}));
+    let pass = Arc::new(AtomicU32::new(0));
+    let exe = plan.exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let sampler = crate::sysstats::Sampler::start(dirs.dir.join("system.jsonl"), child.id(), exe, pass.clone());
+    let mut said = |s: Value| {
+        if let Some(p) = measured_pass(&s) {
+            pass.store(p, Ordering::SeqCst);
+        }
+        said(s);
+    };
     let log = dirs.dir.join("runner.log");
     let (mut read, mut rest) = (0usize, String::new());
     let mut follow = |said: &mut dyn FnMut(Value)| {
@@ -978,15 +1103,28 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
             break None;
         }
         follow(&mut said);
+        if let Some(s) = sampler.take_last() {
+            said(json!({"kind": "sys", "sample": s}));
+        }
         std::thread::sleep(Duration::from_millis(500));
     };
     follow(&mut said);
+    let samples = sampler.stop();
     rec.wall = began.elapsed().as_secs();
+    if !samples.is_empty() {
+        rec.system = Some(crate::sysstats::summary(&samples, crate::sysstats::vram_total_mb()));
+    }
     let report = report_in(&dirs.runs);
+    let mut engine_log = String::new();
     if let Some((dir, _)) = &report {
         rec.card = fs::read(dir.join("victory.log")).ok().and_then(|b| card_of(&String::from_utf8_lossy(&b[..b.len().min(1 << 20)])));
+        engine_log = log_tail(&dir.join("victory.log"));
+    }
+    if let Some(m) = &marker {
+        rec.safe_mode = settle_marker(m, marker_before.as_deref()).map(str::to_string);
     }
     let rec = finish(rec, report.as_ref().map(|r| &r.1), code, stop.load(Ordering::SeqCst));
+    let rec = read_end(rec, report.as_ref().map(|r| &r.1), &engine_log);
     let _ = fs::write(dirs.dir.join("cta.json"), serde_json::to_string_pretty(&rec).unwrap_or_default());
     keep(root, rec.clone());
     rec
@@ -1155,6 +1293,85 @@ mod tests {
     }
 
     #[test]
+    fn the_engines_own_panel_for_the_run_and_no_safe_mode_for_larp() {
+        let root = scratch("panel");
+        engines(&root);
+        let panel = |e: &str, asked: bool| panel_env(&plan(&root, e, "series-x", None).unwrap(), asked);
+        assert_eq!(panel("larp", true), Some(("LARP_PERF_OVERLAY", "medium")), "Larp's whole panel");
+        assert_eq!(panel("vodka", true), Some(("LARP_PERF_OVERLAY", "1")));
+        assert_eq!(panel("bogdy", true), Some(("BOGDY_PERF_OVERLAY", "1")));
+        assert_eq!(panel("mandy", true), None, "Mandy shows its line at every start, its panel only with F3");
+        assert_eq!(panel("larp", false), None, "not asked: nothing");
+        let p = plan(&root, "larp", "series-s", None).unwrap();
+        assert!(p.env.contains(&("LARP_SAFE_MODE".into(), "0".into())), "a crash marker never puts the run in Safe Mode");
+        assert_eq!(safe_marker(&p), Some(root.join("larp\\cache\\safe-mode.marker")));
+        assert_eq!(safe_marker(&plan(&root, "vodka", "series-x", None).unwrap()), None, "only Larp has one");
+        for e in ["vodka", "bogdy", "mandy"] {
+            assert!(!plan(&root, e, "series-x", None).unwrap().env.iter().any(|(k, _)| k.ends_with("SAFE_MODE")), "{e}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn larps_crash_marker_after_a_run() {
+        let d = scratch("marker");
+        let m = d.join("cache").join("safe-mode.marker");
+        assert_eq!(settle_marker(&m, None), None, "none before, none after: nothing");
+        // The run crashed: its marker taken away, the player's next game starts as usual.
+        put(&m, b"larp-safe-mode-marker=1\n");
+        assert_eq!(settle_marker(&m, None), Some("cleared"));
+        assert!(!m.exists());
+        // One of the player's before the run: left, or put back when the run's clean end took it.
+        let his = b"larp-safe-mode-marker=1\nhis\n".to_vec();
+        put(&m, &his);
+        assert_eq!(settle_marker(&m, Some(&his)), Some("kept"));
+        fs::remove_file(&m).unwrap();
+        assert_eq!(settle_marker(&m, Some(&his)), Some("kept"));
+        assert_eq!(fs::read(&m).unwrap(), his);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    fn ended(exit: u64, reason: &str) -> (Record, Value) {
+        let v = json!({"status": "failed", "reason": reason, "failure": {"code": "game_exited", "game_exit_code": exit, "pass": 2}, "passes": []});
+        (finish(Record::default(), Some(&v), Some(13), false), v)
+    }
+
+    #[test]
+    fn a_card_lost_named_and_a_window_closed_by_the_player_stopped() {
+        // Larp on his PC: 0x887A0005, the card removed.
+        let (r, v) = ended(2289696773, "Victory exited during flyover (2289696773)");
+        let r = read_end(r, Some(&v), "");
+        assert_eq!((r.status.as_str(), r.failure.as_deref(), r.closed), ("failed", Some("gpu_lost"), false));
+        assert!(gpu_lost(None, Some("Victory exited during flyover (2289696774)"), ""), "hung, from the reason alone");
+        assert!(gpu_lost(None, None, "larp: host GPU failure: host GPU device removed after 6 submissions"));
+        assert!(!gpu_lost(Some(1), Some("Victory exited during flyover (1)"), "title: suspending (window closed)"));
+        // Vodka, Bogdy, Mandy on his PC: the window closed, exit code 0: stopped by him, not a failure.
+        for log in ["INFO larp_hle::modules::lifecycle: title: suspending (window closed) routines=2", "INFO leonida_hle::modules::lifecycle: title: constraining then suspending (window closed)"] {
+            let (r, v) = ended(0, "Victory exited during flyover (0)");
+            let r = read_end(r, Some(&v), log);
+            assert_eq!((r.status.as_str(), r.closed), ("stopped", true), "{log}");
+            assert!(!goes_on(&r), "the queue stops with it");
+        }
+        // The game left by itself without its window closed: still a failure.
+        let (r, v) = ended(0, "Victory exited during flyover (0)");
+        assert_eq!(read_end(r, Some(&v), "nothing said").status, "failed");
+        // A run that ended well is left as it is.
+        let ok = Record { status: "complete".into(), ..Default::default() };
+        assert_eq!(read_end(ok, None, "title: suspending (window closed)").status, "complete");
+    }
+
+    #[test]
+    fn the_pass_measured_from_the_runners_steps() {
+        let p = |l: &str| step(l).and_then(|s| measured_pass(&s));
+        assert_eq!(p("Flyover: pass 2/6 phase flight"), Some(2));
+        assert_eq!(p("Flyover: pass 2/6 checkpoint half"), Some(2));
+        assert_eq!(p("Flyover: pass 2/6 phase warmup"), Some(0), "the warm-up is not measured");
+        assert_eq!(p("Flyover: pass 2/6 finish flyover"), Some(0));
+        assert_eq!(p("Track virage-reference: pass 1/6 city"), None);
+        assert_eq!(p("Expected duration: about 7 min, 6 passes"), None);
+    }
+
+    #[test]
     fn the_cache_of_a_benchmark_is_the_one_the_engine_plays_with() {
         let there = std::env::temp_dir();
         assert_eq!(cache_inside(Path::new(r"D:\g"), there.clone(), PathBuf::from(r"D:\g\mandy\cache")), there);
@@ -1284,11 +1501,11 @@ mod tests {
         let root = scratch("refused");
         let tool = Tool { dir: root.join("t"), version: "0.7.2".into(), source: "mandy".into() };
         let stop = AtomicBool::new(false);
-        let r = run(&root, &tool, "larp", "nowhere", "series-x", None, |_| panic!("started"), |_| {}, &stop);
+        let r = run(&root, &tool, "larp", "nowhere", "series-x", None, RunOpts::default(), |_| panic!("started"), |_| {}, &stop);
         assert_eq!((r.status.as_str(), r.failure.as_deref(), r.reason.as_deref()), ("failed", Some("launcher"), Some("Parcours VIrage inconnu.")));
         engines(&root);
         // Vodka with VIrage 0.7.2: not named by it, refused before its folder is made.
-        let r = run(&root, &tool, "vodka", "virage-reference", "series-x", None, |_| panic!("started"), |_| {}, &stop);
+        let r = run(&root, &tool, "vodka", "virage-reference", "series-x", None, RunOpts::default(), |_| panic!("started"), |_| {}, &stop);
         assert!(r.reason.unwrap().contains("0.7.3"));
         assert!(!root.join("logs\\launcher\\virage\\vodka").exists());
         let _ = fs::remove_dir_all(&root);

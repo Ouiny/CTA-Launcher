@@ -26,6 +26,7 @@ mod session;
 mod settings_sync;
 mod storage;
 mod succes;
+mod sysstats;
 mod toast;
 mod virage;
 mod vodka;
@@ -1365,8 +1366,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let engine = v["engine"].as_str().unwrap_or("").to_string();
             let track = v["track"].as_str().unwrap_or(virage::TRACKS[0]).to_string();
             let all = v["all"].as_bool().unwrap_or(false);
+            // The engine's own performance panel during the run: on unless the page says not.
+            let opts = virage::RunOpts { panel: v["stats"].as_bool().unwrap_or(true) };
             std::thread::spawn(move || {
-                run_virage(&root, &proxy, &s, &engine, &track, all);
+                run_virage(&root, &proxy, &s, &engine, &track, all, opts);
                 RUNNING.store(false, Ordering::SeqCst);
                 send(&proxy, json!({"type": "idle"}));
                 send(&proxy, virage_state(&root));
@@ -1943,7 +1946,7 @@ fn virage_state(root: &Path) -> Value {
 /// The VIrage benchmark of `engine`, or with `all` of every engine installed in turn until one does not finish:
 /// each run started as a game is (its runner the process the stop button ends, the launcher's menus never
 /// holding it still), its passes told to the page (`virage_step`), its record at its end (`virage_done`).
-fn run_virage(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str, track: &str, all: bool) {
+fn run_virage(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str, track: &str, all: bool, opts: virage::RunOpts) {
     let Some(tool) = virage::find(root) else { return error(proxy, "VIrage n'est pas installé.") };
     let installed: Vec<&str> = [
         ("larp", backend::larp_dir(root).is_some()),
@@ -1963,7 +1966,7 @@ fn run_virage(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engi
         send(proxy, json!({"type": "virage_step", "kind": "begin", "engine": e, "n": i + 1, "of": queue.len()}));
         RUN_BEHIND.store(true, Ordering::SeqCst);
         STOP_ASKED.store(false, Ordering::SeqCst);
-        let rec = virage::run(root, &tool, e, track, &s.console, budget, |pid| GAME_PID.store(pid, Ordering::SeqCst), |mut step| {
+        let rec = virage::run(root, &tool, e, track, &s.console, budget, opts, |pid| GAME_PID.store(pid, Ordering::SeqCst), |mut step| {
             step["type"] = json!("virage_step");
             step["engine"] = json!(e);
             send(proxy, step);
