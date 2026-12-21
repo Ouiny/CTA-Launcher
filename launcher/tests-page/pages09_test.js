@@ -63,7 +63,7 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);p.R("sec
   ok(p.ids.tabs.children.filter(c=>c.className==="tab"&&c.classList.contains("cur")).map(c=>c.textContent).join()===TABS[lang][6],lang+" the current tab marked");
   // Réglages: its groups in their order, Launcher last (Moteurs is its own tab).
   const groups=p.R("SECS.filter(s=>s.tab==='set').map(s=>s.id).join()");ok(groups==="image,perf,rt,game,kb,adv,sys",lang+" groups: "+groups);
-  ok(p.R("SECS.find(s=>s.id==='eng').name")===({fr:"Moteurs",en:"Engines",es:"Motores"})[lang]&&p.R("SECS.find(s=>s.id==='kb').name")===({fr:"Clavier et souris",en:"Keyboard and mouse",es:"Teclado y ratón"})[lang],lang+" group names");}
+  ok(p.R("SECS.find(s=>s.id==='eng').name")===({fr:"Moteurs",en:"Engines",es:"Motores"})[lang]&&p.R("SECS.find(s=>s.id==='kb').name")===({fr:"Clavier, souris et manette",en:"Keyboard, mouse and controller",es:"Teclado, ratón y mando"})[lang],lang+" group names");}
 
 // 3. Réglages' columns: down from the tab bar to the groups, up/down between groups, right into the lines, left back, the panel
 // following the line in focus, its values on the right, B back to the groups then home.

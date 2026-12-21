@@ -904,6 +904,13 @@ fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, Pa
     if let Some(size) = perf_overlay(&get("larp_overlay", "")) {
         cmd.env("LARP_PERF_OVERLAY", size);
     }
+    // The controller options chosen in the launcher (`pad_options`), for the engine that names them
+    // (LarpCity): before the variables the settings name themselves, which go last.
+    if city {
+        for (var, value) in crate::pad_options::env("larp", &s.display) {
+            cmd.env(var, value);
+        }
+    }
     // The variables the settings name themselves (`LARP_*` overrides).
     for (k, v) in &s.overrides {
         if let (true, Some(v)) = (k.starts_with("LARP_"), v) {

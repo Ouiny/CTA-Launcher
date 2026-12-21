@@ -832,6 +832,17 @@ body.hasvid .news{background:rgba(var(--shade),.88)}
 .guide .opt.on svg{stroke:var(--on-grad)}.guide .opt.on .qv,.guide .opt.on small,.guide .opt.on.q .qv,.guide .opt.on.q small{color:var(--on-grad)}
 .gnote{color:var(--dim);font-size:13px;line-height:1.45;margin:12px 0 16px;white-space:pre-line}.gnote:empty{display:none}
 .guide .foot .glr{display:none}.guide.lv-set .foot .glr{display:flex}.guide .foot span.click{cursor:pointer}
+/* lot manette: the parts' heads of Clavier, souris et manette, and the pad drawn in its panel */
+.grp.mn-part{color:var(--mango);font-size:.95rem;letter-spacing:.16em;padding-top:1.5rem;border-top:1px solid var(--edge);margin-top:.4rem}
+.list .grp.mn-part:first-child{border-top:0;margin-top:0;padding-top:1.1rem}
+.mn-live{margin-top:1.3rem}.mn-live svg{display:block;width:100%;max-width:27rem;height:auto}
+.mn-live .body{fill:rgba(255,255,255,.03);stroke:var(--edge);stroke-width:2}
+.mn-live .k{fill:none;stroke:var(--dim);stroke-width:2}.mn-live .k.on{fill:var(--lagoon);stroke:var(--lagoon)}
+.mn-live .dot{fill:var(--flamingo)}.mn-live .bar{fill:var(--mango)}
+.mn-live .g{fill:var(--foam);font:700 9px var(--display);text-anchor:middle;dominant-baseline:central}
+.mn-live .g2{fill:none;stroke:var(--foam);stroke-width:1.6}
+.mn-live .cap{fill:var(--faint);font:600 8px var(--display);text-anchor:middle}
+.mn-live.none svg{opacity:.45}
 </style>
 </head>
 <body>
@@ -1664,10 +1675,11 @@ function capKey(e){if(e.repeat)return;if(e.key==="Escape")return capCancel();con
 // The Clavier section: whether mouse and keyboard is on, the file-only switch, a line the engine refuses, the controls by
 // group, the mouse's fixed roles, putting the package's file back. With LarpCity: its profile and keyboard driving instead
 // of the two switches, its actions by family, its mouse buttons given on the drawing, its Classic PC profile put back.
-function kbRows(){if(!BIND||!BIND.items.length)return [];const city=kbCity(),d=lget("darner_mouse"),r=[];
+function kbRows(){if(!BIND||!BIND.items.length)return padRows();const city=kbCity(),d=lget("darner_mouse"),r=[];
   // From the drawing to this list of controls and back: on the drawing it is the last switch, here the first line.
-  r.push({id:"kbview",label:()=>T(KBVIEW==="board"?"kbList":"kbBoard"),about:()=>T(KBVIEW==="board"?"kbListAbout":"kbBoardAbout"),val:()=>"",
+  r.push({id:"kbview",part:"secKb",label:()=>T(KBVIEW==="board"?"kbList":"kbBoard"),about:()=>T(KBVIEW==="board"?"kbListAbout":"kbBoardAbout"),val:()=>"",
     act:()=>{KBVIEW=KBVIEW==="board"?"list":"board";POP=null;rcur=0;SND.open();draw();}});
+  r.push(padGoRow());
   if(city){const pv=p=>T("kcProf_"+p),busy=()=>RUN&&(setStatus("kbRun"),true);
     // The profile the engine takes the file as: choosing Classic or Modern writes its keys; Custom is reached by changing one.
     if(BIND.profile)r.push({id:"kcprofile",label:T("kcProfile"),about:T("kcProfileAbout"),val:()=>pv(BIND.profile),isSet:()=>BIND.profile!=="classic",
@@ -1683,12 +1695,13 @@ function kbRows(){if(!BIND||!BIND.items.length)return [];const city=kbCity(),d=l
   kbg().forEach(([g,cs])=>cs.forEach((c,i)=>r.push({id:"kb_"+c,grp:i?null:g,label:()=>kfull(c),
     about:()=>(city?[T("kcRowAbout"),T("kcCtx_"+kctx(c)),KSINGLE.includes(c)?T("kcSingle"):""]:[T("kbRowAbout"),KBAX.includes(c)?T("kbAxisNote"):"",kitem(c).note?T("kbNote",kitem(c).note):""]).filter(Boolean).join(" "),
     val:()=>CAP&&CAP.c===c?T("kbWaitShort"):kkeys(c),isSet:()=>!!CAP&&CAP.c===c,now:()=>kkeys(c),act:()=>capStart(c)})));
-  if(!city)[["Mouse1","kbMouseLv"],["Mouse2","kbMouseRv"],["Mouse3","kbMouseMv"]].forEach(([m,v],i)=>r.push({id:"kbm"+i,grp:i?null:"kbgMouse",info:true,label:T("k"+m),about:T("kbMouseAbout"),val:()=>T(v)}));
+  if(!city)[["Mouse1","kbMouseLv"],["Mouse2","kbMouseRv"],["Mouse3","kbMouseMv"]].forEach(([m,v],i)=>r.push({id:"kbm"+i,part:i?null:"kbgMouse",info:true,label:T("k"+m),about:T("kbMouseAbout"),val:()=>T(v)}));
+  if(city)r.push(kcMouseRow());
   const rs=KALONE?"kvReset":city?"kcReset":"kbReset";
   if(KBOTH)r.push({id:"kbshared",grp:"kbgFile",info:true,label:T("kbShared"),about:T("kbSharedAbout"),val:()=>"Larp · Vodka"});
   r.push({id:"kbreset",grp:KBOTH?null:"kbgFile",label:()=>T(rs),about:T(rs+"About")+(KBOTH?" "+T("kbSharedReset"):""),val:()=>T("kbResetGo"),
     act:()=>{if(RUN){SND.no();return setStatus("kbRun");}ask(T(rs),T(rs+"About")+(KBOTH?" "+T("kbSharedReset"):""),"",()=>{SND.pick();post("larp_bind_reset",city?{profile:"classic"}:null);draw();});}});
-  return r;}
+  return r.concat(padRows());}
 // --- The Clavier section drawn: the old launcher's keyboard and mouse, each key coloured by the family of what it does ---
 // What is shown (the drawing or the list), the switch or key under the cursor (KCH a switch, else KC a key), the choice open
 // over the drawing (POP), the drawing's last state (KBSIG), the keys drawn (KEYS) and the virtual key each place typed (CODEVK).
@@ -1697,8 +1710,8 @@ let KBVIEW="board",KCH=0,KC=0,POP=null,KBSIG="",KEYS=[];const CODEVK={};
 const KBC={kbgMove:"#22d3ee",kbgFight:"#f472b6",kbgAct:"#f59e42",kbgMenu:"#a78bfa",kbgCam:"#34d399",kcgMove:"#22d3ee",kcgFight:"#f472b6",kcgAct:"#f59e42",kcgMenu:"#a78bfa",kcgCam:"#34d399",
   kcgCar:"#60a5fa",kcgFly:"#facc15",kcgVod:"#94a3b8"},kfam=c=>kbg().find(g=>g[1].includes(c))[0];
 // The switches over the drawing, in this order, taken from the list's lines.
-const KCHIP=["darner_mouse","kbdarner","kbonly","kcprofile","kcdrive","kbbad","kbreset","kbview"];
-const kbBoard=()=>!!SECS[sec]&&SECS[sec].id==="kb"&&KBVIEW==="board",kbChips=()=>KCHIP.map(id=>SECS[sec].rows.find(r=>r.id===id)).filter(Boolean);
+const KCHIP=["darner_mouse","kbdarner","kbonly","kcprofile","kcdrive","kbbad","kbreset","kbview","kbpadgo"];
+const kbBoard=()=>!!SECS[sec]&&SECS[sec].id==="kb"&&KBVIEW==="board"&&!!BIND&&!!BIND.items.length,kbChips=()=>KCHIP.map(id=>SECS[sec].rows.find(r=>r.id===id)).filter(Boolean);
 const kesc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 // The drawn keyboard (ISO), in key units as on the old page: x, y, width, the place (KeyboardEvent.code), height; Enter's L apart.
 const KPHYS=(()=>{const K=[],add=(x,y,w,code,h)=>K.push({x,y,w,h:h||1,code});
@@ -1877,6 +1890,126 @@ function kbDraw(){const ch=kbChips(),d=lget("darner_mouse");if(KCH>=ch.length)KC
   const r=a?a.getBoundingClientRect():pr,w=pop.offsetWidth,h=pop.offsetHeight;let top=r.bottom-pr.top+8;if(top+h>pr.height)top=r.top-pr.top-h-8;if(top<0)top=Math.max(0,pr.height-h);
   pop.style.left=Math.min(Math.max(0,r.left+r.width/2-pr.left-w/2),Math.max(0,pr.width-w))+"px";pop.style.top=top+"px";
   const on=pop.querySelector(".kp-o.on");if(on)on.scrollIntoView({block:"nearest"});}
+/* lot manette */
+// --- Clavier, souris et manette: its controller part. The options every engine shares are kept once in the launcher's
+// settings (`pad_*`) and given at each start to the engine that runs, in its own words (`pad_options.rs`, which reads the
+// same table): a change is the same for every engine that has the option. The selected engine's own options come from its
+// settings list and are written as its other settings. Then a look at the pad as it is held, and the launcher's vibrations ---
+// Which engine has which shared option (as `pad_options::TABLE`): LarpCity's builds (larp-amd names none of them), Vodka,
+// VIctory Bogdy (its settings file) and Mandy.
+const PADALL=["pad_controls","pad_prompts","pad_triggers","pad_strength","pad_haptics","pad_gain","pad_lightbar"],
+  PADHAS={larp:PADALL,vodka:["pad_triggers","pad_strength","pad_haptics","pad_gain"],bogdy:["pad_triggers","pad_haptics","pad_lightbar"],mandy:PADALL},
+  PADOPT={pad_controls:["pad","mnk"],pad_prompts:["xbox","playstation","keys"],pad_triggers:["1","0"],pad_strength:["strong","medium","weak","off"],
+    pad_haptics:["1","0"],pad_gain:["0","4","6","8","10","12","14"],pad_lightbar:["dynamic","off","blue","red","amber","magenta","white"]},
+  PADNAME={larp:"Larp",vodka:"Vodka",bogdy:"VIctory Bogdy",mandy:"Mandy"},
+  // An engine's own options that belong here (its sticks, its DualSense, its buttons); VIctory Bogdy's three the shared
+  // lines write for it are not shown twice.
+  padKey=k=>/^(pad_|ds_)|_stick_(sensitivity|curve)$/.test(k),PADTWIN={bogdy:["ds_triggers","ds_haptics","ds_lightbar"]},
+  padBuzzOn=()=>!S||!S.display||S.display.pad_buzz!=="0",kbBoardOk=()=>!!BIND&&!!BIND.items.length;
+// The selected engine (the one whose settings the host sent: it names an engine other than Larp only when it is there),
+// Larp when it is one of LarpCity's builds.
+function padEng(){const e=SENG||"larp";return e==="larp"?(ENG.installed&&ENG.city?e:""):PADHAS[e]?e:"";}
+const padVal=(k,v)=>!v?T("mnGame"):k==="pad_gain"?(v==="0"?"0 dB":"+"+v+" dB"):k==="pad_triggers"||k==="pad_haptics"?lv(v==="1"?"on":"off"):T("mnV_"+k.slice(4)+"_"+v),
+  padSub=(k,v)=>k==="pad_prompts"?(v==="xbox"?"A  B  X  Y":v==="playstation"?"✕  ○  □  △":""):k==="pad_gain"&&v==="8"||k==="pad_strength"&&v==="strong"?T("mnEngDefault"):"",
+  padWho=k=>Object.keys(PADHAS).filter(e=>PADHAS[e].includes(k)).map(e=>PADNAME[e]).join(", ");
+// A shared line: kept in the launcher's settings, the game's own value being none.
+function padRow(k){const get=()=>S.display[k]||"",e=padEng();
+  return {id:k,label:T("mnL_"+k),about:()=>T("mnA_"+k)+"\n\n"+T("mnShared",padWho(k)),val:()=>padVal(k,get()),isSet:()=>!!get(),
+    opts:()=>[["",T("mnGame"),T("mnGameSub")]].concat(PADOPT[k].map(v=>[v,padVal(k,v),e==="vodka"&&k==="pad_strength"&&v==="off"?T("mnNoVodka"):padSub(k,v),e==="vodka"&&k==="pad_strength"&&v==="off"])),
+    get,set:v=>{if(v)S.display[k]=v;else delete S.display[k];post("save");}};}
+// The pad as it is held: A makes it vibrate, if the launcher's vibrations are on.
+const padTestRow=()=>({id:"padtest",part:"mnPad",label:T("mnTest"),about:()=>T("mnTestAbout"),isSet:()=>!!PAD,
+  val:()=>PAD?(NAMES[kindOf(PAD)]||PAD.id)+" · "+T("mnTestGo"):T("mnNoPad"),
+  act:()=>{if(!PAD||!padBuzzOn())return SND.no();buzz(PAD,450,.7,1);SND.pick();}});
+// From the drawing (one of its switches) and from the list's top: straight to the controller part.
+const padGoRow=()=>({id:"kbpadgo",label:T("mnPad"),about:T("mnGoAbout"),val:()=>T("open"),
+  act:()=>{KBVIEW="list";POP=null;zone="list";rcur=Math.max(0,SECS[sec].rows.findIndex(r=>r.id==="padtest"));SND.open();draw();}});
+// LarpCity's mouse buttons, the ones its file gives an action: given on the drawing, said here.
+function kcMouseRow(){const ms=[];BIND.items.forEach(b=>b.keys.filter(kmouse).forEach(n=>ms.push(kleg(n)+" → "+kshort(b.control))));
+  return {id:"kcmouse",part:"kbgMouse",info:true,label:T("mnMouseRow"),about:T("kcMouseAbout"),val:()=>ms.join(" · ")||T("kbNone")};}
+// The controller part: the pad held, the shared lines of the selected engine, its own lines, the launcher's vibrations.
+function padRows(){const e=padEng(),head=(rows,g)=>rows.map((r,i)=>i?r:Object.assign(r,{grp:g}));
+  const own=e?LSET.filter(s=>padKey(s.key)&&(!s.only||s.only===SENG)&&!(PADTWIN[e]||[]).includes(s.key)).map(lrow):[];
+  return [padTestRow(),...head((PADHAS[e]||[]).map(padRow),"mnGrpAll"),...head(own,"mnOwn_"+e),
+    {id:"pad_buzz",grp:"mnLaunch",label:T("mnBuzz"),about:T("mnBuzzAbout"),val:()=>lv(padBuzzOn()?"on":"off"),isSet:()=>!padBuzzOn(),
+      opts:()=>[["",lv("on"),""],["0",lv("off"),""]],get:()=>padBuzzOn()?"":"0",set:v=>{if(v)S.display.pad_buzz=v;else delete S.display.pad_buzz;post("save");}}];}
+// The pad drawn in the panel while its line is chosen, as the page reads it (the sticks, the triggers' pressure, the buttons
+// held), the face buttons in the signs the player chose for the game (else the pad's own): our own shapes.
+function mnSvg(){const p=PAD,ax=i=>p&&p.axes[i]||0,bv=i=>p&&p.buttons[i]?(p.buttons[i].value||(p.buttons[i].pressed?1:0)):0,on=i=>bv(i)>.5?" on":"";
+  const pr=S.display.pad_prompts||"",ps=pr==="playstation"||(pr!=="xbox"&&(padKind==="ps"||padKind==="ps4"));
+  const stick=(x,y,i,b)=>`<circle class="k${on(b)}" cx="${x}" cy="${y}" r="19"/><circle class="dot" cx="${(x+ax(i)*13).toFixed(1)}" cy="${(y+ax(i+1)*13).toFixed(1)}" r="7"/>`,
+    trig=(x,i,l)=>`<rect class="k" x="${x}" y="4" width="56" height="9" rx="4"/><rect class="bar" x="${x}" y="4" width="${(56*bv(i)).toFixed(1)}" height="9" rx="4"/><text class="cap" x="${x+28}" y="25">${l} ${Math.round(bv(i)*100)} %</text>`,
+    glyph=(i,x,y)=>ps?[`<path class="g2" d="M${x-4} ${y-4}L${x+4} ${y+4}M${x+4} ${y-4}L${x-4} ${y+4}"/>`,`<circle class="g2" cx="${x}" cy="${y}" r="4.5"/>`,
+      `<rect class="g2" x="${x-4}" y="${y-4}" width="8" height="8"/>`,`<path class="g2" d="M${x} ${y-5}L${x+5} ${y+4}L${x-5} ${y+4}Z"/>`][i]:`<text class="g" x="${x}" y="${y}">${"ABXY"[i]}</text>`,
+    face=(i,x,y)=>`<circle class="k${on(i)}" cx="${x}" cy="${y}" r="9"/>`+glyph(i,x,y),
+    dp=(i,x,y,w,h)=>`<rect class="k${on(i)}" x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>`;
+  return `<svg viewBox="0 0 300 150" xmlns="http://www.w3.org/2000/svg"><rect class="body" x="14" y="32" width="272" height="110" rx="46"/>`+
+    trig(36,6,ps?"L2":"LT")+trig(208,7,ps?"R2":"RT")+`<rect class="k${on(4)}" x="36" y="30" width="56" height="8" rx="4"/><rect class="k${on(5)}" x="208" y="30" width="56" height="8" rx="4"/>`+
+    stick(78,70,0,10)+stick(190,108,2,11)+dp(12,103,92,10,11)+dp(13,103,114,10,11)+dp(14,91,103,11,10)+dp(15,114,103,11,10)+
+    `<rect class="k${on(8)}" x="126" y="62" width="14" height="8" rx="4"/><rect class="k${on(9)}" x="160" y="62" width="14" height="8" rx="4"/>`+
+    face(0,226,86)+face(1,244,70)+face(2,208,70)+face(3,226,54)+(p?"":`<text class="cap" x="150" y="146">${kesc(T("mnNoPad"))}</text>`)+"</svg>";}
+function mnLive(force){const s=SECS[sec];if(!s||s.id!=="kb"||kbBoard())return;const p=$("panel");if(!p)return;
+  const on=(s.rows[rcur]||{}).id==="padtest";
+  if(!p._mn){if(!on)return;p._mn=document.createElement("div");p._mn.className="mn-live";p.appendChild(p._mn);}
+  p._mn.style.display=on?"":"none";p._mn.classList.toggle("none",!PAD);if(!on)return;
+  const svg=mnSvg();if(force||svg!==p._mn._s){p._mn._s=svg;p._mn.innerHTML=svg;}}
+{const draw0=draw;draw=function(){draw0.apply(this,arguments);if(S&&SECS.length)mnLive(true);};}
+{const look0=padLook;padLook=function(){look0();if(S&&SECS.length)mnLive(false);};}
+Object.assign(I18N.fr,{mnPad:"Manette",mnGoAbout:"Les réglages de la manette : ceux que les moteurs partagent, ceux du moteur choisi, et un essai de la manette branchée.",
+  mnMouseRow:"Boutons de la souris",mnTest:"Essai de la manette",mnTestGo:"A pour vibrer",mnNoPad:"Aucune manette branchée",
+  mnTestAbout:"Bouge les sticks, appuie sur les boutons et les gâchettes : le dessin suit la manette comme le launcher la lit. A la fait vibrer, si les vibrations du launcher sont activées. Les boutons gardent leur rôle dans le launcher.",
+  mnGame:"Celui du jeu",mnGameSub:"Rien n'est imposé : le menu du jeu garde son choix",mnEngDefault:"Celui du moteur par défaut",
+  mnShared:"Réglage commun : il est donné au lancement à chaque moteur qui l'a ({0}). Tant qu'il n'est pas sur « Celui du jeu », il passe avant le choix fait dans le menu du jeu.",
+  mnGrpAll:"Pour tous les moteurs",mnOwn_larp:"Propres à Larp",mnOwn_vodka:"Propres à Vodka",mnOwn_bogdy:"Propres à VIctory Bogdy",mnOwn_mandy:"Propres à Mandy",mnLaunch:"Dans le launcher",
+  mnL_pad_controls:"Mode de commande",mnA_pad_controls:"Ce que le jeu écoute : la manette et le clavier avec la souris, selon le dernier utilisé, ou l'un des deux seulement.",
+  mnV_controls_pad:"Manette seulement",mnV_controls_mnk:"Clavier et souris seulement",
+  mnL_pad_prompts:"Boutons affichés",mnA_pad_prompts:"Les signes des boutons dans les aides du jeu : Xbox (A, B, X, Y), PlayStation (croix, rond, carré, triangle) ou les touches du clavier. Celui du jeu suit ce qui sert.",
+  mnV_prompts_xbox:"Xbox",mnV_prompts_playstation:"PlayStation",mnV_prompts_keys:"Touches du clavier",
+  mnL_pad_triggers:"Gâchettes adaptatives (DualSense)",mnA_pad_triggers:"Envoie à une manette DualSense les effets de gâchettes du jeu : leur résistance et leur vibration.",
+  mnL_pad_strength:"Force des gâchettes (DualSense)",mnA_pad_strength:"La force des effets des gâchettes adaptatives : forte, moyenne, faible, ou aucun effet.",
+  mnV_strength_strong:"Forte",mnV_strength_medium:"Moyenne",mnV_strength_weak:"Faible",mnV_strength_off:"Aucun effet",mnNoVodka:"Vodka ne connaît pas ce choix",
+  mnL_pad_haptics:"Retour haptique (DualSense)",mnA_pad_haptics:"Les vibrations fines d'une DualSense branchée par câble USB, faites à partir du son que le jeu leur destine.",
+  mnL_pad_gain:"Force du retour haptique (DualSense)",mnA_pad_gain:"Le niveau de ces vibrations fines, en décibels.",
+  mnL_pad_lightbar:"Barre lumineuse (DualSense)",mnA_pad_lightbar:"La couleur de la barre lumineuse : celle que le jeu fait varier, une couleur fixe, ou éteinte.",
+  mnV_lightbar_dynamic:"Effets du jeu",mnV_lightbar_off:"Éteinte",mnV_lightbar_blue:"Bleue",mnV_lightbar_red:"Rouge",mnV_lightbar_amber:"Ambre",mnV_lightbar_magenta:"Magenta",mnV_lightbar_white:"Blanche",
+  mnBuzz:"Vibrations du launcher",mnBuzzAbout:"La manette vibre un peu quand on choisit une ligne ou qu'on lance le jeu dans le launcher. Le jeu garde ses propres vibrations."});
+Object.assign(I18N.en,{mnPad:"Controller",mnGoAbout:"The controller's settings: those the engines share, the chosen engine's own, and a test of the controller plugged in.",
+  mnMouseRow:"Mouse buttons",mnTest:"Controller test",mnTestGo:"A to vibrate",mnNoPad:"No controller plugged in",
+  mnTestAbout:"Move the sticks, press the buttons and the triggers: the drawing follows the controller as the launcher reads it. A makes it vibrate, if the launcher's vibrations are on. The buttons keep their role in the launcher.",
+  mnGame:"The game's own",mnGameSub:"Nothing is forced: the game's menu keeps its choice",mnEngDefault:"The engine's default",
+  mnShared:"Shared setting: it is given at launch to every engine that has it ({0}). While it is not on “The game's own”, it comes before the choice made in the game's menu.",
+  mnGrpAll:"For every engine",mnOwn_larp:"Larp's own",mnOwn_vodka:"Vodka's own",mnOwn_bogdy:"VIctory Bogdy's own",mnOwn_mandy:"Mandy's own",mnLaunch:"In the launcher",
+  mnL_pad_controls:"Control mode",mnA_pad_controls:"What the game listens to: the controller and the keyboard with the mouse, whichever was used last, or only one of them.",
+  mnV_controls_pad:"Controller only",mnV_controls_mnk:"Keyboard and mouse only",
+  mnL_pad_prompts:"Buttons shown",mnA_pad_prompts:"The button signs in the game's prompts: Xbox (A, B, X, Y), PlayStation (cross, circle, square, triangle) or the keyboard's keys. The game's own follows what is in use.",
+  mnV_prompts_xbox:"Xbox",mnV_prompts_playstation:"PlayStation",mnV_prompts_keys:"Keyboard keys",
+  mnL_pad_triggers:"Adaptive triggers (DualSense)",mnA_pad_triggers:"Sends the game's trigger effects to a DualSense controller: their resistance and their vibration.",
+  mnL_pad_strength:"Trigger strength (DualSense)",mnA_pad_strength:"How strong the adaptive triggers' effects are: strong, medium, weak, or no effect.",
+  mnV_strength_strong:"Strong",mnV_strength_medium:"Medium",mnV_strength_weak:"Weak",mnV_strength_off:"No effect",mnNoVodka:"Vodka doesn't know this choice",
+  mnL_pad_haptics:"Haptic feedback (DualSense)",mnA_pad_haptics:"The fine vibrations of a DualSense plugged in by USB cable, made from the sound the game meant for them.",
+  mnL_pad_gain:"Haptic feedback strength (DualSense)",mnA_pad_gain:"The level of those fine vibrations, in decibels.",
+  mnL_pad_lightbar:"Light bar (DualSense)",mnA_pad_lightbar:"The light bar's colour: the one the game changes, a fixed colour, or off.",
+  mnV_lightbar_dynamic:"Game's effects",mnV_lightbar_off:"Off",mnV_lightbar_blue:"Blue",mnV_lightbar_red:"Red",mnV_lightbar_amber:"Amber",mnV_lightbar_magenta:"Magenta",mnV_lightbar_white:"White",
+  mnBuzz:"Launcher vibrations",mnBuzzAbout:"The controller vibrates a little when you pick a line or start the game in the launcher. The game keeps its own vibrations."});
+Object.assign(I18N.es,{mnPad:"Mando",mnGoAbout:"Los ajustes del mando: los que comparten los motores, los propios del motor elegido y una prueba del mando conectado.",
+  mnMouseRow:"Botones del ratón",mnTest:"Prueba del mando",mnTestGo:"A para vibrar",mnNoPad:"Ningún mando conectado",
+  mnTestAbout:"Mueve los sticks, pulsa los botones y los gatillos: el dibujo sigue al mando tal como lo lee el launcher. A lo hace vibrar, si las vibraciones del launcher están activadas. Los botones mantienen su función en el launcher.",
+  mnGame:"El del juego",mnGameSub:"No se impone nada: el menú del juego mantiene su elección",mnEngDefault:"El del motor por defecto",
+  mnShared:"Ajuste común: se da al iniciar a cada motor que lo tiene ({0}). Mientras no esté en «El del juego», pasa por delante de lo elegido en el menú del juego.",
+  mnGrpAll:"Para todos los motores",mnOwn_larp:"Propios de Larp",mnOwn_vodka:"Propios de Vodka",mnOwn_bogdy:"Propios de VIctory Bogdy",mnOwn_mandy:"Propios de Mandy",mnLaunch:"En el launcher",
+  mnL_pad_controls:"Modo de control",mnA_pad_controls:"Lo que escucha el juego: el mando y el teclado con el ratón, según el último usado, o solo uno de los dos.",
+  mnV_controls_pad:"Solo el mando",mnV_controls_mnk:"Solo teclado y ratón",
+  mnL_pad_prompts:"Botones mostrados",mnA_pad_prompts:"Los signos de los botones en las ayudas del juego: Xbox (A, B, X, Y), PlayStation (cruz, círculo, cuadrado, triángulo) o las teclas del teclado. El del juego sigue lo que se usa.",
+  mnV_prompts_xbox:"Xbox",mnV_prompts_playstation:"PlayStation",mnV_prompts_keys:"Teclas del teclado",
+  mnL_pad_triggers:"Gatillos adaptativos (DualSense)",mnA_pad_triggers:"Envía a un mando DualSense los efectos de gatillo del juego: su resistencia y su vibración.",
+  mnL_pad_strength:"Fuerza de los gatillos (DualSense)",mnA_pad_strength:"La fuerza de los efectos de los gatillos adaptativos: fuerte, media, suave o ningún efecto.",
+  mnV_strength_strong:"Fuerte",mnV_strength_medium:"Media",mnV_strength_weak:"Suave",mnV_strength_off:"Ningún efecto",mnNoVodka:"Vodka no conoce esta opción",
+  mnL_pad_haptics:"Respuesta háptica (DualSense)",mnA_pad_haptics:"Las vibraciones finas de un DualSense conectado por cable USB, hechas a partir del sonido que el juego les destina.",
+  mnL_pad_gain:"Fuerza de la respuesta háptica (DualSense)",mnA_pad_gain:"El nivel de esas vibraciones finas, en decibelios.",
+  mnL_pad_lightbar:"Barra de luz (DualSense)",mnA_pad_lightbar:"El color de la barra de luz: el que el juego va cambiando, un color fijo o apagada.",
+  mnV_lightbar_dynamic:"Efectos del juego",mnV_lightbar_off:"Apagada",mnV_lightbar_blue:"Azul",mnV_lightbar_red:"Roja",mnV_lightbar_amber:"Ámbar",mnV_lightbar_magenta:"Magenta",mnV_lightbar_white:"Blanca",
+  mnBuzz:"Vibraciones del launcher",mnBuzzAbout:"El mando vibra un poco al elegir una línea o al iniciar el juego en el launcher. El juego mantiene sus propias vibraciones."});
+/* fin lot manette */
 // --- What the engine recommends for this PC (`larp recommend`), and its performance panel from the start ---
 // Their texts, apart from the three dictionaries above.
 Object.assign(I18N.fr,{recTag:"recommandé",recLine:"Recommandé par Larp pour ce PC : {0}.",recPropose:"Appliquer les réglages que Larp recommande pour ton PC ?",
@@ -1932,7 +2065,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by0=keys=>ke
     by=(keys,sect)=>by0(keys).concat(LSET.filter(s=>s.section===sect&&![PERF,INGAME,RTALL].some(l=>l.includes(s.key))).map(lrow)),PLACED=["perf","game","rt"];
   return [
    {id:"home",name:T("secHome"),rows:homeRows()},
-   {id:"image",name:T("secImage"),rows:memHead(grouped(pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)&&!ADVPIC.includes(s.key)).map(lrow),GIMG,"grpOther"))},
+   {id:"image",name:T("secImage"),rows:memHead(grouped(pic.filter(s=>!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!RTALL.includes(s.key)&&!ADVPIC.includes(s.key)&&!padKey(s.key)).map(lrow),GIMG,"grpOther"))},
    {id:"perf",name:T("secPerf"),rows:recRows().concat(proRows(),[
      {id:"console",label:T("console"),about:T("consoleAbout"),
        val:()=>S.console==="series-x"?"Series X":"Series S",isSet:()=>true,opts:()=>[["series-s","Series S",T("consoleS"),false,recOf("console")==="series-s"],["series-x","Series X",T("consoleX"),false,recOf("console")==="series-x"]],
@@ -1946,7 +2079,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by0=keys=>ke
      {id:"gdir",label:T("gdir"),about:T("gdirAbout"),val:()=>!GAME?"…":GAME.ok?GAME.exe.split(/[\\/]/).slice(-2,-1)[0]||GAME.exe:T("gdirNone"),isSet:()=>!!GAME&&!GAME.ok,
        now:()=>GAME&&GAME.exe||T("gdirNone"),act:pickGame}])},
    {id:"kb",name:T("gKb"),rows:kbRows()},
-   {id:"adv",name:T("secAdv"),rows:grouped(LSET.filter(s=>(s.section!=="picture"||ADVPIC.includes(s.key))&&!PLACED.includes(s.section)&&!RTALL.includes(s.key)&&!PERF.includes(s.key)&&!INGAME.includes(s.key)).map(lrow),GADV,"grpTech")},
+   {id:"adv",name:T("secAdv"),rows:grouped(LSET.filter(s=>(s.section!=="picture"||ADVPIC.includes(s.key))&&!PLACED.includes(s.section)&&!RTALL.includes(s.key)&&!PERF.includes(s.key)&&!INGAME.includes(s.key)&&!padKey(s.key)).map(lrow),GADV,"grpTech")},
    // Moteurs: which engine starts the game, then Larp's lines, then Vodka's, each under its name.
    {id:"eng",name:T("grpEng"),rows:[
      warmRow(),
@@ -2045,7 +2178,7 @@ const GUIDE=[
  {id:"resume",icon:"resume",name:()=>T("gResume"),act:()=>{SND.back();post("overlay",{mode:"none"});}},
  {id:"home",icon:"home",name:()=>T("gHome"),sub:()=>T(heldStill()?"gHomeSubPause":"gHomeSub"),act:()=>{SND.open();post("overlay",{mode:"home"});}},
  {id:"set",icon:"sliders",name:()=>T("gSet"),sub:()=>qN()?T("gSetQ",qN()):T("gSetSub"),act:()=>gLevel("set")},
- {id:"keys",icon:"keys",when:()=>SECS.some(s=>s.id==="kb"),name:()=>T("gKeys"),sub:()=>T("gKeysSub",T("secKb")),act:()=>{SND.open();JUMP="kb";post("overlay",{mode:"home"});}},
+ {id:"keys",icon:"keys",when:()=>SECS.some(s=>s.id==="kb"),name:()=>T("gKeys"),sub:()=>T("gKeysSub",T("gKb")),act:()=>{SND.open();JUMP="kb";post("overlay",{mode:"home"});}},
  {id:"hold",icon:"stop",when:()=>menuPause()&&!PFAIL,name:()=>T(BEHIND?"gHoldOn":"gHoldOff"),sub:()=>T(BEHIND?"gHoldOnSub":"gHoldOffSub"),act:gHold},
  {id:"restart",icon:"restart",name:()=>T("gRestart"),sub:()=>qN()?T("gRestartSubQ",qN()):T("gRestartSub"),act:gRestart},
  {id:"close",icon:"power",name:()=>T("gClose"),sub:()=>T("gCloseSub"),
@@ -2247,6 +2380,7 @@ function page(still){const s=SECS[sec],pg=$("page"),kb=kbBoard(),g3=s.tab==="set
   else pg.innerHTML=LISTPANEL;
   const box=$("rows");ROWEL=[];let more=null;
   s.rows.forEach((r,i)=>{const d=document.createElement("div");ROWEL.push(d);let at=null;
+    if(r.part){const h=document.createElement("div");h.className="grp mn-part";h.textContent=T(r.part);box.appendChild(h);}
     if(r.grp){const h=document.createElement("div");h.className="grp";h.textContent=T(r.grp);box.appendChild(h);}
     if(r.head){d.note=document.createElement("div");d.note.className="note";d.note.innerHTML="<b></b><span></span>"+(r.bar?'<div class="meter"><i></i></div>':"");box.appendChild(d.note);}
     // Home: Play in its line with the state beside it, the engine under it, the small actions side by side, what is new on the right.
@@ -2320,7 +2454,7 @@ function nav(k){if(NEWS){if(k==="a"||k==="b")newsClose();return;}if(CCARM&&k!=="
     if(r.eng)return engStep(k==="right"?1:-1);if(to&&(sm(r)&&sm(to)||k==="right"&&sm(r)&&to.id==="news"||k==="left"&&r.id==="news"&&sm(to))){rcur=n;SND.move();return draw();}return SND.no();}
   if(k==="a"||(k==="right"&&s.rows[rcur].opts))return enter();
   if(k==="left"&&s.tab==="set"){zone="groups";SND.move();return draw();}
-  if(k==="b"&&s.id==="kb"&&KBVIEW==="list"){KBVIEW="board";SND.back();return draw();}
+  if(k==="b"&&s.id==="kb"&&KBVIEW==="list"&&kbBoardOk()){KBVIEW="board";SND.back();return draw();}
   if(k==="b"&&s.tab==="set"){zone="groups";SND.back();return draw();}
   if(k==="b"){if(OVER==="home"&&sec===0){SND.back();return post("overlay",{mode:"none"});}if(sec!==0){sec=0;rcur=0;SND.back();return draw();}return homeQuit();}
 }
@@ -2398,7 +2532,7 @@ function kindOf(p){if(!p)return "key";const id=p.id.toLowerCase();
   if(id.includes("054c")||id.includes("dualshock")||id.includes("wireless controller"))return "ps4";return "xbox";}
 function hints(kind){const ps=kind==="ps"||kind==="ps4",s=SIGNS[ps?"ps":kind];$("padicon").setAttribute("href",kind==="key"?"#i-keys":ps?"#i-pad-ps":"#i-pad-xbox");document.body.classList.toggle("ps",ps);document.body.classList.toggle("key",kind==="key");
   [["k-a",0],["k-b",1],["k-x",2],["k-y",5]].forEach(([id,i])=>$(id).textContent=s[i]);signs();$("pad").classList.toggle("on",kind!=="key");$("padname").textContent=NAMES[kind];}
-function buzz(p,ms,weak,strong){try{const a=p.vibrationActuator;if(a&&!MUTE)a.playEffect("dual-rumble",{duration:ms,weakMagnitude:weak,strongMagnitude:strong});}catch(e){}}
+function buzz(p,ms,weak,strong){try{const a=p.vibrationActuator;if(a&&!MUTE&&padBuzzOn())a.playEffect("dual-rumble",{duration:ms,weakMagnitude:weak,strongMagnitude:strong});}catch(e){}}
 let PAD=null,NATS=[],USED="",padCount=0;
 addEventListener("gamepadconnected",()=>post("pads"));addEventListener("gamepaddisconnected",()=>post("pads"));
 // The battery as the launcher read it: a level, charging, or on its cable.
@@ -2914,7 +3048,7 @@ function tourSteps(){const has=id=>SECS.some(s=>s.id===id),open=r=>!!r&&!!r.opts
       wait:{keys:["right","a"],can:()=>open(SECS[sec].rows[rcur]),done:()=>zone==="opts",click:e=>{const i=ROWEL.findIndex(d=>d.contains&&d.contains(e.target));return i>=0&&open(SECS[sec].rows[i]);}}},
     set&&{id:"panel",sec:set,row:open,open:true,el:()=>$("panel"),say:()=>[tk("a")],doing:()=>T("trPanelDo",tk("b")),wait:{keys:["b","left","up","down"],done:()=>zone==="list"}},
     {id:"perf",sec:"perf",el:()=>$("rows")},
-    {id:"kb",sec:"kb",el:()=>$("page")},
+    kbBoardOk()&&{id:"kb",sec:"kb",el:()=>$("page")},
     {id:"mods",sec:"mods",el:()=>$("rows")||$("page")},
     {id:"up",sec:"eng",row:r=>r.id==="engup",el:at},
     {id:"st",sec:"store",row:r=>r===stTour(),el:t=>at(t)||$("page")},
@@ -3256,7 +3390,7 @@ post("init");
 
 // --- The pages of 0.9: the seven tabs' names, Réglages' groups, the engines' warm-up and Vodka's removal ---
 Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegardes",tabAch:"Succès",tabShot:"Captures",tabMods:"Mods",tabStore:"Stockage",
-  gKb:"Clavier et souris",grpDisp:"Écran",grpScale:"Mise à l'échelle et netteté",grpFx:"Effets d'image",grpOther:"Autres",grpFlow:"Fluidité",grpLoad:"Charge du PC",grpPanel:"Panneau de performances",grpStick:"Sticks de la manette",proRow:"Profil PS5 Pro (Vodka)",proAbout:"Le jeu tourne en Series X et 47 réglages de détail sont montés d'un coup : reflets, miroirs, ombres, éclairage, eau, textures des véhicules, ray tracing plus poussé. C'est le profil du launcher de Vodka 0.8, pas les réglages de la vraie console. Demande 12 Go de mémoire vidéo et coûte des images par seconde. Tes réglages d'avant sont gardés : le même bouton les remet. Vodka seulement.",proOff:"Désactivé",proOn:"Actif",proOnBack:"Actif · appuie pour revenir",proQ:"Activer le profil PS5 Pro ?",proText:"47 réglages de détail de Vodka passent au niveau du profil. Tes réglages actuels sont gardés pour pouvoir revenir en arrière.",proYes:"Activer",proBackQ:"Revenir à tes réglages ?",proBackText:"Les réglages que le profil PS5 Pro a remplacés sont remis comme ils étaient.",proBackYes:"Revenir",proDone:"Profil PS5 Pro activé : {0} réglages changés.",proBackDone:"Tes réglages sont remis : {0} réglages changés.",proRun:"Ferme le jeu avant de changer de profil.",grpPadMap:"Manette",grpShadow:"Ombres",grpWater:"Eau",grpTex:"Textures",grpDist:"Distance et détail",grpLight:"Éclairage et reflets",grpChar:"Personnages et effets",grpTech:"Technique",grpEng:"Moteurs",grpLauncher:"Launcher",grpRun:"Au lancement",grpLarp:"Larp",grpVodka:"Vodka",
+  gKb:"Clavier, souris et manette",grpDisp:"Écran",grpScale:"Mise à l'échelle et netteté",grpFx:"Effets d'image",grpOther:"Autres",grpFlow:"Fluidité",grpLoad:"Charge du PC",grpPanel:"Panneau de performances",grpStick:"Sticks de la manette",proRow:"Profil PS5 Pro (Vodka)",proAbout:"Le jeu tourne en Series X et 47 réglages de détail sont montés d'un coup : reflets, miroirs, ombres, éclairage, eau, textures des véhicules, ray tracing plus poussé. C'est le profil du launcher de Vodka 0.8, pas les réglages de la vraie console. Demande 12 Go de mémoire vidéo et coûte des images par seconde. Tes réglages d'avant sont gardés : le même bouton les remet. Vodka seulement.",proOff:"Désactivé",proOn:"Actif",proOnBack:"Actif · appuie pour revenir",proQ:"Activer le profil PS5 Pro ?",proText:"47 réglages de détail de Vodka passent au niveau du profil. Tes réglages actuels sont gardés pour pouvoir revenir en arrière.",proYes:"Activer",proBackQ:"Revenir à tes réglages ?",proBackText:"Les réglages que le profil PS5 Pro a remplacés sont remis comme ils étaient.",proBackYes:"Revenir",proDone:"Profil PS5 Pro activé : {0} réglages changés.",proBackDone:"Tes réglages sont remis : {0} réglages changés.",proRun:"Ferme le jeu avant de changer de profil.",grpPadMap:"Manette",grpShadow:"Ombres",grpWater:"Eau",grpTex:"Textures",grpDist:"Distance et détail",grpLight:"Éclairage et reflets",grpChar:"Personnages et effets",grpTech:"Technique",grpEng:"Moteurs",grpLauncher:"Launcher",grpRun:"Au lancement",grpLarp:"Larp",grpVodka:"Vodka",
   modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Dossier des mods de Vodka",vmodsAbout:"Vodka a son propre dossier de mods (vodka\\mods), à part de celui de Larp : les mods de Larp ne s'y chargent pas. Ouvre-le pour y poser les siens, puis reviens : ils apparaissent ici.",modsBogdy:"Mods de VIctory Bogdy",bmods:"Dossier des mods de VIctory Bogdy",bmodsAbout:"VIctory Bogdy a son propre dossier de mods (bogdy\\bin\\mods), à part de ceux de Larp et de Vodka. Ouvre-le pour y poser les siens, puis reviens : ils apparaissent ici. Avec un mod à toi actif dans ce dossier, le jeu ne débloque aucun succès.",modAboutBM:"Le Bogdy Menu est livré avec le moteur : il ne coupe pas les succès.",bogdyHead:"VIctory Bogdy",stBogdy:"Moteur VIctory Bogdy",stBogdyAbout:"La place que prend le moteur VIctory Bogdy installé (dossier bogdy\\bin). Il ne se supprime pas ici.",stBogdyCache:"Cache du launcher VIctory Bogdy",stBogdyCacheAbout:"VIctory Bogdy lit le cache de shaders que son propre launcher a rempli sur ce PC, en dehors du dossier du jeu. Il est compté ici pour voir la place qu'il prend ; il ne se supprime pas depuis ce launcher.",
   stVodka:"Moteur Vodka",stVodkaAbout:"La place que prend le moteur Vodka installé, à côté de Larp.",stShared:"Launcher et autres",stOldHead:"Ce qui ne sert plus",stK_logs:"Journaux",stA_logs:"Les journaux que le moteur écrit à chaque lancement. Ils servent à comprendre un plantage ; les supprimer ne change rien au jeu.",
   svCardAbout:"Les sauvegardes de {0}, telles que le jeu les a écrites : quand elles ont changé pour la dernière fois et la place qu'elles prennent.",svCardNone:"{0} n'a pas encore de sauvegardes de ce jeu.",
@@ -3277,7 +3411,7 @@ Object.assign(I18N.fr,{tabHome:"Accueil",tabSet:"Réglages",tabSaves:"Sauvegarde
   trUpX:"Dans Réglages, Moteurs, le moteur vérifie s'il existe une version plus récente et l'installe d'ici ; tes sauvegardes et tes réglages sont gardés.",
   trEndX:"Ce tour se revoit quand tu veux dans Réglages, Launcher, ligne « Revoir le tutoriel »."});
 Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:"Achievements",tabShot:"Captures",tabMods:"Mods",tabStore:"Storage",
-  gKb:"Keyboard and mouse",grpDisp:"Screen",grpScale:"Scaling and sharpness",grpFx:"Picture effects",grpOther:"Others",grpFlow:"Smoothness",grpLoad:"Load on the PC",grpPanel:"Performance panel",grpStick:"Controller sticks",proRow:"PS5 Pro profile (Vodka)",proAbout:"The game runs as Series X and 47 detail settings are raised at once: reflections, mirrors, shadows, lighting, water, vehicle textures, heavier ray tracing. It is the profile of Vodka 0.8's launcher, not the real console's settings. Needs 12 GB of video memory and costs frames per second. Your settings from before are kept: the same button puts them back. Vodka only.",proOff:"Off",proOn:"On",proOnBack:"On · press to go back",proQ:"Turn the PS5 Pro profile on?",proText:"47 of Vodka's detail settings go to the profile's level. Your current settings are kept so you can go back.",proYes:"Turn on",proBackQ:"Go back to your settings?",proBackText:"The settings the PS5 Pro profile replaced are put back as they were.",proBackYes:"Go back",proDone:"PS5 Pro profile on: {0} settings changed.",proBackDone:"Your settings are back: {0} settings changed.",proRun:"Close the game before changing the profile.",grpPadMap:"Gamepad",grpShadow:"Shadows",grpWater:"Water",grpTex:"Textures",grpDist:"Distance and detail",grpLight:"Lighting and reflections",grpChar:"Characters and effects",grpTech:"Technical",grpEng:"Engines",grpLauncher:"Launcher",grpRun:"At start",grpLarp:"Larp",grpVodka:"Vodka",
+  gKb:"Keyboard, mouse and controller",grpDisp:"Screen",grpScale:"Scaling and sharpness",grpFx:"Picture effects",grpOther:"Others",grpFlow:"Smoothness",grpLoad:"Load on the PC",grpPanel:"Performance panel",grpStick:"Controller sticks",proRow:"PS5 Pro profile (Vodka)",proAbout:"The game runs as Series X and 47 detail settings are raised at once: reflections, mirrors, shadows, lighting, water, vehicle textures, heavier ray tracing. It is the profile of Vodka 0.8's launcher, not the real console's settings. Needs 12 GB of video memory and costs frames per second. Your settings from before are kept: the same button puts them back. Vodka only.",proOff:"Off",proOn:"On",proOnBack:"On · press to go back",proQ:"Turn the PS5 Pro profile on?",proText:"47 of Vodka's detail settings go to the profile's level. Your current settings are kept so you can go back.",proYes:"Turn on",proBackQ:"Go back to your settings?",proBackText:"The settings the PS5 Pro profile replaced are put back as they were.",proBackYes:"Go back",proDone:"PS5 Pro profile on: {0} settings changed.",proBackDone:"Your settings are back: {0} settings changed.",proRun:"Close the game before changing the profile.",grpPadMap:"Gamepad",grpShadow:"Shadows",grpWater:"Water",grpTex:"Textures",grpDist:"Distance and detail",grpLight:"Lighting and reflections",grpChar:"Characters and effects",grpTech:"Technical",grpEng:"Engines",grpLauncher:"Launcher",grpRun:"At start",grpLarp:"Larp",grpVodka:"Vodka",
   modsLarp:"Larp's mods",modsVodka:"Vodka's mods",vmods:"Vodka's mods folder",vmodsAbout:"Vodka has its own mods folder (vodka\\mods), apart from Larp's: Larp's mods are not loaded from it. Open it to add its mods, then come back: they appear here.",modsBogdy:"VIctory Bogdy's mods",bmods:"VIctory Bogdy's mods folder",bmodsAbout:"VIctory Bogdy has its own mods folder (bogdy\\bin\\mods), apart from Larp's and Vodka's. Open it to add its mods, then come back: they appear here. With a mod of yours active in that folder, the game unlocks no achievement.",modAboutBM:"The Bogdy Menu comes with the engine: it does not turn the achievements off.",bogdyHead:"VIctory Bogdy",stBogdy:"VIctory Bogdy engine",stBogdyAbout:"The space taken by the VIctory Bogdy engine installed (folder bogdy\\bin). It cannot be deleted here.",stBogdyCache:"VIctory Bogdy launcher's cache",stBogdyCacheAbout:"VIctory Bogdy reads the shader cache its own launcher filled on this PC, outside the game's folder. It is counted here to show the space it takes; it cannot be deleted from this launcher.",
   stVodka:"Vodka engine",stVodkaAbout:"The space taken by the Vodka engine installed beside Larp.",stShared:"Launcher and others",stOldHead:"No longer used",stK_logs:"Logs",stA_logs:"The logs the engine writes at each start. They help understand a crash; deleting them changes nothing in the game.",
   svCardAbout:"{0}'s saves, as the game wrote them: when they last changed and the space they take.",svCardNone:"{0} has no saves of this game yet.",
@@ -3298,7 +3432,7 @@ Object.assign(I18N.en,{tabHome:"Home",tabSet:"Settings",tabSaves:"Saves",tabAch:
   trUpX:"In Settings, Engines, the engine checks whether a newer version exists and installs it from here; your saves and settings are kept.",
   trEndX:"You can take this tour again whenever you like in Settings, Launcher, “Replay the tutorial”."});
 Object.assign(I18N.es,{tabHome:"Inicio",tabSet:"Ajustes",tabSaves:"Partidas",tabAch:"Logros",tabShot:"Capturas",tabMods:"Mods",tabStore:"Almacenamiento",
-  gKb:"Teclado y ratón",grpDisp:"Pantalla",grpScale:"Escalado y nitidez",grpFx:"Efectos de imagen",grpOther:"Otros",grpFlow:"Fluidez",grpLoad:"Carga del PC",grpPanel:"Panel de rendimiento",grpStick:"Sticks del mando",proRow:"Perfil PS5 Pro (Vodka)",proAbout:"El juego funciona como Series X y 47 ajustes de detalle suben de golpe: reflejos, espejos, sombras, iluminación, agua, texturas de vehículos, trazado de rayos más exigente. Es el perfil del launcher de Vodka 0.8, no los ajustes de la consola real. Pide 12 GB de memoria de vídeo y cuesta imágenes por segundo. Tus ajustes de antes se guardan: el mismo botón los devuelve. Solo Vodka.",proOff:"Desactivado",proOn:"Activo",proOnBack:"Activo · pulsa para volver",proQ:"¿Activar el perfil PS5 Pro?",proText:"47 ajustes de detalle de Vodka pasan al nivel del perfil. Tus ajustes actuales se guardan para poder volver.",proYes:"Activar",proBackQ:"¿Volver a tus ajustes?",proBackText:"Los ajustes que el perfil PS5 Pro sustituyó vuelven a como estaban.",proBackYes:"Volver",proDone:"Perfil PS5 Pro activado: {0} ajustes cambiados.",proBackDone:"Tus ajustes han vuelto: {0} ajustes cambiados.",proRun:"Cierra el juego antes de cambiar de perfil.",grpPadMap:"Mando",grpShadow:"Sombras",grpWater:"Agua",grpTex:"Texturas",grpDist:"Distancia y detalle",grpLight:"Iluminación y reflejos",grpChar:"Personajes y efectos",grpTech:"Técnico",grpEng:"Motores",grpLauncher:"Launcher",grpRun:"Al iniciar",grpLarp:"Larp",grpVodka:"Vodka",
+  gKb:"Teclado, ratón y mando",grpDisp:"Pantalla",grpScale:"Escalado y nitidez",grpFx:"Efectos de imagen",grpOther:"Otros",grpFlow:"Fluidez",grpLoad:"Carga del PC",grpPanel:"Panel de rendimiento",grpStick:"Sticks del mando",proRow:"Perfil PS5 Pro (Vodka)",proAbout:"El juego funciona como Series X y 47 ajustes de detalle suben de golpe: reflejos, espejos, sombras, iluminación, agua, texturas de vehículos, trazado de rayos más exigente. Es el perfil del launcher de Vodka 0.8, no los ajustes de la consola real. Pide 12 GB de memoria de vídeo y cuesta imágenes por segundo. Tus ajustes de antes se guardan: el mismo botón los devuelve. Solo Vodka.",proOff:"Desactivado",proOn:"Activo",proOnBack:"Activo · pulsa para volver",proQ:"¿Activar el perfil PS5 Pro?",proText:"47 ajustes de detalle de Vodka pasan al nivel del perfil. Tus ajustes actuales se guardan para poder volver.",proYes:"Activar",proBackQ:"¿Volver a tus ajustes?",proBackText:"Los ajustes que el perfil PS5 Pro sustituyó vuelven a como estaban.",proBackYes:"Volver",proDone:"Perfil PS5 Pro activado: {0} ajustes cambiados.",proBackDone:"Tus ajustes han vuelto: {0} ajustes cambiados.",proRun:"Cierra el juego antes de cambiar de perfil.",grpPadMap:"Mando",grpShadow:"Sombras",grpWater:"Agua",grpTex:"Texturas",grpDist:"Distancia y detalle",grpLight:"Iluminación y reflejos",grpChar:"Personajes y efectos",grpTech:"Técnico",grpEng:"Motores",grpLauncher:"Launcher",grpRun:"Al iniciar",grpLarp:"Larp",grpVodka:"Vodka",
   modsLarp:"Mods de Larp",modsVodka:"Mods de Vodka",vmods:"Carpeta de mods de Vodka",vmodsAbout:"Vodka tiene su propia carpeta de mods (vodka\\mods), aparte de la de Larp: los mods de Larp no se cargan desde ella. Ábrela para poner sus mods y vuelve: aparecen aquí.",modsBogdy:"Mods de VIctory Bogdy",bmods:"Carpeta de mods de VIctory Bogdy",bmodsAbout:"VIctory Bogdy tiene su propia carpeta de mods (bogdy\\bin\\mods), aparte de las de Larp y Vodka. Ábrela para poner sus mods y vuelve: aparecen aquí. Con un mod tuyo activo en esa carpeta, el juego no desbloquea ningún logro.",modAboutBM:"El Bogdy Menu viene con el motor: no desactiva los logros.",bogdyHead:"VIctory Bogdy",stBogdy:"Motor VIctory Bogdy",stBogdyAbout:"El espacio que ocupa el motor VIctory Bogdy instalado (carpeta bogdy\\bin). No se elimina aquí.",stBogdyCache:"Caché del launcher de VIctory Bogdy",stBogdyCacheAbout:"VIctory Bogdy lee la caché de shaders que su propio launcher llenó en este PC, fuera de la carpeta del juego. Se cuenta aquí para ver el espacio que ocupa; no se elimina desde este launcher.",
   stVodka:"Motor Vodka",stVodkaAbout:"El espacio que ocupa el motor Vodka instalado junto a Larp.",stShared:"Launcher y otros",stOldHead:"Lo que ya no sirve",stK_logs:"Registros",stA_logs:"Los registros que el motor escribe en cada inicio. Sirven para entender un cierre; borrarlos no cambia nada en el juego.",
   svCardAbout:"Las partidas de {0}, tal como las escribió el juego: cuándo cambiaron por última vez y el espacio que ocupan.",svCardNone:"{0} todavía no tiene partidas de este juego.",
