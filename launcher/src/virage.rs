@@ -965,6 +965,53 @@ pub fn interrupted(mut runs: Vec<Record>) -> Vec<Record> {
 // --- The queue ---
 
 /// The engines a request runs, in order: the one asked for, or with `all` every engine installed.
+/// A mods loader put next to an engine's program under the name of a system file (ViceHook's `xinput1_4.dll`): Windows loads
+/// it with the engine whatever the engine's own "no mods" switch says, and it loads `mods\ViceHook.dll` and what hangs on it
+/// (seen in Vodka's benchmark of 2026-12-21). For a run it is put aside under another name, so Windows takes the system's
+/// file, and put back when the run ends; `loaders_back` puts back one left aside by a launcher that was closed meanwhile.
+const LOADER: &str = "xinput1_4.dll";
+const LOADER_ASIDE: &str = "xinput1_4.dll.cta-aside";
+const LOADER_MARK: &[u8] = b"ViceHook loader";
+
+pub struct LoaderAside(PathBuf);
+
+impl Drop for LoaderAside {
+    fn drop(&mut self) {
+        loader_back(&self.0);
+    }
+}
+
+/// The loader of `bin` put aside, if there is one and it is a mods loader (never another file of that name).
+pub fn loader_aside(bin: &Path) -> Option<LoaderAside> {
+    loader_back(bin);
+    let on = bin.join(LOADER);
+    let b = fs::read(&on).ok()?;
+    if !b.windows(LOADER_MARK.len()).any(|w| w == LOADER_MARK) {
+        return None;
+    }
+    fs::rename(&on, bin.join(LOADER_ASIDE)).ok().map(|_| LoaderAside(bin.to_path_buf()))
+}
+
+/// The loader of `bin` back under its name, unless one is there (then the one aside is the older: removed).
+pub fn loader_back(bin: &Path) {
+    let (on, aside) = (bin.join(LOADER), bin.join(LOADER_ASIDE));
+    if !aside.is_file() {
+        return;
+    }
+    if on.exists() {
+        let _ = fs::remove_file(&aside);
+    } else {
+        let _ = fs::rename(&aside, &on);
+    }
+}
+
+/// Every engine's loader back, at the launcher's start.
+pub fn loaders_back(root: &Path) {
+    for e in ["larp", "vodka", "bogdy"] {
+        loader_back(&root.join(e).join("bin"));
+    }
+}
+
 /// The engines VIrage is not offered for, for now. Larp 1.4: the card is lost about 30 s in, when the tool opens the pause
 /// menu (four runs of 2026-12-21, never in a normal game); the owner's choice until a way is found.
 pub const OFF: &[&str] = &["larp"];
@@ -1064,6 +1111,8 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     cmd.stdout(out).stderr(err);
     let _ = fs::write(dirs.dir.join("cta.json"), serde_json::to_string_pretty(&rec).unwrap_or_default());
     keep(root, rec.clone());
+    // Mods off means the loader beside the engine too, for the length of the run.
+    let _loader = plan.exe.parent().and_then(loader_aside);
     let began = std::time::Instant::now();
     let mut child = match cmd.spawn() {
         Ok(c) => c,
@@ -1156,6 +1205,30 @@ mod tests {
     fn put(p: &Path, b: &[u8]) {
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(p, b).unwrap();
+    }
+
+    #[test]
+    fn a_mods_loader_beside_the_engine_is_aside_for_a_run_and_back_after() {
+        let bin = std::env::temp_dir().join(format!("cta_loader_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&bin);
+        fs::create_dir_all(&bin).unwrap();
+        // Another file of that name is left alone.
+        fs::write(bin.join(LOADER), b"some other xinput").unwrap();
+        assert!(loader_aside(&bin).is_none() && bin.join(LOADER).is_file());
+        fs::write(bin.join(LOADER), b"..ViceHook loader: loads ViceHook.dll..").unwrap();
+        {
+            let _g = loader_aside(&bin).expect("put aside");
+            assert!(!bin.join(LOADER).exists() && bin.join(LOADER_ASIDE).is_file());
+        }
+        assert!(bin.join(LOADER).is_file() && !bin.join(LOADER_ASIDE).exists(), "back when the run ends");
+        // Left aside by a launcher closed meanwhile: back at the next start; a new one put there meanwhile wins.
+        fs::rename(bin.join(LOADER), bin.join(LOADER_ASIDE)).unwrap();
+        loader_back(&bin);
+        assert!(bin.join(LOADER).is_file() && !bin.join(LOADER_ASIDE).exists());
+        fs::write(bin.join(LOADER_ASIDE), b"old").unwrap();
+        loader_back(&bin);
+        assert!(fs::read(bin.join(LOADER)).unwrap().starts_with(b"..ViceHook") && !bin.join(LOADER_ASIDE).exists());
+        let _ = fs::remove_dir_all(&bin);
     }
 
     #[test]

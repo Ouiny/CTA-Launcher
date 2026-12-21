@@ -2299,6 +2299,8 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
 
 fn main() -> wry::Result<()> {
     let root = backend::find_root();
+    // A mods loader put aside for a benchmark and not put back (launcher closed during the run).
+    virage::loaders_back(&root);
     if std::env::args().any(|a| a == "--test-self") {
         // Check: this launcher's version against its newest release, and with `--update` the swap, to a file.
         let mut lines = vec![format!("{} {:?}", backend::launcher_version(), backend::launcher_latest())];

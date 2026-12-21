@@ -1690,11 +1690,14 @@ const KSINGLE=["aim_key","shoot_key","handbrake","right_stick_mouse","vodka:Quic
   KVCTX={"vodka:VehicleAim":"car","vodka:QuickThrow":"aim","vodka:SwitchShoulder":"aim","vodka:Dive":"swim"},
   KLARP=["walk","left_stick_drag","right_stick_drag","flight_throttle_up","flight_throttle_down","flight_roll_left","flight_roll_right","flight_fire"],
   kown=c=>/^vodka:/.test(c),khas=c=>BIND.items.some(b=>b.control===c),
-  kbgc=()=>KBGC.map(([g,cs])=>[g,KALONE?cs.filter(khas):cs]).concat([["kcgVod",BIND.items.map(b=>b.control).filter(kown)]]).filter(g=>g[1].length),
+  // Both engines installed: the list is the chosen engine's (what only the other has is left out, still written with it);
+  // no engine chosen, or another one: everything, Vodka's own under its family. No engine name in brackets on a line.
+  kbSel=()=>{const e=KBOTH&&typeof engChosen==="function"?engChosen():"";return e==="larp"||e==="vodka"?e:"";},
+  kbgc=()=>KBGC.map(([g,cs])=>[g,KALONE?cs.filter(khas):kbSel()==="vodka"?cs.filter(c=>!KLARP.includes(c)):cs]).concat(kbSel()==="larp"?[]:[["kcgVod",BIND.items.map(b=>b.control).filter(kown)]]).filter(g=>g[1].length),
   kctx=c=>KVCTX[c]||(kown(c)?"foot":/^flight_/.test(c)?"fly":["handbrake","horn","radio_wheel","headlights"].includes(c)?"car":"foot"),
   kmeet=(a,b)=>!kbCity()||kctx(a)===kctx(b),kbg=()=>kbCity()?kbgc():KBG,
   klab=c=>{const n=c.slice(6);return !kown(c)?T("kc_"+c):/^Look/.test(n)?T("kb"+n)+"|"+T("kbS"+n):T("kv_"+n);},
-  kfull=c=>kbCity()?(f=>KBOTH&&kown(c)?T("kbOnlyVodka",f):KBOTH&&KLARP.includes(c)?T("kbOnlyLarp",f):f)(klab(c).split("|")[0]):T("kb"+c),kshort=c=>kbCity()?klab(c).split("|")[1]:T("kbS"+c);
+  kfull=c=>kbCity()?klab(c).split("|")[0]:T("kb"+c),kshort=c=>kbCity()?klab(c).split("|")[1]:T("kbS"+c);
 let KBOTH=false,KALONE=false;
 // The letters larp-amd reads by their place on the keyboard (a US keyboard's letter names that place); others by the layout's key.
 // LarpCity reads every letter by the layout's key, as the keyboard writes it.
@@ -4814,6 +4817,25 @@ function detDone(m){ATT=false;STK=null;const e=typeof m.engine==="string"?m.engi
   if(m.type==="engine_imported")detDone(m);
   if(m.type==="error"&&ATT){ATT=false;draw();}};}
 /* end lot m-detect */
+/* wording for four engines: lines written when there were two */
+Object.assign(I18N.fr,{kbShared:"Touches communes à Larp et Vodka",kbSharedAbout:"Une touche changée ici est écrite pour Larp et pour Vodka. La liste montre les actions du moteur choisi. Pour Vodka, les touches sont écrites telles quelles : son réglage qui les déplace selon la disposition de la manette est coupé. Son fichier d'avant est gardé à côté, en bindings.ini.bak.",
+  engMissingAny:"Le launcher a besoin d'un moteur pour lancer le jeu : installe-en un, ou reprends un moteur que tu as déjà.",
+  vodkaAbout:"Un moteur dérivé de Larp et publié par d'autres (skuza-oss/vodka). Il s'installe à côté des autres, avec ses propres réglages et son propre cache de shaders. Son auteur annonce le support AMD comme expérimental.",
+  engPickText:"Plusieurs moteurs sont installés. Ce choix se fixe dans Moteurs.",
+  warmAboutAsk:"Prépare d'avance les shaders du moteur qui va lancer le jeu. Plusieurs moteurs sont installés et le moteur est demandé à chaque lancement : le launcher te demande d'abord lequel.",
+  vwWhich:"Plusieurs moteurs sont installés et le moteur est demandé à chaque lancement : pour lequel préparer les shaders ?"});
+Object.assign(I18N.en,{kbShared:"Keys shared by Larp and Vodka",kbSharedAbout:"A key changed here is written for Larp and for Vodka. The list shows the chosen engine's actions. For Vodka the keys are written as they are: its setting that moves them with the controller layout is turned off. Its former file is kept beside it, as bindings.ini.bak.",
+  engMissingAny:"The launcher needs an engine to run the game: install one, or take over an engine you already have.",
+  vodkaAbout:"An engine derived from Larp and published by other people (skuza-oss/vodka). It installs beside the others, with its own settings and its own shader cache. Its author calls AMD support experimental.",
+  engPickText:"Several engines are installed. This choice is fixed in Engines.",
+  warmAboutAsk:"Prepares ahead of time the shaders of the engine that will start the game. Several engines are installed and the engine is asked at each start: the launcher asks you which one first.",
+  vwWhich:"Several engines are installed and the engine is asked at each start: which one should the shaders be prepared for?"});
+Object.assign(I18N.es,{kbShared:"Teclas comunes a Larp y Vodka",kbSharedAbout:"Una tecla cambiada aquí se escribe para Larp y para Vodka. La lista muestra las acciones del motor elegido. Para Vodka las teclas se escriben tal cual: su ajuste que las mueve según la disposición del mando queda desactivado. Su archivo anterior se guarda al lado, como bindings.ini.bak.",
+  engMissingAny:"El launcher necesita un motor para iniciar el juego: instala uno, o recupera un motor que ya tengas.",
+  vodkaAbout:"Un motor derivado de Larp y publicado por otras personas (skuza-oss/vodka). Se instala junto a los demás, con sus propios ajustes y su propia caché de shaders. Su autor considera experimental el soporte de AMD.",
+  engPickText:"Hay varios motores instalados. Esta elección se fija en Motores.",
+  warmAboutAsk:"Prepara por adelantado los shaders del motor que va a iniciar el juego. Hay varios motores instalados y el motor se pregunta en cada inicio: el launcher te pregunta primero cuál.",
+  vwWhich:"Hay varios motores instalados y el motor se pregunta en cada inicio: ¿para cuál preparar los shaders?"});
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

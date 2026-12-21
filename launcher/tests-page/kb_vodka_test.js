@@ -24,7 +24,7 @@ const rows=()=>R("SECS[sec].rows.map(r=>r.id).join(',')"),go=id=>R(`zone="list";
   mat=n=>R(`KCH=-1;KC=${mk(n)};zone="list";draw();`),mm=n=>R(`(k=>({leg:k.leg,acts:k.acts,imp:k.imp,bad:!!k.bad}))(KEYS[${mk(n)}])`);
 
 host({type:"init",settings:{console:"series-s",display:{lang:"fr"},overrides:{}},root:"C:\\g",running:false});
-host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv"});
+host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false}});
 host({type:"larp_settings",items:[]});
 const own=[["vodka:Sprint",[]],["vodka:QuickThrow",["G"]],["vodka:SwitchShoulder",["X"]],["vodka:Dive",["Ctrl"]],["vodka:VehicleAim",["Mouse2"]],["vodka:LookUp",["I"]]].map(([control,keys])=>({control,keys,note:""}));
 // Both engines: Larp's actions, then Vodka's own controls in a family of their own; a change of one names it as it came.
@@ -34,7 +34,12 @@ R(`sec=SECS.findIndex(s=>s.id==='kb');KBVIEW="list";zone="list";draw();`);
 ok(R("KBOTH&&!KALONE&&kbCity()"),"both engines, one list");
 ok(R("kbg().map(g=>g[0]).join()")==="kcgMove,kcgFight,kcgAct,kcgMenu,kcgCam,kcgCar,kcgFly,kcgVod","families: "+R("kbg().map(g=>g[0]).join()"));
 ok(/kb_vodka:Dive/.test(rows())&&/kbshared/.test(rows())&&/kcprofile/.test(rows()),"rows: "+rows());
-ok(R(`kfull("vodka:Dive")`)==="Plonger (Vodka)"&&R(`kshort("vodka:Dive")`)==="Plonger"&&R(`kfull("walk")`).endsWith("(Larp)")&&!/\(/.test(R(`kfull("horn")`).replace("(L3)","")),"labels: "+R(`kfull("vodka:Dive")+" / "+kfull("walk")+" / "+kfull("horn")`));
+ok(R(`kfull("vodka:Dive")`)==="Plonger"&&R(`kshort("vodka:Dive")`)==="Plonger"&&!/\((Larp|Vodka)\)/.test(R(`kfull("walk")+kfull("horn")`)),"labels, no engine name in brackets: "+R(`kfull("vodka:Dive")+" / "+kfull("walk")+" / "+kfull("horn")`));
+// The chosen engine's list: with Vodka chosen what only Larp has is left out; with Larp chosen Vodka's own family is; none chosen, everything.
+{const all=R("kbg().map(g=>g[1]).flat().join()");R(`S.display.engine_run="vodka";rcur=0;zone="list";draw();`);const v=R("kbg().map(g=>g[1]).flat().join()");
+  ok(R("kbSel()")==="vodka"&&!/(^|,)walk(,|$)/.test(v)&&/vodka:Dive/.test(v)&&/(^|,)horn(,|$)/.test(v),"Vodka chosen: "+v);
+  R(`S.display.engine_run="larp";rcur=0;zone="list";draw();`);const l=R("kbg().map(g=>g[1]).flat().join()");ok(!/vodka:/.test(l)&&/(^|,)walk(,|$)/.test(l)&&!/kb_vodka:Dive/.test(R("sections().find(s=>s.id==='kb').rows.map(r=>r.id).join()")),"Larp chosen: "+l);
+  R(`S.display.engine_run="";rcur=0;zone="list";draw();`);ok(R("kbg().map(g=>g[1]).flat().join()")===all&&/vodka:Dive/.test(all)&&/(^|,)walk(,|$)/.test(all),"none chosen: everything");}
 ok(R(`kfull("vodka:LookUp")`).startsWith("Regarder en haut")&&R(`kctx("vodka:Dive")`)==="swim"&&R(`kctx("vodka:VehicleAim")`)==="car"&&R(`KSINGLE.includes("vodka:Dive")`),"contexts and one-key controls");
 // Ctrl is reload on foot (Classic) and Vodka's dive while swimming: no clash; X shoots and swaps the shoulder while aiming.
 ok(!R(`KEYS=kbKeys(),KEYS[${"0"}]&&KEYS.find(k=>k.code==="ControlLeft").bad`),"Ctrl: foot + swim, no clash");
