@@ -911,6 +911,105 @@ html.ewipe .ewblade{display:block}
 html.still .sun,html.still .emotif .ew,html.still .emotif .ep,html.still .tspot::after,html.still .panel.cap .now{animation-play-state:paused}
 /* end lot refonte: the change of engine */
 </style>
+<style>
+/* lot x-fond */
+/* --- Foundations of the new look (the mockup's lot 1): the tokens, the glyphs, the key bar, the notices, the focus frame and
+   one hover and focus language. Nothing here moves a page or a line: later lots build their parts from these. ---
+   Tokens. Every size is in rem, and the root's size follows the window's height (above), so 1920x1080 and 3440x1440 keep the
+   same proportions. Three text levels in plain white (they never take an engine's tint); four state colours that never take
+   the engine's colour either (ok, to do, error, information); the engine's own colours as --a1 (its first lamp), --a2 (its
+   second), --ink (the dark text over them), beside the theme's --night and --dusk. */
+:root{
+  --tx1:rgba(255,255,255,.95);--tx2:rgba(255,255,255,.70);--tx3:rgba(255,255,255,.48);
+  --ok:#7fe0a0;--warn:#ffb35c;--bad:#ff6b6b;--info:#9ec9ff;
+  --line2:rgba(255,255,255,.18);--fill:rgba(255,255,255,.045);--fill2:rgba(255,255,255,.085);--panel:rgba(8,10,14,.62);
+  --a1:var(--flamingo);--a2:var(--mango);--ink:var(--on-grad);
+  --r-plate:.55rem;--r-card:.9rem;--r-ctl:.42rem;--r-pill:99rem;
+  --fs-verdict:9.5rem;--fs-plate:3.3rem;--fs-h1:2.9rem;--fs-name:1.32rem;--fs-help:.98rem;--fs-min:.86rem;
+  --padx:3.4rem;
+  --e-hov:cubic-bezier(.2,.8,.2,1);--t-hov:220ms;--t-focus:190ms;--t-value:240ms;--t-page:340ms;--t-card:360ms;--t-note:6s}
+@media (min-aspect-ratio:2/1){:root{--padx:5.2rem}}
+@media (max-aspect-ratio:2/1){:root{--fs-verdict:8rem}}
+html[data-motion="reduced"],html[data-motion="none"]{--t-hov:0ms;--t-focus:0ms;--t-value:0ms;--t-page:0ms;--t-card:0ms}
+@media (prefers-reduced-motion:reduce){:root{--t-hov:0ms;--t-focus:0ms;--t-value:0ms;--t-page:0ms;--t-card:0ms}}
+/* An element wearing an engine of its own (the Moteurs page's cards) gives its own colours to the same names. */
+[data-engine]:not(html){--a1:var(--e-a1);--a2:var(--e-a2);--ink:var(--e-ink)}
+/* Glyphs: drawn, not typed (the page's script writes them in every kbd.xg). A 24 grid, a 2.2 stroke, 1.75 times the height
+   of the text beside them; a PlayStation pad's shapes in their colours on a dark disc, an Xbox pad's letters in theirs, the
+   keyboard's keys as caps. */
+html body kbd.xg.xg.xg{display:inline-flex;align-items:center;gap:.2em;min-width:0;width:auto;height:auto;padding:0;margin:0;border:0;border-radius:0;
+  background:none;box-shadow:none;color:var(--tx1);font:inherit;line-height:1;vertical-align:middle}
+kbd.xg .gs{display:inline-block;height:1.75em;width:auto;vertical-align:middle;flex:none;overflow:visible}
+kbd.xg .gs .b{fill:#191c24;stroke:rgba(255,255,255,.36);stroke-width:1.1}
+kbd.xg .gs text{font-family:var(--display);font-weight:700;fill:#fff}
+html body kbd.xg .kcs{display:inline-flex;gap:.2em;align-items:center}
+html body kbd.xg .kc{display:inline-flex;align-items:center;justify-content:center;height:1.7em;min-width:1.7em;padding:0 .45em;border-radius:.3em;
+  border:1.5px solid rgba(255,255,255,.55);border-bottom-width:3px;font:700 .8em/1 var(--display);color:#fff;background:#191c24;white-space:nowrap;box-sizing:border-box}
+.tabs kbd.xg{font-size:1.25rem;opacity:.9}
+/* The key bar: the same fixed gestures on every page, in one order: ✕ (its words name the action in focus), ○, then L1 R1
+   for the pages; what the pad's two other buttons still do on this page comes after a thin line, apart from them. */
+.hints{gap:2rem;font-size:1.08rem;color:var(--tx2)}
+.hints>span{order:4}.hints>span:first-child{order:1}.hints>#h-bk{order:2}.hints>#h-pg{order:3}.hints>.xold{order:5}.hints>.fkh{order:6}
+.hints>.sp{order:7}.hints>#status{order:8}
+.hints>span:first-child>#h-a{color:var(--tx1);font-weight:600}
+.hints>.xold.xsep{padding-left:2rem;border-left:1px solid var(--line2)}
+.hints #h-pg kbd.xg+kbd.xg{margin-left:-.15em}
+/* Notices: at the top right, over the page. A plain one goes by itself after a while; an error stays, marked, until it is
+   clicked, another notice takes its place or the page is left. */
+.hints>#status{position:fixed;z-index:9;right:var(--padx);top:9.8rem;max-width:36rem;display:flex;align-items:center;gap:.9rem;padding:.95rem 1.2rem;
+  border-radius:var(--r-ctl);background:rgba(18,22,28,.96);box-shadow:inset 0 0 0 1px var(--line2),0 1rem 3rem -1rem rgba(0,0,0,.7);
+  font:500 1.05rem/1.35 var(--display);color:var(--tx1);white-space:pre-line;
+  transition:opacity .3s var(--e-hov),transform .3s var(--e-hov)}
+.hints>#status::before{content:"i";flex:none;width:1.8rem;height:1.8rem;border-radius:50%;display:grid;place-items:center;font:800 .9rem var(--display);
+  background:var(--info);color:#0b1a2c}
+.hints>#status.err{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 55%,transparent),0 1rem 3rem -1rem rgba(0,0,0,.7);cursor:pointer}
+.hints>#status.err::before{content:"!";background:var(--bad);color:#2a0505}
+.hints>#status:empty,.hints>#status.gone{opacity:0;transform:translateX(2rem);pointer-events:none}
+html[data-motion="reduced"] .hints>#status,html[data-motion="none"] .hints>#status{transition:opacity .15s linear;transform:none}
+/* The focus frame: one ring that glides from what had the focus to what has it (pages, lists, cards, tabs, buttons), in the
+   engine's colour. It is not shown over a window, nor while the mouse is what moves (the hover is the focus then). */
+#xfr{position:fixed;left:0;top:0;width:0;height:0;z-index:5;pointer-events:none;transition:opacity .15s linear;
+  filter:drop-shadow(0 0 .7rem color-mix(in srgb,var(--a1) 60%,transparent))}
+#xfr i{position:absolute;left:0;top:0;display:block;box-sizing:border-box;transform-origin:0 0;border:0 solid var(--a1);
+  transition:transform var(--t-focus) var(--e-hov);will-change:transform}
+#xfr .t,#xfr .b{width:1px;height:.2rem;background:var(--a1)}#xfr .b{margin-top:-.2rem}
+#xfr .l,#xfr .r{width:.2rem;height:1px;background:var(--a1)}#xfr .r{margin-left:-.2rem}
+#xfr .tl{border-width:.2rem 0 0 .2rem;border-top-left-radius:100% 100%}#xfr .tr{border-width:.2rem .2rem 0 0;border-top-right-radius:100% 100%}
+#xfr .bl{border-width:0 0 .2rem .2rem;border-bottom-left-radius:100% 100%}#xfr .br{border-width:0 .2rem .2rem 0;border-bottom-right-radius:100% 100%}
+#xfr.off{opacity:0}#xfr.snap i{transition:none}
+html[data-motion="reduced"] #xfr i,html[data-motion="none"] #xfr i{transition:none}
+/* Where the frame stands, the rings of the elements' own focus stand aside (they come back with the mouse). */
+html.xfr .btn.on::after{opacity:0}
+html.xfr .ecard.on,html.xfr .ecard.chosen.on{box-shadow:0 0 0 .2rem var(--e-a1),0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
+html.xfr .ecard.on:not(.chosen){box-shadow:0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
+html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
+/* One hover and focus language: the mouse moves the focus, so a hover and the pad's focus look the same. 220 ms, eased, and
+   only position, size, opacity and brightness move. Rows slide a touch and their name lights up; tabs rise a hair; buttons
+   grow a little and brighten; Play grows less; the engines' cards rise, grow a little and glow; the home screen's cards,
+   tiles and pictures rise a little. Less motion: the colours change at once and nothing moves. */
+.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok{
+  transition:transform var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov),opacity var(--t-hov) var(--e-hov),background .15s linear,color .15s linear}
+.row>.l,.vline>span:first-child{display:inline-block}
+.list>.row:not(.on)>.l{opacity:.88}
+.row.on>.l,.vline.on>span:first-child{transform:translateX(.35rem)}
+.gitem.on{transform:translateX(.35rem)}
+.tabs.focus .tab.cur,.tab:hover{transform:translateY(-.12rem)}.tab:hover{color:var(--tx1)}
+.btn.on,.btn:not(.main).on{transform:scale(1.035);filter:brightness(1.12)}
+.btn.main.on{transform:scale(1.018);filter:brightness(1.07) saturate(1.08)}
+.btn.hnews.on,.btn.hfr.on,.btn.hnews.on:not(.main),.btn.hfr.on:not(.main){transform:translateY(-.3rem) scale(1.02);filter:none}
+.vbtn.on,.ask .ok.on,.ask .ok:hover{transform:scale(1.035);filter:brightness(1.12)}
+.vtrf.on,.vtile.on,.vthumb.on{transform:translateY(-.3rem) scale(1.02)}
+.ecard::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
+  box-shadow:0 0 0 .18rem var(--e-a1),0 1.4rem 3.6rem -.6rem rgba(var(--e-glow),.65);transition:opacity var(--t-hov) var(--e-hov)}
+.ecard.on{transform:translateY(-.6rem) scale(1.025)}.ecard.on::after{opacity:1}
+.ecard:not(.on) .efacts{opacity:.86;transition:opacity var(--t-hov) var(--e-hov)}.ecard.on .efacts{opacity:1}
+html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok),
+html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok){transform:none!important;transition:none}
+/* A page drawn again in place (a value changed, an engine chosen, news from the host): it shows its state, it does not move
+   into it again. The class is on for two frames after such a drawing (the page's script). */
+.page.notr,.page.notr *,.page.notr *::before,.page.notr *::after{transition:none!important}
+/* end lot x-fond */
+</style>
 </head>
 <body>
 <div class="sky"></div><div class="sun"></div><div class="haze"></div>
@@ -4836,6 +4935,161 @@ Object.assign(I18N.es,{kbShared:"Teclas comunes a Larp y Vodka",kbSharedAbout:"U
   engPickText:"Hay varios motores instalados. Esta elección se fija en Motores.",
   warmAboutAsk:"Prepara por adelantado los shaders del motor que va a iniciar el juego. Hay varios motores instalados y el motor se pregunta en cada inicio: el launcher te pregunta primero cuál.",
   vwWhich:"Hay varios motores instalados y el motor se pregunta en cada inicio: ¿para cuál preparar los shaders?"});
+/* lot x-fond */
+// --- Foundations of the new look (the mockup's lot 1): the glyphs, the key bar, the notices, the focus frame, the top bar
+// kept from one drawing to the next, a page drawn again in place without its movements. Nothing here moves a page or a line.
+Object.assign(I18N.fr,{xfPages:"Pages",xfPgUp:"PgPréc",xfPgDn:"PgSuiv",xfNoteClose:"Cliquer pour fermer"});
+Object.assign(I18N.en,{xfPages:"Pages",xfPgUp:"PgUp",xfPgDn:"PgDn",xfNoteClose:"Click to close"});
+Object.assign(I18N.es,{xfPages:"Páginas",xfPgUp:"RePág",xfPgDn:"AvPág",xfNoteClose:"Haz clic para cerrar"});
+const xfOff=t=>{if(t&&typeof clearTimeout==="function")clearTimeout(t);},xfLater=(f,ms)=>typeof setTimeout==="function"?setTimeout(f,ms):0,
+  xfFrame=f=>{if(typeof requestAnimationFrame==="function")requestAnimationFrame(f);},xfEsc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+// Glyphs: drawn on a 24 grid with a 2.2 stroke (our own shapes), chosen from the pad in use: a PlayStation pad's cross,
+// circle, square and triangle in their colours on a dark disc, its L1 R1 as capsules and L2 R2 as triggers; an Xbox pad's
+// A B X Y in theirs, LB RB, LT RT; the keyboard's keys as caps, the ones the page answers to (SIGNS.key).
+// Buttons: a (confirm), b (back), x (the left face button), y (the top one), l r (the shoulders: pages), l2 r2 (the
+// triggers), lr / ud / right (the cross's arms), opt (the menu button), share (Create / View).
+const XGC={cross:"#9db2ff",circle:"#ff8a98",square:"#f2a0e2",tri:"#62e2bc",A:"#74d66d",B:"#ff6e6e",X:"#5ea6ff",Y:"#ffd34d"},
+  xgStk=c=>`fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"`,
+  xgFace=s=>`<svg class="gs" viewBox="0 0 24 24" aria-hidden="true"><circle class="b" cx="12" cy="12" r="11"/>${s}</svg>`,
+  xgLetter=(t,c)=>xgFace(`<text x="12" y="16.4" text-anchor="middle" font-size="12.5" style="fill:${c}">${t}</text>`),
+  xgShoulder=t=>`<svg class="gs" viewBox="0 0 34 24" aria-hidden="true"><rect class="b" x="1" y="4.5" width="32" height="15" rx="7.5"/><text x="17" y="15.8" text-anchor="middle" font-size="10.5">${t}</text></svg>`,
+  xgTrigger=t=>`<svg class="gs" viewBox="0 0 34 24" aria-hidden="true"><path class="b" d="M2 21V11.5C2 6 6 2.5 11.5 2.5h11C28 2.5 32 6 32 11.5V21z"/><text x="17" y="16.4" text-anchor="middle" font-size="10.5">${t}</text></svg>`,
+  xgDpad=on=>{const arm={u:"M9.4 2.6h5.2v6.6H9.4z",d:"M9.4 14.8h5.2v6.6H9.4z",l:"M2.6 9.4h6.6v5.2H2.6z",r:"M14.8 9.4h6.6v5.2h-6.6z"};
+    return `<svg class="gs" viewBox="0 0 24 24" aria-hidden="true"><path class="b" d="M9.4 2.6h5.2v6.8h6.8v5.2h-6.8v6.8H9.4v-6.8H2.6V9.4h6.8z"/>${[...on].map(k=>`<path d="${arm[k]}" fill="#fff"/>`).join("")}</svg>`;},
+  xgPill=s=>`<svg class="gs" viewBox="0 0 24 24" aria-hidden="true"><rect class="b" x="6.5" y="1.5" width="11" height="21" rx="5.5"/>${s}</svg>`;
+const XG={
+  ds:{a:xgFace(`<path d="M8.1 8.1l7.8 7.8M15.9 8.1l-7.8 7.8" ${xgStk(XGC.cross)}/>`),b:xgFace(`<circle cx="12" cy="12" r="4.8" ${xgStk(XGC.circle)}/>`),
+    x:xgFace(`<rect x="7.7" y="7.7" width="8.6" height="8.6" rx=".7" ${xgStk(XGC.square)}/>`),y:xgFace(`<path d="M12 6.6l5.2 9H6.8z" ${xgStk(XGC.tri)}/>`),
+    l:xgShoulder("L1"),r:xgShoulder("R1"),l2:xgTrigger("L2"),r2:xgTrigger("R2"),lr:xgDpad("lr"),ud:xgDpad("ud"),right:xgDpad("r"),
+    opt:xgPill(`<path d="M9.6 9h4.8M9.6 12h4.8M9.6 15h4.8" ${xgStk("#fff")} stroke-width="1.7"/>`),share:xgPill(`<path d="M12 15.5v-7M9.5 10.5 12 8l2.5 2.5" ${xgStk("#fff")} stroke-width="1.7"/>`)},
+  xb:{a:xgLetter("A",XGC.A),b:xgLetter("B",XGC.B),x:xgLetter("X",XGC.X),y:xgLetter("Y",XGC.Y),l:xgShoulder("LB"),r:xgShoulder("RB"),l2:xgTrigger("LT"),r2:xgTrigger("RT"),
+    lr:xgDpad("lr"),ud:xgDpad("ud"),right:xgDpad("r"),opt:xgFace(`<path d="M7.6 8.6h8.8M7.6 12h8.8M7.6 15.4h8.8" ${xgStk("#fff")} stroke-width="1.8"/>`),
+    share:xgFace(`<rect x="6.4" y="6.4" width="7.6" height="7.6" rx="1.3" ${xgStk("#fff")} stroke-width="1.6"/><rect x="10" y="10" width="7.6" height="7.6" rx="1.3" fill="#191c24" ${xgStk("#fff")} stroke-width="1.6"/>`)}};
+// The kind of glyphs for the device in use: ds (PlayStation), xb (Xbox and any other pad), kb (the keyboard).
+const xgPad=()=>{const k=padKind||"key";return k==="ps"||k==="ps4"?"ds":k==="key"?"kb":"xb";};
+// The keyboard's keys for a button: the ones the page answers to.
+function xgKeys(b){const s=SIGNS.key;return ({a:s[0],b:s[1],x:s[2],l:s[3],r:s[4],y:s[5],l2:T("xfPgUp"),r2:T("xfPgDn"),lr:"← →",ud:"↑ ↓",right:"→",opt:s[1],share:"P"})[b]||"";}
+// One button's glyph as markup for the device in use (or the one named).
+function xg(b,pad){const p=pad||xgPad();if(p==="kb")return '<span class="kcs">'+xgKeys(b).split(" ").filter(Boolean).map(k=>'<span class="kc">'+xfEsc(k)+"</span>").join("")+"</span>";
+  return (XG[p]||XG.xb)[b]||"";}
+// Every button hint of the page drawn as glyphs: the key bar, the tab bar's shoulders, the quick menu's foot.
+const XGIDS=[["k-a","a"],["k-b","b"],["k-x","x"],["k-y","y"],["t-l","l"],["t-r","r"],["xk-l","l"],["xk-r","r"],["g-a","a"],["g-b","b"],["g-lr","lr"]];
+function xgPaint(){const p=xgPad();XGIDS.forEach(([id,b])=>{const e=$(id);if(!e)return;e.innerHTML=xg(b,p);e._xg=p;if(e.classList)e.classList.add("xg");});}
+{const h0=hints;hints=function(){const r=h0.apply(this,arguments);xgPaint();return r;};}
+{const s0=signs;signs=function(){const r=s0.apply(this,arguments);xgPaint();return r;};}
+// The tour and the first start name buttons in their texts: a pad's as glyphs (the keyboard's keys stay as they were).
+{const t0=tk;tk=function(k){const m={a:"a",b:"b",lb:"l",rb:"r",right:"right",start:"opt"}[k];if(!m||xgPad()==="kb")return t0.apply(this,arguments);
+  return `<kbd class="${k==="a"||k==="b"?k:"lr"} xg">${xg(m)}</kbd>`;};}
+
+// --- The key bar: the same gestures on every page. ✕ (its words name what it does where the focus is: keyLine), ○ where it
+// does something, L1 R1 for the pages; △ (actions) and □ (quick settings) only where the page has them, which it does not
+// yet outside the quick menu over the game. What the two buttons still do here (the sound or the engine, the window down)
+// is shown after them, apart, until the pages that give them their new meaning come.
+// xfBar(): what the bar shows now, as [button, words], for the checks and for the bar itself.
+function xfBar(){const out=[],shown=id=>{const e=$(id);return !!e&&!(e.style&&e.style.display==="none");},ka=$("k-a"),pa=ka&&ka.parentNode;
+  if(!(pa&&pa.style&&pa.style.display==="none"))out.push(["a",$("h-a").textContent]);
+  if(shown("h-bk"))out.push(["b",$("h-b").textContent]);
+  if(S&&SECS.length&&tabsShown().length>1&&!CAP)out.push(["lr",T("xfPages")]);
+  out.push(["x~",$("h-snd").textContent]);if(shown("h-min"))out.push(["y~",$("h-y").textContent]);
+  return out;}
+// The pages' entry, made once beside ○; the two buttons of before marked apart.
+(function(){const bk=$("h-bk");if(!bk||typeof bk.insertAdjacentElement!=="function"||$("h-pg")&&$("h-pg").parentNode)return;
+  const s=document.createElement("span");s.id="h-pg";s.innerHTML='<kbd class="lr xg" id="xk-l"></kbd><kbd class="lr xg" id="xk-r"></kbd><span id="h-pgt"></span>';bk.insertAdjacentElement("afterend",s);
+  const x=$("k-x"),y=$("h-min");if(x&&x.parentNode&&x.parentNode.classList)x.parentNode.classList.add("xold","xsep");if(y&&y.classList)y.classList.add("xold");xgPaint();})();
+function xfBarDraw(){const p=$("h-pg");if(!p||!p.style)return;const on=xfBar().some(([b])=>b==="lr");p.style.display=on?"":"none";const t=$("h-pgt");if(t)t.textContent=T("xfPages");}
+{const kl=keyLine;keyLine=function(){kl.apply(this,arguments);try{xfBarDraw();}catch(e){}};}
+
+// --- The top bar is kept: a drawing that changes neither the tabs shown, nor the language, nor the pad keeps its very nodes
+// (the names, the shoulders' glyphs, the underline), so nothing in it plays again; only the current tab moves the underline.
+const xfTabKey=()=>tabsShown().join()+"|"+lang()+"|"+xgPad();
+{const b0=build;build=function(){const tb=$("tabs"),kids=tb&&tb.children?[...tb.children]:[],k0=tb&&tb._xk,r=b0.apply(this,arguments);
+  if(!tb)return r;const k=xfTabKey();
+  if(k0&&k0===k&&kids.length){if(typeof tb.replaceChildren==="function")tb.replaceChildren(...kids);else{tb.innerHTML="";kids.forEach(c=>tb.appendChild(c));}}
+  tb._xk=k;xgPaint();return r;};}
+
+// --- A page drawn again in place (rebuild: a value, an engine, news from the host) shows its state without moving into it:
+// its transitions are off for two frames and its finite movements are put at their end (the endless ones go on).
+function xfQuiet(pg){if(!pg||!pg.classList)return;pg.classList.add("notr");xfFrame(()=>xfFrame(()=>pg.classList.remove("notr")));
+  if(typeof pg.getAnimations==="function")try{pg.getAnimations({subtree:true}).forEach(a=>{const t=a.effect&&a.effect.getTiming&&a.effect.getTiming();if(t&&t.iterations!==Infinity)try{a.finish();}catch(e){}});}catch(e){}}
+{const p0=page;page=function(still){const r=p0.apply(this,arguments);if(still)xfQuiet($("page"));return r;};}
+
+// --- Notices: what the page says (the status line) shown at the top right. A plain one goes by itself after a while; an
+// error stays until it is clicked, another notice takes its place, or another page is opened. An error is a text the page
+// translated from the host's error (said), or a line written just before the refusal sound in the same moment.
+let XN={t:"",err:false,tab:"",timer:0,w:false},XSAID=[],XRL=false;const XNMS=6000;
+{const s0=said;said=function(){const r=s0.apply(this,arguments);if(r){XSAID.push(r);if(XSAID.length>16)XSAID.shift();}return r;};}
+function xnPut(){const st=$("status");if(!st||!st.classList)return;st.classList.toggle("err",XN.err&&!!XN.t);st.classList.toggle("gone",!XN.t);
+  if(st.setAttribute)st.setAttribute("title",XN.err?T("xfNoteClose"):"");}
+function xnArm(){xfOff(XN.timer);XN.timer=0;if(XN.err||!XN.t)return;const at=XN;XN.timer=xfLater(()=>{if(XN===at){const st=$("status");if(st&&st.classList)st.classList.add("gone");}},XNMS);}
+function xnSaw(t,was){if(XRL){XN.t=t;return;}
+  const more=!!was&&!!t&&t.startsWith(was)&&t!==was;
+  XN={t,err:!!t&&(XSAID.some(s=>s&&t.includes(s))||(more&&XN.err)),tab:S&&SECS.length?tabNow():"",timer:XN.timer,w:!!t};
+  xnPut();xnArm();if(t&&typeof Promise==="function")Promise.resolve().then(()=>{XN.w=false;});}
+// Acknowledged: put away (its text is kept for what reads it, only hidden).
+function xnAck(){if(!XN.t)return;XN.err=false;xfOff(XN.timer);const st=$("status");if(st&&st.classList){st.classList.add("gone");st.classList.remove("err");}}
+(function(){const st=$("status");if(!st)return;let o=st,d=null;while(o&&!d){d=Object.getOwnPropertyDescriptor(o,"textContent");o=Object.getPrototypeOf(o);}
+  if(!d||!d.get||!d.set)return;
+  Object.defineProperty(st,"textContent",{configurable:true,enumerable:true,get(){return d.get.call(this);},set(v){const was=d.get.call(this);d.set.call(this,v);try{xnSaw(String(v==null?"":v),was);}catch(e){}}});
+  st.onclick=()=>xnAck();})();
+{const n0=SND.no;SND.no=function(){const r=n0.apply(this,arguments);if(XN.w&&XN.t&&!XN.err){XN.err=true;xnArm();xnPut();}return r;};}
+{const r0=relang;relang=function(){XRL=true;try{return r0.apply(this,arguments);}finally{XRL=false;}};}
+
+// --- The focus frame: one ring over what has the focus, gliding from one to the next (the lines, cards, tabs, groups and
+// buttons of the pages, a line's values). Not shown over a window (a question, what's new, the quick menu, the game's
+// screen, the first start, the tour, a picture), on the drawn keyboard, nor while the mouse is what moves (its hover is the
+// focus then, which every element shows itself). It goes where the element is going: an element moving into its focused
+// place (a card rising) is measured where it ends, and the frame follows a list that scrolls.
+let XF={el:null,clip:null,mx:"",q:false};
+const xfHalo=()=>{let h=$("xfr");if(h&&h.style)return h;return null;};
+// The frame is eight pieces (four corners, four sides) moved and stretched by transform alone, so its gliding makes no
+// layout work and its line keeps its thickness whatever the size.
+const XFP=["tl","tr","bl","br","t","b","l","r"];
+(function(){if(typeof document.createElement!=="function"||!document.body||typeof document.body.appendChild!=="function")return;const h=document.createElement("div");
+  h.id="xfr";h.className="off";if(h.setAttribute)h.setAttribute("aria-hidden","true");h.innerHTML=XFP.map(k=>'<i class="'+k+'"></i>').join("");document.body.appendChild(h);})();
+function xfTarget(){if(!S||!SECS.length||INTRO||ASK||NEWS||OVER==="guide"||SETUP||TOUR||CAP||SHOTV>=0)return null;
+  const st=$("stage");if(st&&st.classList&&st.classList.contains("on"))return null;
+  if(zone==="tabs"){const tb=$("tabs");return tb&&tb.querySelectorAll?[...tb.querySelectorAll(".tab")].find(d=>d.tabId===tabNow())||null:null;}
+  if(zone==="groups")return (GEL.find(([i])=>i===sec)||[])[1]||null;
+  if(kbBoard())return null;
+  if(zone==="opts"){const v=$("vals");return v&&v.children?v.children[ocur]||null:null;}
+  return ROWEL[rcur]||null;}
+// The box an element will have: its layout box moved and scaled as its transform will be at the end of a transition under way.
+function xfBox(el){const r=el.getBoundingClientRect();let cx=r.left+r.width/2,cy=r.top+r.height/2,w=el.offsetWidth||r.width,h=el.offsetHeight||r.height;
+  try{const cs=getComputedStyle(el),M=t=>new DOMMatrix(!t||t==="none"?undefined:t),now=M(cs.transform);let fin=now;
+    const a=typeof el.getAnimations==="function"&&el.getAnimations().find(x=>x.transitionProperty==="transform"&&x.playState==="running");
+    if(a){const k=a.effect.getKeyframes();fin=M(k.length?k[k.length-1].transform:"none");}
+    cx+=fin.e-now.e;cy+=fin.f-now.f;w*=Math.hypot(fin.a,fin.b);h*=Math.hypot(fin.c,fin.d);}catch(e){w=r.width;h=r.height;}
+  return {l:cx-w/2,t:cy-h/2,w,h};}
+// The nearest box that scrolls or clips around the element: the frame stays inside it.
+function xfClipOf(el){for(let p=el.parentElement;p&&p!==document.body;p=p.parentElement){const o=getComputedStyle(p).overflowY;if(o==="auto"||o==="scroll"||o==="hidden")return p;}return null;}
+function xfPlace(snap){const h=xfHalo();if(!h||typeof getComputedStyle!=="function")return;const H=document.documentElement,el=xfTarget();
+  const hide=()=>{h.classList.add("off");XF.el=null;if(H&&H.classList)H.classList.remove("xfr");};
+  if(!el||!el.getBoundingClientRect||(H&&H.classList&&H.classList.contains("xmouse"))||(document.contains&&!document.contains(el)))return hide();
+  if(XF.el!==el)XF.clip=xfClipOf(el);const b=xfBox(el);let {l,t,w,h:hh}=b;
+  if(XF.clip){const c=XF.clip.getBoundingClientRect(),r=Math.min(l+w,c.right),bo=Math.min(t+hh,c.bottom);l=Math.max(l,c.left);t=Math.max(t,c.top);w=r-l;hh=bo-t;}
+  if(w<4||hh<4)return hide();
+  const fresh=h.classList.contains("off");if(fresh||snap)h.classList.add("snap");
+  let R=parseFloat(getComputedStyle(el).borderTopLeftRadius)||0;const u=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
+  R=Math.max(.3*u,Math.min(R,w/2,hh/2,1.2*u));const k=h.children||[],at=(i,x,y,sx,sy)=>{const e=k[i];if(e&&e.style){e.style.transform="translate("+x.toFixed(1)+"px,"+y.toFixed(1)+"px)"+(sx==null?"":" scale("+sx.toFixed(2)+","+sy.toFixed(2)+")");e.style.width=e.style.height=XFP[i].length===2?R.toFixed(1)+"px":"";}};
+  at(0,l,t);at(1,l+w-R,t);at(2,l,t+hh-R);at(3,l+w-R,t+hh-R);
+  at(4,l+R,t,w-2*R,1);at(5,l+R,t+hh,w-2*R,1);at(6,l,t+R,1,hh-2*R);at(7,l+w,t+R,1,hh-2*R);
+  h.classList.remove("off");if(H&&H.classList)H.classList.add("xfr");XF.el=el;if(fresh||snap){void h.offsetWidth;h.classList.remove("snap");}}
+// Asked after each drawing, done at the next frame (the element's transitions are there by then); a page coming in is
+// waited for, the frame then put where the focus is.
+function xfSoon(snap){if(XF.q)return;XF.q=true;xfFrame(()=>{XF.q=false;try{const pg=$("page"),run=pg&&typeof pg.getAnimations==="function"?pg.getAnimations().filter(a=>a.playState==="running"):[];
+  if(run.length){const h=xfHalo();if(h)h.classList.add("off");Promise.all(run.map(a=>a.finished.catch(()=>0))).then(()=>xfPlace(true));return;}xfPlace(snap);}catch(e){}});}
+{const d0=draw;draw=function(){const r=d0.apply(this,arguments);try{xfSoon();if(XN.err&&XN.t&&S&&SECS.length&&XN.tab&&tabNow()!==XN.tab)xnAck();}catch(e){}return r;};}
+// The mouse moving shows the hover, the frame goes; a key or a pad's press brings it back (nav, below). The listeners sit on
+// the root element and the window's size is watched there, beside the page's own listeners, not in their place.
+(function(){const H=document.documentElement;if(!H||typeof H.addEventListener!=="function")return;
+  H.addEventListener("mousemove",e=>{const at=e.screenX+","+e.screenY;if(at===XF.mx)return;const first=!XF.mx;XF.mx=at;if(first)return;if(!H.classList.contains("xmouse")){H.classList.add("xmouse");xfPlace();}});
+  H.addEventListener("keydown",()=>{if(H.classList.contains("xmouse")){H.classList.remove("xmouse");xfSoon(true);}},true);
+  H.addEventListener("scroll",()=>{if(XF.el)xfPlace(true);},true);
+  if(typeof ResizeObserver==="function")new ResizeObserver(()=>xfSoon(true)).observe(H);})();
+{const n0=nav;nav=function(){const H=document.documentElement;if(H&&H.classList&&H.classList.contains("xmouse")){H.classList.remove("xmouse");}return n0.apply(this,arguments);};}
+// The windows over the page take the frame away and give it back when they close.
+{const h=window.host;window.host=m=>{h(m);xfSoon();};}
+/* end lot x-fond */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>
