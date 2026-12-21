@@ -371,10 +371,11 @@ pub const ENGINES: [&str; 4] = ["larp", "vodka", "bogdy", "mandy"];
 /// The variables of other ports and of other runs a start never inherits from this PC's environment.
 const NOT_INHERITED: [&str; 8] = ["LARP_", "VICTORY_", "KELVAROQ_", "BOGDY_", "LEONIDA_", "MANDY_", "BENCHMARK_", "VIRAGE_"];
 
-/// A shader cache under the game's folder as it is; one elsewhere (another launcher's) is not written
-/// by a benchmark: the engine's own under the game's folder then.
-fn cache_inside(root: &Path, chosen: PathBuf, own: PathBuf) -> PathBuf {
-    if chosen.starts_with(root) { chosen } else { own }
+/// The shader cache of a benchmark is the one the engine plays with, wherever it is (an imported
+/// engine may play with the cache its own launcher filled): an empty one would have every shader
+/// made again during the measure. `own` only when the one chosen is not there.
+fn cache_inside(_root: &Path, chosen: PathBuf, own: PathBuf) -> PathBuf {
+    if chosen.is_dir() { chosen } else { own }
 }
 
 fn s(p: &Path) -> String {
@@ -1154,10 +1155,10 @@ mod tests {
     }
 
     #[test]
-    fn a_cache_outside_the_game_folder_is_not_written() {
-        let root = Path::new(r"D:\g");
-        assert_eq!(cache_inside(root, PathBuf::from(r"D:\g\mandy\cache"), PathBuf::from(r"D:\g\mandy\cache2")), PathBuf::from(r"D:\g\mandy\cache"));
-        assert_eq!(cache_inside(root, PathBuf::from(r"E:\elsewhere\app.mandy.launcher\cache"), PathBuf::from(r"D:\g\mandy\cache")), PathBuf::from(r"D:\g\mandy\cache"));
+    fn the_cache_of_a_benchmark_is_the_one_the_engine_plays_with() {
+        let there = std::env::temp_dir();
+        assert_eq!(cache_inside(Path::new(r"D:\g"), there.clone(), PathBuf::from(r"D:\g\mandy\cache")), there);
+        assert_eq!(cache_inside(Path::new(r"D:\g"), PathBuf::from(r"Q:\not\there"), PathBuf::from(r"D:\g\mandy\cache")), PathBuf::from(r"D:\g\mandy\cache"));
     }
 
     #[test]
