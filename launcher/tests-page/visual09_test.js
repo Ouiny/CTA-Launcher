@@ -111,24 +111,26 @@ for(const lang of ["fr","en","es"]){
   {const p=page(CODE);feed(p,lang,{empty:true});go(p,"shot");const th=p.ids["v-thumbs"].children;ok(th.length===1&&th[0].textContent===T(p,"vShotEmpty"),lang+" no capture: "+(th[0]||{}).textContent);
     p.R("SHOTS=null;SHOTASK=true;rebuild()");go(p,"shot");ok(p.ids["v-thumbs"].children[0].textContent===T(p,"vShotScan"),lang+" the captures being read");}
 
-  // Mods: a switch per mod showing its state; A sends the toggle; the options on the right; Vodka's folder under its name.
-  {const p=page(CODE);feed(p,lang);go(p,"mods");const M=p.ids["v-mods"].children.filter(c=>c._tog);
-    ok(J(M.map(m=>[m._mod,m._tog.classList.contains("y")]))===J([["A.asi",true],["B.dll",false],["C.asi",true]]),lang+" mods: a switch each "+J(M.map(m=>m._mod)));
-    ok(p.ids["v-mhead"].textContent.includes(T(p,"modsCount",2,3)),lang+" how many are on: "+p.ids["v-mhead"].textContent);
-    ok(id(p)==="mod:A.asi"&&p.ids["v-mn"].textContent==="A.asi",lang+" focus and detail on the first mod");p.R("nav('down')");p.sent.length=0;p.R("nav('a')");
-    ok(J(p.sent.filter(m=>m.cmd==="mod_toggle").map(m=>m.name))===J(["B.dll"]),lang+" A sends the toggle "+J(p.sent));
-    p.host({type:"mods",items:[["A.asi",true],["B.dll",true],["C.asi",true]]});go(p,"mods");ok(p.ids["v-mods"].children.filter(c=>c._tog)[1]._tog.classList.contains("y"),lang+" the switch follows the host");
-    ok(p.ids["v-mods"].children.some(c=>c.className==="vgrp"&&c.textContent===T(p,"modsVodka")),lang+" Vodka's mods under its name");
-    p.R("nav('right')");ok(id(p)==="modsall",lang+" ▶ to the options");p.R("nav('a')");ok(p.R("zone")==="opts",lang+" launch without mods offered");p.R("nav('b')");
-    p.R("nav('down')");p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="open"&&m.what==="mods"),lang+" the mods' folder");ok(p.ids["v-mnote"].textContent===T(p,"vModsNote"),lang+" the note on achievements");}
-  // The other engines' mods: a switch each under the engine's name, its state and its detail from the host's list.
-  {const p=page(CODE);feed(p,lang);p.host({type:"mods",items:[["A.asi",true]],others:{vodka:[["v.dll",false]],bogdy:[["BogdyMenu.asi",true]]}});go(p,"mods");
-    const C=p.ids["v-mods"].children,M=C.filter(c=>c._tog);
-    ok(J(M.map(m=>[m._mod,m._tog.classList.contains("y")]))===J([["A.asi",true],["vodka/v.dll",false],["bogdy/BogdyMenu.asi",true]]),lang+" a switch for each engine's mods "+J(M.map(m=>m._mod)));
-    ok(J(C.filter(c=>c.className==="vgrp").map(c=>c.textContent))===J([T(p,"modsVodka"),T(p,"modsBogdy")]),lang+" under each engine's name");
-    p.R("nav('down');nav('down');nav('down')");ok(id(p)==="mod:bogdy/BogdyMenu.asi"&&p.ids["v-mn"].textContent==="BogdyMenu.asi"&&p.ids["v-ma"].textContent.startsWith(T(p,"modAboutBM")),lang+" its detail: "+id(p)+" "+p.ids["v-ma"].textContent);
-    p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="mod_toggle"&&m.engine==="bogdy"&&m.name==="BogdyMenu.asi"),lang+" A sends its toggle "+J(p.sent));}
-  {const p=page(CODE);feed(p,lang,{empty:true});go(p,"mods");ok(p.ids["v-mods"].children[0].textContent===T(p,"vModsEmpty"),lang+" no mod: "+p.ids["v-mods"].children[0].textContent);}
+  // Mods (lot x-pages, on the launcher's one view): a line per mod with its engines as tags and one switch Coupé / Actif, the count,
+  // ◀ ▶ and A set it; mixed, a conflict, a loader said; △ keeps Larp's « load the mods » and the folders; the empty state its folders.
+  const MXL={type:"modsx_list",running:false,conflicts:[{kind:"key",engine:"larp",ids:["a","c"],key:"F5",file:""}],achievements:{larp:{on:false,code:"menu",reason:"x",by:["a"],without:{on:true,code:"our_file_off"}}},mods:[
+    {id:"a",name:"A",kind:"menu",known:true,switchable:true,state:"on",keys:["F5"],engines:{larp:{on:true,files:[{path:"larp\\mods\\A.asi",on:true,size:1}]}},conflicts:[{kind:"key",engine:"larp",ids:["a","c"],key:"F5",file:""}]},
+    {id:"b",name:"B",kind:"experience",known:true,switchable:true,state:"mixed",keys:[],engines:{larp:{on:true,files:[]},vodka:{on:false,files:[]}},conflicts:[]},
+    {id:"c",name:"C",kind:"menu",known:true,switchable:true,state:"off",keys:["F5"],engines:{larp:{on:false,files:[]}},conflicts:[{kind:"key",engine:"larp",ids:["a","c"],key:"F5",file:""}]},
+    {id:"vh",name:"ViceHook",kind:"loader",known:true,switchable:false,state:"on",keys:[],engines:{larp:{on:true,files:[]}},conflicts:[]}]};
+  {const p=page(CODE);feed(p,lang);p.host(MXL);go(p,"mods");const M=p.ids["xm-l"].children.filter(c=>c._mx);
+    ok(J(M.map(m=>[m._mx,m._on.classList.contains("cur"),m._off.classList.contains("cur")]))===J([["a",true,false],["b",false,false],["c",false,true]]),lang+" mods: a switch each "+J(M.map(m=>m._mx)));
+    ok(p.ids["xm-h"].textContent===T(p,"xmCount",3,2),lang+" how many, how many on: "+p.ids["xm-h"].textContent);
+    ok(M[1]._s.textContent===T(p,"xmMixedL","Larp","Vodka")&&M[1]._on.classList.contains("mix"),lang+" on for one engine only: said "+M[1]._s.textContent);
+    ok(M[0]._s.textContent.includes("F5")&&M[0]._s.className==="warn",lang+" the conflict in words: "+M[0]._s.textContent);
+    ok(p.ids["xm-ld"].textContent.includes("ViceHook")&&!M.some(m=>m._mx==="vh"),lang+" the loader a quiet line");
+    ok(id(p)==="mx:a",lang+" focus on the first mod "+id(p));p.R("nav('down');nav('down')");p.sent.length=0;p.R("nav('right')");
+    ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="modsx_set"),lang+" a clash asked first");p.R("askEnd(true)");
+    ok(J(p.sent.filter(m=>m.cmd==="modsx_set").map(m=>[m.id,m.on]))===J([["c",true],["a",false]]),lang+" on, the other off "+J(p.sent));
+    p.host({type:"modsx_done",report:{id:"a",on:false,renamed:[],failed:[],kept:[]},error:null});p.sent.length=0;p.R("ASK=null;nav('up');nav('up');nav('left')");ok(J(p.sent.filter(m=>m.cmd==="modsx_set").map(m=>[m.id,m.on]))===J([["a",false]]),lang+" ◀ turns off "+J(p.sent));
+    p.R("nav('min')");ok(p.R("XS.kind")==="acts"&&p.R("XS.items.map(x=>x.id)").includes("modsall")&&p.R("XS.items.map(x=>x.id)").includes("modsdir"),lang+" △: the folders and « load the mods » "+p.R("XS.items.map(x=>x.id).join()"));p.R("xsClose()");}
+  {const p=page(CODE);feed(p,lang,{empty:true});p.host({type:"modsx_list",running:false,conflicts:[],achievements:{},mods:[]});go(p,"mods");
+    ok(p.ids["xm-e"].classList.contains("show")&&p.ids["xm-et"].textContent.startsWith(T(p,"xmNone"))&&id(p)==="modsdir",lang+" no mod: "+p.ids["xm-et"].textContent+" "+id(p));}
 
   // Stockage: one bar whose parts add up to the total and follow the sizes, a legend, the lines under their engine.
   {const p=page(CODE);feed(p,lang);go(p,"store");const U=p.ids["v-bar"].children,sum=U.reduce((a,u)=>a+u.size,0);

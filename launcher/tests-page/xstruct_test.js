@@ -40,7 +40,7 @@ const ENGINE=four=>({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-4",warm
 const FRIENDS={type:"friends",state:"ok",items:[{id:"1",name:"Mathis",avatar:null,online:true,playing:true,since:1,details:"En jeu",achievements:null,achievements_total:null,last_seen:null}]};
 function feed(p,lang,four){p.R("sec=0;rcur=0;zone='list'");p.host({type:"init",settings:{console:"series-x",display:{lang,news_seen:"9.9.9",tour:"done",discord:"1"},overrides:{}},root:"C:\\g",running:false,version:"9.9.9"});
   p.host(ENGINE(four));p.host({type:"game",exe:"C:\\g\\x.exe",ok:true});p.host({type:"larp_settings",items:SET});
-  p.host({type:"larp_bindings",data:REAL});p.host({type:"mods",items:[["Trainer.asi",true],["old.dll",false]]});
+  p.host({type:"larp_bindings",data:REAL});p.host({type:"mods",items:[["Trainer.asi",true],["old.dll",false]]});p.host({type:"modsx_list",running:false,conflicts:[],achievements:{},mods:[["Trainer.asi",true],["old.dll",false]].map(([n,on])=>({id:"file:"+n,name:n,kind:"unknown",known:false,switchable:true,state:on?"on":"off",keys:[],engines:{larp:{on,files:[{path:"larp\\mods\\"+n,on,size:1}]}},conflicts:[]}))});
   p.host({type:"achievements",items:[{id:"12",percent:50,at:MOD},{id:"7",percent:100,at:MOD}],pictures:{},base:""});
   p.host({type:"shots",items:[{name:"a_key.jpg",size:1,at:1},{name:"b_key.jpg",size:1,at:2}],base:"http://x/shot/"});p.host(FRIENDS);p.R("sec=0;rcur=0;zone='list';rebuild()");}
 const T=(p,k,...a)=>p.R(`T(${J(k)}${a.map(x=>","+J(x)).join("")})`);
@@ -51,11 +51,15 @@ const where=p=>p.R("SECS[sec].id"),tab=p=>p.R("SECS[sec].tab");
 // on Jouer, and Moteurs; "ask each time" in Réglages › Jeu), and the home screen's friends column, « Amis (Accueil) → Pastille en
 // haut à droite, puis volet Amis » (now the pill, the chip and the window).
 const STATES=["","WARMING=true;WM=[1,2];","PROPOSE=[9000,20000];LATER=false;","SELF={newer:true,tag:'v9',version:'9.9.9'};","KBVIEW='board';"];
-const RETIRED=["engsel","friends"];
+// Lot x-pages retires the Mods page's line per file and per engine (mod:<file>, mod:<engine>/<file>): POURQUOI.md §4, « Charger les
+// mods, mods par moteur, dossiers des mods → Mods › Installés : un interrupteur par mod, appliqué à chaque moteur qui le prend »; each
+// one's mod is a line of its own now (mx:<id>), checked below.
+const RETIRED=["engsel","friends","mod:Trainer.asi","mod:old.dll"];
 const reach=(code,lang,four)=>{const seen=new Set();for(const st of STATES){const p=page(code);feed(p,lang,four);p.R(st+"rebuild()");
   p.R("sections()").forEach(s=>{seen.add("section "+s.id);s.rows.forEach(r=>seen.add(r.id));});}return seen;};
 for(const lang of ["fr","en","es"])for(const four of [false,true]){const before=reach(OLD,lang,four),now=reach(NOW,lang,four);
   const lost=[...before].filter(x=>!now.has(x)&&!RETIRED.includes(x));ok(before.size>60&&!lost.length,lang+(four?" four engines":" Larp alone")+" lines lost: "+J(lost)+" of "+before.size);
+  ok(["mx:file:Trainer.asi","mx:file:old.dll"].every(x=>now.has(x)),lang+" each retired mod line has its mod's line");
   if(PINNED&&four&&lang==="fr")ok(before.has("engsel")&&before.has("friends")&&!now.has("engsel")&&!now.has("friends"),"the two retired lines were there and are gone");}
 
 // 2. The six pages in their order, their sections in theirs.
@@ -116,10 +120,10 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
 
 // 5. △ the actions of what has the focus.
 {const p=page(NOW);feed(p,"fr",true);p.R("S.display.engine_run='vodka';sec=0;zone='list';rcur=0;rebuild()");
-  p.R("nav('min')");ok(p.R("XS.kind")==="acts"&&p.R("XS.items[0].id")==="xs_other"&&p.R("XS.title")==="Vodka","△ on Jouer: another engine first, Vodka's actions "+p.R("XS.items.map(x=>x.id).join()"));
+  p.R("nav('min')");ok(p.R("XS.kind")==="acts"&&p.R("XS.items[0].id")==="xp_nomods"&&p.R("XS.items[1].id")==="xs_other"&&p.R("XS.title")==="Vodka","△ on Jouer (lot x-pages): without the mods first, another engine, Vodka's actions "+p.R("XS.items.map(x=>x.id).join()"));
   ok(p.R("XS.items.some(x=>x.id==='vodkarm')")&&p.R("XS.items.some(x=>x.id==='engbeta')"),"Vodka's own lines among them");
-  ok(!p.R("XS.items.some(x=>/nomod|sans/.test(x.id))"),"no start without the mods (the page has none)");
-  p.R("nav('a')");ok(p.R("XS.items.map(x=>x.id).join()")==="xs_p:larp,xs_p:vodka,xs_p:bogdy,xs_p:mandy","another engine: the four "+p.R("XS.items.map(x=>x.id).join()"));
+  ok(p.R("XS.items[0].label()")===T(p,"xpNoMods"),"a start without the mods (lot x-pages), said");
+  p.R("XS.cur=1;nav('a')");ok(p.R("XS.items.map(x=>x.id).join()")==="xs_p:larp,xs_p:vodka,xs_p:bogdy,xs_p:mandy","another engine: the four "+p.R("XS.items.map(x=>x.id).join()"));
   p.R("XS.cur=2");p.sent.length=0;p.R("nav('a')");const l=p.sent.find(m=>m.cmd==="launch");ok(l&&l.engine==="bogdy"&&p.R("S.display.engine_run")==="vodka","starts Bogdy this once, the choice kept: "+J(l));
   p.host({type:'finished',code:0,seconds:1});p.host({type:'idle'});p.R("RUN=false;xsClose(true)");
   p.R("sec=tabSec('eng');zone='list';rcur=SECS[sec].rows.findIndex(r=>r.ecard==='mandy');draw();nav('min')");

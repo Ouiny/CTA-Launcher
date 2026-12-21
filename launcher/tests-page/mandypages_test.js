@@ -56,14 +56,14 @@ for(const lang of ["fr","en","es"]){
   host(E({mandy:MAN()}));host({type:"mandy_latest",tag:"v2.1.3",size:52428800,newer:true});goEng();
   clear();R(`${erow("mginst")}.act()`);host({type:"detected",engine:"mandy",capped:false,finds:[]});R(`askEnd(true)`);ok(R("!!ASK")&&/v2\.1\.3/.test(ids["a-text"].textContent)&&/50/.test(ids["a-text"].textContent)&&ids["a-text"].textContent.includes(R(`T("askMandyRt")`))&&!sent.some(m=>m.cmd==="mandy_install"),lang+" install asked "+ids["a-text"].textContent);
   R(`askNav("left");askNav("a")`);ok(last().cmd==="mandy_install",lang+" install sent "+J(last()));
-  host({type:"mandy_step",step:"download",percent:42});goEng();ok(cardEl("mandy")._f[1][2].textContent===R(`T("engDl")`)+" 42 %",lang+" its download on the card "+cardEl("mandy")._f[1][2].textContent);
-  host({type:"mandy_step",step:"unpack",percent:0});ok(cardEl("mandy")._f[1][2].textContent===R(`T("engUnpack")`),lang+" its next step");
+  host({type:"mandy_step",step:"download",percent:42});goEng();ok(cardEl("mandy")._m.textContent===R(`T("engDl")`)+" 42 %",lang+" its download on the card (its button, lot x-pages) "+cardEl("mandy")._m.textContent);
+  host({type:"mandy_step",step:"unpack",percent:0});ok(cardEl("mandy")._m.textContent===R(`T("engUnpack")`),lang+" its next step");
   clear();R(`${erow("mginst")}.act()`);ok(!sent.length&&!R("!!ASK")||R("ASK=null"),lang+" nothing twice while busy");
   host({type:"mandy_done",error:"Archive illisible."});ok(!R("MST")&&(lang==="fr"||ids.status.textContent!=="Archive illisible."),lang+" its failure said "+ids.status.textContent);
   // Installed and up to date: no update offered; with a newer one, "vA → vB".
   host(E({mandy:MAN({installed:true,tag:"v2.1.2",saves:true})}));host({type:"mandy_latest",tag:"v2.1.2",size:1,newer:false});goEng();
-  ok(cardEl("mandy")._f[1][2].textContent===R(`T("eUpToDate")`)&&!cardEl("mandy").classList.contains("up"),lang+" up to date");
-  host({type:"mandy_latest",tag:"v2.1.3",size:1,newer:true});goEng();ok(cardEl("mandy")._f[1][2].textContent==="v2.1.2 → v2.1.3"&&cardEl("mandy").classList.contains("up"),lang+" update named");
+  ok(!/→/.test(cardEl("mandy")._f[0][2].textContent)&&!cardEl("mandy").classList.contains("up"),lang+" up to date");
+  host({type:"mandy_latest",tag:"v2.1.3",size:1,newer:true});goEng();ok(cardEl("mandy")._f[0][2].textContent==="v2.1.2 → v2.1.3"&&cardEl("mandy").classList.contains("up")&&cardEl("mandy")._m.textContent.startsWith(R(`T("xpUpdate")`)),lang+" update named");
   // Two engines installed: chosen on its card, the page takes its identity; Play starts with the one fixed.
   R(`engChoose("mandy")`);ok(eng()==="mandy"&&ids["echip-t"].textContent==="Mandy"&&ids["ew-now"].textContent==="MANDY",lang+" Mandy chosen: its identity "+eng());
   ok(sent.some(m=>m.cmd==="settings_engine"&&m.engine==="mandy"),lang+" its options asked");
@@ -85,13 +85,17 @@ for(const lang of ["fr","en","es"]){
   // Another engine's options: its texts are not Mandy's.
   clear();host({type:"larp_settings",engine:"larp",items:[{key:"trainer",section:"picture",label:"Engine trainer",about:"Its own",values:["default","on"],value:"default",when:"now",only:""}],queued:{},live:false});
   ok(R(`sections().flatMap(s=>s.rows).find(r=>r.id==="trainer").label`)==="Engine trainer"&&sent.some(m=>m.cmd==="larp_bindings"),lang+" Larp's own text, its keys asked");
-  // Mods: its own under its name, switched with its engine named, its folder opened.
+  // Mods (lot x-pages, on the launcher's one view): its own under its engine's tag, its menu kept as its own (the achievements
+  // count), switched by its id, its folder opened.
   host({type:"mods",items:[["Trainer.asi",true]],others:{mandy:[["palmline.dll",true]]}});
-  const mods=R(`sections().find(s=>s.id==="mods").rows.map(r=>[r.id,r.grp||"",typeof r.label==="function"?r.label():r.label])`);
-  const at=mods.findIndex(r=>r[0]==="mod:mandy/palmline.dll");
-  ok(at>0&&mods[at][1]==="modsMandy"&&mods[at+1][0]==="mmods"&&mods[at+1][2]===R(`T("mmods")`),lang+" its mods "+J(mods));
-  clear();R(`sections().find(s=>s.id==="mods").rows[${at}].act()`);ok(last().cmd==="mod_toggle"&&last().engine==="mandy"&&last().name==="palmline.dll",lang+" switched "+J(last()));
-  clear();R(`sections().find(s=>s.id==="mods").rows[${at+1}].act()`);ok(J(last()).includes("mandy\\\\bin\\\\mods"),lang+" its folder "+J(last()));
+  host({type:"modsx_list",running:false,conflicts:[],mods:[{id:"palmline",name:"PalmLine",kind:"menu",known:true,switchable:true,state:"on",keys:["F1"],
+    engines:{mandy:{on:true,files:[{path:"mandy\\bin\\mods\\palmline.dll",on:true,size:1}]}},conflicts:[]}],
+    achievements:{mandy:{on:true,code:"own_menu",reason:"x",by:["palmline"],without:{on:true,code:"engine_keeps"}}}});
+  const mods=R(`sections().find(s=>s.id==="mods").rows.map(r=>[r.id,typeof r.label==="function"?r.label():r.label])`);
+  const at=mods.findIndex(r=>r[0]==="mx:palmline"),mm=mods.findIndex(r=>r[0]==="mmods");
+  ok(at===0&&mm>0&&mods[mm][1]===R(`T("mmods")`)&&R(`xmEngs(xmGet("palmline")).join()`)==="mandy"&&R(`xmAch("mandy").on`),lang+" its mods "+J(mods));
+  clear();R(`sections().find(s=>s.id==="mods").rows[${at}].act()`);ok(last().cmd==="modsx_set"&&last().id==="palmline"&&last().on===false,lang+" switched "+J(last()));
+  clear();R(`sections().find(s=>s.id==="mods").rows[${mm}].act()`);ok(J(last()).includes("mandy\\\\bin\\\\mods"),lang+" its folder "+J(last()));
   // Storage: its engine, its leftovers and its cache outside, under its name; counted in the bar.
   host({type:"storage",engine:1000,vodka:null,bogdy:null,mandy:3000,mandy_cache:{path:"D:\\elsewhere\\cache",size:5000},items:[{id:"mandy\\logs",kind:"logs",state:"other",size:41,engine:"mandy"}]});
   const st=R(`sections().find(s=>s.id==="store").rows.map(r=>[r.id,r.grp||"",r.whose||""])`),mi=st.findIndex(r=>r[0]==="st_mandy");

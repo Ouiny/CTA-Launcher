@@ -987,7 +987,7 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
    only position, size, opacity and brightness move. Rows slide a touch and their name lights up; tabs rise a hair; buttons
    grow a little and brighten; Play grows less; the engines' cards rise, grow a little and glow; the home screen's cards,
    tiles and pictures rise a little. Less motion: the colours change at once and nothing moves. */
-.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate{
+.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb{
   transition:transform var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov),opacity var(--t-hov) var(--e-hov),background .15s linear,color .15s linear}
 .row>.l,.vline>span:first-child{display:inline-block}
 .list>.row:not(.on)>.l{opacity:.88}
@@ -1003,8 +1003,8 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
   box-shadow:0 0 0 .18rem var(--e-a1),0 1.4rem 3.6rem -.6rem rgba(var(--e-glow),.65);transition:opacity var(--t-hov) var(--e-hov)}
 .ecard.on{transform:translateY(-.6rem) scale(1.025)}.ecard.on::after{opacity:1}
 .ecard:not(.on) .efacts{opacity:.86;transition:opacity var(--t-hov) var(--e-hov)}.ecard.on .efacts{opacity:1}
-html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate),
-html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate){transform:none!important;transition:none}
+html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb),
+html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb){transform:none!important;transition:none}
 /* A page drawn again in place (a value changed, an engine chosen, news from the host): it shows its state, it does not move
    into it again. The class is on for two frames after such a drawing (the page's script). */
 .page.notr,.page.notr *,.page.notr *::before,.page.notr *::after{transition:none!important}
@@ -1113,6 +1113,116 @@ html.xcustom .emotif .ew{font-family:Bahnschrift,var(--display);font-weight:700}
 .hints #h-l2 kbd.xg+kbd.xg{margin-left:-.15em}
 .page.home .btn.eng{display:none}
 /* end lot x-struct */
+/* lot x-pages */
+/* Moteurs: four tall cards in the shared card component, then « Quel moteur pour moi ? ». The current engine's card is lit
+   (its band, its header filled with its gradient, a thick frame, raised); the others calm (a night header, the name in the
+   engine's colour, their facts a little dim); one not installed dimmer still. The focus lifts a card, grows it a little, gives
+   it a glow in its colour, lights its header, lets its shape drift and its facts brighten (220 ms; nothing under less motion).
+   The cards' row keeps room around them so a raised, grown card is never cut. */
+.page.vis.xpeng{display:flex;flex-direction:column;gap:1.3rem;overflow:visible}
+.xecs{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:1.4rem;padding:1.6rem .8rem 1.1rem;align-items:stretch}
+.xec{--glow:var(--e-glow);--warm:var(--e-warm);position:relative;display:flex;flex-direction:column;min-height:0;border-radius:var(--r-card);
+  background:rgba(var(--e-deep),.86);box-shadow:inset 0 0 0 1px rgba(var(--e-glow),.2);margin-top:2.4rem;
+  transition:transform var(--t-hov) var(--e-hov),box-shadow var(--t-hov) var(--e-hov),opacity var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov)}
+.xec.chosen{margin-top:0;box-shadow:0 0 0 .22rem var(--e-a1),0 1.6rem 4rem -1rem rgba(var(--e-glow),.55)}
+.xec.off{opacity:.8;filter:saturate(.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.xec.on{transform:translateY(-.6rem) scale(1.025);opacity:1;filter:none;z-index:2;box-shadow:0 0 0 .16rem rgba(var(--e-glow),.85),0 1.8rem 4.4rem -1rem rgba(var(--e-glow),.7)}
+.xec.chosen.on{box-shadow:0 0 0 .22rem var(--e-a1),0 1.8rem 4.6rem -.8rem rgba(var(--e-glow),.8)}
+.xeband{display:none;align-items:center;gap:.6rem;padding:.55rem 1.3rem;border-radius:var(--r-card) var(--r-card) 0 0;background:rgba(var(--e-deep),.98);
+  color:var(--e-a1);font:700 1rem/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase}
+.xec.chosen .xeband{display:flex}.xeband b{font-weight:800}
+.xech{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:.5rem;min-height:11.5rem;padding:1.3rem 1.5rem 1.2rem;cursor:pointer;
+  border-radius:var(--r-card) var(--r-card) 0 0;background:linear-gradient(160deg,rgba(var(--e-lift),.95),rgba(var(--e-shade),.98));
+  border-bottom:.2rem solid rgba(var(--e-glow),.55);transition:filter var(--t-hov) var(--e-hov),background var(--t-hov) linear}
+.xec.chosen .xech{border-radius:0;background:linear-gradient(125deg,var(--e-a1),var(--e-a2));border-bottom-color:transparent}
+.xec.on .xech{filter:brightness(1.18)}
+.xeshape{position:absolute;right:-1.6rem;bottom:-2rem;width:10.5rem;height:10.5rem;color:rgba(var(--e-glow),.22);pointer-events:none;
+  transition:transform var(--t-hov) var(--e-hov),color var(--t-hov) linear}
+.xeshape svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:9;stroke-linejoin:round}
+.xec.chosen .xeshape{color:rgba(0,0,0,.2)}.xec.on .xeshape{transform:translate(-.7rem,-.5rem) rotate(-4deg);color:rgba(var(--e-glow),.36)}
+.xec.chosen.on .xeshape{color:rgba(0,0,0,.28)}
+.xetop{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
+.xename{font:800 3rem/.95 var(--display);letter-spacing:.01em;text-transform:uppercase;color:var(--e-a1);overflow-wrap:anywhere}
+.xec.chosen .xename{color:var(--e-ink)}
+.xechip{flex:none;margin-top:.2rem;padding:.22rem .7rem;border-radius:var(--r-pill);font:600 .86rem var(--display);color:var(--tx2);box-shadow:inset 0 0 0 1px var(--line2);white-space:nowrap}
+.xechip:empty{display:none}.xec.up .xechip{color:var(--warn);box-shadow:inset 0 0 0 1px rgba(255,179,92,.5)}
+.xewho{position:relative;margin-top:auto;font:600 1.08rem/1.3 var(--display);color:var(--tx2)}
+.xec.chosen .xewho{color:var(--e-ink2)}
+.xebody{flex:1;display:flex;flex-direction:column;gap:.8rem;padding:1.1rem 1.5rem 1.2rem;min-height:0}
+.xefacts{display:grid;grid-template-columns:auto 1fr;gap:.3rem 1.2rem;font:500 1.08rem/1.3 var(--display)}
+.xefacts>div{display:contents}.xefacts>div.none{display:none}
+.xefacts small{color:var(--tx3);font:500 1.02rem var(--display)}.xefacts b{color:var(--tx1);font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.xefacts .ok b{color:var(--ok)}.xefacts .todo b,.xefacts .up b{color:var(--warn)}
+.xec:not(.on):not(.chosen) .xefacts,.xec:not(.on):not(.chosen) .xestr{opacity:.78}
+.xefacts,.xestr{transition:opacity var(--t-hov) var(--e-hov)}
+.xevar{color:var(--tx3);font-size:.95rem}.xewarn{color:var(--warn);font-size:.98rem;line-height:1.35}.xevar:empty,.xewarn:empty{display:none}
+.xestr{list-style:none;margin:0;padding:.7rem 0 0;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:.35rem}
+.xestr:empty{display:none}
+.xestr li{position:relative;padding-left:1.1rem;font:500 1.02rem/1.3 var(--display);color:var(--tx1)}
+.xestr li::before{content:"";position:absolute;left:0;top:.42em;width:.5rem;height:.5rem;border-radius:.1rem;background:var(--e-a1)}
+.xemb{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:3.1rem;padding:.6rem 1rem;border-radius:var(--r-ctl);cursor:pointer;text-align:center;
+  font:700 1.18rem/1.2 var(--display);color:var(--tx1);background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line2)}
+.xemb.main{background:linear-gradient(100deg,var(--e-a1),var(--e-a2));color:var(--e-ink);box-shadow:none}
+.xemb.busy{color:var(--tx2)}.xemb.xfork{opacity:.5;cursor:default}
+.xemb.on{transform:scale(1.035);filter:brightness(1.12)}
+.xehint{display:flex;align-items:center;justify-content:center;gap:.4rem;font:500 .95rem var(--display);color:var(--tx3);white-space:nowrap;overflow:hidden}
+.xehint span{overflow:hidden;text-overflow:ellipsis}
+.xestrip{flex:none;display:flex;align-items:center;gap:1.2rem;margin:0 .8rem;padding:.9rem 1.3rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2)}
+.xeq{flex:none;display:grid;place-items:center;width:1.9rem;height:1.9rem;border-radius:50%;background:var(--fill2);font:700 1rem var(--display);font-style:normal;color:var(--tx1)}
+.xestrip p{flex:1;min-width:0;font:500 1.08rem/1.35 var(--display);color:var(--tx2)}.xestrip p b{color:var(--tx1);font-weight:700}
+.xesb{display:flex;gap:.7rem;flex-wrap:wrap}.xesb .vbtn em{display:none}
+/* A short screen (720 lines and so): the cards drawn tighter, so that all of a card stays inside it. */
+@media (max-height:820px){.xecs{padding-top:1.1rem;gap:1.1rem}.xec{margin-top:1.5rem}.xech{min-height:7rem;padding:.85rem 1.15rem .8rem;gap:.3rem}
+  .xename{font-size:2.3rem}.xewho{font-size:.96rem}.xebody{gap:.5rem;padding:.75rem 1.15rem .85rem}.xefacts{font-size:1rem;gap:.15rem 1rem}
+  .xestr{padding-top:.45rem;gap:.2rem}.xestr li{font-size:.95rem}.xemb{min-height:2.5rem;font-size:1.05rem}.xeband{padding:.35rem 1.15rem;font-size:.9rem}}
+html[data-motion="reduced"] .xeshape,html[data-motion="none"] .xeshape,html[data-motion="reduced"] .xec,html[data-motion="none"] .xec{transition:none}
+html[data-motion="reduced"] .xec.on .xeshape,html[data-motion="none"] .xec.on .xeshape{transform:none}
+@media (prefers-reduced-motion:reduce){.xec,.xeshape,.xemb{transition:none!important}.xec.on,.xec.on .xeshape,.xemb.on{transform:none!important}}
+html.xfr .xec.on .xech,html.xfr .xemb.on{outline:none}
+/* Mods: built with the settings' pieces: the line (a name, one sentence, the value on the right), the segmented switch, the
+   achievements' line as a notice at the top, the detail on the right on the wide screen only. */
+.page.vis.xpmods{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.page.vis.xpmods.xmwide{grid-template-columns:minmax(0,1.25fr) minmax(24rem,1fr)}
+.xmcol{display:flex;flex-direction:column;gap:.9rem;min-height:0;max-width:78rem}
+.xmach{display:flex;flex-direction:column;gap:.5rem}.xmach:empty{display:none}
+.xmline{display:flex;gap:1rem;align-items:flex-start;padding:.85rem 1.2rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2)}
+.xmline i{flex:none;display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;font:800 1rem var(--display);font-style:normal;color:#0b0d12;background:var(--ok)}
+.xmline.warn{box-shadow:inset 0 0 0 1px rgba(255,179,92,.45);background:rgba(40,26,10,.72)}.xmline.warn i{background:var(--warn)}.xmline.warn b{color:var(--warn)}
+.xmline.run i{background:var(--info)}
+.xmline b{display:block;font:700 1.12rem/1.3 var(--display);color:var(--tx1)}.xmline b::first-letter{text-transform:uppercase}
+.xmline small{display:block;margin-top:.2rem;font:500 .98rem/1.35 var(--display);color:var(--tx2)}
+.xmhead{font:600 .98rem var(--display);color:var(--tx3);padding:.3rem 0 0}.xmhead:empty{display:none}
+.xmlist{display:flex;flex-direction:column}.xmlist:empty{display:none}
+.xmr{display:flex;align-items:center;gap:1.4rem;padding:.8rem 1rem;border-top:1px solid rgba(255,255,255,.08);cursor:pointer;border-radius:var(--r-ctl)}
+.xmrl{flex:1;min-width:0}.xmrt{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.xmrt b{font:700 var(--fs-name)/1.2 var(--display);color:var(--tx1)}
+.xmr p{margin-top:.2rem;font:500 var(--fs-help)/1.35 var(--display);color:var(--tx2)}.xmr p.warn{color:var(--warn)}.xmr p.mix{color:var(--info)}
+.xmr:not(.on) .xmrt b{opacity:.9}
+.xmtags{display:inline-flex;gap:.35rem;flex-wrap:wrap}
+.xmtags i{font:700 .8rem/1 var(--display);font-style:normal;padding:.22rem .45rem;border-radius:.3rem;color:var(--e-a1);box-shadow:inset 0 0 0 1px rgba(var(--e-glow),.6)}
+.xmtags i.n{color:var(--tx3);box-shadow:inset 0 0 0 1px var(--line2);text-decoration:line-through}
+.xsg{flex:none;display:flex;padding:.22rem;border-radius:var(--r-ctl);background:var(--fill);box-shadow:inset 0 0 0 1px var(--line2)}
+.xsg i{min-width:6.2rem;padding:.48rem .9rem;border-radius:calc(var(--r-ctl) - .1rem);text-align:center;font:600 1.05rem var(--display);font-style:normal;color:var(--tx2);cursor:pointer;
+  transition:background var(--t-value) var(--e-hov),color var(--t-value) linear}
+.xsg i.cur{background:rgba(255,255,255,.92);color:#0b0d12}
+.xmr.on .xsg i.cur:last-child{background:linear-gradient(100deg,var(--a1),var(--a2));color:var(--ink)}
+.xsg i.mix{background:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 .4rem,rgba(255,255,255,.08) .4rem .8rem);color:var(--tx1)}
+.xmr.dis .xsg{opacity:.45}.xmr.dis .xsg i{cursor:default}.xmr.busy .xsg{opacity:.6}
+.xmr.on .xmrl{transform:translateX(.35rem)}.xmrl{transition:transform var(--t-hov) var(--e-hov)}
+.xmload{font:500 .95rem/1.35 var(--display);color:var(--tx3);padding:.4rem 1rem}.xmload:empty{display:none}
+.xmempty{display:none;flex-direction:column;gap:1rem;padding:1.2rem 1.3rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2)}
+.xmempty.show{display:flex}.xmempty p{font:500 1.1rem/1.4 var(--display);color:var(--tx2);max-width:60rem}
+.xmdet{padding:.4rem 1rem 0 2rem;border-left:1px solid var(--line2);display:flex;flex-direction:column;gap:.7rem;min-width:0}
+.xmdet h2{font:700 1.7rem var(--display);color:var(--tx1)}.xmdet p{font:500 1.02rem/1.4 var(--display);color:var(--tx2)}.xmdet p.warn{color:var(--warn)}.xmdet p.mix{color:var(--info)}
+.xmdet dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1.2rem;font:500 1rem var(--display)}.xmdet dt{color:var(--tx3)}.xmdet dd{color:var(--tx1);margin:0;font-weight:600}
+.xmdet .xehint{justify-content:flex-start}
+html[data-motion="reduced"] .xmrl,html[data-motion="none"] .xmrl{transform:none!important;transition:none}
+/* Jouer: the verdict given room under its pill (the accents of PRÊT, À PRÉPARER stand above the letters), a long word smaller. */
+.page.home .xverd{gap:1rem}
+.page.home .xverd h1{padding-top:.2em}
+.page.home .xverd h1[data-long="1"]{font-size:calc(var(--fs-verdict)*.78)}
+.page.home .xverd h1[data-long="2"]{font-size:calc(var(--fs-verdict)*.62)}
+/* end lot x-pages */
 </style>
 </head>
 <body>
@@ -4212,7 +4322,7 @@ Object.assign(I18N.fr,{eChosenL:"Moteur choisi",tabEng:"Moteurs",eWhoLarp:"Le mo
   eChosen:"Choisi",eInst:"Installé",eNotInst:"Non installé",eUpd:"Mise à jour",eVerNow:"Installé",eVerNew:"Disponible",eShaders:"Shaders",
   eVerUnknown:"Version inconnue",eUpToDate:"À jour",eShOk:"Prêts",eShN:"{0} à préparer",eShTodo:"À préparer",
   eChoose:"Choisir ce moteur",eChooseAbout:"Le jeu démarrera avec ce moteur, et le launcher prend ses couleurs. Pour qu'il demande à chaque lancement : « Moteur au lancement », à droite.",
-  eSetOf:"Réglages de {0}",eNoSet:"Pas d'autre réglage ici pour ce moteur.",eInGame:"Ses autres réglages se changent dans son propre menu, en jeu.",eCommon:"Pour tous les moteurs",
+  
   ePickMany:"Plusieurs moteurs sont installés : choisis celui du jeu sur sa carte.",eNotAmd:"Ta carte n'est pas une AMD Radeon : ce moteur n'est pas fait pour elle.",
   eNoAct:"Le launcher ne sait pas encore installer ce moteur.",engPickText2:"{0} et {1} sont installés. Ce choix se fixe dans Moteurs.",eUpdBtn:"Mettre à jour",
   engPickText:"Larp et Vodka sont installés. Ce choix se fixe dans Moteurs.",engRunAbout:"Le moteur qui démarre le jeu quand plusieurs sont installés. Le launcher prend ses couleurs.",
@@ -4233,7 +4343,7 @@ Object.assign(I18N.en,{eChosenL:"Engine chosen",tabEng:"Engines",eWhoLarp:"The b
   eChosen:"Chosen",eInst:"Installed",eNotInst:"Not installed",eUpd:"Update",eVerNow:"Installed",eVerNew:"Available",eShaders:"Shaders",
   eVerUnknown:"Unknown version",eUpToDate:"Up to date",eShOk:"Ready",eShN:"{0} to prepare",eShTodo:"To prepare",
   eChoose:"Choose this engine",eChooseAbout:"The game will start with this engine, and the launcher takes its colours. To be asked at every start: “Engine at start”, on the right.",
-  eSetOf:"{0} settings",eNoSet:"No other setting here for this engine.",eInGame:"Its other settings are changed in its own menu, in game.",eCommon:"For every engine",
+  
   ePickMany:"Several engines are installed: choose the game's on its card.",eNotAmd:"Your card is not an AMD Radeon: this engine is not made for it.",
   eNoAct:"The launcher cannot install this engine yet.",engPickText2:"{0} and {1} are installed. This choice is fixed in Engines.",eUpdBtn:"Update",
   engPickText:"Larp and Vodka are installed. This choice is fixed in Engines.",engRunAbout:"The engine that starts the game when several are installed. The launcher takes its colours.",
@@ -4254,7 +4364,7 @@ Object.assign(I18N.es,{eChosenL:"Motor elegido",tabEng:"Motores",eWhoLarp:"El mo
   eChosen:"Elegido",eInst:"Instalado",eNotInst:"No instalado",eUpd:"Actualización",eVerNow:"Instalado",eVerNew:"Disponible",eShaders:"Shaders",
   eVerUnknown:"Versión desconocida",eUpToDate:"Al día",eShOk:"Listos",eShN:"{0} por preparar",eShTodo:"Por preparar",
   eChoose:"Elegir este motor",eChooseAbout:"El juego se iniciará con este motor y el launcher toma sus colores. Para que pregunte en cada inicio: «Motor al iniciar», a la derecha.",
-  eSetOf:"Ajustes de {0}",eNoSet:"No hay otros ajustes aquí para este motor.",eInGame:"Sus otros ajustes se cambian en su propio menú, en el juego.",eCommon:"Para todos los motores",
+  
   ePickMany:"Hay varios motores instalados: elige el del juego en su tarjeta.",eNotAmd:"Tu tarjeta no es una AMD Radeon: este motor no está hecho para ella.",
   eNoAct:"El launcher aún no sabe instalar este motor.",engPickText2:"{0} y {1} están instalados. Esta elección se fija en Motores.",eUpdBtn:"Actualizar",
   engPickText:"Larp y Vodka están instalados. Esta elección se fija en Motores.",engRunAbout:"El motor que inicia el juego cuando hay varios instalados. El launcher toma sus colores.",
@@ -4342,40 +4452,8 @@ function bRmGo(keep){SND.pick();BRMB=true;post("bogdy_remove",{keep_saves:keep})
 // What belongs to each engine on the page: its actions (a strip) and its settings (a list); and what is common to all.
 const EACTS={larp:["ech:larp","elinst","engup","engback"],vodka:["ech:vodka","vodka","vodkarm"],bogdy:["ech:bogdy","bginst","bgwarm","bgrm"]},
   ESETS={larp:["engine","xess","wk","hold","cc","logs"],vodka:[]},ECOMMON=["engrun","warm","engbeta","edetect"];
-// The facts of a card: [label, value, class].
-function engFacts(e){const up=e.isNew?(e.tag||T("eVerUnknown"))+" → "+e.latest:"";
-  return [[T("eVerNow"),e.installed?e.tag||T("eVerUnknown"):"—",""],
-    [T(e.isNew?"eUpd":"eVerNew"),e.busy?e.busy:up?up:e.checking?T("engChecking"):e.latest?(e.installed?T("eUpToDate"):e.latest):"—",up||e.busy?"up":""],
-    [T("eShaders"),!e.shaders?"—":e.shaders.ok?(e.shaders.n?T("vwOk",num(e.shaders.n)):T("eShOk")):e.shaders.n?T("eShN",num(e.shaders.n)):T("eShTodo"),e.shaders&&!e.shaders.ok?"todo":""]];}
-function vEng(s,pg){const L=engList();
-  pg.innerHTML='<div class="ecards" id="e-cards"></div><div class="erest"><div class="vp edet" id="e-det"></div>'+
-    '<div class="vp eside" id="e-side"><h3 id="e-ch"></h3><div id="e-common"></div><div class="vdet"><b id="e-at"></b><p id="e-ax"></p></div></div></div>';
-  const cards=$("e-cards"),cids=[];V.first=-1;
-  L.forEach(e=>{const i=vIdx("ec:"+e.id);if(i<0)return;const c=vFocus(vEl("div","ecard",null,cards),i);c.engine=e.id;if(c.setAttribute)c.setAttribute("data-engine",engTheme(e.id));
-    vEl("div","eword",e.word,c);const top=vEl("div","etop",null,c);vEl("span","ename",e.name,top);c._chip=vEl("span","echp","",top);
-    vEl("div","ewho",T(EWHO[e.id]||"eWhoOther"),c);c._var=vEl("div","evar","",c);c._warn=vEl("div","ewarn","",c);
-    const f=vEl("div","efacts",null,c);c._f=[0,1,2].map(()=>{const d=vEl("div","",null,f);return [d,vEl("small","",null,d),vEl("b","",null,d)];});
-    cids.push(i);if(e.id===engChosen())V.first=i;});
-  vBlock("cards",cids,"strip",{});
-  const det=$("e-det");V.panes=[];
-  L.forEach(e=>{const box=vEl("div","epane",null,det);box.engine=e.id;V.panes.push(box);
-    const head=vEl("div","vhead",null,box);vEl("h3","",e.name,head);const strip=vEl("div","vbtns",null,head);
-    const acts=(EACTS[e.id]||["ech:"+e.id]).map(vIdx).filter(i=>i>=0&&!(s.rows[i].id==="engup"&&!ENG.installed));acts.forEach(i=>vLine(i,strip,"vbtn"));
-    const sets=(ESETS[e.id]||[]).concat(e.id==="vodka"?s.rows.filter(r=>/^vrt_/.test(r.id)).map(r=>r.id):[]).map(vIdx).filter(i=>i>=0);
-    vEl("div","vgrp",T("eSetOf",e.name),box);const list=vEl("div","vscroll",null,box);sets.forEach(i=>vLine(i,list));
-    if(!sets.length)vEl("div","vfaint",T(e.id==="vodka"&&e.installed?"eInGame":"eNoSet"),list).style.padding=".4rem 1.1rem";
-    vBlock("a:"+e.id,acts,"strip",{up:"cards",down:"s:"+e.id,right:"common"});vBlock("s:"+e.id,sets,1,{up:"a:"+e.id,right:"common"});});
-  const com=ECOMMON.map(vIdx).filter(i=>i>=0);com.forEach(i=>vLine(i,$("e-common")));vBlock("common",com,1,{up:"cards"});V.start="cards";
-  V.fill=s=>{const L=engList(),ch=engChosen(),r=s.rows[rcur]||{};if(r.ecard)EVIEW=r.ecard;if(!L.some(e=>e.id===EVIEW))EVIEW=ch||(L.find(e=>e.installed)||L[0]).id;
-    ROWEL.forEach(c=>{if(!c||!c._f)return;const e=L.find(x=>x.id===c.engine);if(!e)return;
-      c.classList.toggle("chosen",e.id===ch);c.classList.toggle("off",!e.installed);c.classList.toggle("up",!!e.isNew);
-      c._chip.textContent=e.id===ch?T("eChosen"):!e.installed?T("eNotInst"):e.isNew?T("eUpd"):T("eInst");c._var.textContent=e.variant;c._warn.textContent=e.warn;
-      engFacts(e).forEach(([l,v,k],j)=>{c._f[j][1].textContent=l;c._f[j][2].textContent=v;c._f[j][0].className=k;});});
-    (V.panes||[]).forEach(p=>p.classList.toggle("show",p.engine===EVIEW));
-    const nb=["a:"+EVIEW,"s:"+EVIEW].find(k=>V.blocks.some(b=>b.k===k&&b.ids.length))||"",cb=V.blocks.find(b=>b.k==="cards"),mb=V.blocks.find(b=>b.k==="common");
-    if(cb)cb.down=nb||"common";if(mb)mb.left=nb;
-    $("e-ch").textContent=T("eCommon");$("e-at").textContent=txt(r.label)||"";const n=forkNote(r);$("e-ax").textContent=(txt(r.about)||"")+(n?"\n\n"+n:"");
-    if(zone!=="opts"){const p=$("p-text");if(p)p.textContent=txt(r.about)||"";}};}
+// The page of the engines: drawn by lot x-pages (one tall card per engine, its one button, its actions in △, the strip).
+function vEng(s,pg){}
 // The page opens on the chosen engine's card.
 {const vs=vStart;vStart=function(){if(V.id==="eng"&&V.first>=0&&V.blocks.some(b=>b.ids.includes(V.first)))return V.first;return vs();};}
 // The chosen engine's identity put on the page's root: at the first drawing at once (the name drawn behind it coming in
@@ -5472,6 +5550,326 @@ Object.assign(I18N.es,{xsPlay:"Jugar",xsEng:"Motores",xsMods:"Mods",xsSet:"Ajust
   xsEngLine:"{0} es el motor actual · {x} en el nombre de una tarjeta para elegirlo · {1} instalados de {2}",xsEngLine0:"Ningún motor elegido · {x} en el nombre de una tarjeta para elegirlo · {0} instalados de {1}",
   xsSetLine:"Para {0} (el motor se cambia en Jugar) ·"});
 /* end lot x-struct */
+/* lot x-pages */
+// --- The pages of the mockup's third lot: Moteurs as the mockup draws it (one tall card per engine in its identity, two
+// stops on each: its header chooses, its one button does what its state asks; the rest in △; « Quel moteur pour moi ? » at
+// the bottom), the Mods page on the launcher's one view of every engine's mods (modsx: one switch per mod, its engines as
+// information, its conflicts in words, the achievements' rule per engine), « Lancer sans les mods » in Jouer's actions, and
+// the verdict on Jouer given room under its pill.
+
+// ===== Moteurs =====
+// Each engine's two strengths in a player's words, the hint of what its △ holds, its own shape (drawn here, our own lines).
+const XPSTR={larp:["xpS_larp1","xpS_larp2"],vodka:["xpS_vodka1","xpS_vodka2"],bogdy:["xpS_bogdy1","xpS_bogdy2"],mandy:["xpS_mandy1","xpS_mandy2"]},
+  XPSIZE={larp:"engine",vodka:"vodka",bogdy:"bogdy",mandy:"mandy"},XPUPROW={larp:"engup",vodka:"vodka",bogdy:"bginst",mandy:"mginst"},
+  XPSHAPE={larp:'<circle cx="60" cy="60" r="14"/><circle cx="60" cy="60" r="31"/><circle cx="60" cy="60" r="48"/>',
+    vodka:'<path d="M60 10 110 100H10Z"/><path d="M60 44 82 86H38Z"/>',bogdy:'<path d="M8 18 60 106 112 18"/><path d="M36 18 60 60 84 18"/>',
+    mandy:'<path d="M-10 70 70 -10"/><path d="M20 100 100 20"/><path d="M50 130 130 50"/>',other:'<rect x="20" y="20" width="80" height="80" rx="14"/>'};
+// XPRET: the line a window's value was opened from, where the focus comes back; XPLAST: the engine whose card had the focus last.
+let XPRET="",XPLAST="";
+// Larp's button asks the warm-up our fork alone has: greyed with the original engine, said why, as the line it replaces.
+FORKONLY["em:larp"]=()=>xpMain("larp").w==="fork";
+// The engine whose shaders are being prepared ("" when none).
+function xpWarming(){return !WARMING?"":BWARM?"bogdy":MWARM?"mandy":VWARM?"vodka":"larp";}
+function xpWarmStop(){return BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop();}
+// An update's size when its release gives it.
+function xpUpdSize(id){const l=({larp:typeof LATEST!=="undefined"?LATEST:null,vodka:VLATEST,bogdy:BLATEST,mandy:MLATEST})[id];return l&&!l.error&&l.size>0?fsize(l.size):"";}
+// A card's one button: what its engine's state asks (being prepared, busy, to install, to update, its shaders to prepare), else its options.
+function xpMain(id){const e=engList().find(x=>x.id===id);if(!e)return {t:"",k:"quiet",w:"none",act:()=>SND.no()};
+  if(xpWarming()===id){const c=WM[1]?num(WM[0])+" / "+num(WM[1]):VWARM&&vCount()?vCount():"";return {t:T("warmStop")+(c?" · "+c:""),k:"busy",w:"stop",act:xpWarmStop};}
+  if(e.busy)return {t:e.busy,k:"busy",w:"busy",act:()=>SND.no()};
+  if(!e.installed)return {t:T("xpInstall"),k:"main",w:"install",act:()=>engCardAct(id)};
+  if(e.isNew&&XPUPROW[id]){const z=xpUpdSize(id);return {t:T("xpUpdate")+(z?" · "+z:""),k:"main",w:"update",act:()=>xsRowGo("eng",XPUPROW[id])};}
+  if(id==="larp"&&FORKONLY.warm()&&!(e.shaders&&e.shaders.ok))return {t:T("xpPrep"),k:"quiet",w:"fork",act:()=>{SND.no();setStatus("forkShort");}};
+  if(e.shaders&&!e.shaders.ok&&XPSTR[id])return {t:T("xpPrep"),k:"main",w:"prep",act:()=>xpWarm(id)};
+  return {t:T("xpReady"),k:"quiet",w:"ready",act:()=>xpActsOf(id)};}
+// Its shaders prepared: Larp's at once, Vodka's by its mode (three, the full one recommended), VIctory Bogdy's and Mandy's at once.
+function xpWarm(id){if(RUN)return SND.no();if(WARMING)return busyNo();
+  if(id==="larp"){WPICK="larp";return warmGo();}
+  if(id==="vodka")return xsShow("acts",{title:T("warm"),sub:"Vodka",items:VWMODES.map(m=>({id:"xp_vw:"+m,label:()=>T("vw_"+m),val:()=>m==="full"?T("vwRec"):"",act:()=>vwarmGo(m)}))});
+  if(id==="bogdy")return bwarmGo();if(id==="mandy")return mwarmGo();return SND.no();}
+function xpActsOf(id){const items=xsEngItems(id);if(!items.length)return SND.no();xsShow("acts",{title:engName(id),sub:"",items});}
+// The shaders of an engine, in words.
+function xpShTxt(e){if(!e.installed||!e.shaders)return ["—",""];if(e.shaders.ok)return [T("xpShOk"),"ok"];
+  return [e.id==="larp"&&e.shaders.n?T("xpShN",num(e.shaders.n)):T("xpShTodo"),"todo"];}
+// A card's facts: [name, value, class] — its version ("x → y" with an update), its shaders, its place on disk when the page knows it.
+function xpFacts(e){const ver=e.installed?(e.isNew?(e.tag||T("eVerUnknown"))+" → "+e.latest:e.tag||T("eVerUnknown")):e.checking?T("engChecking"):e.latest||"—",
+  sh=xpShTxt(e),k=XPSIZE[e.id],sz=e.installed&&STORE&&k&&STORE[k]>0?fsize(STORE[k]):"";
+  return [[T(e.installed?"xpVer":"xpVerAv"),ver,e.isNew?"up":""],[T("eShaders"),sh[0],sh[1]],[T("xpSize"),sz||"—",sz?"":"none"]];}
+// The engine's actions (△): those of before, its shaders prepared (Larp, Vodka), the engines already on this PC looked for, the test
+// versions; the removal last, apart. The common warm-up line gives way to each engine's own.
+{const f=xsEngItems;xsEngItems=function(e){const all=f(e).filter(x=>x.id!=="warm"),s=SECS.find(x=>x.id==="eng"),inst=engIds().includes(e);
+  const good=all.filter(x=>!x.bad&&x.id!=="engbeta"),bad=all.filter(x=>x.bad),beta=all.filter(x=>x.id==="engbeta"),add=[];
+  if(inst&&(e==="larp"||e==="vodka"))add.push({id:"xp_warm:"+e,label:()=>T(xpWarming()===e?"warmStop":"warm"),val:()=>{if(e==="larp"&&FORKONLY.warm())return T("forkShort");const x=engList().find(y=>y.id===e);return x?xpShTxt(x)[0]:"";},
+    act:()=>xpWarming()===e?xpWarmStop():e==="larp"&&FORKONLY.warm()?(SND.no(),setStatus("forkShort")):xpWarm(e)});
+  const det=s&&s.rows.find(r=>r.id==="edetect")?[{id:"edetect",label:()=>T("dtRow"),val:()=>"",act:()=>xsRowGo("eng","edetect")}]:[];
+  const out=[...good.slice(0,1),...add,...good.slice(1),...det,...beta].map(x=>(delete x.sep,x));
+  return out.concat(bad.map((x,i)=>i?x:Object.assign(x,{sep:true})));};}
+// A line of a page acted on from a window: its values opened at once over the page (the line need not be drawn), and the focus
+// back where it was when the window closes.
+xsRowGo=function(sid,id){const i=SECS.findIndex(s=>s.id===sid),r=i>=0&&SECS[i].rows.find(x=>x.id===id);if(!r)return SND.no();
+  if(!r.opts&&r.act)return r.act();XPRET=sec===i&&SECS[i].rows[rcur]?SECS[i].rows[rcur].id:"";if(sec!==i){sec=i;POP=null;}zone="list";rcur=SECS[i].rows.indexOf(r);enter();};
+{const b0=back;back=function(){if(XPRET&&zone==="opts"&&SECS[sec]){const i=SECS[sec].rows.findIndex(r=>r.id===XPRET);if(i>=0)rcur=i;}XPRET="";return b0.apply(this,arguments);};}
+// Benchmark (Outils): where « Comparer avec VIrage » leads.
+function xpCompare(){const i=SECS.findIndex(s=>s.id==="bench");if(i<0)return SND.no();XSDIR=0;sec=i;zone="list";rcur=0;POP=null;SND.move();draw();}
+// « Quel moteur pour moi ? »: from the player's graphics card as the PC names it, which engines are made for it. No figure.
+function xpRec(){const g=SYSINFO&&(SYSINFO.gpus||[])[0]&&SYSINFO.gpus[0].name?String(SYSINFO.gpus[0].name):"";
+  if(!g)return T("xpRec0");return /radeon|\bamd\b|\bati\b/i.test(g)?T("xpRecAmd",g):T("xpRecOther",g);}
+
+// The lines the page adds: each card's button, the comparison; the Mods page's lines (below).
+{const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="eng");
+  if(s){engList().forEach(e=>s.rows.push({id:"em:"+e.id,xpe:e.id,label:()=>xpMain(e.id).t,about:()=>engAbout(e.id),act:()=>xpMain(e.id).act()}));
+    s.rows.push({id:"ecmp",label:()=>T("xpCompare"),about:()=>T("xpCompareAbout"),act:xpCompare});}
+  xmSections(a);return a;};}
+// The page: four cards side by side, then the strip. A card: the band of the current engine, its header (its name in its colours,
+// its shape, who it is for), its facts, its two strengths, its one button, what △ holds.
+vEng=function(s,pg){const L=engList(),ch=engChosen();pg.classList.add("xpeng");
+  pg.innerHTML='<div class="xecs" id="xp-cards"></div><div class="xestrip" id="xp-strip"><i class="xeq">?</i><p id="xp-rec"></p><div class="xesb" id="xp-sb"></div></div>';
+  const box=$("xp-cards"),heads=[],mains=[];V.first=-1;if(box.style&&box.style.setProperty)box.style.setProperty("--n",L.length);
+  L.forEach(e=>{const hi=vIdx("ec:"+e.id),mi=vIdx("em:"+e.id);if(hi<0)return;const th=engTheme(e.id);
+    const c=vEl("div","xec",null,box);c.engine=e.id;if(c.setAttribute)c.setAttribute("data-engine",th);
+    c._band=vEl("div","xeband",null,c);vEl("b","","✓",c._band);c._bandt=vEl("span","","",c._band);
+    const h=vFocus(vEl("div","xech",null,c),hi);h.engine=e.id;h._c=c;if(h.setAttribute)h.setAttribute("data-engine",th);
+    vEl("div","xeshape",null,h).innerHTML='<svg viewBox="0 0 120 120" aria-hidden="true">'+(XPSHAPE[e.id]||XPSHAPE.other)+'</svg>';
+    const top=vEl("div","xetop",null,h);vEl("span","xename",e.name,top);h._chip=vEl("span","xechip","",top);
+    vEl("div","xewho",T(EWHO[e.id]||"eWhoOther"),h);
+    const b=vEl("div","xebody",null,c),f=vEl("div","xefacts",null,b);
+    h._f=[0,1,2].map(()=>{const d=vEl("div","",null,f);return [d,vEl("small","",null,d),vEl("b","",null,d)];});
+    h._var=vEl("div","xevar","",b);h._warn=vEl("div","xewarn","",b);
+    const ul=vEl("ul","xestr",null,b);(XPSTR[e.id]||[]).forEach(k=>vEl("li","",T(k),ul));
+    h._m=mi>=0?vFocus(vEl("div","xemb",null,b),mi):null;if(h._m){h._m.xpe=e.id;h._m._c=c;}
+    h._hint=vEl("div","xehint",null,b);vEl("kbd","xg",null,h._hint).innerHTML=xg("y");h._hintt=vEl("span","","",h._hint);
+    heads.push(hi);if(mi>=0)mains.push(mi);if(e.id===ch)V.first=hi;});
+  vBlock("heads",heads,"strip",{down:"mains"});vBlock("mains",mains,"strip",{up:"heads",down:"strip"});
+  const sb=$("xp-sb"),strip=["ecmp","edetect"].map(vIdx).filter(i=>i>=0);strip.forEach(i=>{vLine(i,sb,"vbtn")._nov=true;});
+  vBlock("strip",strip,"strip",{up:"mains"});V.start="heads";V.fill=xpEngFill;};
+function xpEngFill(s){const L=engList(),ch=engChosen(),r=s.rows[rcur]||{},foc=zone==="tabs"?"":r.ecard||r.xpe||"";if(foc)XPLAST=foc;
+  ROWEL.forEach(h=>{if(!h||!h._f||!h._c)return;const e=L.find(x=>x.id===h.engine);if(!e)return;const c=h._c,cur=e.id===ch,M=xpMain(e.id);
+    [c,h].forEach(x=>{x.classList.toggle("chosen",cur);x.classList.toggle("off",!e.installed);x.classList.toggle("up",!!e.isNew);});
+    c.classList.toggle("on",foc===e.id);c._bandt.textContent=T("xsCurEng");
+    h._chip.textContent=cur?"":!e.installed?T("eNotInst"):e.isNew?T("eUpd"):T("eInst");
+    xpFacts(e).forEach(([l,v,k],j)=>{h._f[j][1].textContent=l;h._f[j][2].textContent=v;h._f[j][0].className=k;});
+    h._var.textContent=e.variant;h._warn.textContent=e.warn;
+    if(h._m){h._m.textContent=M.t;["main","quiet","busy"].forEach(k=>h._m.classList.toggle(k,M.k===k));}
+    h._hintt.textContent=T(!e.installed?"xpH_off":XPSTR[e.id]?"xpH_"+e.id:"xpH_x");});
+  const rec=$("xp-rec"),t='<b>'+kesc(T("xpWhich"))+'</b> '+kesc(xpRec());if(rec&&rec._h!==t){rec.innerHTML=t;rec._h=t;}}
+// A line of these pages that is not drawn (a value of the engine's △, Larp's « load the mods », a folder) keeps the focus asked for it
+// by name (a warm-up's modes opened from Jouer, a test), so that its values open; the next move goes back to the page's lines.
+{const d0=visDraw;visDraw=function(s){if((V.id==="eng"||V.id==="mods")&&zone==="list"&&s.rows[rcur]&&!V.blocks.some(b=>b.ids.includes(rcur))&&!TOUR){
+  const t=TOUR;TOUR={xpkeep:true};try{return d0.apply(this,arguments);}finally{TOUR=t;}}return d0.apply(this,arguments);};}
+// The moves: down from a header to its button, up from a button to its header, up from the strip to the card left last.
+{const v0=visNav;visNav=function(k){if(V.id==="eng"&&zone==="list"){const r=SECS[sec].rows[rcur]||{},to=id=>{const i=vIdx(id);if(i<0||!ROWEL[i])return false;rcur=i;SND.move();draw();return true;};
+    if(k==="down"&&r.ecard&&to("em:"+r.ecard))return;if(k==="up"&&r.xpe&&to("ec:"+r.xpe))return;
+    if(k==="up"&&(r.id==="ecmp"||r.id==="edetect")&&XPLAST&&to("em:"+XPLAST))return;}
+  return v0.apply(this,arguments);};}
+
+// ===== Mods =====
+// MX: the launcher's view of every engine's mods (modsx_list); XMB: the mod whose change is under way.
+let MX=null,XMB="";
+const XMENG=["larp","vodka","bogdy","mandy"],XMLOAD={vicehook:"ViceHook",vise:"VISE",windows:"Windows"};
+const xmGet=id=>MX&&Array.isArray(MX.mods)?MX.mods.find(m=>m.id===id)||null:null,
+  xmName=id=>{const m=xmGet(id);return m?m.name:String(id||"").replace(/^file:/,"");},
+  xmMods=()=>MX&&Array.isArray(MX.mods)?MX.mods.filter(m=>m.kind!=="loader"):[],
+  xmLoaders=()=>MX&&Array.isArray(MX.mods)?MX.mods.filter(m=>m.kind==="loader"):[],
+  xmEngs=m=>XMENG.filter(e=>m.engines&&m.engines[e]),xmRunning=()=>RUN||!!(MX&&MX.running);
+// A conflict in plain words, seen from one mod.
+function xmWhy(m,c){const o=(c.ids||[]).filter(x=>x!==m.id).map(xmName).join(", "),e=engName(c.engine);
+  return c.kind==="key"?T("xmC_key",o,c.key||"",e):c.kind==="engine_key"?T("xmC_ekey",c.key||"",e):c.kind==="proxy"?T("xmC_proxy",o,c.file||"",e):T("xmC_file",o,c.file||"",e);}
+// The mods that turning this one on would clash with: on, on the same engine.
+function xmClash(m){const out=[];(m.conflicts||[]).forEach(c=>(c.ids||[]).forEach(id=>{const o=xmGet(id);if(id!==m.id&&o&&o.engines&&o.engines[c.engine]&&o.engines[c.engine].on&&!out.includes(id))out.push(id);}));return out;}
+// One mod's line under its name: its conflicts, a loader it lacks, on for some engines only, unknown, not ours to change, else its kind.
+function xmSub(m){const c=(m.conflicts||[]);if(c.length)return [T("xmConflict",c.map(x=>xmWhy(m,x)).join(" · ")),"warn"];
+  const miss=xmEngs(m).filter(e=>(m.engines[e].missing||[]).length);if(miss.length)return [miss.map(e=>T("xmMissing",m.engines[e].missing.map(x=>XMLOAD[x]||x).join(", "),engName(e))).join(" · "),"warn"];
+  if(m.state==="mixed"){const on=xmEngs(m).filter(e=>m.engines[e].on).map(engName),off=xmEngs(m).filter(e=>!m.engines[e].on).map(engName);return [T("xmMixedL",on.join(", "),off.join(", ")),"mix"];}
+  if(!m.switchable)return [T("xmFixed"),""];
+  if(m.kind==="unknown")return [T("xmUnknownL"),"warn"];
+  const own=xmOwn(m);if(own&&MODABOUT[own].about)return [MODABOUT[own].about,""];
+  return [[T("xmK_"+m.kind)].concat(m.keys&&m.keys.length?[T("xmKeys",m.keys.join(", "))]:[]).concat(m.version?[m.version]:[]).join(" · "),""];}
+// The achievements on an engine as the mods are: counted or not, and by which mod.
+function xmAch(e){const a=MX&&MX.achievements&&MX.achievements[e];if(!a)return null;const by=(a.by||[]).map(xmName).join(", ");
+  const t=a.code==="menu"?T("xmA_menu",by):a.code==="unknown"?T("xmA_unknown",by):a.code==="own_menu"?T("xmA_own",by,engName(e)):a.code==="experience"?T("xmA_exp"):T("xmA_none");
+  return {on:!!a.on,t,short:a.on?T("xmA_sOn"):T("xmA_sOff",by)};}
+// One switch per mod: Coupé / Actif, for every engine that has it. Not while the game runs; a clash asked first.
+function xmToggle(id,want){const m=xmGet(id);if(!m)return SND.no();
+  if(xmRunning()){setStatus("xmRunning");return SND.no();}
+  if(!m.switchable){setStatus("xmFixedSay");return SND.no();}
+  if(XMB===id)return SND.no();
+  if(want===undefined)want=m.state!=="on";if(m.state===(want?"on":"off"))return SND.no();
+  const others=want?xmClash(m):[];
+  if(others.length){const n=others.map(xmName).join(", "),c=(m.conflicts||[]).find(x=>(x.ids||[]).some(i=>others.includes(i)));
+    return ask(T("xmAskT",m.name),T("xmAskX",m.name,n,c?xmWhy(m,c):""),T("xmAskGo",n),()=>{xmSend(id,true);others.forEach(o=>xmSend(o,false));});}
+  xmSend(id,want);}
+function xmSend(id,on){SND.pick();XMB=id;post("modsx_set",{id,on});draw();}
+// What a change did: said, and what could not be changed said exactly (an error, which stays).
+function xmFail(f){const e=String(f.error||""),m1=e.match(/^(.*) est déjà là$/),m2=e.match(/^Mod non changé : (.*)$/);return f.path+" ("+(m1?T("xmF_there",m1[1]):m2?T("xmF_not",m2[1]):said(e))+")";}
+function xmDone(m){const r=m.report;XMB="";STK=null;
+  if(m.error){$("status").textContent=said(m.error);return SND.no();}
+  if(r&&Array.isArray(r.failed)&&r.failed.length){$("status").textContent=T("xmFailed",xmName(r.id),r.failed.map(xmFail).join(" · "));return SND.no();}
+  if(r)$("status").textContent=T(r.on?"xmOnDone":"xmOffDone",xmName(r.id));}
+// The Mods section: one line per mod (the old lines per file and per engine retired), the empty state when none is found; the
+// lines kept (Larp's « load the mods », the folders) are reached by △ and the empty state.
+// What a mod's own files say of it (the host's mods_about, by file name): its words on its line, the rest in its about.
+const xmFiles=m=>[].concat(...xmEngs(m).map(e=>(m.engines[e].files||[]).map(f=>String(f.path||"").split("\\").pop()))),
+  xmOwn=m=>{const f=xmFiles(m).find(n=>MODABOUT[n]);return f||"";};
+function xmSections(a){let s=a.find(x=>x.id==="mods");const rows=xmMods().map(m=>({id:"mx:"+m.id,mx:m.id,label:()=>xmName(m.id),about:()=>{const x=xmGet(m.id)||m,f=xmOwn(x);return xmSub(x)[0]+(f?modInfo(f):"");},
+    val:()=>{const x=xmGet(m.id)||m;return T(x.state==="on"?"xmOn":x.state==="mixed"?"xmMixed":"xmOff");},isSet:()=>(xmGet(m.id)||m).state!=="off",act:()=>xmToggle(m.id)}));
+  if(MX&&!rows.length)rows.push({id:"mx_none",info:true,label:T("xmNone"),about:T("xmNoneAbout")});
+  if(!s){if(!xmMods().length)return;s={id:"mods",name:T("secMods"),rows:[],tab:"mods"};const i=a.findIndex(x=>x.id==="reco");a.splice(i<0?a.length:i,0,s);}
+  const kept=s.rows.filter(r=>!/^(mod:|mx:|mx_none$)/.test(r.id));if(!kept.length&&!xmMods().length){a.splice(a.indexOf(s),1);return;}
+  s.rows=rows.concat(kept);}
+const XMDIRS=["modsdir","vmods","bmods","mmods"];
+vMods=function(s,pg){const wide=vWide();pg.classList.add("xpmods");if(pg.classList)pg.classList.toggle("xmwide",wide);
+  pg.innerHTML='<div class="xmcol"><div class="xmach" id="xm-ach"></div><div class="xmhead" id="xm-h"></div><div class="vscroll xmlist" id="xm-l"></div>'+
+    '<div class="xmload" id="xm-ld"></div><div class="xmempty" id="xm-e"><p id="xm-et"></p><div class="xesb" id="xm-eb"></div></div></div>'+(wide?'<div class="xmdet" id="xm-d"></div>':"");
+  const l=$("xm-l"),ids=[];
+  s.rows.forEach((r,i)=>{if(!r.mx)return;const d=vFocus(vEl("div","xmr",null,l),i);d._mx=r.mx;
+    const a=vEl("div","xmrl",null,d),t=vEl("div","xmrt",null,a);d._n=vEl("b","",null,t);d._tags=vEl("span","xmtags",null,t);d._s=vEl("p","",null,a);
+    const sg=vEl("div","xsg",null,d);d._off=vEl("i","",null,sg);d._on=vEl("i","",null,sg);
+    [[d._off,false],[d._on,true]].forEach(([b,v])=>{b.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();zone="list";rcur=i;xmToggle(r.mx,v);};});ids.push(i);});
+  const none=vIdx("mx_none")>=0||(!MX&&!ids.length),dirs=none?XMDIRS.map(vIdx).filter(i=>i>=0):[];
+  $("xm-e").classList.toggle("show",none);dirs.forEach(i=>{vLine(i,$("xm-eb"),"vbtn")._nov=true;});
+  vBlock("mods",ids,1,{down:"dirs"});vBlock("dirs",dirs,"strip",{up:"mods"});V.start=ids.length?"mods":"dirs";V.fill=xmFill;};
+function xmFill(s){const run=xmRunning(),e0=engChosen()||engIds()[0]||"larp",A=xmAch(e0),ach=$("xm-ach");
+  // The achievements on the engine chosen on Jouer, the others' in one line; the game running said.
+  let h="";if(A)h+='<div class="xmline '+(A.on?"ok":"warn")+'"><i>'+(A.on?"✓":"!")+'</i><div><b>'+kesc(engName(e0)+" : "+A.t)+'</b>'+
+    '<small>'+kesc([engIds().filter(e=>e!==e0).map(e=>{const x=xmAch(e);return x?engName(e)+" : "+x.short:"";}).filter(Boolean).join(" · "),T("xmNoModsHint")].filter(Boolean).join(" — "))+'</small></div></div>';
+  if(run)h+='<div class="xmline run"><i>■</i><div><b>'+kesc(T("xmRunning"))+'</b></div></div>';
+  if(ach&&ach._h!==h){ach.innerHTML=h;ach._h=h;}
+  const L=xmMods(),hd=$("xm-h");if(hd)hd.textContent=L.length?T("xmCount",L.length,L.filter(m=>m.state!=="off").length):"";
+  ROWEL.forEach(d=>{if(!d||!d._mx)return;const m=xmGet(d._mx);if(!m)return;d._n.textContent=m.name;const sub=xmSub(m);d._s.textContent=sub[0];d._s.className=sub[1];
+    const tk=xmEngs(m).map(e=>e+(m.engines[e].on?1:0)).join()+"|"+m.state+"|"+lang();if(d._tags._k!==tk){d._tags._k=tk;d._tags.innerHTML=xmEngs(m).map(e=>'<i data-engine="'+engTheme(e)+'" class="'+(m.state==="mixed"&&!m.engines[e].on?"n":"y")+'">'+kesc(engName(e).replace("VIctory ",""))+'</i>').join("");}
+    d._off.textContent=T("xmOff");d._on.textContent=T(m.state==="mixed"?"xmMixed":"xmOn");
+    d._off.classList.toggle("cur",m.state==="off");d._on.classList.toggle("cur",m.state==="on");d._on.classList.toggle("mix",m.state==="mixed");
+    d.classList.toggle("dis",run||!m.switchable);d.classList.toggle("busy",XMB===m.id);d.classList.toggle("unk",m.kind==="unknown");});
+  const ld=$("xm-ld"),lo=xmLoaders(),lt=lo.length?T("xmLoaders",lo.map(m=>m.name+" ("+xmEngs(m).map(engName).join(", ")+")").join(" · ")):"";if(ld)ld.textContent=lt;
+  const et=$("xm-et");if(et)et.textContent=T("xmNone")+" "+T("xmNoneAbout");
+  // The wide screen: the mod in focus told in full on the right.
+  const det=$("xm-d"),r=s.rows[rcur]||{},m=r.mx?xmGet(r.mx):null;if(det){let t="";
+    if(m){const on=xmEngs(m).filter(e=>m.engines[e].on).map(engName),sub=xmSub(m);t='<h2>'+kesc(m.name)+'</h2><p>'+kesc(T("xmK_"+m.kind))+'</p><p>'+kesc(T("xmApplies",xmEngs(m).map(engName).join(", ")))+'</p>'+
+      (sub[1]==="warn"||sub[1]==="mix"?'<p class="'+sub[1]+'">'+kesc(sub[0])+'</p>':"")+'<dl>'+[[T("xmState"),T(m.state==="on"?"xmOn":m.state==="mixed"?"xmMixed":"xmOff")+(on.length&&m.state==="mixed"?" · "+on.join(", "):"")],
+        [T("xmVersion"),m.version||"—"],[T("xmFiles"),String(xmEngs(m).reduce((n,e)=>n+((m.engines[e].files||[]).length),0))],[T("xmWhen"),T("xmNext")]].map(([a,b])=>'<dt>'+kesc(a)+'</dt><dd>'+kesc(b)+'</dd>').join("")+'</dl>'+
+      '<p class="xehint"><kbd class="xg">'+xg("y")+'</kbd><span>'+kesc(T("xmActsHint"))+'</span></p>';}
+    if(det._h!==t){det.innerHTML=t;det._h=t;}}}
+// △ on Mods: the folder of the mod in focus, every engine's folder of mods, Larp's « load the mods ».
+function xmActs(){const s=SECS[sec],r=s.rows[rcur]||{},items=[],m=r.mx?xmGet(r.mx):null;
+  if(m){const dirs=[];xmEngs(m).forEach(e=>(m.engines[e].files||[]).forEach(f=>{const p=String(f.path||""),d=p.slice(0,p.lastIndexOf("\\"));if(d&&!dirs.includes(d))dirs.push(d);}));
+    dirs.slice(0,4).forEach((d,i)=>items.push({id:"xm_dir:"+i,label:()=>T("xmOpenOf",d),val:()=>"",act:()=>{SND.pick();post("open",{what:"file",path:/:/.test(d)?d:ROOT+"\\"+d});}}));}
+  XMDIRS.forEach((id,i)=>{const x=s.rows.find(y=>y.id===id);if(x)items.push({id,label:()=>txt(x.label),val:()=>x.val?x.val():"",act:()=>xsRowGo("mods",id),sep:i===0&&items.length>0});});
+  const all=s.rows.find(y=>y.id==="modsall");if(all)items.push({id:"modsall",label:()=>txt(all.label),val:()=>all.val(),act:()=>xsRowGo("mods","modsall"),sep:true});
+  return items.length?{title:m?m.name:T("xsMods"),items}:null;}
+// The switch's other way: ◀ ▶ on a mod set it off or on.
+{const n0=nav;nav=function(k){const s=S&&SECS.length&&SECS[sec];if(s&&s.id==="mods"&&zone==="list"&&!XS.kind&&!ASK&&!INTRO&&(k==="left"||k==="right")){const r=s.rows[rcur]||{};if(r.mx)return xmToggle(r.mx,k==="right");}
+  return n0.apply(this,arguments);};}
+// The view asked at the start, when the window comes back, after a game and when the engines change.
+{const h=window.host;window.host=m=>{if(m&&(m.type==="init"||m.type==="idle"))post("modsx");h(m);if(!m)return;
+  if(m.type==="engine_imported"||m.type==="bogdy_done"||m.type==="mandy_done"||m.type==="vodka_done")post("modsx");
+  if(m.type==="modsx_list"){MX=m;XMB="";rebuild();}
+  if(m.type==="modsx_done"){xmDone(m);draw();}
+  if(m.type==="modsx_run"){STK=null;const a=xpNMAch(m.engine);$("status").textContent=T("xpNMStart",engName(m.engine)||"",a?", "+a:"");}};}
+addEventListener("focus",()=>{if(ROOT)post("modsx");});
+// Jouer's summary counts the mods on for the engine that starts, from the same view.
+xsModsOn=function(e){if(!e||!MX)return null;if(e==="larp"&&S.display.larp_mods==="off")return 0;const n=xmMods().filter(m=>m.engines&&m.engines[e]&&m.engines[e].on).length;return n||null;};
+
+// ===== « Lancer sans les mods » (△ on JOUER) =====
+// XPNM: the next start goes without the mods; XPNMRUN: the engine of the start that went so; XPNMSH: kept for the start the
+// shared save's question makes again.
+let XPNM=false,XPNMRUN="",XPNMSH=false;
+// What that start leaves of the achievements on that engine (unknown until the launcher has said it).
+function xpNMAch(e){const a=MX&&MX.achievements&&MX.achievements[e],w=a&&a.without;return w?T(w.on?"xpNMAchOn":"xpNMAchOff"):"";}
+function xpNoModsGo(e){if(RUN)return SND.no();XPNM=true;play(e);XPNM=false;}
+{const p0=post;post=function(cmd,extra){if(cmd==="launch"){if(XPNM||(XPNMSH&&SHCH)){extra=Object.assign({},extra||{},{mods:"off"});XPNMRUN=(extra&&extra.engine)||engChosen();
+    const a=xpNMAch(XPNMRUN);STK=null;$("status").textContent=T("xpNMStart",engName(XPNMRUN),a?", "+a:"");}else XPNMRUN="";XPNMSH=false;}return p0(cmd,extra);};}
+{const h=window.host;window.host=m=>{if(m&&m.type==="share_ask"&&XPNMRUN)XPNMSH=true;if(m&&m.type==="idle"&&!XPNMSH)XPNMRUN="";h(m);};}
+// The actions of JOUER: « Lancer sans les mods » first, with what it leaves of the achievements; Moteurs' button and the Mods page.
+{const a0=xsActs;xsActs=function(){const s=SECS[sec],r=s&&s.rows[rcur]||{};
+  if(s&&s.id==="eng"&&zone!=="tabs"&&r.xpe){const items=xsEngItems(r.xpe);return items.length?{title:engName(r.xpe),items}:null;}
+  if(s&&s.id==="eng"&&(r.id==="ecmp"||r.id==="edetect"))return null;
+  if(s&&s.id==="mods"&&zone!=="tabs")return xmActs();
+  const a=a0.apply(this,arguments),e=engChosen();
+  if(a&&s&&s.id==="home"&&!RUN&&e)a.items.unshift({id:"xp_nomods",label:()=>T("xpNoMods"),val:()=>{const a=MX&&MX.achievements&&MX.achievements[e],w=a&&a.without;return w?T(w.on?"xpNMvOn":"xpNMvOff"):T("xpNMOnly");},act:()=>xpNoModsGo(e)});
+  return a;};}
+// The verdict's long words (« À METTRE À JOUR », « PREPARING ») a size smaller, marked each time it is written.
+function xpLong(){const w=$("xv-w");if(!w||!w.setAttribute)return;const n=(w.textContent||"").length;if(n>9)w.setAttribute("data-long",n>12?"2":"1");else if(w.removeAttribute)w.removeAttribute("data-long");}
+{const h0=xsHomeDraw;xsHomeDraw=function(){const r=h0.apply(this,arguments);try{xpLong();}catch(e){}return r;};}
+// Jouer while a start without mods runs: said under the verdict.
+{const d0=draw;draw=function(){const r=d0.apply(this,arguments);try{const s=SECS[sec],v=$("xv-r");
+  if(s&&s.id==="home"&&v){xpLong();
+    if(RUN&&XPNMRUN){const a=xpNMAch(XPNMRUN),t=T("xpNMRun")+(a?" : "+a:"")+".";if(!v.textContent.includes(t))v.textContent+=" "+t;}}}catch(e){}return r;};}
+// The key bar: ✕ names the card's button, the switch's way, the strip's buttons.
+{const kl=keyLine;keyLine=function(){kl.apply(this,arguments);try{const s=S&&SECS[sec];if(!s||zone!=="list"||XS.kind)return;const r=s.rows[rcur]||{},set=t=>{const e=$("h-a");if(e)e.textContent=t;};
+  if(s.id==="eng"&&r.xpe)set(xpMain(r.xpe).t);if(s.id==="eng"&&r.ecard&&!engIds().includes(r.ecard))set(T("xpInstall"));
+  if(s.id==="eng"&&r.id==="ecmp")set(T("xpCompareK"));if(s.id==="eng"&&r.id==="edetect")set(T("xpSearchK"));
+  if(s.id==="mods"&&r.mx){const m=xmGet(r.mx);set(T(m&&m.state==="on"?"xmCut":"xmTurnOn"));}}catch(e){}};}
+
+Object.assign(I18N.fr,{xpNMvOn:"succès comptent",xpNMvOff:"succès coupés",xpS_larp1:"Préparation des shaders hors du jeu",xpS_larp2:"Génération d'images qui marche",xpS_vodka1:"Le plus de réglages",xpS_vodka2:"Ses propres mods",
+  xpS_bogdy1:"Taillé pour les Radeon",xpS_bogdy2:"Shaders les plus rapides à préparer",xpS_mandy1:"Son menu en jeu (F1)",xpS_mandy2:"Mises à jour faites par son auteur",
+  xpH_larp:"Revenir, journal, cache, versions…",xpH_vodka:"Composants, shaders, versions, retirer…",xpH_bogdy:"Shaders, versions, retirer…",xpH_mandy:"Shaders, versions, retirer…",xpH_x:"Versions, recherche…",xpH_off:"Rechercher sur ce PC, versions de test…",
+  xpInstall:"Installer",xpUpdate:"Mettre à jour",xpPrep:"Préparer les shaders",xpReady:"Tout est prêt · options",
+  xpVer:"Version",xpVerAv:"Disponible",xpSize:"Place",xpShOk:"Prêts",xpShTodo:"À préparer",xpShN:"{0} à préparer",
+  xpWhich:"Quel moteur pour moi ?",xpRec0:"Larp va avec toutes les cartes. Pour comparer, mesure-les sur le même trajet.",
+  xpRecAmd:"Avec ta {0} : Larp, ou VIctory Bogdy, fait pour les Radeon. Pour trancher, mesure-les sur le même trajet.",
+  xpRecOther:"Avec ta {0} : Larp, Vodka ou Mandy (VIctory Bogdy est fait pour les Radeon). Pour trancher, mesure-les sur le même trajet.",
+  xpCompare:"Comparer avec VIrage",xpCompareAbout:"Outils › Benchmark : les moteurs mesurés sur le même trajet.",xpCompareK:"Comparer",xpSearchK:"Rechercher",
+  xpNoMods:"Lancer sans les mods",xpNMOnly:"cette partie seulement",xpNMAchOn:"les succès comptent",xpNMAchOff:"les succès ne comptent pas",
+  xpNMStart:"{0} démarre sans mods · cette partie seulement{1}",xpNMRun:"Partie sans mods",
+  xmOn:"Actif",xmOff:"Coupé",xmMixed:"En partie",xmCut:"Couper",xmTurnOn:"Activer",xmCount:"{0} mods installés · {1} actifs",
+  xmNone:"Aucun mod trouvé.",xmNoneAbout:"Un mod est un fichier (.asi, .dll, .luau) posé dans le dossier des mods d'un moteur : le launcher n'en télécharge aucun. Ouvre le dossier d'un moteur pour en ajouter.",
+  xmK_menu:"Menu",xmK_experience:"Mod d'expérience",xmK_unknown:"Mod inconnu du launcher",xmK_loader:"Chargeur de mods",xmKeys:"touches {0}",
+  xmConflict:"Conflit : {0}",xmC_key:"même touche que {0} ({1}) sur {2}",xmC_ekey:"prend une touche du moteur ({0}) sur {1}",xmC_proxy:"même fichier de chargement que {0} ({1}) sur {2}",xmC_file:"même fichier que {0} ({1}) sur {2}",
+  xmMissing:"Il lui manque {0} sur {1}",xmMixedL:"Actif sur {0}, coupé sur {1}",xmFixed:"Pas changeable ici : ce fichier n'est pas au launcher",xmUnknownL:"Inconnu du launcher : les succès ne comptent pas tant qu'il est actif",
+  xmA_none:"les succès comptent · aucun mod actif",xmA_exp:"les succès comptent · des mods d'expérience seulement",xmA_own:"les succès comptent · {0} est le menu propre de {1}",
+  xmA_menu:"succès coupés par {0} (menu)",xmA_unknown:"succès coupés par {0} (inconnu du launcher)",xmA_sOn:"comptent",xmA_sOff:"coupés par {0}",
+  xmNoModsHint:"Pour une partie sans mods : △ sur JOUER",xmRunning:"Le jeu tourne : les mods se changent une fois le jeu fermé.",xmFixedSay:"Ce fichier n'est pas au launcher : il ne le change pas.",
+  xmAskT:"Activer {0} ?",xmAskX:"{0} et {1} ne vont pas ensemble : {2}. Activer {0} coupera {1}. Le même interrupteur revient en arrière.",xmAskGo:"Activer, couper {0}",
+  xmOnDone:"{0} actif · au prochain lancement",xmOffDone:"{0} coupé · au prochain lancement",xmFailed:"{0} : pas pu tout changer. {1}",xmF_there:"{0} est déjà là",xmF_not:"pas changé : {0}",
+  xmLoaders:"Chargeurs, qui suivent les mods : {0}",xmApplies:"Présent pour {0}.",xmState:"État",xmVersion:"Version",xmFiles:"Fichiers",xmWhen:"Prend effet",xmNext:"Au prochain lancement",
+  xmActsHint:"Ses dossiers, les dossiers des moteurs",xmOpenOf:"Ouvrir {0}"});
+Object.assign(I18N.en,{xpNMvOn:"achievements count",xpNMvOff:"achievements off",xpS_larp1:"Shaders prepared outside the game",xpS_larp2:"Frame generation that works",xpS_vodka1:"The most settings",xpS_vodka2:"Its own mods",
+  xpS_bogdy1:"Made for Radeon cards",xpS_bogdy2:"Fastest shaders to prepare",xpS_mandy1:"Its own in-game menu (F1)",xpS_mandy2:"Updates made by its author",
+  xpH_larp:"Go back, log, cache, versions…",xpH_vodka:"Components, shaders, versions, remove…",xpH_bogdy:"Shaders, versions, remove…",xpH_mandy:"Shaders, versions, remove…",xpH_x:"Versions, search…",xpH_off:"Search this PC, test versions…",
+  xpInstall:"Install",xpUpdate:"Update",xpPrep:"Prepare the shaders",xpReady:"All set · options",
+  xpVer:"Version",xpVerAv:"Available",xpSize:"Space",xpShOk:"Ready",xpShTodo:"To prepare",xpShN:"{0} to prepare",
+  xpWhich:"Which engine for me?",xpRec0:"Larp works with every card. To compare, measure them on the same route.",
+  xpRecAmd:"With your {0}: Larp, or VIctory Bogdy, made for Radeon cards. To decide, measure them on the same route.",
+  xpRecOther:"With your {0}: Larp, Vodka or Mandy (VIctory Bogdy is made for Radeon cards). To decide, measure them on the same route.",
+  xpCompare:"Compare with VIrage",xpCompareAbout:"Tools › Benchmark: the engines measured on the same route.",xpCompareK:"Compare",xpSearchK:"Search",
+  xpNoMods:"Start without mods",xpNMOnly:"this session only",xpNMAchOn:"achievements count",xpNMAchOff:"achievements do not count",
+  xpNMStart:"{0} starts without mods · this session only{1}",xpNMRun:"Session without mods",
+  xmOn:"On",xmOff:"Off",xmMixed:"Partly",xmCut:"Turn off",xmTurnOn:"Turn on",xmCount:"{0} mods installed · {1} on",
+  xmNone:"No mod found.",xmNoneAbout:"A mod is a file (.asi, .dll, .luau) put in an engine's mods folder: the launcher downloads none. Open an engine's folder to add one.",
+  xmK_menu:"Menu",xmK_experience:"Experience mod",xmK_unknown:"Mod the launcher does not know",xmK_loader:"Mods loader",xmKeys:"keys {0}",
+  xmConflict:"Conflict: {0}",xmC_key:"same key as {0} ({1}) on {2}",xmC_ekey:"takes one of the engine's keys ({0}) on {1}",xmC_proxy:"same loading file as {0} ({1}) on {2}",xmC_file:"same file as {0} ({1}) on {2}",
+  xmMissing:"It lacks {0} on {1}",xmMixedL:"On for {0}, off for {1}",xmFixed:"Not changeable here: this file is not the launcher's",xmUnknownL:"Unknown to the launcher: achievements do not count while it is on",
+  xmA_none:"achievements count · no mod on",xmA_exp:"achievements count · experience mods only",xmA_own:"achievements count · {0} is {1}'s own menu",
+  xmA_menu:"achievements off because of {0} (menu)",xmA_unknown:"achievements off because of {0} (unknown to the launcher)",xmA_sOn:"count",xmA_sOff:"off because of {0}",
+  xmNoModsHint:"For a session without mods: △ on PLAY",xmRunning:"The game is running: mods are changed once the game is closed.",xmFixedSay:"This file is not the launcher's: it does not change it.",
+  xmAskT:"Turn on {0}?",xmAskX:"{0} and {1} do not go together: {2}. Turning on {0} turns off {1}. The same switch goes back.",xmAskGo:"Turn on, turn off {0}",
+  xmOnDone:"{0} on · at the next start",xmOffDone:"{0} off · at the next start",xmFailed:"{0}: not everything could be changed. {1}",xmF_there:"{0} is already there",xmF_not:"not changed: {0}",
+  xmLoaders:"Loaders, which follow the mods: {0}",xmApplies:"Present for {0}.",xmState:"State",xmVersion:"Version",xmFiles:"Files",xmWhen:"Takes effect",xmNext:"At the next start",
+  xmActsHint:"Its folders, the engines' folders",xmOpenOf:"Open {0}"});
+Object.assign(I18N.es,{xpNMvOn:"logros cuentan",xpNMvOff:"logros desactivados",xpS_larp1:"Shaders preparados fuera del juego",xpS_larp2:"Generación de fotogramas que funciona",xpS_vodka1:"El que más ajustes tiene",xpS_vodka2:"Sus propios mods",
+  xpS_bogdy1:"Hecho para las Radeon",xpS_bogdy2:"Shaders más rápidos de preparar",xpS_mandy1:"Su propio menú en el juego (F1)",xpS_mandy2:"Actualizaciones hechas por su autor",
+  xpH_larp:"Volver, registro, caché, versiones…",xpH_vodka:"Componentes, shaders, versiones, quitar…",xpH_bogdy:"Shaders, versiones, quitar…",xpH_mandy:"Shaders, versiones, quitar…",xpH_x:"Versiones, búsqueda…",xpH_off:"Buscar en este PC, versiones de prueba…",
+  xpInstall:"Instalar",xpUpdate:"Actualizar",xpPrep:"Preparar los shaders",xpReady:"Todo listo · opciones",
+  xpVer:"Versión",xpVerAv:"Disponible",xpSize:"Espacio",xpShOk:"Listos",xpShTodo:"Por preparar",xpShN:"{0} por preparar",
+  xpWhich:"¿Qué motor para mí?",xpRec0:"Larp va con todas las tarjetas. Para comparar, mídelos en el mismo recorrido.",
+  xpRecAmd:"Con tu {0}: Larp, o VIctory Bogdy, hecho para las Radeon. Para decidir, mídelos en el mismo recorrido.",
+  xpRecOther:"Con tu {0}: Larp, Vodka o Mandy (VIctory Bogdy está hecho para las Radeon). Para decidir, mídelos en el mismo recorrido.",
+  xpCompare:"Comparar con VIrage",xpCompareAbout:"Herramientas › Benchmark: los motores medidos en el mismo recorrido.",xpCompareK:"Comparar",xpSearchK:"Buscar",
+  xpNoMods:"Iniciar sin los mods",xpNMOnly:"solo esta partida",xpNMAchOn:"los logros cuentan",xpNMAchOff:"los logros no cuentan",
+  xpNMStart:"{0} arranca sin mods · solo esta partida{1}",xpNMRun:"Partida sin mods",
+  xmOn:"Activo",xmOff:"Desactivado",xmMixed:"En parte",xmCut:"Desactivar",xmTurnOn:"Activar",xmCount:"{0} mods instalados · {1} activos",
+  xmNone:"Ningún mod encontrado.",xmNoneAbout:"Un mod es un archivo (.asi, .dll, .luau) puesto en la carpeta de mods de un motor: el launcher no descarga ninguno. Abre la carpeta de un motor para añadir uno.",
+  xmK_menu:"Menú",xmK_experience:"Mod de experiencia",xmK_unknown:"Mod desconocido para el launcher",xmK_loader:"Cargador de mods",xmKeys:"teclas {0}",
+  xmConflict:"Conflicto: {0}",xmC_key:"misma tecla que {0} ({1}) en {2}",xmC_ekey:"usa una tecla del motor ({0}) en {1}",xmC_proxy:"mismo archivo de carga que {0} ({1}) en {2}",xmC_file:"mismo archivo que {0} ({1}) en {2}",
+  xmMissing:"Le falta {0} en {1}",xmMixedL:"Activo en {0}, desactivado en {1}",xmFixed:"No se puede cambiar aquí: este archivo no es del launcher",xmUnknownL:"Desconocido para el launcher: los logros no cuentan mientras esté activo",
+  xmA_none:"los logros cuentan · ningún mod activo",xmA_exp:"los logros cuentan · solo mods de experiencia",xmA_own:"los logros cuentan · {0} es el menú propio de {1}",
+  xmA_menu:"logros desactivados por {0} (menú)",xmA_unknown:"logros desactivados por {0} (desconocido para el launcher)",xmA_sOn:"cuentan",xmA_sOff:"desactivados por {0}",
+  xmNoModsHint:"Para una partida sin mods: △ en JUGAR",xmRunning:"El juego está abierto: los mods se cambian una vez cerrado el juego.",xmFixedSay:"Este archivo no es del launcher: no lo cambia.",
+  xmAskT:"¿Activar {0}?",xmAskX:"{0} y {1} no van juntos: {2}. Activar {0} desactivará {1}. El mismo interruptor vuelve atrás.",xmAskGo:"Activar, desactivar {0}",
+  xmOnDone:"{0} activo · en el próximo inicio",xmOffDone:"{0} desactivado · en el próximo inicio",xmFailed:"{0}: no se pudo cambiar todo. {1}",xmF_there:"{0} ya está ahí",xmF_not:"sin cambiar: {0}",
+  xmLoaders:"Cargadores, que siguen a los mods: {0}",xmApplies:"Presente para {0}.",xmState:"Estado",xmVersion:"Versión",xmFiles:"Archivos",xmWhen:"Se aplica",xmNext:"En el próximo inicio",
+  xmActsHint:"Sus carpetas, las carpetas de los motores",xmOpenOf:"Abrir {0}"});
+/* end lot x-pages */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

@@ -17,23 +17,31 @@ for(const lang of ["fr","en","es"]){
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
   const ENGINE=(larp,bogdy)=>({type:"engine",installed:larp,source:"city",tag:"v1.4",city:true,warm:true,vodka:{installed:true,tag:"v0.8.1",saves:false},bogdy:{installed:bogdy,tag:"v3.0.0",saves:false}});
   host(ENGINE(true,true));
+  // Mods (lot x-pages, on the launcher's one view): a line per mod with the engines that have it, VIctory Bogdy's own menu said
+  // as keeping the achievements, a switch sent by the mod's id, its folder opened, nothing while the game runs.
   host({type:"mods",items:[["Trainer.asi",true]],others:{vodka:[["v.dll",false]],bogdy:[["BogdyMenu.asi",true],["mine.asi",false]]}});
-  const rows=()=>R(`sections().find(s=>s.id==="mods").rows.map(r=>[r.id,r.grp||"",typeof r.label==="function"?r.label():r.label,r.val()])`);
-  let r=rows();
-  ok(JSON.stringify(r.map(x=>x[0]))===JSON.stringify(["modsall","mod:Trainer.asi","modsdir","mod:vodka/v.dll","vmods","mod:bogdy/BogdyMenu.asi","mod:bogdy/mine.asi","bmods"]),lang+" rows "+JSON.stringify(r.map(x=>x[0])));
-  ok(r[3][1]==="modsVodka"&&r[5][1]==="modsBogdy"&&!r[4][1]&&!r[6][1]&&!r[7][1],lang+" each engine's mods under its name "+JSON.stringify(r.map(x=>x[1])));
-  ok(r.every(x=>x[2]&&!/^(mods|bmods|vmods|mod)[A-Z]?[a-z]*$/.test(x[2])||/\.(asi|dll)$/.test(x[2])),lang+" texts "+JSON.stringify(r.map(x=>x[2])));
-  ok(r[5][2]==="BogdyMenu.asi"&&r[5][3]!==r[6][3]&&/1/.test(r[7][3])&&/2/.test(r[7][3]),lang+" names, states and count "+JSON.stringify([r[5],r[6],r[7]]));
-  const about=i=>R(`(a=>typeof a==="function"?a():a)(sections().find(s=>s.id==="mods").rows[${i}].about)`);
-  ok(about(5).startsWith(R(`T("modAboutBM")`))&&!about(6).startsWith(R(`T("modAboutBM")`))&&!/modAboutBM|bmodsAbout/.test(about(5)+about(7)),lang+" the menu that comes with the engine is said: "+about(5));
-  sent.length=0;R(`sections().find(s=>s.id==="mods").rows[6].act()`);
-  ok(sent.some(m=>m.cmd==="mod_toggle"&&m.engine==="bogdy"&&m.name==="mine.asi"),lang+" toggle sent with its engine "+JSON.stringify(sent));
-  sent.length=0;R(`sections().find(s=>s.id==="mods").rows[3].act()`);ok(sent.some(m=>m.cmd==="mod_toggle"&&m.engine==="vodka"&&m.name==="v.dll"),lang+" Vodka's too "+JSON.stringify(sent));
-  sent.length=0;R(`sections().find(s=>s.id==="mods").rows[7].act()`);ok(JSON.stringify(sent).includes("bogdy\\\\bin\\\\mods"),lang+" its folder opened "+JSON.stringify(sent));
-  host({type:"running"});sent.length=0;R(`sections().find(s=>s.id==="mods").rows[6].act()`);ok(!sent.some(m=>m.cmd==="mod_toggle"),lang+" nothing sent while the game runs");
-  host({type:"finished",code:0,seconds:100});
+  const F=(p,on)=>({path:p,on,size:1});
+  host({type:"modsx_list",running:false,conflicts:[],mods:[
+    {id:"trainer",name:"Trainer",kind:"menu",known:true,switchable:true,state:"on",keys:[],engines:{larp:{on:true,files:[F("larp\\mods\\Trainer.asi",true)]}},conflicts:[]},
+    {id:"file:v.dll",name:"v.dll",kind:"unknown",known:false,switchable:true,state:"off",keys:[],engines:{vodka:{on:false,files:[F("vodka\\mods\\v.dll",false)]}},conflicts:[]},
+    {id:"bogdymenu",name:"BogdyMenu",kind:"menu",known:true,switchable:true,state:"on",keys:[],engines:{bogdy:{on:true,files:[F("bogdy\\bin\\mods\\BogdyMenu.asi",true)]}},conflicts:[]},
+    {id:"file:mine.asi",name:"mine.asi",kind:"unknown",known:false,switchable:true,state:"off",keys:[],engines:{bogdy:{on:false,files:[F("bogdy\\bin\\mods\\mine.asi",false)]}},conflicts:[]}],
+    achievements:{larp:{on:false,code:"menu",reason:"x",by:["trainer"],without:{on:true,code:"our_file_off"}},vodka:{on:true,code:"none",reason:"",by:[],without:{on:true,code:"engine_keeps"}},
+      bogdy:{on:true,code:"own_menu",reason:"x",by:["bogdymenu"],without:{on:true,code:"engine_keeps"}}}});
+  const rows=()=>R(`sections().find(s=>s.id==="mods").rows.map(r=>[r.id,typeof r.label==="function"?r.label():r.label,r.val?r.val():""])`);
+  let r=rows();const id=r.map(x=>x[0]);
+  ok(JSON.stringify(id.filter(x=>/^mx:/.test(x)))===JSON.stringify(["mx:trainer","mx:file:v.dll","mx:bogdymenu","mx:file:mine.asi"])&&!id.some(x=>/^mod:/.test(x))&&["modsall","modsdir","vmods","bmods"].every(x=>id.includes(x)),lang+" rows "+JSON.stringify(id));
+  ok(r.every(x=>x[1]&&!/^(mods|bmods|vmods|mod|xm)[A-Z]?[a-z]*$/.test(x[1])),lang+" texts "+JSON.stringify(r.map(x=>x[1])));
+  ok(r[2][1]==="BogdyMenu"&&r[2][2]!==r[3][2],lang+" names and states "+JSON.stringify([r[2],r[3]]));
+  ok(R(`xmAch("bogdy").t`)===R(`T("xmA_own","BogdyMenu","VIctory Bogdy")`)&&R(`xmAch("bogdy").on`),lang+" the menu that comes with the engine keeps the achievements: "+R(`xmAch("bogdy").t`));
+  sent.length=0;R(`sections().find(s=>s.id==="mods").rows[3].act()`);
+  ok(sent.some(m=>m.cmd==="modsx_set"&&m.id==="file:mine.asi"&&m.on===true),lang+" switch sent by its id "+JSON.stringify(sent));
+  sent.length=0;R(`sections().find(s=>s.id==="mods").rows[1].act()`);ok(sent.some(m=>m.cmd==="modsx_set"&&m.id==="file:v.dll"),lang+" Vodka's too "+JSON.stringify(sent));
+  sent.length=0;R(`sections().find(s=>s.id==="mods").rows.find(r=>r.id==="bmods").act()`);ok(JSON.stringify(sent).includes("bogdy\\\\bin\\\\mods"),lang+" its folder opened "+JSON.stringify(sent));
+  host({type:"running"});sent.length=0;R(`sections().find(s=>s.id==="mods").rows[3].act()`);ok(!sent.some(m=>m.cmd==="modsx_set"),lang+" nothing sent while the game runs");
+  host({type:"finished",code:0,seconds:100});R("RUN=false");
   // Without Larp, the page stays for the engines that are there.
-  host(ENGINE(false,true));r=rows();ok(JSON.stringify(r.map(x=>x[0]))===JSON.stringify(["mod:vodka/v.dll","vmods","mod:bogdy/BogdyMenu.asi","mod:bogdy/mine.asi","bmods"]),lang+" without Larp "+JSON.stringify(r.map(x=>x[0])));
+  host(ENGINE(false,true));r=rows();ok(r.some(x=>x[0]==="mx:bogdymenu")&&["vmods","bmods"].every(x=>r.some(y=>y[0]===x))&&!r.some(x=>x[0]==="modsall"||x[0]==="modsdir"),lang+" without Larp "+JSON.stringify(r.map(x=>x[0])));
   host(ENGINE(true,true));
   // Storage: the engine, what is in its folder and the cache its own launcher filled, under its name.
   host({type:"storage",engine:1000,vodka:null,bogdy:3000,bogdy_cache:{path:"C:\\u\\VIctoryBogdy\\bogdy-cache",size:5000},items:[

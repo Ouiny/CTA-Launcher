@@ -37,7 +37,7 @@ const STORE={type:"storage",engine:249050175,vodka:52428800,items:[{id:"larp\\ca
 // The same messages to a page: everything installed and read, then states that bring the home screen's other lines.
 function feed(p,lang,vodka){p.R("sec=0;rcur=0;zone='list'");p.host({type:"init",settings:{console:"series-x",display:{lang,news_seen:"9.9.9",tour:"done"},overrides:{}},root:"C:\\g",running:false,version:"9.9.9"});
   p.host(ENGINE(vodka?VOD:{installed:false,tag:"",saves:false}));p.host({type:"game",exe:"C:\\g\\x.exe",ok:true});p.host({type:"larp_settings",items:SET});
-  p.host({type:"larp_bindings",data:REAL});p.host({type:"mods",items:[["Trainer.asi",true],["old.dll",false]]});
+  p.host({type:"larp_bindings",data:REAL});p.host({type:"mods",items:[["Trainer.asi",true],["old.dll",false]]});p.host({type:"modsx_list",running:false,conflicts:[],achievements:{},mods:[["Trainer.asi",true],["old.dll",false]].map(([n,on])=>({id:"file:"+n,name:n,kind:"unknown",known:false,switchable:true,state:on?"on":"off",keys:[],engines:{larp:{on,files:[{path:"larp\\mods\\"+n,on,size:1}]}},conflicts:[]}))});
   p.host({type:"achievements",items:[{id:"12",percent:50,at:MOD},{id:"7",percent:100,at:MOD}],pictures:{},base:""});
   p.host({type:"shots",items:[{name:"a_key.jpg",size:1,at:1}],base:"http://x/shot/"});p.host(SAVES(vodka));p.host(STORE);
   if(vodka){p.host({type:"vodka_latest",tag:"v0.7.6",size:20217387});p.host({type:"vodka_runtimes",items:[{id:"FSR",label:"AMD FidelityFX SDK",needed:true,state:"larp",source:"github.com/x",signed:true,size:null}]});}}
@@ -51,8 +51,9 @@ const reach=(p,lang,vodka)=>{const seen=new Set();for(const st of STATES){feed(p
 // among Vodka's settings only (settings_engine_test); the folder of an engine already there is shown from the search for them (edetect).
 // Lot x-struct retired the home screen's engine selector (engsel): the mockup (POURQUOI.md §4, « Sélecteur Moteur … → ◀ ▶ sur JOUER »)
 // puts the engine on L2 R2 on Jouer and on Moteurs, and « Demander à chaque fois » in Réglages › Jeu (engrun, still a line).
+// Lot x-pages retires the line per mod file (mod:<file>): POURQUOI.md §4, « Mods › Installés : un interrupteur par mod »; its mod's line (mx:file:<file>) stands for it.
 for(const lang of ["fr","en","es"])for(const vodka of [false,true]){
-  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all"&&x!=="engsel");
+  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all"&&x!=="engsel"&&!(/^mod:/.test(x)&&now.has("mx:file:"+x.slice(4).split("/").pop())));
   ok(before.size>60&&!lost.length,lang+(vodka?" with Vodka":"")+" lines lost: "+J(lost)+" of "+before.size);}
 
 // 2. The six pages, in their order and in each language; LB/RB and the tab bar step through them (lot x-struct: the nine tabs of
@@ -88,9 +89,9 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);p.R("sec
   // The key line says what A does there.
   ok(p.ids["h-a"].textContent==="Ouvrir","A on a group: "+p.ids["h-a"].textContent);p.R("nav('right')");p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='win');draw()");
   ok(p.ids["h-a"].textContent==="Changer","A on a line with values: "+p.ids["h-a"].textContent);
-  p.R("sec=SECS.findIndex(s=>s.id==='mods');zone='list';rcur=SECS[sec].rows.findIndex(r=>/^mod:/.test(r.id));draw()");ok(p.ids["h-a"].textContent==="Activer ou couper","A on a mod: "+p.ids["h-a"].textContent);
+  p.R("sec=SECS.findIndex(s=>s.id==='mods');zone='list';rcur=SECS[sec].rows.findIndex(r=>/^mx:/.test(r.id));draw()");ok(p.ids["h-a"].textContent==="Couper","A on a mod that is on (lot x-pages: its one switch): "+p.ids["h-a"].textContent);
   // Mods: Larp's list, and Vodka's own folder said with Vodka installed only.
-  ok(p.R("SECS.find(s=>s.id==='mods').rows.map(r=>r.id).join()")==="modsall,mod:Trainer.asi,mod:old.dll,modsdir,vmods","mods with Vodka");
+  ok(p.R("SECS.find(s=>s.id==='mods').rows.map(r=>r.id).join()")==="mx:file:Trainer.asi,mx:file:old.dll,modsall,modsdir,vmods","mods with Vodka "+p.R("SECS.find(s=>s.id==='mods').rows.map(r=>r.id).join()"));
   p.R("clear=0");p.sent.length=0;p.R("SECS.find(s=>s.id==='mods').rows.find(r=>r.id==='vmods').act()");ok(J(p.sent).includes("vodka\\\\mods"),"Vodka's mods folder opened "+J(p.sent));
   const q=page(NOW);feed(q,"fr",false);ok(!q.R("SECS.find(s=>s.id==='mods').rows.some(r=>r.id==='vmods')"),"no Vodka folder without Vodka");}
 

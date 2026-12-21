@@ -42,13 +42,14 @@ for(const lang of ["fr","en","es"]){
   R(`engChoose("vodka")`);R(`engChoose("larp")`);ok(eng()==="larp",lang+" two rapid switches end on Larp "+eng());
   // The update named on the card, vA → vB.
   host({type:"vodka_latest",tag:"v0.7.6",size:20217387});goEng();
-  const f=cardEl("vodka")._f.map(x=>[x[1].textContent,x[2].textContent]);ok(f[0][1]==="v0.7.5"&&f[1][1]==="v0.7.5 → v0.7.6"&&cardEl("vodka").classList.contains("up"),lang+" update named "+J(f));
-  host({type:"engine_latest",source:"city-amd-cta",tag:"city-1.3.1-4"});R("draw()");ok(cardEl("larp")._f[1][2].textContent===R(`T("eUpToDate")`),lang+" Larp up to date");
-  host({type:"larp_warm_check",missing:0,of:20000});ok(cardEl("larp")._f[2][2].textContent===R(`T("eShOk")`),lang+" Larp's shaders ready");
-  host({type:"larp_warm_check",missing:700,of:20000});ok(/700/.test(cardEl("larp")._f[2][2].textContent),lang+" Larp's shaders to prepare "+cardEl("larp")._f[2][2].textContent);
-  // The pad: from the cards down to the actions of the engine in view, right to what is common; up back to the cards.
-  R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:vodka");zone="list";draw();nav("down")`);ok(/^ech:vodka|^vodka$/.test(R("SECS[sec].rows[rcur].id")),lang+" down from Vodka's card: its actions "+R("SECS[sec].rows[rcur].id"));
-  R(`nav("right");nav("right");nav("right");nav("right")`);ok(["warm","engbeta","edetect"].includes(R("SECS[sec].rows[rcur].id")),lang+" right: what is common "+R("SECS[sec].rows[rcur].id"));
+  const f=cardEl("vodka")._f.map(x=>[x[1].textContent,x[2].textContent]);ok(f[0][1]==="v0.7.5 → v0.7.6"&&cardEl("vodka").classList.contains("up")&&cardEl("vodka")._m.textContent.startsWith(R(`T("xpUpdate")`)),lang+" update named "+J(f));
+  host({type:"engine_latest",source:"city-amd-cta",tag:"city-1.3.1-4"});R("draw()");ok(!/→/.test(cardEl("larp")._f[0][2].textContent)&&!cardEl("larp").classList.contains("up")&&!cardEl("larp")._m.textContent.startsWith(R(`T("xpUpdate")`)),lang+" Larp up to date");
+  host({type:"larp_warm_check",missing:0,of:20000});ok(cardEl("larp")._f[1][2].textContent===R(`T("xpShOk")`)&&cardEl("larp")._m.textContent===R(`T("xpReady")`),lang+" Larp's shaders ready");
+  host({type:"larp_warm_check",missing:700,of:20000});ok(/700/.test(cardEl("larp")._f[1][2].textContent)&&cardEl("larp")._m.textContent===R(`T("xpPrep")`),lang+" Larp's shaders to prepare "+cardEl("larp")._f[1][2].textContent);
+  // The pad (lot x-pages): from a card's header down to its one button, down again to what is common (the strip); up back to the cards.
+  R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:vodka");zone="list";draw();nav("down")`);ok(R("SECS[sec].rows[rcur].id")==="em:vodka",lang+" down from Vodka's card: its button "+R("SECS[sec].rows[rcur].id"));
+  R(`nav("down")`);ok(["ecmp","edetect"].includes(R("SECS[sec].rows[rcur].id")),lang+" down again: what is common "+R("SECS[sec].rows[rcur].id"));
+  R(`nav("up")`);ok(R("SECS[sec].rows[rcur].id")==="em:vodka",lang+" up from the strip: back to the card left "+R("SECS[sec].rows[rcur].id"));
   R(`nav("up");nav("up");nav("up");nav("up");nav("up")`);ok(R("zone")==="tabs"||!!R("SECS[sec].rows[rcur].ecard"),lang+" up: the cards then the tabs");
   // VIctory Bogdy named by the host: a third card; before its install, where it already is asked first (lot m-detect).
   host(E({bogdy:BOG()}));ok(J(cards())===J(["larp","vodka","bogdy"])&&R("BCHK"),lang+" a third card "+J(cards()));
@@ -68,9 +69,9 @@ for(const lang of ["fr","en","es"]){
   host({type:"detected",engine:"bogdy",capped:false,finds:[]});ok(R("!!ASK")&&!R("DET.show"),lang+" nothing found: asked");R(`askEnd(true)`);
   ok(R("!!ASK")&&/v3\.0\.1/.test(ids["a-text"].textContent)&&!sent.some(m=>m.cmd==="bogdy_install"),lang+" install asked first "+ids["a-text"].textContent);
   R(`askNav("left");askNav("a")`);ok(last().cmd==="bogdy_install",lang+" install sent "+J(last()));
-  host({type:"bogdy_step",step:"download",percent:0});ok(cardEl("bogdy")._f[1][2].textContent===R(`T("engDl")`),lang+" its step on the card");
-  host({type:"bogdy_step",step:"download",percent:42});ok(cardEl("bogdy")._f[1][2].textContent===R(`T("engDl")`)+" 42 %",lang+" how far its download is "+cardEl("bogdy")._f[1][2].textContent);
-  host({type:"bogdy_step",step:"unpack",percent:0});ok(cardEl("bogdy")._f[1][2].textContent===R(`T("engUnpack")`),lang+" no figure past the download");
+  host({type:"bogdy_step",step:"download",percent:0});ok(cardEl("bogdy")._m.textContent===R(`T("engDl")`),lang+" its step on the card");
+  host({type:"bogdy_step",step:"download",percent:42});ok(cardEl("bogdy")._m.textContent===R(`T("engDl")`)+" 42 %",lang+" how far its download is "+cardEl("bogdy")._m.textContent);
+  host({type:"bogdy_step",step:"unpack",percent:0});ok(cardEl("bogdy")._m.textContent===R(`T("engUnpack")`),lang+" no figure past the download");
   host({type:"bogdy_done",tag:"v3.0.1"});
   ok(!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="bgimp")`),lang+" no import line of its own");
   host({type:"bogdy_done",tag:"v3.0.0"});
