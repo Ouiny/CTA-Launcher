@@ -50,7 +50,7 @@ const reach=(p,lang,vodka)=>{const seen=new Set();for(const st of STATES){feed(p
 // and with Vodka there Larp's install is on its card in Moteurs (elinst), no more on the home screen; Vodka's PS5 Pro profile is
 // among Vodka's settings only (settings_engine_test); the folder of an engine already there is shown from the search for them (edetect).
 for(const lang of ["fr","en","es"])for(const vodka of [false,true]){
-  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect")));
+  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all");
   ok(before.size>60&&!lost.length,lang+(vodka?" with Vodka":"")+" lines lost: "+J(lost)+" of "+before.size);}
 
 // 2. The nine tabs, in their order and in each language; LB/RB and the tab bar step through them.

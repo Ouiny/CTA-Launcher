@@ -34,7 +34,7 @@ const yes=p=>p.R("askEnd(true)");
 
 for(const lang of ["fr","en","es"]){
   // 1. The option: on by default, sent with the run; turned off, saved and sent off; refused during a run.
-  {const p=page();feed(p,lang);p.host(tool());open(p);
+  {const p=page();feed(p,lang);p.host(tool());open(p);p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('vodka')");
     ok(p.R(`${R(p,"vr_stats")}.val()`)===T(p,"vsYes"),lang+" on by default");
     ok(/panneau|panel/i.test(p.R(`${R(p,"vr_stats")}.about()`))&&/—/.test(p.R(`${R(p,"vr_stats")}.about()`)),lang+" its cost and the CPU temperature told");
     p.R(`${R(p,"vr_go")}.act()`);yes(p);let s=p.sent.find(m=>m.cmd==="virage_run");

@@ -23,6 +23,8 @@ function feed(p,lang,vodka){p.host({type:"init",settings:{console:"series-s",dis
   p.host({type:"engine",source:"city-amd-cta",tag:"v1.4",warm:true,installed:true,vodka:vodka===false?{installed:false,tag:"",saves:false}:{installed:true,tag:"v0.8.1",saves:true}});
   p.host({type:"game",exe:"C:\\g\\x.exe",ok:true});}
 const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;draw()");
+// Larp and Vodka here: one engine VIrage can run (it is off for Larp for now), so no line for "all of them".
+const CONTROLS="bn_eng,vr_tool,vr_go,vr_stats,vr_track,bn_dur,bn_go";
 const T=(p,k,...a)=>p.R("T("+[k,...a].map(J).join(",")+")");
 const rows=p=>p.ids["v-bcmp"].children.filter(c=>/\bbnrow\b/.test(c.className)&&!/bnhd/.test(c.className));
 const cells=row=>row.children.filter(c=>/^bncell/.test(c.className));
@@ -34,7 +36,7 @@ for(const lang of ["fr","en","es"]){
     ok(p.sent.filter(m=>m.cmd==="bench").length===1,lang+" the runs asked once "+J(p.sent.map(m=>m.cmd)));
     ok(p.ids["v-bcmp"].children[0].textContent===T(p,"bnLoad"),lang+" reading");p.R("draw()");ok(p.sent.filter(m=>m.cmd==="bench").length===1,lang+" not asked again");
     p.host({type:"bench",runs:[]});open(p);ok(p.ids["v-bcmp"].children[0].textContent===T(p,"bnNone"),lang+" no run: "+p.ids["v-bcmp"].children[0].textContent);
-    ok(p.R("SECS[sec].rows.map(r=>r.id).join()")==="bn_eng,vr_tool,vr_go,vr_stats,vr_all,vr_track,bn_dur,bn_go",lang+" the controls "+p.R("SECS[sec].rows.map(r=>r.id).join()"));
+    ok(p.R("SECS[sec].rows.map(r=>r.id).join()")===CONTROLS,lang+" the controls "+p.R("SECS[sec].rows.map(r=>r.id).join()"));
     ok(p.ids["v-bfair"].textContent===T(p,"bnFair")&&T(p,"bnFair").length>40,lang+" the fair comparison told");}
   // 2. No engine installed.
   {const p=page();feed(p,lang,false);p.host({type:"engine",installed:false,source:"",tag:"",vodka:{installed:false,tag:"",saves:false}});p.host({type:"bench",runs:[]});open(p);

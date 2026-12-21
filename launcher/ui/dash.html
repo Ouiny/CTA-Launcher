@@ -4392,6 +4392,7 @@ Object.assign(I18N.fr,{vrTool:"Outil VIrage",vrToolAbout:"VIrage fait voler la c
   vrToolLook:"Recherche…",vrToolOurs:"VIrage {0}",vrToolMandy:"VIrage {0} · copie du launcher Mandy",vrToolMissing:"À télécharger (≈ {0} Mo)",vrToolGet:"Téléchargement : {0} Mo",vrToolCheck:"Vérification…",vrToolUnpack:"Décompression…",
   vrGetT:"Télécharger VIrage {0} ?",vrGetGo:"Télécharger",vrGetSub:"Environ {0} Mo une fois décompressé, depuis la page des versions de VIrage sur GitHub (github.com/VIrage-bench/VIrage, version {1}). Le launcher vérifie l'empreinte SHA-256 de l'archive et de chaque fichier avant de garder quoi que ce soit, dans game\\tools\\virage. Licence GPL-3.0-or-later.",
   vrGetStopT:"Arrêter le téléchargement ?",vrGetStop:"Arrêter",vrNewer:"VIrage {0} est disponible (Vodka en a besoin).",
+  vrOffVal:"Désactivé pour {0} pour l'instant",vrOffT:"VIrage est désactivé pour {0}",vrOffTxt:"Avec {0}, la carte graphique décroche au début du passage. C'est désactivé en attendant une solution.\n\nPour mesurer {0}, utilise « Mesurer pendant que je joue ». Les autres moteurs passent par VIrage.",
   vrGo:"Lancer le benchmark VIrage",vrGoAbout:"Environ {0} min pour le parcours de référence (six passages, dont 7 min 30 mesurées). Tu ne peux pas jouer pendant ce temps : le jeu démarre seul, la caméra vole seule. Génération d'images coupée et mods coupés pour la mesure, tes réglages et tes sauvegardes ne sont pas touchés.",
   vrAll:"Tous les moteurs à la suite",vrAllAbout:"Chaque moteur installé l'un après l'autre, dans l'ordre. La file s'arrête au premier benchmark qui ne finit pas et garde ceux déjà faits.",vrAllVal:"{0} moteurs · ≈ {1} min",
   vrTrack:"Parcours",vrTrackAbout:"Le parcours de référence est celui que VIrage compare d'une machine à l'autre. Deux benchmarks ne se comparent que sur la même révision d'un parcours.",
@@ -4419,6 +4420,7 @@ Object.assign(I18N.en,{vrTool:"VIrage tool",vrToolAbout:"VIrage flies the game's
   vrToolLook:"Looking…",vrToolOurs:"VIrage {0}",vrToolMandy:"VIrage {0} · Mandy launcher's copy",vrToolMissing:"To download (≈ {0} MB)",vrToolGet:"Downloading: {0} MB",vrToolCheck:"Checking…",vrToolUnpack:"Unpacking…",
   vrGetT:"Download VIrage {0}?",vrGetGo:"Download",vrGetSub:"About {0} MB once unpacked, from VIrage's releases page on GitHub (github.com/VIrage-bench/VIrage, version {1}). The launcher checks the SHA-256 fingerprint of the archive and of every file before keeping anything, in game\\tools\\virage. Licence GPL-3.0-or-later.",
   vrGetStopT:"Stop the download?",vrGetStop:"Stop",vrNewer:"VIrage {0} is available (Vodka needs it).",
+  vrOffVal:"Off for {0} for now",vrOffT:"VIrage is off for {0}",vrOffTxt:"With {0}, the graphics card drops out at the start of the run. It is off until a fix is found.\n\nTo measure {0}, use \u201cMeasure while I play\u201d. The other engines run VIrage.",
   vrGo:"Start the VIrage benchmark",vrGoAbout:"About {0} min for the reference route (six passes, 7 min 30 of them measured). You cannot play meanwhile: the game starts by itself, the camera flies by itself. Frame generation and mods are off for the measure; your settings and saves are not touched.",
   vrAll:"Every engine in turn",vrAllAbout:"Each installed engine one after the other, in order. The queue stops at the first benchmark that does not finish and keeps the ones already done.",vrAllVal:"{0} engines · ≈ {1} min",
   vrTrack:"Route",vrTrackAbout:"The reference route is the one VIrage compares from one machine to another. Two benchmarks only compare on the same revision of a route.",
@@ -4446,6 +4448,7 @@ Object.assign(I18N.es,{vrTool:"Herramienta VIrage",vrToolAbout:"VIrage hace vola
   vrToolLook:"Buscando…",vrToolOurs:"VIrage {0}",vrToolMandy:"VIrage {0} · copia del launcher Mandy",vrToolMissing:"Por descargar (≈ {0} MB)",vrToolGet:"Descargando: {0} MB",vrToolCheck:"Comprobando…",vrToolUnpack:"Descomprimiendo…",
   vrGetT:"¿Descargar VIrage {0}?",vrGetGo:"Descargar",vrGetSub:"Unos {0} MB una vez descomprimido, desde la página de versiones de VIrage en GitHub (github.com/VIrage-bench/VIrage, versión {1}). El launcher comprueba la huella SHA-256 del archivo y de cada fichero antes de guardar nada, en game\\tools\\virage. Licencia GPL-3.0-or-later.",
   vrGetStopT:"¿Detener la descarga?",vrGetStop:"Detener",vrNewer:"VIrage {0} está disponible (Vodka lo necesita).",
+  vrOffVal:"Desactivado para {0} por ahora",vrOffT:"VIrage está desactivado para {0}",vrOffTxt:"Con {0}, la tarjeta gráfica se cae al inicio de la pasada. Está desactivado hasta encontrar una solución.\n\nPara medir {0}, usa «Medir mientras juego». Los demás motores usan VIrage.",
   vrGo:"Iniciar el benchmark VIrage",vrGoAbout:"Unos {0} min para el recorrido de referencia (seis pasadas, 7 min 30 medidos). No puedes jugar mientras tanto: el juego se inicia solo, la cámara vuela sola. Generación de imágenes y mods desactivados para la medida; tus ajustes y partidas guardadas no se tocan.",
   vrAll:"Todos los motores seguidos",vrAllAbout:"Cada motor instalado uno tras otro, en orden. La cola se detiene en el primer benchmark que no termina y guarda los ya hechos.",vrAllVal:"{0} motores · ≈ {1} min",
   vrTrack:"Recorrido",vrTrackAbout:"El recorrido de referencia es el que VIrage compara de una máquina a otra. Dos benchmarks solo se comparan en la misma revisión de un recorrido.",
@@ -4480,7 +4483,7 @@ ERRS.push(["Le téléchargement de VIrage n'est pas fini.","The VIrage download 
 const VR={tool:null,runs:null,asked:false,live:null,get:null,track:"virage-reference"},VRMIN=11,VRUNPACK=15,
   VRTRACKS=[["virage-reference","vrT_ref"],["atlantic","vrT_atl"],["atlantic-day-night","vrT_atlDn"]],
   VRCONF={larp:"named",vodka:"named",bogdy:"untested",mandy:"mandy"};
-const vrEngs=()=>engIds().filter(e=>BNORDER.includes(e)),vrConf=e=>((VR.tool&&VR.tool.table||{})[e]||{}).confidence||VRCONF[e]||"untested",
+const VROFF=["larp"],vrOff=e=>VROFF.includes(e),vrEngs=()=>engIds().filter(e=>BNORDER.includes(e)),vrCan=()=>vrEngs().filter(e=>!vrOff(e)),vrConf=e=>((VR.tool&&VR.tool.table||{})[e]||{}).confidence||VRCONF[e]||"untested",
   vrRuns=e=>(VR.runs||[]).filter(r=>r.engine===e),vrOkRun=r=>r.status==="complete"&&!r.diagnostic&&!!r.track_sha256&&r.track===VR.track,
   vrVer=v=>String(v||"").split(".").map(x=>+x||0),vrAtLeast=(a,b)=>{const x=vrVer(a),y=vrVer(b);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return true;};
 // The route's revision compared: the one of the newest finished run on it; each engine's run compared: its newest finished on that revision.
@@ -4494,7 +4497,7 @@ function vrToolText(){const g=VR.get,t=VR.tool;if(g)return g.step==="download"?T
   if(!t)return T("vrToolLook");if(t.state!=="present")return T("vrToolMissing",VRUNPACK);return T(t.source==="mandy"?"vrToolMandy":"vrToolOurs",t.version);}
 function vrLiveText(){const L=VR.live;if(!L)return null;if(L.state==="asked")return T("vrLvAsked");const n=bnName(L.engine);
   const t=L.pass?T("vrLvPass",n,L.pass,L.passes||L.pass,L.what?T("vrW_"+L.what):""):T("vrLvLoad",n);return L.of>1?T("vrLvQueue",t,L.n,L.of):t;}
-function vrGoText(){const l=vrLiveText();if(l)return l;const e=bnEng(),r=vrLast(e),u=vrConf(e)==="untested"?" · "+T("vrUntested"):"";
+function vrGoText(){const l=vrLiveText();if(l)return l;if(vrOff(bnEng()))return T("vrOffVal",bnName(bnEng()));const e=bnEng(),r=vrLast(e),u=vrConf(e)==="untested"?" · "+T("vrUntested"):"";
   return (r&&r.status!=="running"?(r.status==="complete"?T("vrFps",num(r.fps)):vrWhy(r)):T("vrMin",VRMIN))+u;}
 // The download, asked after saying what, how much, from where and under which licence; asked again, it is stopped.
 function vrGet(){if(VR.get){return ask(T("vrGetStopT"),"",T("vrGetStop"),()=>{SND.pick();post("virage_stop");});}
@@ -4504,8 +4507,9 @@ function vrToolAct(){const t=VR.tool;if(VR.get||(t&&(t.state!=="present"||!t.new
 // off, the shaders not prepared and the starts not tested. Asked again while it runs, it is stopped.
 function vrGo(all){if(VR.live)return ask(T("vrStopT"),T("vrStopTxt"),T("vrStop"),()=>{SND.pick();post("virage_stop");});
   if(RUN){SND.no();return setStatus("vrBusy");}if(WARMING){SND.no();return setStatus("warmBusy");}
+  if(!all&&vrOff(bnEng())){SND.no();return ask(T("vrOffT",bnName(bnEng())),T("vrOffTxt",bnName(bnEng())),T("askOk"),()=>{});}
   const t=VR.tool;if(!t||t.state!=="present"){SND.no();setStatus("vrNoTool");return t?vrGet():null;}
-  const q=all?vrEngs():[bnEng()].filter(Boolean);if(!q.length){SND.no();return setStatus("bnNoEng");}
+  const q=all?vrCan():[bnEng()].filter(Boolean);if(!q.length){SND.no();return setStatus("bnNoEng");}
   if(q.includes("vodka")&&!vrAtLeast(t.version,"0.7.3")){SND.no();STK=null;$("status").textContent=T("vrOld",t.version,"0.7.3");return;}
   const names=l=>l.map(bnName).join(", "),prep=q.filter(e=>{const x=engList().find(y=>y.id===e);return x&&x.shaders&&!x.shaders.ok;}),un=q.filter(e=>vrConf(e)==="untested");
   const txt=[T("vrAskTxt",names(q),VRMIN*q.length)];if(prep.length)txt.push(T("vrAskPrep",names(prep)));if(un.length)txt.push(T("vrAskUntested",names(un)));if(t.source==="mandy")txt.push(T("vrAskMandyCopy"));
@@ -4515,7 +4519,7 @@ function vrGo(all){if(VR.live)return ask(T("vrStopT"),T("vrStopTxt"),T("vrStop")
 {const bs=benchSec;benchSec=function(){const s=bs();if(!engIds().length)return s;const i=s.rows.findIndex(r=>r.id==="bn_eng")+1,more=[
     {id:"vr_tool",label:T("vrTool"),about:()=>T("vrToolAbout")+(VR.tool&&VR.tool.state==="present"&&!VR.tool.newest?"\n\n"+T("vrNewer",(VR.tool.offer||{}).version||""):""),val:vrToolText,act:vrToolAct},
     {id:"vr_go",label:T("vrGo"),about:T("vrGoAbout",VRMIN),val:vrGoText,act:()=>vrGo(false)}];
-  if(vrEngs().length>1)more.push({id:"vr_all",label:T("vrAll"),about:T("vrAllAbout"),val:()=>VR.live&&VR.live.of>1?vrLiveText():T("vrAllVal",vrEngs().length,VRMIN*vrEngs().length),act:()=>vrGo(true)});
+  if(vrCan().length>1)more.push({id:"vr_all",label:T("vrAll"),about:T("vrAllAbout"),val:()=>VR.live&&VR.live.of>1?vrLiveText():T("vrAllVal",vrCan().length,VRMIN*vrCan().length),act:()=>vrGo(true)});
   more.push({id:"vr_track",label:T("vrTrack"),about:T("vrTrackAbout"),val:()=>T((VRTRACKS.find(x=>x[0]===VR.track)||VRTRACKS[0])[1]),opts:()=>VRTRACKS.map(([k,l])=>[k,T(l),""]),
     get:()=>VR.track,set:v=>{if(VR.live)return SND.no();VR.track=v;draw();}});
   s.rows.splice(i,0,...more);return s;};}

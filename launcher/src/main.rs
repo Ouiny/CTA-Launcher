@@ -1956,6 +1956,9 @@ fn run_virage(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engi
     ].into_iter().filter(|x| x.1).map(|x| x.0).collect();
     let queue = virage::queue(&installed, engine, all);
     if queue.is_empty() {
+        if virage::OFF.contains(&engine) {
+            return error(proxy, "VIrage est désactivé pour Larp pour l'instant.");
+        }
         return error(proxy, "Moteur non installé.");
     }
     let budget = s.display.get("larp_stream_budget").and_then(|b| b.parse::<u32>().ok());

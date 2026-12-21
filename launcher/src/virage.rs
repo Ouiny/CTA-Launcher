@@ -965,10 +965,14 @@ pub fn interrupted(mut runs: Vec<Record>) -> Vec<Record> {
 // --- The queue ---
 
 /// The engines a request runs, in order: the one asked for, or with `all` every engine installed.
+/// The engines VIrage is not offered for, for now. Larp 1.4: the card is lost about 30 s in, when the tool opens the pause
+/// menu (four runs of 2026-12-21, never in a normal game); the owner's choice until a way is found.
+pub const OFF: &[&str] = &["larp"];
+
 pub fn queue(installed: &[&str], asked: &str, all: bool) -> Vec<String> {
     if all {
-        ENGINES.iter().filter(|e| installed.contains(e)).map(|e| e.to_string()).collect()
-    } else if installed.contains(&asked) {
+        ENGINES.iter().filter(|e| installed.contains(e) && !OFF.contains(e)).map(|e| e.to_string()).collect()
+    } else if installed.contains(&asked) && !OFF.contains(&asked) {
         vec![asked.to_string()]
     } else {
         Vec::new()
@@ -1494,8 +1498,9 @@ mod tests {
 
     #[test]
     fn the_queue_in_order_and_stopped_at_the_first_failure() {
-        assert_eq!(queue(&["mandy", "larp", "vodka"], "vodka", true), ["larp", "vodka", "mandy"]);
-        assert_eq!(queue(&["mandy", "larp"], "larp", false), ["larp"]);
+        assert_eq!(queue(&["mandy", "larp", "vodka", "bogdy"], "vodka", true), ["vodka", "bogdy", "mandy"], "Larp is left out for now");
+        assert_eq!(queue(&["mandy", "larp"], "mandy", false), ["mandy"]);
+        assert!(queue(&["mandy", "larp"], "larp", false).is_empty(), "Larp is not offered for now");
         assert!(queue(&["mandy"], "larp", false).is_empty());
         assert!(goes_on(&rec("a", "larp", "1", "complete", Some("t"))));
         assert!(!["failed", "contaminated", "cancelled", "stopped"].iter().any(|s| goes_on(&rec("a", "larp", "1", s, None))));

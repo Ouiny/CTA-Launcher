@@ -42,9 +42,10 @@ for(const lang of ["fr","en","es"]){
     ok(p.R("SECS[sec].rows.map(r=>r.id).join()")==="bn_eng,vr_tool,vr_go,vr_stats,vr_all,vr_track,bn_dur,bn_go",lang+" the lines "+p.R("SECS[sec].rows.map(r=>r.id).join()"));
     ok(row(p,"vr_tool")===T(p,"vrToolLook"),lang+" looking");ok(p.ids["v-vcmp"].children[0].textContent===T(p,"bnLoad"),lang+" reading");
     ok(p.ids["v-vhead"].textContent===T(p,"vrHead")&&p.ids["v-bhead"].textContent===T(p,"vrSessions"),lang+" VIrage first, the games after");
+    p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('vodka')");
     ok(p.R("SECS[sec].rows.find(r=>r.id==='vr_go').about").includes("11")&&row(p,"vr_go")===T(p,"vrMin",11),lang+" its length said: "+row(p,"vr_go"));}
   // 2. The tool missing: a run asks for it first; the download asked with its size, source and licence, followed, then present.
-  {const p=page();feed(p,lang);open(p);p.host(tool({state:"missing",version:undefined}));
+  {const p=page();feed(p,lang);open(p);p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('vodka')");p.host(tool({state:"missing",version:undefined}));
     ok(row(p,"vr_tool")===T(p,"vrToolMissing",15),lang+" to download "+row(p,"vr_tool"));ok(p.ids["v-vcmp"].children[0].textContent===T(p,"vrNone"),lang+" no run yet");
     p.sent.length=0;act(p,"vr_go");ok(p.ids.status.textContent===T(p,"vrNoTool")&&!p.sent.some(m=>m.cmd==="virage_run"),lang+" no run without the tool");
     const a=asked(p);ok(a&&a.title===T(p,"vrGetT","0.7.3")&&/github\.com\/VIrage-bench\/VIrage/.test(a.text)&&/GPL-3\.0/.test(a.text)&&a.text.includes("15")&&a.yes===T(p,"vrGetGo"),lang+" the question "+J(a));
@@ -90,17 +91,22 @@ for(const lang of ["fr","en","es"]){
     ok(p.ids["v-vnote"].textContent.includes(T(p,"vrF_mode")+" (balanced / quality)")&&!vrows(p).some(r=>cells(r).some(c=>c.className.includes("best"))),lang+" what differs, no winner: "+p.ids["v-vnote"].textContent);}
   // 5. Every engine in turn: Vodka needs 0.7.3; the queue sent, its next engine told, stopped at the first failure.
   {const p=page();feed(p,lang);open(p);p.host(tool({version:"0.7.2",source:"mandy",newest:false}));
-    ok(row(p,"vr_all")===T(p,"vrAllVal",4,44),lang+" four engines, their length "+row(p,"vr_all"));
+    ok(row(p,"vr_all")===T(p,"vrAllVal",3,33),lang+" three engines (Larp off for now), their length "+row(p,"vr_all"));
     p.sent.length=0;act(p,"vr_all");ok(!p.R("ASK")&&p.ids.status.textContent===T(p,"vrOld","0.7.2","0.7.3"),lang+" Vodka needs 0.7.3: "+p.ids.status.textContent);
-    p.host(tool());act(p,"vr_all");const a=asked(p);ok(a.title===T(p,"vrAskAll",4)&&a.text.includes(T(p,"vrAskUntested","VIctory Bogdy")),lang+" the queue asked "+J(a));yes(p);
-    const r=p.sent.find(m=>m.cmd==="virage_run");ok(r&&r.all===true&&r.engine==="larp",lang+" queue sent "+J(r));
-    p.host({type:"running",exe:"virage.exe"});p.host({type:"virage_step",kind:"begin",engine:"larp",n:1,of:4});ok(row(p,"vr_all")===T(p,"vrLvQueue",T(p,"vrLvLoad","Larp"),1,4),lang+" first of four "+row(p,"vr_all"));
-    p.host({type:"virage_done",run:rec("larp","2026-12-21T10:00:00Z"),n:1,of:4,next:"vodka"});ok(p.ids.status.textContent.endsWith(T(p,"vrDoneNext","Vodka"))&&p.R("VR.live.engine")==="vodka",lang+" next told");
-    p.host({type:"virage_done",run:rec("vodka","2026-12-21T10:20:00Z",{status:"failed",failure:"hook_not_loaded",fps:null,passes:[]}),n:2,of:4,next:null});p.host({type:"idle"});
-    ok(p.R("VR.live")===null&&p.ids.status.textContent===T(p,"vrFail","Vodka",T(p,"vrX_hook_not_loaded")),lang+" stopped at the failure "+p.ids.status.textContent);
-    ok(p.R("vrPicked('larp').id")==="larp-20261221100000",lang+" what was done kept");}
+    p.host(tool());act(p,"vr_all");const a=asked(p);ok(a.title===T(p,"vrAskAll",3)&&a.text.includes(T(p,"vrAskUntested","VIctory Bogdy")),lang+" the queue asked "+J(a));yes(p);
+    const r=p.sent.find(m=>m.cmd==="virage_run");ok(r&&r.all===true&&r.engine==="vodka",lang+" queue sent "+J(r));
+    p.host({type:"running",exe:"virage.exe"});p.host({type:"virage_step",kind:"begin",engine:"vodka",n:1,of:3});ok(row(p,"vr_all")===T(p,"vrLvQueue",T(p,"vrLvLoad","Vodka"),1,3),lang+" first of three "+row(p,"vr_all"));
+    p.host({type:"virage_done",run:rec("vodka","2026-12-21T10:00:00Z"),n:1,of:3,next:"bogdy"});ok(p.ids.status.textContent.endsWith(T(p,"vrDoneNext","VIctory Bogdy"))&&p.R("VR.live.engine")==="bogdy",lang+" next told");
+    p.host({type:"virage_done",run:rec("bogdy","2026-12-21T10:20:00Z",{status:"failed",failure:"hook_not_loaded",fps:null,passes:[]}),n:2,of:3,next:null});p.host({type:"idle"});
+    ok(p.R("VR.live")===null&&p.ids.status.textContent===T(p,"vrFail","VIctory Bogdy",T(p,"vrX_hook_not_loaded")),lang+" stopped at the failure "+p.ids.status.textContent);
+    ok(p.R("vrPicked('vodka').id")==="vodka-20261221100000",lang+" what was done kept");}
+  // Larp: not offered for now (the card is lost at the start of the run); said on its line and when asked, nothing sent; its runs stay in the table.
+  {const p=page();feed(p,lang);open(p);p.host(tool({},[rec("larp","2026-12-21T09:00:00Z")]));p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('larp')");p.sent.length=0;
+    ok(row(p,"vr_go")===T(p,"vrOffVal","Larp"),lang+" off said on the line "+row(p,"vr_go"));act(p,"vr_go");const a=asked(p);
+    ok(a&&a.title===T(p,"vrOffT","Larp")&&a.text===T(p,"vrOffTxt","Larp"),lang+" why, when asked "+J(a));yes(p);ok(!p.sent.some(m=>m.cmd==="virage_run")&&p.R("VR.live")==null,lang+" nothing sent for Larp");
+    ok(vrows(p).some(r=>r.engine==="larp"),lang+" Larp's earlier run still in the table");}
   // 6. Not while the game or a warm-up runs; a start the host refused leaves nothing waiting; untested said on its line.
-  {const p=page();feed(p,lang);open(p);p.host(tool());p.R("RUN=true");p.sent.length=0;act(p,"vr_go");ok(!p.R("ASK")&&p.ids.status.textContent===T(p,"vrBusy"),lang+" not while the game runs");
+  {const p=page();feed(p,lang);open(p);p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('vodka')");p.host(tool());p.R("RUN=true");p.sent.length=0;act(p,"vr_go");ok(!p.R("ASK")&&p.ids.status.textContent===T(p,"vrBusy"),lang+" not while the game runs");
     p.R("RUN=false;WARMING=true");act(p,"vr_go");ok(!p.R("ASK"),lang+" not during a warm-up");p.R("WARMING=false");
     p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('bogdy')");ok(row(p,"vr_go").endsWith(T(p,"vrUntested")),lang+" untested on its line");
     act(p,"vr_go");yes(p);p.host({type:"error",message:"Le jeu tourne déjà."});p.host({type:"idle"});ok(p.R("VR.live")===null,lang+" a refused start leaves nothing");}
