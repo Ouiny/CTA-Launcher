@@ -987,7 +987,7 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
    only position, size, opacity and brightness move. Rows slide a touch and their name lights up; tabs rise a hair; buttons
    grow a little and brighten; Play grows less; the engines' cards rise, grow a little and glow; the home screen's cards,
    tiles and pictures rise a little. Less motion: the colours change at once and nothing moves. */
-.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset{
+.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn{
   transition:transform var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov),opacity var(--t-hov) var(--e-hov),background .15s linear,color .15s linear}
 .row>.l,.vline>span:first-child{display:inline-block}
 .list>.row:not(.on)>.l{opacity:.88}
@@ -1003,8 +1003,8 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
   box-shadow:0 0 0 .18rem var(--e-a1),0 1.4rem 3.6rem -.6rem rgba(var(--e-glow),.65);transition:opacity var(--t-hov) var(--e-hov)}
 .ecard.on{transform:translateY(-.6rem) scale(1.025)}.ecard.on::after{opacity:1}
 .ecard:not(.on) .efacts{opacity:.86;transition:opacity var(--t-hov) var(--e-hov)}.ecard.on .efacts{opacity:1}
-html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset),
-html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset){transform:none!important;transition:none}
+html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn),
+html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn){transform:none!important;transition:none}
 /* A page drawn again in place (a value changed, an engine chosen, news from the host): it shows its state, it does not move
    into it again. The class is on for two frames after such a drawing (the page's script). */
 .page.notr,.page.notr *,.page.notr *::before,.page.notr *::after{transition:none!important}
@@ -1332,6 +1332,148 @@ html[data-motion="reduced"] .xmrl,html[data-motion="none"] .xmrl{transform:none!
 html[data-motion="reduced"] :is(.xrth,.xrknob,.xrfill,.xrchev),html[data-motion="none"] :is(.xrth,.xrknob,.xrfill,.xrchev){transition:none!important}
 @media (prefers-reduced-motion:reduce){:is(.xrth,.xrknob,.xrfill,.xrchev){transition:none!important}}
 /* end lot x-regl */
+/* lot x-partie */
+/* --- Ma partie and Outils as the mockup draws them, and the backdrop of the player's own. Every page here is one column (or two
+   side by side) laid on the city without a frame of its own; the parts that need one (the cards, the copies, the tiles, the
+   pictures, the comparison, the checks) wear the shared surfaces. The focus speaks lot 1's language: a lift, a little growth, a
+   glow in the engine's colour; nothing moves under less motion. --- */
+body{--city:url(__CITY__)}
+.page.vis.xpp{display:flex;flex-direction:column;gap:1.1rem;grid-template-columns:none;grid-template-rows:none;overflow:visible}
+.xpp>.vscroll,.xpp .xplist{flex:1;min-height:0}
+.xpp h4{margin:.4rem 0 .2rem;font:600 1rem var(--display);color:var(--tx3);letter-spacing:.02em}
+.xpdim{color:var(--tx3)}.xpsub{color:var(--tx2);font:500 1.15rem/1.45 var(--display);margin:0}
+.xpchip{flex:none;padding:.3rem .7rem;border-radius:var(--r-ctl);font:600 .95rem var(--display);font-style:normal;color:var(--tx1);box-shadow:inset 0 0 0 1px var(--line2);white-space:nowrap}
+.xpchip.ok{color:var(--ok);background:rgba(127,224,160,.12);box-shadow:none}
+.xpbtn{justify-content:center;min-height:3.1rem;padding:.65rem 1.4rem;font:700 1.08rem var(--display)}
+.xpbtn.xpmain{background:linear-gradient(100deg,var(--a1),var(--a2));color:var(--ink);border-color:transparent}
+.xpbtn.off{opacity:.5}.xpbtn.stop{background:rgba(40,8,10,.8);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 60%,transparent)}
+.xpbtn.xpinfo{cursor:default;background:rgba(10,12,16,.5)}
+.xmline.bad{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 55%,transparent);background:rgba(44,10,12,.78)}.xmline.bad i{background:var(--bad)}.xmline.bad b{color:#ffb1b1}
+.xmline.ok i{background:var(--ok)}
+.xpfoot{margin-top:.6rem}
+/* Rows as Réglages draws them, on these pages. */
+.xpp .row.xr{background:rgba(8,10,14,.5);border-radius:var(--r-ctl)}
+.xpp .row.xr.on{background:rgba(10,12,18,.82)}
+.row.xr.xpbare{min-height:0;padding:.2rem;background:none}.row.xr.xpbare .xrl{display:none}
+/* ===== Sauvegardes ===== */
+.xpsh{display:flex;flex-direction:column;gap:.15rem;padding:.3rem 0;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.xpshl{margin:-.2rem 0 .3rem;padding:0 1.1rem .6rem;font:600 1rem/1.35 var(--display);color:var(--tx2)}
+.xpshl.xptip:empty{display:none}.xpshl.xptip{color:var(--tx3)}
+.xpban:empty{display:none}
+.xpcards{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:1.2rem;padding:.5rem .2rem}
+.xpcard{position:relative;display:flex;flex-direction:column;gap:.35rem;min-height:11rem;padding:1.2rem 1.4rem 1rem;border-radius:var(--r-card);cursor:pointer;
+  background:rgba(var(--e-deep,10,12,16),.82);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);border-top:.22rem solid var(--a1)}
+.xpcard.on{transform:translateY(-.4rem) scale(1.02);box-shadow:0 0 0 .2rem var(--a1),0 1.4rem 3.6rem -.8rem color-mix(in srgb,var(--a1) 55%,transparent)}
+.xpcdn{font:800 2.1rem/1 var(--display);color:var(--a1);letter-spacing:.01em}
+.xpcda{font:600 1.12rem/1.3 var(--display);color:var(--tx1)}.xpcdb{font:500 1rem/1.35 var(--display);color:var(--tx2)}
+.xpcdf{margin-top:auto;display:flex;align-items:center;gap:.55rem;font:600 1rem var(--display);color:var(--tx1)}.xpcdf:empty{display:none}
+.xpcard.off .xpcda{color:var(--tx2)}
+.xphd{display:flex;align-items:center;gap:1.4rem;padding:.2rem .2rem 0}.xphd h3{margin:0;font:700 1.45rem var(--display);color:var(--tx1)}
+.xphl{margin-left:auto;font:500 1rem var(--display);color:var(--tx2)}.xphb{display:flex;gap:.6rem}
+.xpcopy{display:grid;grid-template-columns:16rem minmax(0,1fr) auto 7rem;align-items:center;gap:1rem;padding:.85rem 1.1rem;border-top:1px solid rgba(255,255,255,.08);
+  border-radius:var(--r-ctl);font:600 1.08rem var(--display);cursor:pointer}
+.xpcopy .xpck{color:var(--tx2);font-weight:500}.xpcopy em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.xpcopy .xpchip{grid-column:3}.xpcopy em{grid-column:4}
+.xpcopy.on{background:rgba(10,12,18,.82);box-shadow:inset 0 0 0 .14rem var(--a1)}
+/* ===== Succès ===== */
+.xpah{display:flex;align-items:center;gap:2.2rem}
+.xpring{position:relative;flex:none;width:9.5rem;height:9.5rem;display:grid;place-items:center;align-content:center}
+.xpring svg{position:absolute;inset:0;transform:rotate(-90deg)}.xpring circle{fill:rgba(8,10,14,.6);stroke:rgba(255,255,255,.1);stroke-width:7}
+.xpring circle.on{fill:none;stroke:var(--a1);stroke-linecap:round;transition:stroke-dasharray var(--t-value) var(--e-hov)}
+.xpring b{position:relative;font:800 2.9rem/1 var(--display);color:var(--tx1)}.xpring small{position:relative;font:600 .95rem var(--display);color:var(--tx2)}
+.xpnear{flex:1;min-width:0;display:flex;flex-direction:column;gap:.25rem;max-width:42rem}
+.xpnear small{font:600 1rem var(--display);color:var(--tx2)}.xpnear b{font:800 1.55rem var(--display);color:var(--tx1)}.xpnear p{margin:0;font:500 1.05rem var(--display);color:var(--tx2)}
+.xptb{display:block;height:.38rem;margin-top:.35rem;border-radius:1rem;background:rgba(255,255,255,.12);overflow:hidden;max-width:26rem}
+.xptb u{display:block;height:100%;background:linear-gradient(90deg,var(--a1),var(--a2))}
+.xpaf{margin-left:auto}
+.xpal:empty{display:none}
+.xptiles{display:grid;gap:1rem;padding:.4rem .2rem 1.4rem}
+.xptile{display:flex;align-items:center;gap:1rem;min-height:5.4rem;padding:.8rem 1rem;border-radius:var(--r-ctl);background:rgba(10,12,16,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);cursor:pointer;min-width:0}
+.xptile>div{min-width:0;display:flex;flex-direction:column;gap:.15rem}
+.xptile b{font:700 1.05rem/1.2 var(--display);color:var(--tx1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.xptile small{font:500 .92rem var(--display);color:var(--tx2)}
+.xphex{flex:none;width:3.4rem;height:3.4rem;display:grid;place-items:center;font:800 1rem var(--display);font-style:normal;color:#0b1418;overflow:hidden;
+  clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);background:linear-gradient(135deg,var(--a1),var(--a2))}
+.xphex img{width:100%;height:100%;object-fit:cover}
+.xptile.lock{opacity:.5}.xptile.lock .xphex{background:rgba(255,255,255,.12);color:var(--tx2)}.xptile.lock b{color:var(--tx2)}
+.xptile.on{opacity:1;transform:translateY(-.3rem) scale(1.02);box-shadow:0 0 0 .16rem var(--a1),0 1rem 2.6rem -.8rem color-mix(in srgb,var(--a1) 55%,transparent)}
+/* ===== Captures ===== */
+.xpso{display:flex;gap:.8rem;flex-wrap:wrap}.xpso .xpdir{margin-left:auto}
+.xpso .xpbtn{font-weight:700}.xpso .xpbtn em{margin-left:.35rem;font:600 .9rem var(--display)}
+.xpshots{display:grid;gap:1.1rem;padding:.4rem .2rem 1.4rem}
+.xpshot{position:relative;border-radius:var(--r-ctl);overflow:hidden;background:rgba(10,12,16,.6);cursor:pointer;aspect-ratio:16/10;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.xpshot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xpcap{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:1rem;padding:.6rem .9rem;background:rgba(6,8,12,.82);font:600 .98rem var(--display)}
+.xpcap span{color:var(--tx2);font-weight:500}
+.xpshot.on{transform:translateY(-.3rem) scale(1.02);box-shadow:0 0 0 .2rem var(--a1),0 1.2rem 3rem -.8rem color-mix(in srgb,var(--a1) 55%,transparent)}
+/* ===== Benchmark ===== */
+.page.vis.xpbn{display:grid;grid-template-columns:minmax(26rem,34%) minmax(0,1fr);gap:2.2rem;grid-template-rows:minmax(0,1fr)}
+.xpvl{display:flex;flex-direction:column;gap:.8rem;min-height:0;padding:1.6rem 1.8rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
+.xpword{font:800 5.2rem/1 var(--display);letter-spacing:-.01em;background:linear-gradient(100deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.xpck{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35rem;font:600 1.02rem/1.3 var(--display)}
+.xpck li{display:flex;gap:.55rem}.xpck i{flex:none;width:1.2rem;font-style:normal;font-weight:800;color:var(--ok)}
+.xpck .warn i,.xpck .warn{color:var(--warn)}.xpck .bad i,.xpck .bad{color:var(--bad)}.xpck .info i{color:var(--info)}.xpck .info{color:var(--tx2)}
+.xpvb{display:flex;flex-direction:column;gap:.7rem}.xpvb .xpbtn{width:100%;box-sizing:border-box}
+.xpvlast{display:flex;flex-direction:column}.xpvlr{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;gap:.8rem;padding:.6rem .3rem;border-top:1px solid rgba(255,255,255,.08);font:600 1.02rem var(--display)}
+.xpvlr span{color:var(--tx2);font-weight:500}.xpvlr em{font-style:normal;text-align:right}
+.xphint{display:flex;align-items:center;gap:.5rem;margin:auto 0 0;font:500 .98rem var(--display);color:var(--tx2)}.xphint:empty{display:none}
+.xpsegs{display:flex;gap:.4rem}.xpsegs i{flex:1;height:.42rem;border-radius:1rem;background:rgba(255,255,255,.12)}.xpsegs i.on{background:var(--a1)}.xpsegs i.now{background:linear-gradient(90deg,var(--a1),var(--a2))}
+.xpbig{display:flex;align-items:baseline;gap:.8rem}.xpbig b{font:800 7rem/1 var(--display);color:var(--tx1)}.xpbig span{font:600 1.3rem var(--display);color:var(--tx2)}
+#xp-vlive p{color:var(--tx2);font:500 1.05rem var(--display)}
+.xpvr{min-height:0;display:flex;flex-direction:column}.xpvr>.vscroll.gone{display:none}.xpmore{display:none}.xpmore.show{display:block}
+#xp-vr h2{margin:0 0 .6rem;font:800 2.2rem/1.2 var(--display);color:var(--tx1)}#xp-vr h2 span{display:block;font-weight:600;color:var(--tx2);font-size:1.6rem}
+#xp-vr h2>span:first-child{display:inline}
+.xpset{margin:0 0 .8rem;font:600 1rem var(--display);color:var(--tx2)}
+.xpcr{display:grid;grid-template-columns:minmax(10rem,1.1fr) minmax(12rem,1.5fr) minmax(10rem,1fr) minmax(14rem,1.2fr);gap:1.4rem;align-items:center;padding:1rem 1.2rem;margin-bottom:.6rem;
+  border-radius:var(--r-ctl);background:rgba(10,12,16,.66);border-left:.22rem solid var(--a1)}
+.xpcr.xpchd{background:none;border:0;padding:.2rem 1.2rem;font:600 .95rem var(--display);color:var(--tx3);margin:0}
+.xpcn b{display:block;font:800 1.45rem var(--display);color:var(--a1)}.xpcn small{font:500 .95rem var(--display);color:var(--tx2)}
+.xpcno{grid-column:2/-1;color:var(--tx2);font:600 1.05rem var(--display)}
+.xpcb{position:relative;height:2.4rem;border-radius:var(--r-ctl);background:rgba(255,255,255,.05)}
+.xpcb span{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;padding-left:.9rem;border-radius:var(--r-ctl);background:linear-gradient(90deg,var(--a1),var(--a2));min-width:6rem}
+.xpcb b{font:800 1.15rem var(--display);color:var(--ink)}.xpcb em{position:absolute;right:.5rem;top:-1.2rem;font:700 .78rem var(--display);font-style:normal;text-transform:uppercase;letter-spacing:.06em;color:var(--ok)}
+.xpcm b{display:block;font:700 1.1rem var(--display);font-variant-numeric:tabular-nums}.xpcm small{font:500 .88rem var(--display);color:var(--tx3)}
+.xpcp{display:flex;align-items:flex-end;gap:.35rem;height:3.6rem}
+.xpcp i{position:relative;flex:1;border-radius:.2rem .2rem 0 0;background:linear-gradient(180deg,var(--a2),var(--a1))}
+.xpcp i small{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);font:600 .72rem var(--display);color:var(--tx2);white-space:nowrap}
+.xpcp i.no{height:100%;background:repeating-linear-gradient(135deg,rgba(255,255,255,.16) 0 .3rem,transparent .3rem .6rem);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.xpcr.best{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 45%,transparent)}
+#xp-vr h4{margin:1rem 0 .5rem}
+.xplg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem}
+.xplt{position:relative;overflow:hidden;padding:.9rem 1.1rem;border-radius:var(--r-ctl);background:rgba(10,12,16,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);min-height:6rem}
+.xplt small{font:600 .95rem var(--display);color:var(--tx2)}.xplt b{display:block;font:800 2rem/1.15 var(--display);color:var(--tx1)}.xplt b em{font:600 1rem var(--display);font-style:normal;margin-left:.3rem;color:var(--tx2)}
+.xplt p{margin:0;font:500 .9rem var(--display);color:var(--tx3)}
+.xpsp{position:absolute;right:.6rem;bottom:.6rem;width:45%;height:2.2rem}.xpsp polyline{fill:none;stroke:var(--a1);stroke-width:1.6;vector-effect:non-scaling-stroke}
+/* ===== Stockage ===== */
+.xpsth{display:flex;align-items:flex-end;gap:2rem}.xpstbig{display:flex;align-items:baseline;gap:1rem}
+.xpstbig b{font:800 6.4rem/1 var(--display);color:var(--tx1);letter-spacing:-.01em}.xpstbig span{font:600 1.5rem var(--display);color:var(--tx2)}
+.xpsth .xphb{margin-left:auto}
+.xpbar{height:2.4rem;margin:.4rem 0 .2rem}.xpleg{font-size:1.02rem}
+#xp-strun:empty{display:none}
+.xpst{display:flex;align-items:center;gap:1.4rem;padding:.9rem 1.1rem;border-top:1px solid rgba(255,255,255,.08);border-radius:var(--r-ctl);cursor:pointer}
+.xpst>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:.2rem}.xpst b{font:700 1.2rem var(--display)}.xpst small{font:500 1rem var(--display);color:var(--tx2)}
+.xpst>em{font:600 1.02rem var(--display);font-style:normal;color:var(--tx2)}
+.xpst.info{cursor:default;opacity:.8;padding:.6rem 1.1rem}.xpst.info b{font-size:1.05rem}
+.xpst.on{background:rgba(10,12,18,.82)}.xpst.on .xpchip{background:linear-gradient(100deg,var(--a1),var(--a2));color:var(--ink);box-shadow:none}
+.xpst.off .xpchip{opacity:.6}
+/* ===== Diagnostic ===== */
+.page.vis.xpdg{display:grid;grid-template-columns:minmax(28rem,38%) minmax(0,1fr);gap:2.4rem;grid-template-rows:minmax(0,1fr)}
+.xpdl{display:flex;flex-direction:column;gap:.3rem;min-height:0}
+.xpchk{display:flex;align-items:center;gap:1.1rem;padding:.8rem 1rem;border-top:1px solid rgba(255,255,255,.08);border-radius:var(--r-ctl);cursor:pointer}
+.xpchk>i{flex:none;width:2.2rem;height:2.2rem;display:grid;place-items:center;border-radius:50%;font:800 1rem var(--display);font-style:normal;background:rgba(127,224,160,.18);color:var(--ok)}
+.xpchk.warn>i{background:rgba(255,179,92,.18);color:var(--warn)}.xpchk.bad>i{background:rgba(255,107,107,.2);color:var(--bad)}.xpchk.wait>i{background:rgba(255,255,255,.08);color:var(--tx2)}
+.xpchk>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}.xpchk b{font:700 1.2rem var(--display)}.xpchk small{font:500 1rem var(--display);color:var(--tx2)}
+.xpchk em:empty{display:none}.xpchk.on{background:rgba(10,12,18,.82)}.xpchk.on em{background:linear-gradient(100deg,var(--a1),var(--a2));color:var(--ink);box-shadow:none}
+.xpdb{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}
+.xpdr{padding:1.4rem 1.6rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2)}
+.xpdr h3{margin:0 0 .8rem;font:700 1.4rem var(--display)}
+.xppre{margin:0;white-space:pre-wrap;font:500 1.08rem/1.6 var(--mono,Consolas,monospace);color:var(--tx1)}
+/* ===== The backdrop of the player's own ===== */
+html.xpcity .cover{background:var(--city) center/cover,var(--grad)}
+html.xcustom .emotif .ew{color:transparent;-webkit-text-stroke:0;background:linear-gradient(100deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text}
+html.xcustom body.onhome .emotif{opacity:.92}
+html.xpveil body.onhome .vdim{background:linear-gradient(90deg,rgba(var(--shade),.9),rgba(var(--shade),.6) 40%,rgba(var(--shade),.45)),linear-gradient(0deg,rgba(var(--shade),.9),transparent 40%)}
+html.xpveil body:not(.onhome) .vdim{background:rgba(var(--shade),.94)}
+/* end lot x-partie */
 </style>
 </head>
 <body>
@@ -4921,7 +5063,8 @@ function vrGo(all){if(VR.live)return ask(T("vrStopT"),T("vrStopTxt"),T("vrStop")
 const VRF=[["upscaler",s=>s.upscaler||null],["mode",s=>s.mode||null]];
 function vrDiff(R){return bnDiff(R).concat(VRF.map(([k,f])=>{const v=[...new Set(R.map(r=>f(r.setup||{})).filter(x=>x!=null))];return v.length>1?T("vrF_"+k)+" ("+v.join(" / ")+")":"";}).filter(Boolean));}
 const vrSet=s=>[BNF[0][1](s||{}),(s||{}).output,[(s||{}).upscaler,(s||{}).mode].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
-function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(e=>vrRuns(e).length)])].map(e=>[e,vrPicked(e)]),R=E.filter(x=>x[1]).map(x=>x[1]),sel=bnEng(),last=vrLast(sel);
+// A run kept without a number for its frames per second (an old or broken record) is shown as not measured, never as 0 or NaN.
+function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(e=>vrRuns(e).length)])].map(e=>{const r=vrPicked(e);return [e,r&&typeof r.fps==="number"&&isFinite(r.fps)?r:null];}),R=E.filter(x=>x[1]).map(x=>x[1]),sel=bnEng(),last=vrLast(sel);
   const key=JSON.stringify([lang(),VR.runs===null,VR.track,E.map(x=>x[0]+":"+(x[1]?x[1].id:"")),last&&[last.id,last.status],sel]);if(box._key===key)return;box._key=key;box.innerHTML="";note.textContent="";
   if(VR.runs===null)return vEl("div","vempty",T("bnLoad"),box);
   if(!(VR.runs||[]).length)return vEl("div","vempty",T("vrNone"),box);
@@ -4939,12 +5082,12 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
   const other=BNORDER.filter(e=>vrRuns(e).some(r=>vrOkRun(r)&&r.track_sha256!==ref)&&!R.some(r=>r.engine===e)).map(bnName);
   note.textContent=(R.length<2?T("vrOne"):diff.length?T("bnDiff",diff.join(", ")):T("vrSame"))+(other.length?T("vrRev",other.join(", ")):"");
   // The latest run of the engine chosen: its figures overall and for each pass.
-  if(!last||!(last.passes||[]).length)return;
-  vEl("div","vnote",T("vrPasses",bnName(sel),bnDate(last.at))+" · "+(last.status==="complete"?T("vrSum",num(last.fps),num(last.p95),num(last.p99)):vrWhy(last)),box);
+  const lp=last&&Array.isArray(last.passes)?last.passes.filter(p=>p&&typeof p==="object"):[];if(!last||!lp.length)return;
+  vEl("div","vnote",T("vrPasses",bnName(sel),bnDate(last.at))+" · "+(last.status==="complete"&&typeof last.fps==="number"?T("vrSum",num(last.fps),num(last.p95),num(last.p99)):vrWhy(last)),box);
   const ph=vEl("div","bnrow bnhd",null,box);[T("vrHPass"),T("vrHFps"),T("vrHP95"),T("vrHP99"),""].forEach(t=>vEl("span","",t,ph));
-  const ptop=Math.max(...last.passes.map(p=>p.fps||0),.001);
-  last.passes.forEach(p=>{const row=vEl("div","bnrow",null,box);row.setAttribute("data-bn",sel);row.pass=p.index;const n=vEl("div","bnname",null,row);vEl("b","",p.part||String(p.index),n);vEl("small","",p.name||"",n);
-    if(p.fps==null)return vEl("div","bnno",T(I18N.fr["vrX_"+p.status]?"vrX_"+p.status:"vrX_failed"),row);
+  const ptop=Math.max(...lp.map(p=>p.fps||0),.001);
+  lp.forEach(p=>{const row=vEl("div","bnrow",null,box);row.setAttribute("data-bn",sel);row.pass=p.index;const n=vEl("div","bnname",null,row);vEl("b","",p.part||String(p.index),n);vEl("small","",p.name||"",n);
+    if(typeof p.fps!=="number")return vEl("div","bnno",T(I18N.fr["vrX_"+p.status]?"vrX_"+p.status:"vrX_failed"),row);
     cell(row,T("vrFps",num(p.fps)),"",p.fps/ptop,false);cell(row,T("vrMs",num(p.p95)),"",null,false);cell(row,T("vrMs",num(p.p99)),"",null,false);
     cell(row,p.status==="complete"?"":T(I18N.fr["vrX_"+p.status]?"vrX_"+p.status:"vrX_failed"),"",null,false);});}
 // VIrage credited beside the launcher's own "About" in Système, with its licence; no logo.
@@ -5024,7 +5167,8 @@ function vsSum(y){if(!y||!y.samples)return "";const p=[];if(y.cpu_avg!=null)p.pu
     get:()=>vsOn()?"":"0",set:v=>{if(VR.live)return SND.no();if(v)S.display.virage_stats=v;else delete S.display.virage_stats;post("save");draw();}});return s;};}
 // The comparison: under each engine's name its system line, flagged when the machine was at its limit; the passes' note says it too.
 {const c=vrCompare;vrCompare=function(box,note){c(box,note);if(box._vs===box._key)return;box._vs=box._key;const lim=[];
-  (box.children||[]).forEach(row=>{if(!row.engine||row.pass!=null)return;const r=vrPicked(row.engine),y=r&&r.system;if(!y)return;const n=(row.children||[])[0];if(!n)return;
+  // children is a live HTMLCollection in the page (no forEach): copied first. A run without a system line is left alone.
+  [...(box.children||[])].forEach(row=>{if(!row||!row.engine||row.pass!=null)return;const r=vrPicked(row.engine),y=r&&r.system;if(!y||typeof y!=="object")return;const n=(row.children||[])[0];if(!n)return;
     const fl=vsFlags(y);vEl("small","vssys"+(fl.length?" lim":""),vsSum(y),n);if(fl.length)lim.push(bnName(row.engine)+" ("+fl.join(", ")+")");});
   if(lim.length)note.textContent+=T("vsFlagNote",lim.join(", "));
   const last=vrLast(bnEng());if(last&&(last.system||last.panel)){const t=[vsSum(last.system),last.panel?T("vsPanel"):""].filter(Boolean).join(" · ");
@@ -6346,6 +6490,528 @@ function xrOtherAsk(){const ids=engIds();if(ids.length<2)return SND.no();
 function xrOtherGo(id){if(id===SENG)return;XROTHER=id===engChosen()?"":id;post("settings_engine",{engine:id});SND.pick();}
 function xrOtherEnd(){XROTHER="";post("settings_engine",{engine:S.display.engine_run||""});}
 /* end lot x-regl */
+/* lot x-partie */
+// --- Ma partie and Outils as the mockup draws them (lot 5), and a backdrop of the player's own (§0, lot 8c). The sections keep
+// their ids, their lines and their host messages; what changes is how they are drawn and where each line is reached: in the
+// page, or by △ on what has the focus. Sauvegardes: one card per engine and one way to copy (the card, then where to, then a
+// question naming what is replaced and the safety copy made first), the shared save on top with its rule and its risk, the
+// copies listed below. Succès: a ring, the nearest one, a filter, the wall of tiles. Captures: three options, the grid, the
+// viewer. Benchmark: VIrage on the left, the comparison (or the run, live) on the right. Stockage: what can go, in one
+// button. Diagnostic: the checks of what the page knows, then the report, the PC, the pad and the logs.
+Object.assign(I18N.fr,{
+  xpSvLine:"Une carte par moteur · {x} sur une carte pour copier ses sauvegardes vers un autre",
+  xpShOne:"En changeant de moteur, tu reprends la partie du dernier moteur joué s'il a tourné 10 min ou plus.",
+  xpSfOne:"Après chaque partie de 10 min ou plus, une copie des sauvegardes de ce moteur. Les 10 dernières de chaque moteur sont gardées.",
+  xpShLast:"Dernière reprise : {0} → {1} · {2} · une copie de secours de {1} faite avant",xpShNoLast:"Aucune reprise faite pour l'instant",
+  xpShTip:"Conseil : garde la copie automatique de sécurité, elle rattrape une partie abîmée.",
+  xpBan:"Rien ne protège tes parties",xpBanSub:"Sans sauvegarde commune ni copie de sécurité, une partie abîmée ne se rattrape pas. Active la copie automatique de sécurité.",
+  xpRunSv:"Le jeu tourne : copier et restaurer attendent qu'il soit fermé.",
+  xpCardAt:"Dernière partie : {0}",xpCardNone:"Aucune sauvegarde",xpCardNoneSub:"Copie celles d'un autre moteur pour reprendre ta partie.",xpCardLast:"utilisée en dernier",
+  xpCardCopy:"Copier vers un autre moteur",xpCardOne:"Un seul moteur installé : rien vers quoi copier.",xpCardFiles:"{0} fichiers",xpCardScan:"Lecture…",
+  xpCopyT:"Copier les sauvegardes de {0} vers…",xpCopySub:"Elles remplacent celles du moteur choisi. Une copie de secours de celles-ci est faite avant.",
+  xpRepl:"remplace sa partie du {0}",xpEmpty:"vide",xpAll:"Tous les autres ({0})",xpNoSave:"Ce moteur n'a pas de sauvegarde à copier.",
+  xpAskT:"Copier vers {0} ?",xpAskTAll:"Copier vers {0} moteurs ?",xpAskFrom:"De : {0}, partie du {1}",xpAskTo:"Vers : {0}, {1}",xpAskToNone:"Vers : {0}, aucune sauvegarde",
+  xpAskNewer:"Attention : la partie de {0} est plus récente que celle de {1}. Elle sera remplacée, seule la copie de secours la garde.",
+  xpAskSafe:"✓ Une copie de secours de {0} est faite avant : elle reste dans Copies de secours.",xpAskGo:"Copier vers {0}",xpAskGoAll:"Copier",
+  xpCopies:"Copies de secours",xpCpOn:"Automatiques à chaque fermeture du jeu, les {0} dernières",xpCpOff:"Copie automatique coupée",xpKept:"Gardée",
+  xpNoCopies:"Aucune copie pour l'instant : « {0} » en fait une.",xpCopyNow:"Copier maintenant",xpKCopy:"Copier vers…",
+  xpSvActs:"Sauvegardes",xpOpenCopies:"Ouvrir le dossier des copies",xpFilesOf:"Fichiers de {0}",
+  xpAchLine:"Gardés sur ce PC, avec tous les moteurs · coupés pendant une partie avec des mods qui les bloquent",
+  xpAchOf:"sur {0}",xpAchNear:"Le plus proche",xpAchNearNone:"Aucun succès en cours",xpAchNearNoneSub:"Le prochain qui avance s'affiche ici.",
+  xpAchShow:"Afficher",xpAchShowAbout:"Quels succès le mur montre.",xpAchF_all:"Tous",xpAchF_got:"Débloqués",xpAchF_part:"En cours",xpAchF_lock:"Verrouillés",
+  xpAchGot:"Débloqué le {0}",xpAchGotNoDate:"Débloqué",xpAchPartL:"En cours",xpAchLockL:"Verrouillé",xpAchEmpty:"Aucun succès dans ce filtre pour l'instant.",
+  xpAchOff:"Les succès sont coupés : le jeu n'en signale aucun. △ pour les activer.",xpAchNone:"{0} : {1}",
+  xpShotLine:"F4 en jeu pour capturer · une capture à chaque succès · les photos du mode photo du jeu",xpShotOpen:"Ouvrir le dossier",
+  xpVrSub:"VIrage : le même trajet pour chaque moteur, des résultats qui se comparent",
+  xpVrAbout:"Un trajet de {0} min en six passages, toujours le même. Le jeu conduit, tu regardes.",xpVrGo:"Lancer VIrage avec {0} · {1} min",
+  xpVrAll:"Comparer les {0} moteurs · ≈ {1} min",xpVrGet:"Télécharger VIrage (≈ {0} Mo)",xpVrNoEng:"Installe un moteur dans Moteurs pour mesurer.",
+  xpVrLarpOff:"VIrage est coupé pour Larp pour l'instant : Larp n'est pas dans la comparaison.",
+  xpCkTool:"VIrage {0} installé",xpCkNoTool:"VIrage n'est pas encore là : il se télécharge au premier lancement",xpCkSh:"Shaders de {0} prêts",xpCkShNo:"Shaders de {0} pas préparés : prépare-les dans Moteurs",
+  xpCkSame:"Mêmes réglages sur les {0} moteurs mesurés",xpCkDiff:"Réglages différents : {0}",xpCkFail:"{0} s'est arrêté pendant sa dernière mesure",xpCkUntested:"Démarrage de {0} pas encore testé avec VIrage",
+  xpVrLast:"Dernières mesures",xpVrNoLast:"Aucune mesure pour l'instant.",xpVrHint:"Moteur, parcours, outil, historique et mesure libre",
+  xpLiveH:"En direct",xpLivePass:"{0}, passage {1} sur {2}",xpLiveLoad:"{0}, chargement du jeu",xpLiveLeft:"encore ≈ {0} min",xpLiveAsked:"Démarrage…",
+  xpLBig:"Passage {0} sur {1} avec {2}. Le jeu roule le trajet tout seul : ne touche pas à la manette.",xpLBigLoad:"{0} charge le jeu. Le trajet démarre tout seul : ne touche pas à la manette.",
+  xpLWait:"Le résultat s'affiche ici à la fin, avec les six passages.",xpLStop:"Arrêter la mesure",xpLPassOf:"passage sur {0}",
+  xpLEng:"Le moteur · son propre panneau, dans le jeu",xpLPc:"Le PC · relevé par le launcher chaque seconde",
+  xpLFps:"Images par seconde",xpLFt:"Temps d'image",xpLPass:"Passage",xpLInGame:"affichées dans le jeu, en haut à gauche",xpLAtEnd:"lu à la fin de chaque passage",
+  xpLCpu:"Processeur",xpLGpu:"Carte graphique",xpLRam:"Mémoire",xpLVram:"Mémoire de la carte",xpLPage:"Fichier d'échange",xpLTemp:"Température",xpLCpuT:"Température du processeur",xpLTempOf:"de la {0}",xpLCommit:"mémoire engagée : {0} sur {1}",xpLN:"Relevés",
+  xpLOf:"sur {0}",xpLGame:"le jeu : {0}",xpLPf:"{0} utilisé",xpLNoRead:"pas lisible sur ce PC",xpLEvery:"un par seconde",xpLNoPanel:"Le panneau du moteur est coupé pour cette mesure (△).",
+  xpLPanel:"Le même compteur s'affiche dans le jeu, en haut à gauche, pendant toute la mesure. Il disparaît à la fin.",
+  xpCmpNone:"Aucune mesure VIrage pour l'instant.",xpCmpNoneSub:"Lance VIrage avec un moteur : son résultat s'affiche ici, puis la comparaison quand un autre moteur a le sien.",
+  xpCmpOne:"{0} : {1} i/s sur le trajet de référence.",xpCmpOneSub:"Mesure un autre moteur pour comparer.",
+  xpCmpEven:"{0} font jeu égal : {1} i/s.",xpCmpBest:"{0} est devant : {1} i/s, {2} % de plus que {3}.",xpCmpPartial:" {0} n'a pas tous ses passages.",
+  xpCmpEng:"Moteur",xpCmpFps:"Images par seconde",xpCmpMs:"Temps d'image",xpCmpPass:"Par passage · hachuré = pas mesuré",xpCmpMsSub:"p50 · p95 · p99",
+  xpCmpParts:"{0} passages sur {1}",xpCmpBestTag:"meilleur",xpCmpOff:"VIrage coupé pour Larp pour l'instant",xpCmpFail:"Interrompu : {0}",xpCmpNoRun:"Pas encore mesuré",
+  xpCmpFoot:"Pour comparer, relance les passages manquants : {x} Relancer une mesure.",xpCmpSame:"mêmes réglages pour les {0}",xpMore:"Détails et mesure libre",xpBack:"Revenir à la comparaison",
+  xpBnActs:"Benchmark",xpBnEng:"Moteur mesuré : {0}",xpKGo:"Lancer",xpKGet:"Installer",
+  xpStSub:"La place prise par le launcher et les moteurs sur ce PC",xpStFree:"à libérer sans risque",xpStGo:"Libérer {0}",xpStNone:"Rien à libérer",
+  xpStWhat:"Ce qui peut partir",xpStStays:"Ce qui reste",xpStNothing:"Rien d'ancien à supprimer : tout ce qui est là sert.",xpStDel:"{0} · Supprimer",
+  xpStRun:"Le jeu tourne : le ménage attend qu'il soit fermé.",xpStAfter:"{0} · après la partie",xpStCopies:"Se gèrent dans Ma partie › Sauvegardes",
+  xpC_eng:"Moteurs installés",xpC_cache:"Shaders et caches",xpC_old:"Anciennes versions",xpC_copies:"Copies de secours",xpC_shots:"Captures",xpC_logs:"Journaux et rapports",xpC_other:"Autres",
+  xpDgSub:"Quand quelque chose ne marche pas : les contrôles du PC, le rapport, les journaux",xpDgN:"{0} contrôles sur {1} sont bons",xpDgWait:"Contrôles en cours…",
+  xpDg_eng:"Moteurs",xpDg_sh:"Shaders",xpDg_gpu:"Carte graphique",xpDg_disk:"Place libre",xpDg_pad:"Manette",xpDg_mods:"Mods",xpDg_run:"Dernière partie",
+  xpDgNoEng:"Aucun moteur installé",xpDgShOk:"Prêts pour {0}",xpDgShNo:"À préparer : {0}",xpDgShNone:"Rien à préparer",xpDgDiskOk:"{0} sur le disque du jeu",xpDgDiskLow:"{0} sur le disque du jeu : peu pour une mise à jour",
+  xpDgPadNone:"Aucune manette détectée · le clavier marche aussi",xpDgModsNone:"Aucun mod actif",xpDgModsOn:"{0} actifs · {1}",xpDgModsLoad:"chargeurs : {0}",
+  xpDgRunOk:"Pas d'arrêt signalé",xpDgRunBad:"{0} s'est fermé tout seul (code {1})",xpDgFix:"Corriger",xpDgInstall:"Installer",xpDgPrep:"Préparer",xpDgClean:"Faire de la place",xpDgReport:"Rapport",xpDgSee:"Voir",
+  xpDgPc:"Ce PC",xpDgPadT:"Manette",xpDgRepAbout:"Le rapport réunit les journaux du moteur, les réglages et ce PC dans un dossier, pour le joindre à une demande d'aide. Rien n'est envoyé.",
+  xpDgLogs:"Journaux",xpDgLogsAbout:"Ouvre le dossier où le moteur écrit un journal à chaque partie.",xpDgLogsVal:"Ouvrir",
+  xpBg:"Fond d'accueil",xpBgAbout:"Notre ville au coucher du soleil, ou ton image, ou ta vidéo. Le nom du moteur reste lisible par-dessus.",
+  xpBg_city:"Notre ville",xpBg_image:"Image",xpBg_video:"Vidéo",xpBgFile:"Ton fichier",xpBgFileAbout:"L'image ou la vidéo de ton fond. Elle est copiée dans les données du launcher.",
+  xpBgPick:"Choisir un fichier",xpBgFileImg:"Ton image · changer",xpBgFileVid:"Ta vidéo · changer",xpBgOnly:"Seulement avec une image ou une vidéo",
+  xpVeil:"Voile sur ton fond",xpVeilAbout:"Assombrit ton image ou ta vidéo sous les pages, pour que le texte se lise mieux.",xpVeil_n:"Normal",xpVeil_s:"Plus fort",
+  xpBgActs:"Fond d'accueil",xpBgPickImg:"Choisir une image",xpBgPickVid:"Choisir une vidéo"});
+Object.assign(I18N.en,{
+  xpSvLine:"One card per engine · {x} on a card to copy its saves to another",
+  xpShOne:"Switching engines, you pick up the game of the last engine played if it ran 10 min or more.",
+  xpSfOne:"After each game of 10 min or more, a copy of that engine's saves. The last 10 of each engine are kept.",
+  xpShLast:"Last take-up: {0} → {1} · {2} · a safety copy of {1} made first",xpShNoLast:"No take-up made yet",
+  xpShTip:"Tip: keep the automatic safety copy, it rescues a damaged game.",
+  xpBan:"Nothing protects your games",xpBanSub:"With neither the shared save nor the safety copy, a damaged game cannot be rescued. Turn on the automatic safety copy.",
+  xpRunSv:"The game is running: copying and restoring wait until it is closed.",
+  xpCardAt:"Last game: {0}",xpCardNone:"No saves",xpCardNoneSub:"Copy another engine's to pick up your game.",xpCardLast:"used last",
+  xpCardCopy:"Copy to another engine",xpCardOne:"Only one engine installed: nothing to copy to.",xpCardFiles:"{0} files",xpCardScan:"Reading…",
+  xpCopyT:"Copy {0}'s saves to…",xpCopySub:"They replace those of the engine chosen. A safety copy of those is made first.",
+  xpRepl:"replaces its game of {0}",xpEmpty:"empty",xpAll:"All the others ({0})",xpNoSave:"This engine has no saves to copy.",
+  xpAskT:"Copy to {0}?",xpAskTAll:"Copy to {0} engines?",xpAskFrom:"From: {0}, game of {1}",xpAskTo:"To: {0}, {1}",xpAskToNone:"To: {0}, no saves",
+  xpAskNewer:"Careful: {0}'s game is newer than {1}'s. It will be replaced; only the safety copy keeps it.",
+  xpAskSafe:"✓ A safety copy of {0} is made first: it stays in Safety copies.",xpAskGo:"Copy to {0}",xpAskGoAll:"Copy",
+  xpCopies:"Safety copies",xpCpOn:"Automatic each time the game closes, the last {0}",xpCpOff:"Automatic copy off",xpKept:"Kept",
+  xpNoCopies:"No copy yet: “{0}” makes one.",xpCopyNow:"Copy now",xpKCopy:"Copy to…",
+  xpSvActs:"Saves",xpOpenCopies:"Open the copies folder",xpFilesOf:"{0}'s files",
+  xpAchLine:"Kept on this PC, with every engine · off during a game with mods that block them",
+  xpAchOf:"of {0}",xpAchNear:"Closest",xpAchNearNone:"No achievement under way",xpAchNearNoneSub:"The next one that moves on shows here.",
+  xpAchShow:"Show",xpAchShowAbout:"Which achievements the wall shows.",xpAchF_all:"All",xpAchF_got:"Unlocked",xpAchF_part:"Under way",xpAchF_lock:"Locked",
+  xpAchGot:"Unlocked on {0}",xpAchGotNoDate:"Unlocked",xpAchPartL:"Under way",xpAchLockL:"Locked",xpAchEmpty:"No achievement in this filter yet.",
+  xpAchOff:"The achievements are off: the game reports none. △ to turn them on.",xpAchNone:"{0}: {1}",
+  xpShotLine:"F4 in the game to capture · a capture at each achievement · the game's photo mode pictures",xpShotOpen:"Open the folder",
+  xpVrSub:"VIrage: the same route for each engine, results that compare",
+  xpVrAbout:"A {0} min route in six passes, always the same. The game drives, you watch.",xpVrGo:"Run VIrage with {0} · {1} min",
+  xpVrAll:"Compare the {0} engines · ≈ {1} min",xpVrGet:"Download VIrage (≈ {0} MB)",xpVrNoEng:"Install an engine in Engines to measure.",
+  xpVrLarpOff:"VIrage is off for Larp for now: Larp is not in the comparison.",
+  xpCkTool:"VIrage {0} installed",xpCkNoTool:"VIrage is not here yet: it downloads at the first run",xpCkSh:"{0}'s shaders ready",xpCkShNo:"{0}'s shaders not prepared: prepare them in Engines",
+  xpCkSame:"Same settings on the {0} engines measured",xpCkDiff:"Different settings: {0}",xpCkFail:"{0} stopped during its last measure",xpCkUntested:"{0}'s start not yet tested with VIrage",
+  xpVrLast:"Latest measures",xpVrNoLast:"No measure yet.",xpVrHint:"Engine, route, tool, history and free measure",
+  xpLiveH:"Live",xpLivePass:"{0}, pass {1} of {2}",xpLiveLoad:"{0}, loading the game",xpLiveLeft:"≈ {0} min left",xpLiveAsked:"Starting…",
+  xpLBig:"Pass {0} of {1} with {2}. The game drives the route alone: do not touch the controller.",xpLBigLoad:"{0} is loading the game. The route starts by itself: do not touch the controller.",
+  xpLWait:"The result shows here at the end, with the six passes.",xpLStop:"Stop the measure",xpLPassOf:"pass of {0}",
+  xpLEng:"The engine · its own panel, in the game",xpLPc:"The PC · read by the launcher every second",
+  xpLFps:"Frames per second",xpLFt:"Frame time",xpLPass:"Pass",xpLInGame:"shown in the game, top left",xpLAtEnd:"read at the end of each pass",
+  xpLCpu:"Processor",xpLGpu:"Graphics card",xpLRam:"Memory",xpLVram:"Card memory",xpLPage:"Page file",xpLTemp:"Temperature",xpLCpuT:"Processor temperature",xpLTempOf:"of the {0}",xpLCommit:"committed memory: {0} of {1}",xpLN:"Readings",
+  xpLOf:"of {0}",xpLGame:"the game: {0}",xpLPf:"{0} used",xpLNoRead:"not readable on this PC",xpLEvery:"one per second",xpLNoPanel:"The engine's panel is off for this measure (△).",
+  xpLPanel:"The same counter shows in the game, top left, during the whole measure. It goes at the end.",
+  xpCmpNone:"No VIrage measure yet.",xpCmpNoneSub:"Run VIrage with an engine: its result shows here, then the comparison once another engine has its own.",
+  xpCmpOne:"{0}: {1} fps on the reference route.",xpCmpOneSub:"Measure another engine to compare.",
+  xpCmpEven:"{0} are level: {1} fps.",xpCmpBest:"{0} is ahead: {1} fps, {2}% more than {3}.",xpCmpPartial:" {0} does not have all its passes.",
+  xpCmpEng:"Engine",xpCmpFps:"Frames per second",xpCmpMs:"Frame time",xpCmpPass:"Per pass · hatched = not measured",xpCmpMsSub:"p50 · p95 · p99",
+  xpCmpParts:"{0} passes of {1}",xpCmpBestTag:"best",xpCmpOff:"VIrage off for Larp for now",xpCmpFail:"Stopped: {0}",xpCmpNoRun:"Not measured yet",
+  xpCmpFoot:"To compare, run the missing passes again: {x} Run a measure again.",xpCmpSame:"same settings for the {0}",xpMore:"Details and free measure",xpBack:"Back to the comparison",
+  xpBnActs:"Benchmark",xpBnEng:"Engine measured: {0}",xpKGo:"Run",xpKGet:"Install",
+  xpStSub:"The space the launcher and the engines take on this PC",xpStFree:"to free safely",xpStGo:"Free {0}",xpStNone:"Nothing to free",
+  xpStWhat:"What can go",xpStStays:"What stays",xpStNothing:"Nothing old to delete: everything here is in use.",xpStDel:"{0} · Delete",
+  xpStRun:"The game is running: the clean-up waits until it is closed.",xpStAfter:"{0} · after the game",xpStCopies:"Managed in My game › Saves",
+  xpC_eng:"Installed engines",xpC_cache:"Shaders and caches",xpC_old:"Old versions",xpC_copies:"Safety copies",xpC_shots:"Captures",xpC_logs:"Logs and reports",xpC_other:"Others",
+  xpDgSub:"When something does not work: the PC's checks, the report, the logs",xpDgN:"{0} checks of {1} are good",xpDgWait:"Checking…",
+  xpDg_eng:"Engines",xpDg_sh:"Shaders",xpDg_gpu:"Graphics card",xpDg_disk:"Free space",xpDg_pad:"Controller",xpDg_mods:"Mods",xpDg_run:"Last game",
+  xpDgNoEng:"No engine installed",xpDgShOk:"Ready for {0}",xpDgShNo:"To prepare: {0}",xpDgShNone:"Nothing to prepare",xpDgDiskOk:"{0} on the game's disk",xpDgDiskLow:"{0} on the game's disk: little for an update",
+  xpDgPadNone:"No controller found · the keyboard works too",xpDgModsNone:"No mod on",xpDgModsOn:"{0} on · {1}",xpDgModsLoad:"loaders: {0}",
+  xpDgRunOk:"No stop reported",xpDgRunBad:"{0} closed by itself (code {1})",xpDgFix:"Fix",xpDgInstall:"Install",xpDgPrep:"Prepare",xpDgClean:"Make room",xpDgReport:"Report",xpDgSee:"See",
+  xpDgPc:"This PC",xpDgPadT:"Controller",xpDgRepAbout:"The report puts the engine's logs, the settings and this PC in a folder, to attach to a request for help. Nothing is sent.",
+  xpDgLogs:"Logs",xpDgLogsAbout:"Opens the folder where the engine writes a log for each game.",xpDgLogsVal:"Open",
+  xpBg:"Home background",xpBgAbout:"Our city at sunset, or your picture, or your video. The engine's name stays readable over it.",
+  xpBg_city:"Our city",xpBg_image:"Picture",xpBg_video:"Video",xpBgFile:"Your file",xpBgFileAbout:"The picture or the video of your background. It is copied into the launcher's data.",
+  xpBgPick:"Choose a file",xpBgFileImg:"Your picture · change",xpBgFileVid:"Your video · change",xpBgOnly:"Only with a picture or a video",
+  xpVeil:"Veil over your background",xpVeilAbout:"Darkens your picture or video under the pages, so the text reads better.",xpVeil_n:"Normal",xpVeil_s:"Stronger",
+  xpBgActs:"Home background",xpBgPickImg:"Choose a picture",xpBgPickVid:"Choose a video"});
+Object.assign(I18N.es,{
+  xpSvLine:"Una tarjeta por motor · {x} en una tarjeta para copiar sus partidas a otro",
+  xpShOne:"Al cambiar de motor, retomas la partida del último motor jugado si funcionó 10 min o más.",
+  xpSfOne:"Tras cada sesión de 10 min o más, una copia de las partidas de ese motor. Se guardan las 10 últimas de cada motor.",
+  xpShLast:"Última reanudación: {0} → {1} · {2} · antes se hizo una copia de seguridad de {1}",xpShNoLast:"Ninguna reanudación por ahora",
+  xpShTip:"Consejo: deja la copia automática de seguridad, rescata una partida dañada.",
+  xpBan:"Nada protege tus partidas",xpBanSub:"Sin partida común ni copia de seguridad, una partida dañada no se recupera. Activa la copia automática de seguridad.",
+  xpRunSv:"El juego está en marcha: copiar y restaurar esperan a que se cierre.",
+  xpCardAt:"Última partida: {0}",xpCardNone:"Ninguna partida",xpCardNoneSub:"Copia las de otro motor para retomar tu partida.",xpCardLast:"usado por último",
+  xpCardCopy:"Copiar a otro motor",xpCardOne:"Un solo motor instalado: nada a lo que copiar.",xpCardFiles:"{0} archivos",xpCardScan:"Leyendo…",
+  xpCopyT:"Copiar las partidas de {0} a…",xpCopySub:"Sustituyen a las del motor elegido. Antes se hace una copia de seguridad de estas.",
+  xpRepl:"sustituye su partida del {0}",xpEmpty:"vacío",xpAll:"Todos los demás ({0})",xpNoSave:"Este motor no tiene partidas que copiar.",
+  xpAskT:"¿Copiar a {0}?",xpAskTAll:"¿Copiar a {0} motores?",xpAskFrom:"De: {0}, partida del {1}",xpAskTo:"A: {0}, {1}",xpAskToNone:"A: {0}, ninguna partida",
+  xpAskNewer:"Cuidado: la partida de {0} es más reciente que la de {1}. Se sustituirá; solo la copia de seguridad la conserva.",
+  xpAskSafe:"✓ Antes se hace una copia de seguridad de {0}: queda en Copias de seguridad.",xpAskGo:"Copiar a {0}",xpAskGoAll:"Copiar",
+  xpCopies:"Copias de seguridad",xpCpOn:"Automáticas cada vez que se cierra el juego, las {0} últimas",xpCpOff:"Copia automática desactivada",xpKept:"Guardada",
+  xpNoCopies:"Ninguna copia por ahora: «{0}» hace una.",xpCopyNow:"Copiar ahora",xpKCopy:"Copiar a…",
+  xpSvActs:"Partidas",xpOpenCopies:"Abrir la carpeta de copias",xpFilesOf:"Archivos de {0}",
+  xpAchLine:"Guardados en este PC, con todos los motores · desactivados durante una partida con mods que los bloquean",
+  xpAchOf:"de {0}",xpAchNear:"El más cercano",xpAchNearNone:"Ningún logro en curso",xpAchNearNoneSub:"El próximo que avance aparece aquí.",
+  xpAchShow:"Mostrar",xpAchShowAbout:"Qué logros muestra el muro.",xpAchF_all:"Todos",xpAchF_got:"Desbloqueados",xpAchF_part:"En curso",xpAchF_lock:"Bloqueados",
+  xpAchGot:"Desbloqueado el {0}",xpAchGotNoDate:"Desbloqueado",xpAchPartL:"En curso",xpAchLockL:"Bloqueado",xpAchEmpty:"Ningún logro en este filtro por ahora.",
+  xpAchOff:"Los logros están desactivados: el juego no comunica ninguno. △ para activarlos.",xpAchNone:"{0}: {1}",
+  xpShotLine:"F4 en el juego para capturar · una captura con cada logro · las fotos del modo foto del juego",xpShotOpen:"Abrir la carpeta",
+  xpVrSub:"VIrage: el mismo recorrido para cada motor, resultados que se comparan",
+  xpVrAbout:"Un recorrido de {0} min en seis pasadas, siempre el mismo. El juego conduce, tú miras.",xpVrGo:"Lanzar VIrage con {0} · {1} min",
+  xpVrAll:"Comparar los {0} motores · ≈ {1} min",xpVrGet:"Descargar VIrage (≈ {0} MB)",xpVrNoEng:"Instala un motor en Motores para medir.",
+  xpVrLarpOff:"VIrage está desactivado para Larp por ahora: Larp no está en la comparación.",
+  xpCkTool:"VIrage {0} instalado",xpCkNoTool:"VIrage aún no está: se descarga al primer lanzamiento",xpCkSh:"Shaders de {0} listos",xpCkShNo:"Shaders de {0} sin preparar: prepáralos en Motores",
+  xpCkSame:"Mismos ajustes en los {0} motores medidos",xpCkDiff:"Ajustes distintos: {0}",xpCkFail:"{0} se detuvo durante su última medida",xpCkUntested:"Inicio de {0} aún no probado con VIrage",
+  xpVrLast:"Últimas medidas",xpVrNoLast:"Ninguna medida por ahora.",xpVrHint:"Motor, recorrido, herramienta, historial y medida libre",
+  xpLiveH:"En directo",xpLivePass:"{0}, pasada {1} de {2}",xpLiveLoad:"{0}, cargando el juego",xpLiveLeft:"quedan ≈ {0} min",xpLiveAsked:"Iniciando…",
+  xpLBig:"Pasada {0} de {1} con {2}. El juego recorre el trayecto solo: no toques el mando.",xpLBigLoad:"{0} carga el juego. El recorrido empieza solo: no toques el mando.",
+  xpLWait:"El resultado aparece aquí al final, con las seis pasadas.",xpLStop:"Detener la medida",xpLPassOf:"pasada de {0}",
+  xpLEng:"El motor · su propio panel, en el juego",xpLPc:"El PC · leído por el launcher cada segundo",
+  xpLFps:"Imágenes por segundo",xpLFt:"Tiempo de imagen",xpLPass:"Pasada",xpLInGame:"mostradas en el juego, arriba a la izquierda",xpLAtEnd:"leído al final de cada pasada",
+  xpLCpu:"Procesador",xpLGpu:"Tarjeta gráfica",xpLRam:"Memoria",xpLVram:"Memoria de la tarjeta",xpLPage:"Archivo de paginación",xpLTemp:"Temperatura",xpLCpuT:"Temperatura del procesador",xpLTempOf:"de la {0}",xpLCommit:"memoria comprometida: {0} de {1}",xpLN:"Lecturas",
+  xpLOf:"de {0}",xpLGame:"el juego: {0}",xpLPf:"{0} usado",xpLNoRead:"no legible en este PC",xpLEvery:"una por segundo",xpLNoPanel:"El panel del motor está desactivado para esta medida (△).",
+  xpLPanel:"El mismo contador aparece en el juego, arriba a la izquierda, durante toda la medida. Desaparece al final.",
+  xpCmpNone:"Ninguna medida VIrage por ahora.",xpCmpNoneSub:"Lanza VIrage con un motor: su resultado aparece aquí, y la comparación cuando otro motor tenga el suyo.",
+  xpCmpOne:"{0}: {1} i/s en el recorrido de referencia.",xpCmpOneSub:"Mide otro motor para comparar.",
+  xpCmpEven:"{0} están igualados: {1} i/s.",xpCmpBest:"{0} va delante: {1} i/s, un {2} % más que {3}.",xpCmpPartial:" {0} no tiene todas sus pasadas.",
+  xpCmpEng:"Motor",xpCmpFps:"Imágenes por segundo",xpCmpMs:"Tiempo de imagen",xpCmpPass:"Por pasada · rayado = sin medir",xpCmpMsSub:"p50 · p95 · p99",
+  xpCmpParts:"{0} pasadas de {1}",xpCmpBestTag:"mejor",xpCmpOff:"VIrage desactivado para Larp por ahora",xpCmpFail:"Interrumpido: {0}",xpCmpNoRun:"Aún sin medir",
+  xpCmpFoot:"Para comparar, vuelve a lanzar las pasadas que faltan: {x} Repetir una medida.",xpCmpSame:"mismos ajustes para los {0}",xpMore:"Detalles y medida libre",xpBack:"Volver a la comparación",
+  xpBnActs:"Benchmark",xpBnEng:"Motor medido: {0}",xpKGo:"Lanzar",xpKGet:"Instalar",
+  xpStSub:"El espacio que ocupan el launcher y los motores en este PC",xpStFree:"para liberar sin riesgo",xpStGo:"Liberar {0}",xpStNone:"Nada que liberar",
+  xpStWhat:"Lo que puede irse",xpStStays:"Lo que se queda",xpStNothing:"Nada antiguo que borrar: todo lo que hay se usa.",xpStDel:"{0} · Borrar",
+  xpStRun:"El juego está en marcha: la limpieza espera a que se cierre.",xpStAfter:"{0} · después de la partida",xpStCopies:"Se gestionan en Mi partida › Partidas",
+  xpC_eng:"Motores instalados",xpC_cache:"Shaders y cachés",xpC_old:"Versiones antiguas",xpC_copies:"Copias de seguridad",xpC_shots:"Capturas",xpC_logs:"Registros e informes",xpC_other:"Otros",
+  xpDgSub:"Cuando algo no funciona: las comprobaciones del PC, el informe, los registros",xpDgN:"{0} comprobaciones de {1} están bien",xpDgWait:"Comprobando…",
+  xpDg_eng:"Motores",xpDg_sh:"Shaders",xpDg_gpu:"Tarjeta gráfica",xpDg_disk:"Espacio libre",xpDg_pad:"Mando",xpDg_mods:"Mods",xpDg_run:"Última partida",
+  xpDgNoEng:"Ningún motor instalado",xpDgShOk:"Listos para {0}",xpDgShNo:"Por preparar: {0}",xpDgShNone:"Nada que preparar",xpDgDiskOk:"{0} en el disco del juego",xpDgDiskLow:"{0} en el disco del juego: poco para una actualización",
+  xpDgPadNone:"Ningún mando detectado · el teclado también sirve",xpDgModsNone:"Ningún mod activo",xpDgModsOn:"{0} activos · {1}",xpDgModsLoad:"cargadores: {0}",
+  xpDgRunOk:"Ninguna parada señalada",xpDgRunBad:"{0} se cerró solo (código {1})",xpDgFix:"Corregir",xpDgInstall:"Instalar",xpDgPrep:"Preparar",xpDgClean:"Hacer sitio",xpDgReport:"Informe",xpDgSee:"Ver",
+  xpDgPc:"Este PC",xpDgPadT:"Mando",xpDgRepAbout:"El informe reúne los registros del motor, los ajustes y este PC en una carpeta, para adjuntarla a una petición de ayuda. No se envía nada.",
+  xpDgLogs:"Registros",xpDgLogsAbout:"Abre la carpeta donde el motor escribe un registro en cada partida.",xpDgLogsVal:"Abrir",
+  xpBg:"Fondo de inicio",xpBgAbout:"Nuestra ciudad al atardecer, o tu imagen, o tu vídeo. El nombre del motor sigue legible encima.",
+  xpBg_city:"Nuestra ciudad",xpBg_image:"Imagen",xpBg_video:"Vídeo",xpBgFile:"Tu archivo",xpBgFileAbout:"La imagen o el vídeo de tu fondo. Se copia en los datos del launcher.",
+  xpBgPick:"Elegir un archivo",xpBgFileImg:"Tu imagen · cambiar",xpBgFileVid:"Tu vídeo · cambiar",xpBgOnly:"Solo con una imagen o un vídeo",
+  xpVeil:"Velo sobre tu fondo",xpVeilAbout:"Oscurece tu imagen o tu vídeo bajo las páginas, para que el texto se lea mejor.",xpVeil_n:"Normal",xpVeil_s:"Más fuerte",
+  xpBgActs:"Fondo de inicio",xpBgPickImg:"Elegir una imagen",xpBgPickVid:"Elegir un vídeo"});
+
+// ===== Common =====
+// XP: the page's own state (the achievements' filter, the Benchmark's right column, the run's samples).
+const XP={achF:"all",bview:"",sam:[],t0:0},XPV=["saves","ach","shot","bench","store","diag"];
+const xpH=(e,h)=>{if(e&&e._h!==h){e.innerHTML=h;e._h=h;}},xpGl=b=>'<kbd class="xg">'+xg(b)+"</kbd>",xpE=kesc;
+const xpDay=at=>{const d=new Date(at);return isNaN(d.getTime())?"":d.toLocaleDateString(LOC[lang()],{day:"numeric",month:"short"});},
+  xpEngOf=b=>b.engine?b.engine:({Vodka:"vodka","VIctory Bogdy":"bogdy",Mandy:"mandy"})[b.label]||"larp";
+// A line given the focus whose press is the lot's own: the row's xpA, a value stepped round (xpseg, xptog), else as before.
+function xpGo(i){const s=SECS[sec],r=s&&s.rows[i];if(!r)return SND.no();if(zone==="opts")back(true);zone="list";rcur=i;draw();
+  if(r.xpA)return r.xpA();if(r.xpseg||r.xptog){if(xrStep(r,1,true))draw();return;}enter();}
+function xpFocus(el,i){vFocus(el,i);el.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();xpGo(i);};return el;}
+// A line drawn as Réglages' line (its name, one sentence, its control), its value changed on the line by ✕ ◀ ▶ or a click.
+function xpSw(i,at,cls){const d=xpFocus(vEl("div","row xr "+(cls||""),null,at),i);d.innerHTML=XRROW;d._xr=i;xrWire(d,()=>SECS[sec].rows[i]);return d;}
+function xpSwFill(s){ROWEL.forEach((d,i)=>{if(!d||d._xr!==i)return;const r=s.rows[i];if(!r)return;const n=d.querySelector(".l");if(n&&n.textContent!==txt(r.label))n.textContent=txt(r.label);
+  xrFill(d,r,i===rcur);if(r.xpone){const a=d.querySelector(".xra");if(a&&a.textContent!==r.xpone())a.textContent=r.xpone();}});}
+// A small sparkline of numbers (the last 60), drawn in the engine's colour.
+function xpSpark(v){const a=v.filter(x=>typeof x==="number"&&isFinite(x)).slice(-60);if(a.length<2)return "";const lo=Math.min(...a),hi=Math.max(...a),d=hi-lo||1;
+  return '<svg class="xpsp" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="'+a.map((x,i)=>(i/(a.length-1)*100).toFixed(1)+","+(28-(x-lo)/d*26).toFixed(1)).join(" ")+'"/></svg>';}
+
+// ===== The sections: the rows the new pages press, the filter, the checks, the backdrop's three lines =====
+function xpDgRows(){const C=[
+    ["eng",()=>{const L=engList().filter(e=>e.installed);return L.length?["ok",L.map(e=>e.name+(e.tag?" "+e.tag:"")).join(" · ")]:["bad",T("xpDgNoEng"),"xpDgInstall",()=>goTab("eng")];}],
+    ["sh",()=>{const L=engList().filter(e=>e.installed&&e.shaders),no=L.filter(e=>!e.shaders.ok);
+      return no.length?["warn",T("xpDgShNo",no.map(e=>e.name).join(", ")),"xpDgPrep",()=>{goTab("eng");}]:L.length?["ok",T("xpDgShOk",L.map(e=>e.name).join(", "))]:["ok",T("xpDgShNone")];}],
+    ["gpu",()=>{if(!SYSINFO)return ["wait","…"];const g=(SYSINFO.gpus||[])[0];return g?["ok",g.name+(g.vram_mb?" · "+memTxt(g.vram_mb):"")]:["warn","—"];}],
+    ["disk",()=>{if(!STORE){if(!STASK&&ROOT){STASK=true;post("storage");}return ["wait","…"];}const f=STORE.free;if(typeof f!=="number")return ["wait","—"];
+      return f<30*2**30?["warn",T("xpDgDiskLow",fsize(f)),"xpDgClean",()=>{const i=SECS.findIndex(s=>s.id==="store");if(i>=0){sec=i;rcur=0;zone="list";SND.move();draw();}}]:["ok",T("xpDgDiskOk",fsize(f))];}],
+    ["pad",()=>{const on=$("pad").classList&&$("pad").classList.contains("on");return on?["ok",$("padname").textContent+($("batt").classList.contains("on")&&$("batttext").textContent?" · "+$("batttext").textContent:"")]:["warn",T("xpDgPadNone")];}],
+    ["mods",()=>{const L=typeof xmMods==="function"?xmMods().filter(m=>m.state!=="off"):[],lo=typeof xmLoaders==="function"?xmLoaders():[];
+      return L.length?["ok",T("xpDgModsOn",L.length,lo.length?T("xpDgModsLoad",lo.map(m=>m.name).join(", ")):engName(engChosen())||"")]:["ok",T("xpDgModsNone")];}],
+    ["run",()=>{const x=typeof XCRASH!=="undefined"&&XCRASH;return x?["bad",T("xpDgRunBad",engName(x.eng)||"Larp",x.code),"xpDgReport",()=>{SND.pick();setStatus("repBusy");post("report");}]:["ok",T("xpDgRunOk")];}]];
+  return C.map(([k,f])=>({id:"dg:"+k,xdg:f,label:T("xpDg_"+k),about:()=>f()[1],val:()=>f()[1],act:()=>{const v=f();if(!v[3])return SND.no();v[3]();}}));}
+const xpBg=()=>{const b=S&&S.display&&S.display.dash_bg;if(b==="city")return "";if(b==="image"||b==="video")return b;return VID?"video":COVOWN?"image":"";};
+function xpBgPick(k){SND.pick();if(k==="video"){setStatus("vidWait");post("pick_video");}else post("pick_cover");}
+{const f=sections;sections=function(){const a=f(),by=id=>a.find(s=>s.id===id);
+  const sv=by("saves");if(sv)sv.rows.forEach(r=>{if(/^svc_/.test(r.id)){const e=r.card;r.info=false;r.xpA=r.act=()=>xpCopyFrom(e);}
+    if(r.id==="sv_share"||r.id==="sv_safety")r.xpseg=true;if(r.id==="sv_share")r.xpone=()=>T("xpShOne");if(r.id==="sv_safety")r.xpone=()=>T("xpSfOne");
+    const m=/^svb:(.*)$/.exec(r.id)||/^svs:(.*)$/.exec(r.id);if(m){const id=m[1],sh=r.id[2]==="s";r.xpA=()=>{const b=(SAVES&&SAVES.backups||[]).find(x=>x.id===id);if(!b)return SND.no();sh?shPick(b,"restore"):svPick(b,r.id,"restore");};}});
+  const ach=by("ach");if(ach){
+    ach.rows.push({id:"xp_achf",xpseg:true,label:T("xpAchShow"),about:T("xpAchShowAbout"),val:()=>T("xpAchF_"+XP.achF),opts:()=>["all","got","part","lock"].map(k=>[k,T("xpAchF_"+k),""]),
+      get:()=>XP.achF,set:v=>{XP.achF=v;rebuild();}});}
+  const sh=by("shot");if(sh)sh.rows.forEach(r=>{if(r.id==="shot_ach"||r.id==="shot_game")r.xptog=true;});
+  const dg=by("diag");if(dg){dg.rows.unshift(...xpDgRows());dg.rows.push({id:"dg_logs",label:T("xpDgLogs"),about:T("xpDgLogsAbout"),val:()=>T("xpDgLogsVal"),act:()=>{SND.pick();post("open",{what:"file",path:ROOT+"\\larp\\logs"});}});
+    dg.rows.forEach(r=>{if(r.id==="sysinfo")r.xpA=()=>tell(T("sysInfo"),sysTxt());if(r.id==="padinfo")r.xpA=()=>tell(T("pad"),txt(r.val()));});}
+  const sys=by("sys");if(sys){const i=sys.rows.findIndex(r=>r.id==="cov");
+    sys.rows.splice(i<0?sys.rows.length:i,0,
+      {id:"bg",label:T("xpBg"),about:T("xpBgAbout"),val:()=>T("xpBg_"+(xpBg()||"city")),isSet:()=>!!xpBg(),opts:()=>[["",T("xpBg_city"),""],["image",T("xpBg_image"),""],["video",T("xpBg_video"),""]],get:xpBg,
+        set:v=>{S.display.dash_bg=v||"city";post("save");if(v==="image"&&!COVOWN)xpBgPick("image");if(v==="video"&&!VID)xpBgPick("video");vidSync();draw();}},
+      {id:"bgfile",label:T("xpBgFile"),about:T("xpBgFileAbout"),val:()=>{const b=xpBg();return b==="image"&&COVOWN?T("xpBgFileImg"):b==="video"&&VID?(VBAD?T("vidBad"):T("xpBgFileVid")):T("xpBgPick");},
+        act:()=>{const b=xpBg();if(!b)return SND.no();xpBgPick(b);}},
+      {id:"bgveil",label:T("xpVeil"),about:T("xpVeilAbout"),val:()=>T(S.display.dash_veil==="1"?"xpVeil_s":"xpVeil_n"),opts:()=>[["",T("xpVeil_n"),""],["1",T("xpVeil_s"),""]],
+        get:()=>S.display.dash_veil==="1"?"1":"",set:v=>{S.display.dash_veil=v;post("save");draw();}});}
+  return a;};}
+
+// ===== Sauvegardes =====
+const xpSvData=e=>{if(!SAVES)return null;const E=SAVES.engines;if(E&&E[e])return E[e];return e==="larp"?Object.assign({held:!!SAVES.current.size},SAVES.current):{held:false};};
+// The flow: the card's engine, then where to (each other engine with what it would lose), then the question.
+function xpCopyFrom(a){if(EST||VST)return SND.no();if(RUN||WARMING)return busyNo();const ha=SAVES&&SAVES.engines&&SAVES.engines[a];if(!(ha?ha.held:svHeld(a))){SND.no();STK=null;$("status").textContent=T("xpNoSave");return;}
+  const o=svEngs().filter(x=>x!==a);if(!o.length)return SND.no();
+  const items=o.map(b=>({id:"xp_to:"+b,label:()=>vname(b),val:()=>{const x=xpSvData(b);return x&&x.held?T("xpRepl",svWhen(x.modified)):T("xpEmpty");},act:()=>xpCopyAsk(a,[b])}));
+  if(o.length>1)items.push({id:"xp_to:all",sep:true,label:()=>T("xpAll",o.length),val:()=>o.map(vname).join(", "),act:()=>xpCopyAsk(a,o)});
+  xsShow("acts",{title:T("xpCopyT",vname(a)),sub:T("xpCopySub"),items});}
+function xpCopyAsk(a,to){xsClose(true);if(RUN||WARMING)return busyNo();const A=xpSvData(a)||{},names=to.map(vname).join(T("trfAnd")),l=[T("xpAskFrom",vname(a),svWhen(A.modified))];
+  to.forEach(b=>{const B=xpSvData(b)||{};l.push(B.held?T("xpAskTo",vname(b),svWhen(B.modified)):T("xpAskToNone",vname(b)));});
+  to.forEach(b=>{const B=xpSvData(b)||{};if(B.held&&(B.modified||0)>(A.modified||0))l.push("",T("xpAskNewer",vname(b),vname(a)));});
+  l.push("",T("xpAskSafe",names));
+  ask(to.length>1?T("xpAskTAll",to.length):T("xpAskT",vname(to[0])),l.join("\n"),to.length>1?T("xpAskGoAll"):T("xpAskGo",vname(to[0])),()=>{SND.pick();post("save_transfer",{from:a,to:to[0],also:to.slice(1)});});}
+vSaves=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpsvp");
+  pg.innerHTML='<div class="xpsh" id="xp-sh"></div><div class="xpban" id="xp-ban"></div><div class="xpcards" id="xp-cards"></div>'+
+    '<div class="xphd"><h3 id="xp-ch"></h3><span class="xphl" id="xp-cl"></span><div class="xphb" id="xp-cn"></div></div><div class="vscroll xplist" id="xp-cp"></div>';
+  const sh=$("xp-sh"),top=[];
+  ["sv_share","sv_safety"].forEach(id=>{const i=vIdx(id);if(i<0)return;xpSw(i,sh,"xpsw");top.push(i);if(id==="sv_share")vEl("p","xpshl",null,sh).id="xp-shl";if(id==="sv_safety")vEl("p","xpshl xptip",null,sh).id="xp-sft";});
+  const engs=svEngs(),cards=[],box=$("xp-cards");box.style&&box.style.setProperty&&box.style.setProperty("--n",String(Math.max(1,engs.length)));
+  engs.forEach(e=>{const i=vIdx("svc_"+e);if(i<0)return;const c=xpFocus(vEl("div","xpcard",null,box),i);c.setAttribute("data-engine",engTheme(e));c._e=e;cards.push(i);
+    vEl("b","xpcdn",vname(e),c);c._a=vEl("div","xpcda",null,c);c._b=vEl("div","xpcdb",null,c);c._f=vEl("div","xpcdf",null,c);});
+  const cn=vIdx("sv_backup");if(cn>=0){const d=xpFocus(vEl("div","vbtn xpbtn",null,$("xp-cn")),cn);d._t=vEl("span","",null,d);d._cn=true;}
+  const list=$("xp-cp"),copies=[];
+  if(SAVES)(SAVES.backups||[]).forEach(b=>{const i=vIdx((SHK.includes(b.kind)?"svs:":"svb:")+b.id);if(i<0)return;const d=xpFocus(vEl("div","xpcopy",null,list),i);copies.push(i);
+    const e=xpEngOf(b),lab=svLabel(b.label);vEl("span","xpcw",svWhen(b.made),d);
+    vEl("span","xpck",vname(e)+" · "+vCap(T("svK_"+b.kind))+(lab&&!["Vodka","VIctory Bogdy","Mandy","Larp"].includes(b.label)&&b.label!=="keep"?" · "+lab:""),d);
+    if(b.label==="keep")vEl("i","xpchip ok",T("xpKept"),d);vEl("em","",fsize(b.size),d);});
+  if(!copies.length)vEl("div","vempty",!SAVES?T("svScan"):T("xpNoCopies",T("xpCopyNow")),list);
+  // The lines of before drawn here as sentences: the shared save's state and tip (or the banner), the empty and reading ones.
+  V.xpshown=["sv_share_state","sv_share_tip","sv_sfnone","sv_nocopy","sv_wait"];
+  vBlock("sh",top,1,{down:"cards"});vBlock("cards",cards,"strip",{up:"sh",down:"cn"});vBlock("cn",cn>=0?[cn]:[],1,{up:"cards",down:"cp"});vBlock("cp",copies,1,{up:"cn"});V.start="cards";
+  V.fill=s=>{xpSwFill(s);const sh=SAVES&&SAVES.share,shl=$("xp-shl");
+    if(shl&&SAVES){const last=(SAVES.backups||[]).filter(b=>b.kind==="share").sort((x,y)=>(y.made||0)-(x.made||0))[0];
+      const t=[sh?shLine():"",last?T("xpShLast",last.label||"—",vname(xpEngOf(last)),svWhen(last.made)):T("xpShNoLast")].filter(Boolean).join(" · ");if(shl.textContent!==t)shl.textContent=t;}
+    // The shared save off: the safety copy advised (said quietly while it is on); both off: the red banner instead.
+    const sft=$("xp-sft");if(sft){const t=sh&&!shOn()&&sfOn()?T("xpShTip"):"";if(sft.textContent!==t)sft.textContent=t;}
+    const none=!!sh&&!shOn()&&!sfOn(),ban=$("xp-ban");
+    xpH(ban,RUN||WARMING?'<div class="xmline run"><i>■</i><div><b>'+xpE(T("xpRunSv"))+"</b></div></div>":none?'<div class="xmline bad"><i>!</i><div><b>'+xpE(T("xpBan"))+"</b><small>"+xpE(T("xpBanSub"))+"</small></div></div>":"");
+    const last=engs.filter(e=>(xpSvData(e)||{}).held).sort((x,y)=>(xpSvData(y).modified||0)-(xpSvData(x).modified||0))[0];
+    ROWEL.forEach(c=>{if(!c||!c._e)return;const x=xpSvData(c._e);
+      xpH(c._a,!x?xpE(T("xpCardScan")):x.held?xpE(T("xpCardAt",svWhen(x.modified))):'<span class="xpdim">'+xpE(T("xpCardNone"))+"</span>");
+      const n=(x&&x.containers||[]).length;xpH(c._b,!x?"":x.held?xpE([fsize(x.size),n?T("xpCardFiles",n):"",engs.length>1&&c._e===last?T("xpCardLast"):""].filter(Boolean).join(" · ")):xpE(T("xpCardNoneSub")));
+      xpH(c._f,x&&x.held&&engs.length>1?xpGl("a")+"<span>"+xpE(T("xpCardCopy"))+"</span>":engs.length<2?'<span class="xpdim">'+xpE(T("xpCardOne"))+"</span>":"");
+      c.classList.toggle("off",!x||!x.held);c.classList.toggle("last",engs.length>1&&c._e===last);});
+    $("xp-ch").textContent=T("xpCopies");$("xp-cl").textContent=S.display.save_auto==="0"?T("xpCpOff"):T("xpCpOn",svKeep());
+    ROWEL.forEach(d=>{if(d&&d._cn){const t=SVBUSY==="save_backup"?T("svBusy"):T("xpCopyNow");if(d._t.textContent!==t)d._t.textContent=t;}});};};
+
+// ===== Succès =====
+vAch=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpachp");
+  pg.innerHTML='<div class="xpah"><div class="xpring" id="xp-ring"></div><div class="xpnear" id="xp-near"></div><div class="xpaf" id="xp-af"></div></div>'+
+    '<div class="xpal" id="xp-al"></div><div class="vscroll"><div class="xptiles" id="xp-tiles"></div></div>';
+  const fi=vIdx("xp_achf"),flt=[];if(fi>=0){xpSw(fi,$("xp-af"),"xpbare");flt.push(fi);}
+  const box=$("xp-tiles"),tiles=[],F=XP.achF;
+  s.rows.forEach((r,i)=>{if(!r.ach)return;const a=r.ach;if(F!=="all"&&a.st!==F)return;const t=xpFocus(vEl("div","xptile "+a.st,null,box),i);tiles.push(i);
+    const m=vEl("i","xphex",null,t);if(a.pic){const im=vEl("img","",null,m);im.alt="";im.src=a.pic;}else m.textContent=a.st==="got"?"★":a.st==="part"?a.percent+"%":"?";
+    const w=vEl("div","",null,t);vEl("b","",txt(r.label),w);const at=(ACH||[]).find(x=>"ach_"+x.id===r.id)||{};
+    vEl("small","",a.st==="got"?(at.at?T("xpAchGot",xpDay(at.at)):T("xpAchGotNoDate")):a.st==="part"?T("xpAchPartL"):T("xpAchLockL"),w);
+    if(a.st==="part"){const p=vEl("span","xptb",null,w);vEl("u","",null,p).style.width=Math.max(2,Math.min(100,a.percent))+"%";}});
+  if(!tiles.length)vEl("div","vempty",!ACH?T("svScan"):T("xpAchEmpty"),box);
+  V.xpshown=["ach_count"];const cols=()=>vWide()?8:6;vBlock("flt",flt,1,{down:"tiles"});vBlock("tiles",tiles,cols,{up:"flt"});V.start=tiles.length?"tiles":"flt";
+  V.fill=s=>{xpSwFill(s);box.style.gridTemplateColumns="repeat("+cols()+",minmax(0,1fr))";const got=achGot(),n=ACHLIST.length,f=ACH?got.length/n:0;
+    xpH($("xp-ring"),'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="on" cx="50" cy="50" r="44" style="stroke-dasharray:'+(f*276.5).toFixed(1)+' 276.5"/></svg><b>'+(ACH?got.length:"…")+"</b><small>"+xpE(T("xpAchOf",n))+"</small>");
+    const nx=(ACH||[]).filter(a=>a.percent>0&&a.percent<100).sort((a,b)=>b.percent-a.percent)[0];
+    xpH($("xp-near"),nx?"<small>"+xpE(T("xpAchNear"))+"</small><b>"+xpE(achName(nx.id))+"</b><p>"+xpE((achOf(nx.id)||["",""])[1])+" · "+nx.percent+' %</p><span class="xptb"><u style="width:'+Math.max(2,nx.percent)+'%"></u></span>'
+      :"<small>"+xpE(T("xpAchNear"))+"</small><b>"+xpE(T("xpAchNearNone"))+"</b><p>"+xpE(T("xpAchNearNoneSub"))+"</p>");
+    // Whether they count on the engine chosen (lot 3's words), and each other engine that has none.
+    let h="";if(!achIsOn())h='<div class="xmline warn"><i>!</i><div><b>'+xpE(T("xpAchOff"))+"</b></div></div>";
+    else{const e0=engChosen()||engIds()[0]||"larp",A=typeof xmAch==="function"?xmAch(e0):null;
+      if(A)h+='<div class="xmline '+(A.on?"ok":"warn")+'"><i>'+(A.on?"✓":"!")+"</i><div><b>"+xpE(engName(e0)+" : "+A.t)+"</b>"+
+        (engIds().filter(e=>e!==e0).map(e=>{const x=xmAch(e);return x&&!x.on?T("xpAchNone",engName(e),x.t):"";}).filter(Boolean).map(t=>"<small>"+xpE(t)+"</small>").join(""))+"</div></div>";}
+    xpH($("xp-al"),h);};};
+
+// ===== Captures =====
+vShot=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpshotp");
+  pg.innerHTML='<div class="xpso" id="xp-so"></div><div class="vscroll"><div class="xpshots" id="xp-shots"></div></div>';
+  const so=$("xp-so"),opts=[];["shot_key","shot_ach","shot_game","shot_dir"].map(vIdx).forEach(i=>{if(i<0)return;const r=s.rows[i];
+    if(r.info){const d=vLine(i,so,"vbtn xpbtn xpinfo");d._xpo=true;return;}const d=xpFocus(vEl("div","vbtn xpbtn"+(r.id==="shot_dir"?" xpdir":""),null,so),i);opts.push(i);d._l=vEl("span","",null,d);d._v=vEl("em","",null,d);d._xpo=true;});
+  const box=$("xp-shots"),th=[];
+  s.rows.forEach((r,i)=>{if(!r.shot)return;const sh=(SHOTS||[]).find(x=>"shot:"+x.name===r.id);const d=xpFocus(vEl("div","xpshot",null,box),i);th.push(i);
+    const m=vEl("img","",null,d);m.alt="";m.loading="lazy";m.src=r.shot;const c=vEl("div","xpcap",null,d);
+    vEl("b","",sh?vCap(T("shotWhy_"+shotWhy(sh.name))):"",c);vEl("span","",sh?shotLabel(sh):"",c);});
+  if(!th.length)vEl("div","vempty",SHOTS?T("vShotEmpty"):T("vShotScan"),box);
+  const cols=()=>vWide()?5:4;vBlock("opts",opts,"strip",{down:"grid"});vBlock("grid",th,cols,{up:"opts"});V.start=th.length?"grid":"opts";
+  V.fill=s=>{box.style.gridTemplateColumns="repeat("+cols()+",minmax(0,1fr))";
+    ROWEL.concat(V.lines.map(x=>x[0])).forEach(d=>{if(!d||!d._xpo)return;const i=ROWEL.indexOf(d),r=s.rows[i>=0?i:(V.lines.find(x=>x[0]===d)||[])[1]];if(!r)return;
+      const l=r.id==="shot_dir"?T("xpShotOpen"):txt(r.label),v=r.val?r.val():"";if(d._l.textContent!==l)d._l.textContent=l;if(d._v.textContent!==v)d._v.textContent=v;});};};
+
+// ===== Benchmark =====
+const xpOkRun=r=>!!r&&typeof r.fps==="number"&&isFinite(r.fps)&&r.fps>0,xpPasses=r=>r&&Array.isArray(r.passes)?r.passes.filter(p=>p&&typeof p==="object"):[];
+function xpGoText(){if(VR.live)return T("xpLStop");const t=VR.tool;if(t&&t.state!=="present")return T("xpVrGet",VRUNPACK);const e=bnEng();
+  if(vrOff(e))return T("vrOffVal",bnName(e));return T("xpVrGo",bnName(e),VRMIN);}
+// What stands before a run, in words: the tool, the shaders, the settings, the last stops, the starts not tested.
+function xpChecks(){const L=[],t=VR.tool,e=bnEng(),x=engList().find(y=>y.id===e);
+  if(RUN)L.push(["bad",T("vrBusy")]);
+  L.push(t&&t.state==="present"?["ok",T("xpCkTool",t.version)]:["warn",T("xpCkNoTool")]);
+  vrCan().forEach(id=>{const y=engList().find(z=>z.id===id);if(y&&y.shaders)L.push(y.shaders.ok?["ok",T("xpCkSh",y.name)]:["warn",T("xpCkShNo",y.name)]);});
+  const R=vrCan().map(vrPicked).filter(xpOkRun);if(R.length>1){const d=vrDiff(R);L.push(d.length?["warn",T("xpCkDiff",d.join(", "))]:["ok",T("xpCkSame",R.length)]);}
+  vrCan().forEach(id=>{const l=vrLast(id);if(l&&l.status!=="complete"&&l.status!=="running"&&!(l.status==="stopped"&&l.closed))L.push(["bad",T("xpCkFail",bnName(id))]);
+    if(vrConf(id)==="untested")L.push(["warn",T("xpCkUntested",bnName(id))]);});
+  if(engIds().some(vrOff))L.push(["info",T("xpVrLarpOff")]);return L;}
+function xpCmpHtml(){if(VR.runs===null)return '<div class="vempty">'+xpE(T("bnLoad"))+"</div>";
+  const E=[...new Set([...engIds().filter(e=>BNORDER.includes(e)),...BNORDER.filter(e=>vrRuns(e).length)])],P=E.map(e=>[e,(()=>{const r=vrPicked(e);return xpOkRun(r)?r:null;})()]),R=P.filter(x=>x[1]);
+  if(!R.length&&!E.some(e=>vrRuns(e).length))return "<h2>"+xpE(T("xpCmpNone"))+'</h2><p class="xpsub">'+xpE(T("xpCmpNoneSub"))+"</p>";
+  const fps=r=>r.fps,top=Math.max(...R.map(x=>fps(x[1])),.001),total=Math.max(6,...R.map(x=>xpPasses(x[1]).length)),diff=vrDiff(R.map(x=>x[1])),fair=R.length>1&&!diff.length;
+  const meas=r=>xpPasses(r).filter(p=>typeof p.fps==="number").length,partial=R.filter(x=>meas(x[1])<total);
+  let head="";const S2=R.slice().sort((a,b)=>fps(b[1])-fps(a[1]));
+  if(!R.length)head=xpE(T("xpCmpNone"))+"<span>"+xpE(E.map(e=>{const l=vrLast(e);return l?bnName(e)+" : "+vrWhy(l):"";}).filter(Boolean).join(" · "))+"</span>";
+  else if(R.length===1)head=xpE(T("xpCmpOne",bnName(R[0][0]),num(fps(R[0][1]))))+'<span>'+xpE(T("xpCmpOneSub"))+"</span>";
+  else{const a=S2[0],b=S2[1],gap=(fps(a[1])-fps(b[1]))/fps(b[1])*100;
+    head=gap<2?xpE(T("xpCmpEven",S2.filter(x=>(fps(a[1])-fps(x[1]))/fps(x[1])*100<2).map(x=>bnName(x[0])).join(T("trfAnd")),S2.filter(x=>(fps(a[1])-fps(x[1]))/fps(x[1])*100<2).map(x=>num(fps(x[1]))).join(" · "))):
+      xpE(T("xpCmpBest",bnName(a[0]),num(fps(a[1])),num(Math.round(gap)),bnName(b[0])));
+    if(partial.length)head+="<span>"+xpE(T("xpCmpPartial",partial.map(x=>bnName(x[0])).join(", ")))+"</span>";}
+  const set=R.length?vrSet(R[0][1].setup):"";
+  let h="<h2>"+head+'</h2><p class="xpset">'+xpE([set,R.length>1?(fair?T("xpCmpSame",R.length):T("bnDiff",diff.join(", "))):""].filter(Boolean).join(" · "))+"</p>";
+  h+='<div class="xpcr xpchd"><span>'+xpE(T("xpCmpEng"))+"</span><span>"+xpE(T("xpCmpFps"))+"</span><span>"+xpE(T("xpCmpMs"))+"</span><span>"+xpE(T("xpCmpPass"))+"</span></div>";
+  const best=fair?S2[0][0]:"";
+  P.forEach(([e,r])=>{h+='<div class="xpcr'+(e===best?" best":"")+'" data-engine="'+engTheme(e)+'"><div class="xpcn"><b>'+xpE(bnName(e))+"</b><small>";
+    if(!r){const l=vrLast(e);h+=xpE(l?bnDate(l.at):"")+'</small></div><div class="xpcno">'+xpE(vrOff(e)?T("xpCmpOff"):l?T("xpCmpFail",vrWhy(l)):T("xpCmpNoRun"))+"</div></div>";return;}
+    const ps=xpPasses(r),pt=Math.max(...ps.map(p=>typeof p.fps==="number"?p.fps:0),.001);
+    h+=xpE(bnDate(r.at)+" · "+T("xpCmpParts",meas(r),total))+'</small></div><div class="xpcb"><span style="width:'+(fps(r)/top*100).toFixed(1)+'%"><b>'+xpE(T("vrFps",num(fps(r))))+"</b></span>"+(e===best?"<em>"+xpE(T("xpCmpBestTag"))+"</em>":"")+"</div>"+
+      '<div class="xpcm"><b>'+[r.p50,r.p95,r.p99].map(v=>typeof v==="number"?num(Math.round(v*10)/10):"—").join(" · ")+" ms</b><small>"+xpE(T("xpCmpMsSub"))+'</small></div><div class="xpcp">';
+    for(let k=0;k<total;k++){const p=ps[k];h+=p&&typeof p.fps==="number"?'<i style="height:'+Math.max(8,p.fps/pt*100).toFixed(0)+'%"><small>'+xpE(num(p.fps))+"</small></i>":'<i class="no"></i>';}
+    h+="</div></div>";});
+  if(partial.length)h+='<div class="xmline run xpfoot"><i>i</i><div><b>'+xpE(T("xpCmpFoot")).replace("{x}",xpGl("y"))+"</b></div></div>";
+  return h;}
+function xpLiveHtml(){const L=VR.live||{},a=XP.sam,last=a[a.length-1]||{},col=k=>a.map(x=>x[k]),n=bnName(L.engine),vram=((SYSINFO&&SYSINFO.gpus||[])[0]||{}).vram_mb;
+  const left=L.minutes&&XP.t0?Math.max(1,Math.round(L.minutes-(Date.now()-XP.t0)/60000)):0;
+  const tile=(lab,v,u,sub,sp)=>'<div class="xplt"><small>'+xpE(lab)+"</small><b>"+xpE(v)+(u?"<em>"+xpE(u)+"</em>":"")+"</b><p>"+xpE(sub||"")+"</p>"+(sp||"")+"</div>";
+  const g=mb=>mb==null?"—":num(Math.round(mb/102.4)/10),p=v=>v==null?"—":num(Math.round(v));
+  let h="<h2>"+xpE(T("xpLiveH"))+" · <span>"+xpE(L.state==="asked"?T("xpLiveAsked"):L.pass?T("xpLivePass",n,L.pass,L.passes||L.pass):T("xpLiveLoad",n))+(left?" · "+xpE(T("xpLiveLeft",left)):"")+"</span></h2>";
+  h+='<h4>'+xpE(T("xpLEng"))+'</h4><div class="xplg">'+tile(T("xpLFps"),"—","",T("xpLInGame"))+tile(T("xpLFt"),"—","",T("xpLAtEnd"))+tile(T("xpLPass"),L.pass?String(L.pass):"—",L.passes?" "+T("xpLOf",L.passes):"",L.name||"")+"</div>";
+  h+='<h4>'+xpE(T("xpLPc"))+'</h4><div class="xplg">'+tile(T("xpLCpu"),p(last.cpu),"%",last.cpu_game!=null?T("xpLGame",p(last.cpu_game)+" %"):"",xpSpark(col("cpu")))+
+    tile(T("xpLGpu"),p(last.gpu),"%",last.gpu_game!=null?T("xpLGame",p(last.gpu_game)+" %"):"",xpSpark(col("gpu")))+
+    tile(T("xpLRam"),g(last.ram_mb),T("vsGB","").trim(),last.ram_total_mb?T("xpLOf",T("vsGB",g(last.ram_total_mb))):"",xpSpark(col("ram_mb")))+
+    tile(T("xpLVram"),g(last.vram_mb),T("vsGB","").trim(),vram?T("xpLOf",memTxt(vram)):"",xpSpark(col("vram_mb")))+
+    tile(T("xpLPage"),last.pagefile_pct!=null?p(last.pagefile_pct):g(last.commit_mb),last.pagefile_pct!=null?"%":T("vsGB","").trim(),last.commit_mb!=null&&last.commit_limit_mb?T("xpLCommit",T("vsGB",g(last.commit_mb)),T("vsGB",g(last.commit_limit_mb))):"",xpSpark(col("commit_mb")))+
+    tile(T("xpLTemp"),p(last.gpu_temp),"°C",T("xpLTempOf",T("xpLGpu")),xpSpark(col("gpu_temp")))+tile(T("xpLCpuT"),"—","",T("xpLNoRead"))+tile(T("xpLN"),num(a.length),"",T("xpLEvery"))+"</div>";
+  h+='<div class="xmline run xpfoot"><i>i</i><div><b>'+xpE(vsOn()?T("xpLPanel"):T("xpLNoPanel"))+"</b></div></div>";return h;}
+vBench=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpbn");
+  if(!BN.eng){const c=engChosen();BN.eng=vrCan().includes(c)?c:vrCan()[0]||c||"";}
+  pg.innerHTML='<div class="xpvl" id="xp-vl"><div class="xpword">VIrage</div><p class="xpsub" id="xp-va"></p><div id="xp-vlive"></div><ul class="xpck" id="xp-vck"></ul><div class="xpvb" id="xp-vb"></div>'+
+    '<h4 id="xp-vlh"></h4><div class="xpvlast" id="xp-vlast"></div><p class="xphint" id="xp-vh"></p></div><div class="xpvr"><div class="vscroll" id="xp-vr"></div>'+
+    '<div class="vscroll xpmore" id="xp-more"><div class="vhead"><h3 id="v-vhead"></h3></div><div id="v-vcmp"></div><div class="vnote" id="v-vnote"></div><div class="vhead vrsub"><h3 id="v-bhead"></h3></div><div id="v-bcmp"></div><div class="vnote" id="v-bnote"></div><div class="vmuted" id="v-bfair"></div></div></div>';
+  const vb=$("xp-vb"),btns=[];
+  ["vr_go","vr_all"].map(vIdx).forEach((i,k)=>{if(i<0)return;const d=xpFocus(vEl("div","vbtn xpbtn"+(k?"":" xpmain"),null,vb),i);d._t=vEl("span","",null,d);d._bn=s.rows[i].id;btns.push(i);});
+  const none=vIdx("bn_none");if(none>=0)vLine(none,vb,"xpinfo");
+  vBlock("btns",btns,1,{});V.start="btns";
+  if(BENCH===null&&!BNASK){BNASK=true;post("bench");}if(!VR.asked){VR.asked=true;post("virage_check");}
+  V.fill=()=>{const L=VR.live;$("xp-va").textContent=L?(L.pass?T("xpLBig",L.pass,L.passes||L.pass,bnName(L.engine)):T("xpLBigLoad",bnName(L.engine))):engIds().length?T("xpVrAbout",VRMIN):T("xpVrNoEng");
+    xpH($("xp-vlive"),L?'<div class="xpsegs">'+Array.from({length:L.passes||6},(_,k)=>'<i class="'+(k+1<(L.pass||0)?"on":k+1===L.pass?"now":"")+'"></i>').join("")+'</div><div class="xpbig"><b>'+(L.pass||"—")+"</b><span>"+xpE(T("xpLPassOf",L.passes||6))+"</span></div><p>"+xpE(T("xpLWait"))+"</p>":"");
+    xpH($("xp-vck"),L||!engIds().length?"":xpChecks().map(([k,t])=>'<li class="'+k+'"><i>'+(k==="ok"?"✓":k==="info"?"i":"!")+"</i>"+xpE(t)+"</li>").join(""));
+    ROWEL.forEach(d=>{if(!d||!d._bn)return;const t=d._bn==="vr_go"?xpGoText():VR.live&&VR.live.of>1?vrLiveText():T("xpVrAll",vrCan().length,VRMIN*vrCan().length);if(d._t.textContent!==t)d._t.textContent=t;
+      d.classList.toggle("stop",!!VR.live&&d._bn==="vr_go");d.classList.toggle("off",d._bn==="vr_go"&&!VR.live&&vrOff(bnEng()));d.style.display=d._bn==="vr_all"&&VR.live?"none":"";});
+    $("xp-vlh").textContent=L?"":T("xpVrLast");
+    const runs=(VR.runs||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,3);
+    xpH($("xp-vlast"),L?"":runs.length?runs.map(r=>'<div class="xpvlr"><span>'+xpE(bnDate(r.at))+"</span><b>"+xpE(bnName(r.engine))+"</b><em>"+xpE(xpOkRun(r)&&r.status==="complete"?T("vrFps",num(r.fps)):vrWhy(r))+"</em></div>").join(""):'<p class="xpdim">'+xpE(T("xpVrNoLast"))+"</p>");
+    xpH($("xp-vh"),L?"":xpGl("y")+"<span>"+xpE(T("xpVrHint"))+"</span>");
+    const more=XP.bview==="more"&&!L,m=$("xp-more"),r=$("xp-vr");if(m.classList)m.classList.toggle("show",more);if(r.classList)r.classList.toggle("gone",more);
+    if(more){$("v-vhead").textContent=T("vrHead");vrCompare($("v-vcmp"),$("v-vnote"));$("v-bhead").textContent=T("vrSessions");bnCompare($("v-bcmp"),$("v-bnote"));$("v-bfair").textContent=T("bnFair");}
+    else xpH(r,L?xpLiveHtml():xpCmpHtml());};};
+// The run's readings kept for the sparklines, from its start to its end.
+{const h=window.host;window.host=m=>{if(m&&m.type==="virage_step"&&m.kind==="begin"){XP.sam=[];XP.t0=Date.now();}
+  if(m&&m.type==="virage_step"&&m.kind==="sys"&&m.sample){XP.sam.push(m.sample);if(XP.sam.length>900)XP.sam.shift();}h(m);};}
+
+// ===== Stockage =====
+// The bar's kinds: [key, colour, size], the empty ones left out.
+function xpStCats(){const it=STORE?STORE.items||[]:[],sum=f=>it.filter(f).reduce((a,i)=>a+(i.size||0),0),copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0,
+    out=STORE?((STORE.bogdy_cache||{}).size||0)+((STORE.mandy_cache||{}).size||0):0,eng=STORE?(STORE.engine||0)+(STORE.vodka||0)+(STORE.bogdy||0)+(STORE.mandy||0):0,
+    cache=sum(i=>VCACHE.includes(i.kind))+out,logs=sum(i=>["logs","reports"].includes(i.kind)),shots=sum(i=>i.kind==="captures"),
+    old=sum(i=>i.state==="old"&&!VCACHE.includes(i.kind)&&!["logs","reports","captures"].includes(i.kind)),rest=sum(()=>true)+out-cache-logs-shots-old;
+  return [["eng","#8fb4ff",eng],["cache","#33e0d2",cache],["old","#ffb35c",old],["copies","#b08cff",copies],["shots","#7fe0a0",shots],["logs","#ff7fa6",logs],["other","rgba(255,255,255,.3)",rest]].filter(c=>c[2]>0);}
+vStore=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpstp");
+  pg.innerHTML='<div class="xpsth"><div class="xpstbig" id="xp-stbig"></div><div class="xphb" id="xp-stgo"></div></div><div class="vusage xpbar" id="xp-stbar"></div><div class="vlegend xpleg" id="xp-stleg"></div>'+
+    '<div class="xmline run" id="xp-strun"></div><div class="vscroll xplist" id="xp-strows"></div>';
+  const go=vIdx("st_all"),top=[];if(go>=0){const d=xpFocus(vEl("div","vbtn xpbtn xpmain",null,$("xp-stgo")),go);d._t=vEl("span","",null,d);d._go=true;top.push(go);}
+  const box=$("xp-strows"),list=[],stays=[];V.xpshown=["st_wait"];
+  if(!STORE)vEl("div","vempty",T("stScan"),box);
+  else{vEl("h4","",T("xpStWhat"),box);
+    s.rows.forEach((r,i)=>{if(!/^st:/.test(r.id)||!r.act)return;const it=STORE.items.find(x=>"st:"+x.id===r.id);if(!it)return;const d=xpFocus(vEl("div","xpst",null,box),i);list.push(i);
+      const w=vEl("div","",null,d);vEl("b","",txt(r.label),w);vEl("small","",T(vStWhat(it))+(it.engine?" · "+vname(it.engine):""),w);d._c=vEl("em","xpchip",null,d);d._sz=fsize(it.size);});
+    if(!list.length)vEl("div","vempty",T("xpStNothing"),box);
+    vEl("h4","",T("xpStStays"),box);
+    s.rows.forEach(r=>{if(!/^st[_:]/.test(r.id)||r.act||r.id==="st_wait")return;const it=STORE.items.find(x=>"st:"+x.id===r.id);
+      const sz=r.id==="st_engine"?STORE.engine:r.id==="st_vodka"?STORE.vodka:r.id==="st_bogdy"?STORE.bogdy:r.id==="st_mandy"?STORE.mandy:r.id==="st_bogdy_cache"?(STORE.bogdy_cache||{}).size:r.id==="st_mandy_cache"?(STORE.mandy_cache||{}).size:it?it.size:0;
+      const d=vEl("div","xpst info",null,box);V.xpshown.push(r.id);const w=vEl("div","",null,d);vEl("b","",txt(r.label),w);vEl("small","",it?T(vStWhat(it)):T(/cache/.test(r.id)?"vStC_cur":"vStC_eng"),w);vEl("em","",fsize(sz||0),d);stays.push(r.id);});
+    const copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0;
+    if(copies){const d=vEl("div","xpst info",null,box),w=vEl("div","",null,d);vEl("b","",T("vStCat_copies"),w);vEl("small","",T("xpStCopies"),w);vEl("em","",fsize(copies),d);}}
+  vBlock("go",top,1,{down:"list"});vBlock("list",list,1,{up:"go"});V.start=top.length?"go":"list";
+  V.fill=()=>{const old=STORE?STORE.items.filter(i=>i.state==="old"):[],sum=old.reduce((a,i)=>a+i.size,0),busy=RUN||WARMING;
+    xpH($("xp-stbig"),STORE?"<b>"+xpE(sum?fsize(sum):"0")+"</b><span>"+xpE(T("xpStFree"))+"</span>":"<span>"+xpE(T("stScan"))+"</span>");
+    ROWEL.forEach(d=>{if(!d)return;if(d._go){const t=STBUSY?T("stBusy"):sum?T("xpStGo",fsize(sum)):T("xpStNone");if(d._t.textContent!==t)d._t.textContent=t;d.classList.toggle("off",busy||!sum);}
+      if(d._c){const t=busy?T("xpStAfter",d._sz):T("xpStDel",d._sz);if(d._c.textContent!==t)d._c.textContent=t;d.classList.toggle("off",busy);}});
+    const rn=$("xp-strun");xpH(rn,busy?"<i>■</i><div><b>"+xpE(T("xpStRun"))+"</b></div>":"");if(rn.style)rn.style.display=busy?"":"none";
+    const cats=xpStCats(),tot=cats.reduce((a,c)=>a+c[2],0)||1;
+    xpH($("xp-stbar"),cats.map(([k,c,n])=>'<u style="width:'+(n/tot*100).toFixed(3)+"%;background:"+c+'" title="'+xpE(T("xpC_"+k)+" · "+fsize(n))+'"></u>').join(""));
+    xpH($("xp-stleg"),cats.map(([k,c,n])=>'<span><i style="background:'+c+'"></i>'+xpE(T("xpC_"+k))+" <b>"+xpE(fsize(n))+"</b></span>").join(""));};};
+
+// ===== Diagnostic =====
+function vDiag(s,pg){pg.classList.add("xpp");pg.classList.add("xpdg");
+  pg.innerHTML='<div class="xpdl"><h4 id="xp-dn"></h4><div class="xpchks" id="xp-dc"></div><div class="xpdb" id="xp-db"></div></div><div class="xpdr vscroll" id="xp-dr"></div>';
+  const ck=[],bt=[];if(!SYSINFO)post("sysinfo");
+  s.rows.forEach((r,i)=>{if(!r.xdg)return;const d=xpFocus(vEl("div","xpchk",null,$("xp-dc")),i);ck.push(i);d._dg=r.xdg;d._m=vEl("i","",null,d);const w=vEl("div","",null,d);d._n=vEl("b","",txt(r.label),w);d._v=vEl("small","",null,w);d._f=vEl("em","xpchip",null,d);});
+  ["report","sysinfo","padinfo","dg_logs"].map(vIdx).forEach(i=>{if(i<0)return;const d=xpFocus(vEl("div","vbtn xpbtn",null,$("xp-db")),i);d._t=vEl("span","",txt(s.rows[i].label),d);bt.push(i);});
+  vBlock("ck",ck,1,{down:"bt"});vBlock("bt",bt,"strip",{up:"ck"});V.start="ck";
+  V.fill=s=>{let ok=0,all=0;ROWEL.forEach(d=>{if(!d||!d._dg)return;const v=d._dg();all++;if(v[0]==="ok")ok++;d.className="xpchk "+v[0]+(d.classList.contains("on")?" on":"");
+      d._m.textContent=v[0]==="ok"?"✓":v[0]==="wait"?"…":"!";if(d._v.textContent!==v[1])d._v.textContent=v[1];const f=v[2]?T(v[2]):"";if(d._f.textContent!==f)d._f.textContent=f;});
+    $("xp-dn").textContent=all?T("xpDgN",ok,all):T("xpDgWait");
+    const r=s.rows[rcur]||{},pad=r.id==="padinfo",h="<h3>"+xpE(T(pad?"xpDgPadT":r.id==="report"?"repRow":r.id==="dg_logs"?"xpDgLogs":"xpDgPc"))+'</h3><pre class="xppre">'+
+      xpE(pad?txt((s.rows.find(x=>x.id==="padinfo")||{val:()=>""}).val()):r.id==="report"?T("xpDgRepAbout"):r.id==="dg_logs"?T("xpDgLogsAbout")+"\n\n"+ROOT+"\\larp\\logs":sysTxt())+"</pre>";
+    xpH($("xp-dr"),h);};}
+VISTABS.push("diag");
+visPage=function(s,pg){const fresh=V.id!==s.id;ROWEL=[];V={id:s.id,blocks:[],lines:[],mem:V.id===s.id?V.mem:{},fill:null,start:""};pg.classList.add("vis");pg.classList.add("v"+s.id);
+  ({eng:vEng,saves:vSaves,ach:vAch,shot:vShot,mods:vMods,store:vStore,bench:vBench,diag:vDiag})[s.id](s,pg);
+  if(fresh&&zone!=="opts"&&rcur===0&&!TOUR)rcur=vStart();
+  const pop=vEl("div","vp vpop",null,pg);pop.id="panel";pop.innerHTML='<h2 id="p-title"></h2><p id="p-text" class="vfaint"></p><div class="vals" id="vals"></div>';};
+
+// ===== The gestures on these pages =====
+// ✕ on a line whose press is the lot's own, ◀ ▶ on a line with its control.
+{const n0=nav;nav=function(k){const s=S&&SECS.length&&SECS[sec];
+  if(s&&XPV.includes(s.id)&&visOn()&&zone==="list"&&!XS.kind&&!ASK&&!NEWS&&!TOUR&&!CAP&&SHOTV<0&&OVER!=="guide"&&!INTRO){const r=s.rows[rcur]||{};
+    if(r.xpseg&&(k==="left"||k==="right")){if(xrStep(r,k==="right"?1:-1,false))draw();return;}
+    if(k==="a"&&(r.xpA||r.xpseg||r.xptog))return xpGo(rcur);}
+  return n0.apply(this,arguments);};}
+// ✕'s words on the bar for these lines.
+{const kl=keyLine;keyLine=function(){kl.apply(this,arguments);try{const s=S&&SECS.length&&SECS[sec];if(!s||!XPV.includes(s.id)||!visOn()||zone!=="list"||XS.kind)return;
+  const r=s.rows[rcur]||{},e=$("h-a");if(!e)return;const t=/^svc_/.test(r.id||"")?T("xpKCopy"):/^sv[bs]:/.test(r.id||"")?T("svRestore"):r.xpseg||r.xptog?T("hChange"):r.id==="vr_go"&&VR.live?T("xpLStop"):r.id==="vr_go"&&!VR.live&&VR.tool&&VR.tool.state!=="present"?T("xpKGet"):r.id==="vr_go"&&!VR.live&&!vrOff(bnEng())||r.id==="vr_all"&&!VR.live&&vrCan().length>1?T("xpKGo"):null;
+  if(t)e.textContent=t;}catch(e){}};}
+// △: what the line in focus can do here, then the page's own lines that are not drawn.
+function xpRow(sid,id){const s=SECS.find(x=>x.id===sid),r=s&&s.rows.find(x=>x.id===id);return r?{id,label:()=>txt(r.label),val:()=>r.val?r.val():"",act:()=>xsRowGo(sid,id)}:null;}
+function xpActs(){const s=SECS[sec],r=s.rows[rcur]||{},it=[],add=(...x)=>x.forEach(y=>{if(y)it.push(y);});
+  let title=s.name;
+  if(s.id==="saves"){const m=/^svc_(.+)$/.exec(r.id||""),b=/^sv[bs]:(.+)$/.exec(r.id||"")&&(SAVES&&SAVES.backups||[]).find(x=>"svb:"+x.id===r.id||"svs:"+x.id===r.id);
+    if(m){const e=m[1];title=vname(e);add({id:"xp_copy",label:()=>T("xpKCopy"),act:()=>xpCopyFrom(e)});
+      const x=xpSvData(e);if(x&&x.held)(x.containers||[]).forEach(c=>add({id:"xp_c:"+c.name,label:()=>svName(c.name),val:()=>svWhen(c.modified)+" · "+fsize(c.size),act:()=>SND.no()}));
+      if(e==="larp"){add(xpRow("saves","sv_all"));SAVES&&SAVES.current&&SAVES.current.containers.filter(c=>c.name).forEach(c=>add(xpRow("saves","sv:"+c.name)));}}
+    else if(b){title=svWhen(b.made);const row=r.id,sh=r.id[2]==="s";
+      add({id:"xp_rs",label:()=>T("svRestore"),act:()=>sh?shPick(b,"restore"):svPick(b,row,"restore")});
+      if(!sh)add({id:"xp_ex",label:()=>T("svExport"),act:()=>svPick(b,row,"export")});
+      add({id:"xp_oc",label:()=>T("xpOpenCopies"),act:()=>{SND.pick();post("save_open",{what:"backups"});}},{id:"xp_del",bad:true,sep:true,label:()=>T("svDelete"),act:()=>sh?shPick(b,"delete"):svPick(b,row,"delete")});}
+    const g=["sv_auto","sv_keep","sv_import","sv_opensaves","sv_opencopies","sv_backup"].map(id=>xpRow("saves",id)).filter(Boolean);if(g.length&&it.length)g[0].sep=true;add(...g);}
+  if(s.id==="ach"){const g=["ach_on","ach_sort","ach_pics","ach_reset"].map(id=>xpRow("ach",id)).filter(Boolean);add(...g);}
+  if(s.id==="shot"){const i=shotAt();if(i>=0){title=txt(r.label);add({id:"xs_del",label:()=>T("askDelete"),bad:true,act:()=>shotDel(i)},{id:"xs_open",label:()=>T("hOpen"),act:()=>shotOpen(i)});}
+    const g=xpRow("shot","shot_dir");if(g){g.sep=it.length>0;add(g);}}
+  if(s.id==="bench"){title=T("xpBnActs");add({id:"xp_more",label:()=>T(XP.bview==="more"?"xpBack":"xpMore"),act:()=>{XP.bview=XP.bview==="more"?"":"more";xsClose(true);draw();}});
+    const g=["bn_eng","vr_track","vr_tool","vr_stats","bn_dur","bn_go"].map(id=>xpRow("bench",id)).filter(Boolean);if(g.length)g[0].sep=true;add(...g);
+    const p=s.rows.filter(x=>/^bn_pick:/.test(x.id)).map(x=>xpRow("bench",x.id));if(p.length)p[0].sep=true;add(...p);}
+  if(s.id==="store"){if(/^st:/.test(r.id||"")&&r.act){title=txt(r.label);add({id:"xp_sd",label:()=>T("askDelete"),bad:true,act:r.act});}
+    const g=xpRow("store","root");if(g){g.sep=it.length>0;add(g);}}
+  if(s.id==="diag"){["report","sysinfo","padinfo","dg_logs"].forEach(id=>{const x=s.rows.find(y=>y.id===id);if(x)add({id,label:()=>txt(x.label),val:()=>x.val?x.val():"",act:()=>{xsClose(true);if(x.xpA)return x.xpA();if(x.act)x.act();}});});}
+  return it.length?{title,items:it}:null;}
+{const a0=xsActs;xsActs=function(){const s=SECS[sec];if(s&&XPV.includes(s.id)&&zone!=="tabs"&&visOn())return xpActs();
+  // The backdrop's lines: a picture or a video picked or taken away (the four lines of before).
+  if(s&&s.tab==="set"&&zone==="list"&&!XS.kind&&["bg","bgfile","bgveil"].includes((s.rows[rcur]||{}).id)){const a=a0.apply(this,arguments),it=["cov","covr","vid","vidr"].map(id=>xpRow("sys",id)).filter(Boolean);
+    return {title:T("xpBgActs"),items:it.concat(a?a.items.map((x,i)=>i?x:Object.assign(x,{sep:true})):[])};}
+  return a0.apply(this,arguments);};}
+
+// ===== Under the title: each section's line, the counts in the strip =====
+{const d0=xsSubDraw;xsSubDraw=function(){d0.apply(this,arguments);try{const s=SECS[sec],dd=$("xs-d");if(!s||!dd||!["part","tools"].includes(s.tab))return;
+  const k={saves:"xpSvLine",ach:"xpAchLine",shot:"xpShotLine",bench:"xpVrSub",store:"xpStSub",diag:"xpDgSub"}[s.id];const h=k?xpE(T(k)).replace("{x}",xpGl("a")):"";if(dd._h!==h){dd.innerHTML=h;dd._h=h;}
+  const st=$("xs-st");[...(st&&st.children||[])].forEach(p=>{if(p._i==null)return;const x=SECS[p._i],c=x.id==="ach"&&ACH?achGot().length+"/"+ACHLIST.length:x.id==="shot"&&SHOTS&&SHOTS.length?String(SHOTS.length):"",
+    h=xpE(xsSubName(x))+(c?" <small>"+xpE(c)+"</small>":"");if(p._xh!==h){p.innerHTML=h;p._xh=h;}});}catch(e){}};}
+
+// ===== The backdrop of the player's own =====
+// The city while a file is kept but not chosen; the player's picture or video when chosen; the engine's name solid over it;
+// the veil stronger when asked. The video plays only when chosen, and stays still under less motion.
+{const d0=draw;draw=function(){const r=d0.apply(this,arguments);try{const H=document.documentElement;if(S&&S.display&&H&&H.classList){const b=xpBg(),own=b==="image"&&COVOWN||b==="video"&&!!VID&&!VBAD;
+  H.classList.toggle("xcustom",own);H.classList.toggle("xpcity",!b&&COVOWN||b==="video"&&COVOWN&&!own);H.classList.toggle("xpveil",own&&S.display.dash_veil==="1");}}catch(e){}return r;};}
+{const v0=vidSync;vidSync=function(){const keep=VID;if(S&&S.display&&xpBg()!=="video")VID="";try{v0.apply(this,arguments);}finally{VID=keep;}
+  try{if(VON&&typeof motionLevel==="function"&&motionLevel()!=="full"){const v=$("vid");if(v&&v.pause)v.pause();}}catch(e){}};}
+if(document.addEventListener)document.addEventListener("visibilitychange",()=>vidSync());
+// Ton fichier and the veil greyed, said why, while the city is chosen; the four lines of before reached by △ on these.
+{const w0=xrWhy;xrWhy=function(r){if(r&&(r.id==="bgfile"||r.id==="bgveil")&&!xpBg())return T("xpBgOnly");return w0.apply(this,arguments);};}
+{const h0=xrHidden;xrHidden=function(r){if(r&&["cov","covr","vid","vidr"].includes(r.id)&&SECS[sec]&&SECS[sec].id==="sys")return true;return h0.apply(this,arguments);};}
+/* end lot x-partie */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

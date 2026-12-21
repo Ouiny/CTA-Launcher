@@ -1,4 +1,4 @@
-// The five pages drawn as pictures, in each language: Sauvegardes (a card per engine, the "used last" mark, the transfer each
+// The five pages drawn as pictures (Sauvegardes, Succès, Captures and Stockage as lot x-partie draws them), in each language: Sauvegardes (a card per engine, the "used last" mark, the transfer each
 // way asked then sent, the copies in columns and their actions), Succès (the count, the tiles' states and pictures, the moves
 // in the grid and to the settings), Captures (the grid, the large picture and what is known of it, open, delete and the folder),
 // Mods (a switch per mod, a press sends the toggle), Stockage (the bar's parts proportional to the sizes and adding up to the
@@ -43,73 +43,77 @@ const texts=e=>e?[e.textContent||"",...(e.children||[]).flatMap(texts)]:[];
 const raw=(p,e,what)=>{const t=texts(e).filter(x=>/^(v[A-Z]\w*|sv[A-Z]\w*|st[A-Z]\w*|ach[A-Z]\w*|shot[A-Z]\w*|mods?[A-Z]\w*)$/.test(x));ok(!t.length,what+" raw keys: "+J(t));};
 
 for(const lang of ["fr","en","es"]){
-  // Sauvegardes, both engines: two cards and the transfer between them; Larp saved last, so it carries the mark.
-  {const p=page(CODE);feed(p,lang);go(p,"saves");const E=p.ids["v-engs"].children;
-    ok(E.length===3&&E[0].engine==="larp"&&E[1].className==="vswap"&&E[2].engine==="vodka",lang+" saves: card, transfer, card");
-    const chip=c=>c.children[0].children.filter(x=>x.className==="vchip go").map(x=>x.textContent);
-    ok(J(chip(E[0]))===J([T(p,"vSvLast")])&&!chip(E[2]).length,lang+" the engine used last marked: "+J(chip(E[0]))+" "+J(chip(E[2])));
-    ok(texts(E[0]).includes(T(p,"vSvAt",p.R(`svWhen(${NOW-DAY})`)))&&texts(E[0]).includes("2")&&texts(E[0]).includes(p.R(`fsize(${18*MB})`)),lang+" Larp's card: when, files, size "+J(texts(E[0])));
-    ok(texts(E[2]).includes(p.R(`fsize(${12*MB})`)),lang+" Vodka's card: its size");
-    // The transfer: an arrow each way; a press asks, the answer sends it the way it points.
-    // A third engine: three cards, then one line under them: whose saves, where to, go.
-    {const q=page(CODE);feed(q,lang);q.R(`ENG.bogdy={installed:true,tag:"v3.0.0",saves:true}`);q.R("rebuild()");go(q,"saves");q.R("shown=\"\";draw()");const G=q.ids["v-engs"].children,bt=G[3]?G[3].children.find(x=>x.className==="vbtns"):null;
-      ok(G.length===4&&G[2].engine==="bogdy"&&G[3].className==="vswap"&&bt&&bt.children.length===3,lang+" three engines: "+G.length+" "+(bt&&bt.children.length));
-      ok(texts(bt).includes("Larp")&&texts(bt).includes(T(q,"trfGo")),lang+" the pick says its engines "+J(texts(bt)));}
-    const arrows=E[1].children.filter(x=>x.className==="vtrf");ok(arrows.length===2&&arrows[0].trf==="trflv"&&arrows[1].trf==="trfvl",lang+" one arrow each way");
-    ok(arrows[0].children[1].textContent===T(p,"vSvTo","Vodka")&&arrows[1].children[1].textContent===T(p,"vSvTo","Larp"),lang+" the arrows say where to");
-    for(const [i,from,to] of [[0,"larp","vodka"],[1,"vodka","larp"]]){p.sent.length=0;arrows[i].onclick({});
-      ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="save_transfer"),lang+" "+from+"→"+to+" asked first");p.R("askNav('left');askNav('a')");
-      ok(J(p.sent.filter(m=>m.cmd==="save_transfer").map(m=>[m.from,m.to]))===J([[from,to]]),lang+" "+from+"→"+to+" sent "+J(p.sent.map(m=>m.cmd)));}
-    // The copies in three columns, newest first; the actions in a strip over them.
-    const C=p.ids["v-copies"].children;ok(C.length===3&&C.every(c=>c.className==="vline vcopy"&&c.children.length===3),lang+" the copies in columns: "+C.length);
-    ok(C[0].children[0].textContent===p.R(`svWhen(${NOW-DAY})`)&&C[1].children[1].textContent.includes(T(p,"svL_mission"))&&C[2].children[2].textContent===p.R(`fsize(${15*MB})`),lang+" when, what, size: "+J(C.map(c=>c.children.map(x=>x.textContent))));
-    ok(C[1].children[1].textContent.toLowerCase().startsWith(T(p,"svK_manual").toLowerCase()),lang+" what kind of copy: "+C[1].children[1].textContent);
-    const A=p.ids["v-acts"].children.map(c=>c._l.textContent);ok(J(A)===J(["svBackup","svAuto","svKeep","svImport","svOpenSaves","svOpenCopies"].map(k=>T(p,k))),lang+" the actions: "+J(A));
-    // The focus starts on the newest copy; A opens its choices; deleting it is asked, then sent.
-    go(p,"saves");ok(id(p)==="svb:b1",lang+" focus on the first copy: "+id(p));p.R("nav('down')");ok(id(p)==="svb:b2",lang+" down the copies");
-    p.R("nav('a')");ok(p.R("zone")==="opts"&&p.R("SECS[sec].rows[rcur].opts().map(o=>o[0]).join()")==="restore,export,delete"&&p.ids.panel.classList.contains("open"),lang+" a copy's choices over the page");
-    p.R("ocur=2;nav('a')");p.sent.length=0;ok(p.R("!!ASK"),lang+" a deletion asked");p.R("askNav('left');askNav('a')");ok(J(p.sent.filter(m=>m.cmd==="save_delete").map(m=>m.id))===J(["b2"]),lang+" the copy deleted "+J(p.sent));
-    p.R("SVBUSY=''");p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='sv_opencopies');draw()");p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="save_open"&&m.what==="backups"),lang+" the copies' folder opened");
-    raw(p,p.ids.page,lang+" saves");raw(p,p.ids["v-engs"],lang+" saves cards");raw(p,p.ids["v-copies"],lang+" saves copies");}
-  // Sauvegardes, Larp alone: one card, no mark, no transfer; no copy yet, or nothing read yet: one sentence each.
-  {const p=page(CODE);feed(p,lang,{two:false});go(p,"saves");const E=p.ids["v-engs"].children;
-    ok(E.length===1&&E[0].engine==="larp"&&!E[0].children[0].children.length&&p.ids["v-engs"].classList.contains("one"),lang+" one engine: one card, no mark");
+  // Sauvegardes (lot x-partie), both engines: a card each, Larp's marked used last; ✕ on a card: where to, what it replaces, then
+  // the question, then the transfer sent; the copies listed newest first with when, what and size; their choices on ✕ and △.
+  {const p=page(CODE);feed(p,lang);go(p,"saves");const E=p.ids["xp-cards"].children;
+    ok(E.length===2&&E[0]._e==="larp"&&E[1]._e==="vodka",lang+" saves: a card per engine "+E.map(c=>c._e));
+    ok(E[0].classList.contains("last")&&!E[1].classList.contains("last")&&E[0]._b.innerHTML.includes(T(p,"xpCardLast")),lang+" the engine used last marked");
+    ok(E[0]._a.innerHTML.includes(p.R(`svWhen(${NOW-DAY})`))&&E[0]._b.innerHTML.includes(p.R(`fsize(${18*MB})`))&&E[0]._b.innerHTML.includes(T(p,"xpCardFiles",2)),lang+" Larp's card: when, files, size "+E[0]._b.innerHTML);
+    ok(E[1]._b.innerHTML.includes(p.R(`fsize(${12*MB})`)),lang+" Vodka's card: its size");
+    for(const [i,from,to] of [[0,"larp","vodka"],[1,"vodka","larp"]]){p.sent.length=0;E[i].onclick({});
+      ok(p.R("XS.kind")==="acts"&&p.R("XS.items.map(x=>x.id).join()")==="xp_to:"+to&&p.R("XS.items[0].val()").includes(p.R(`svWhen(${i?NOW-DAY:NOW-4*DAY})`)),lang+" "+from+": where to, and what it replaces "+p.R("XS.items[0].val()"));
+      p.R("nav('a')");ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="save_transfer"),lang+" "+from+"→"+to+" asked first");
+      const q=p.R('$("a-text").textContent');ok(q.includes(T(p,"xpAskSafe",to==="larp"?"Larp":"Vodka"))&&(from==="vodka")===q.includes(T(p,"xpAskNewer","Larp","Vodka")),lang+" the question says the safety copy, and a newer game replaced: "+q);
+      p.R("askNav('left');askNav('a')");
+      ok(J(p.sent.filter(m=>m.cmd==="save_transfer").map(m=>[m.from,m.to,m.also]))===J([[from,to,[]]]),lang+" "+from+"→"+to+" sent "+J(p.sent.map(m=>m.cmd)));}
+    // A third engine: the card offers each other one and all of them at once.
+    {const q=page(CODE);feed(q,lang);q.R(`ENG.bogdy={installed:true,tag:"v3.0.0",saves:true}`);q.host(Object.assign(SAVES(true),{engines:{larp:slot(18*MB,NOW-DAY),vodka:slot(12*MB,NOW-4*DAY),bogdy:slot(0,0)}}));go(q,"saves");
+      const G=q.ids["xp-cards"].children;ok(G.length===3&&G[2]._e==="bogdy"&&G[2].classList.contains("off"),lang+" three engines, Bogdy empty: "+G.length);
+      G[0].onclick({});ok(q.R("XS.items.map(x=>x.id).join()")==="xp_to:vodka,xp_to:bogdy,xp_to:all"&&q.R("XS.items[1].val()")===T(q,"xpEmpty"),lang+" each other one, then all "+q.R("XS.items.map(x=>x.id).join()"));
+      q.R("XS.cur=2;nav('a')");q.sent.length=0;q.R("askNav('left');askNav('a')");ok(J(q.sent.filter(m=>m.cmd==="save_transfer").map(m=>[m.from,m.to,m.also]))===J([["larp","vodka",["bogdy"]]]),lang+" to all: one message "+J(q.sent));
+      G[2].onclick({});ok(q.R("!XS.kind"),lang+" an empty card has nothing to copy");}
+    const C=p.ids["xp-cp"].children;ok(C.length===3&&C.every(c=>c.className==="xpcopy"),lang+" the copies listed: "+C.length);
+    ok(C[0].children[0].textContent===p.R(`svWhen(${NOW-DAY})`)&&C[1].children[1].textContent.includes(p.R(`vCap(T("svK_manual"))`))&&C[2].children[C[2].children.length-1].textContent===p.R(`fsize(${15*MB})`),lang+" when, what, size: "+J(C.map(c=>c.children.map(x=>x.textContent))));
+    ok(p.ids["xp-ch"].textContent===T(p,"xpCopies")&&p.ids["xp-cl"].textContent===T(p,"xpCpOn","5"),lang+" the copies' heading and how many are kept");
+    // ✕ on a copy: restore asked; △: restore, export, the folder, delete.
+    go(p,"saves");ok(id(p)==="svc_larp",lang+" focus on the first card: "+id(p));
+    p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='svb:b2');draw()");p.sent.length=0;p.R("nav('a')");ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="save_restore"),lang+" ✕ on a copy: restore asked");p.R("askEnd(false)");
+    p.R("nav('min')");ok(p.R("XS.items.map(x=>x&&x.id).join()").startsWith("xp_rs,xp_ex,xp_oc,xp_del"),lang+" △ on a copy "+p.R("XS.items.map(x=>x&&x.id).join()"));
+    p.R("XS.cur=XS.items.findIndex(x=>x.id==='xp_del');nav('a')");p.sent.length=0;ok(p.R("!!ASK"),lang+" a deletion asked");p.R("askNav('left');askNav('a')");ok(J(p.sent.filter(m=>m.cmd==="save_delete").map(m=>m.id))===J(["b2"]),lang+" the copy deleted "+J(p.sent));
+    p.R("SVBUSY='';xsClose(true);rcur=SECS[sec].rows.findIndex(r=>r.id==='svc_larp');draw()");p.R("nav('min')");
+    const A=p.R("XS.items.map(x=>x.id).join()");ok(["xp_copy","sv_all","sv_backup","sv_auto","sv_keep","sv_import","sv_opensaves","sv_opencopies"].every(x=>A.includes(x)),lang+" △ on a card: copy, the files, the actions "+A);
+    p.R("XS.cur=XS.items.findIndex(x=>x.id==='sv_opencopies')");p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="save_open"&&m.what==="backups"),lang+" the copies' folder opened");
+    raw(p,p.ids.page,lang+" saves");raw(p,p.ids["xp-cards"],lang+" saves cards");raw(p,p.ids["xp-cp"],lang+" saves copies");}
+  // Sauvegardes, Larp alone: one card that says it has nowhere to copy, no transfer; no copy yet, or nothing read yet: one sentence each.
+  {const p=page(CODE);feed(p,lang,{two:false});go(p,"saves");const E=p.ids["xp-cards"].children;
+    ok(E.length===1&&E[0]._e==="larp"&&!E[0].classList.contains("last")&&E[0]._f.innerHTML.includes(T(p,"xpCardOne")),lang+" one engine: one card, no mark");
     ok(!p.R("SECS[sec].rows.some(r=>/^trf/.test(r.id))"),lang+" one engine: no transfer");
-    p.host(SAVES(false,[]));go(p,"saves");const C=p.ids["v-copies"].children;ok(C.length===1&&C[0].className==="vempty"&&C[0].textContent===T(p,"svNoCopyAbout"),lang+" no copy: "+(C[0]||{}).textContent);
-    ok(id(p)==="sv_backup",lang+" with no copy the focus starts on the actions: "+id(p));
-    p.R("SAVES=null;SVASK=true;rebuild()");go(p,"saves");ok(p.ids["v-copies"].children[0].textContent===T(p,"svScan"),lang+" the saves being read");}
+    p.host(SAVES(false,[]));go(p,"saves");const C=p.ids["xp-cp"].children;ok(C.length===1&&C[0].className==="vempty"&&C[0].textContent===T(p,"xpNoCopies",T(p,"xpCopyNow")),lang+" no copy: "+(C[0]||{}).textContent);
+    p.R("SAVES=null;SVASK=true;rebuild()");go(p,"saves");ok(p.ids["xp-cp"].children[0].textContent===T(p,"svScan"),lang+" the saves being read");}
 
-  // Succès: the count, the tiles (unlocked, in progress with its bar, locked), the player's picture, the moves.
+  // Succès (lot x-partie): the ring, the closest, the tiles (unlocked, in progress with its bar, locked), the player's picture,
+  // the filter, the moves.
   {const p=page(CODE);feed(p,lang);go(p,"ach");
-    ok(p.ids["v-big"].textContent==="2/55"&&p.ids["v-pct"].textContent===T(p,"vAchPct",4),lang+" ach: 2/55 "+p.ids["v-big"].textContent+" "+p.ids["v-pct"].textContent);
-    ok(p.ids["v-last"].textContent===T(p,"vAchLast",p.R("achName('7')"),p.R(`svWhen(${NOW})`)),lang+" the last one unlocked: "+p.ids["v-last"].textContent);
-    const tl=p.ids["v-tiles"].children;ok(tl.length===55,lang+" a tile per achievement: "+tl.length);
-    ok(tl[0].ach==="got"&&tl[0].className.includes("got")&&tl[11].ach==="part"&&tl[11].children.some(c=>c.className==="vbar")&&tl[1].ach==="lock"&&tl[1].className.includes("lock"),lang+" got, part, lock: "+[tl[0],tl[11],tl[1]].map(t=>t.className));
-    ok(tl[0].children[0].children[0]&&tl[0].children[0].children[0].src==="http://x/ach/1.png"&&!tl[6].children[0].children.length,lang+" the player's picture, else a mark");
-    ok(tl[1].children[1].children[0].textContent===p.R("achName('2')")&&tl[1].children[1].children[1].textContent===p.R("ACHLIST[1][1]"),lang+" a tile's name and what it asks");
-    // The grid: three columns; ◀ from the first column to the settings and ▶ back to the same tile; the detail follows.
-    ok(id(p)==="ach_1",lang+" focus on the first tile: "+id(p));p.R("nav('right')");ok(id(p)==="ach_2",lang+" ▶ in the grid");p.R("nav('down')");ok(id(p)==="ach_5",lang+" ▼ in the grid: "+id(p));
-    ok(p.ids["v-dn"].textContent===p.R("achName('5')"),lang+" the detail follows the tile: "+p.ids["v-dn"].textContent);
-    p.R("nav('left')");ok(id(p)==="ach_4",lang+" ◀ in the grid");p.R("nav('left')");ok(id(p)==="ach_on",lang+" ◀ from the first column: the settings "+id(p));
-    p.R("nav('down')");ok(id(p)==="ach_sort",lang+" down the settings");p.R("nav('right')");ok(id(p)==="ach_4",lang+" ▶ back to the tile left: "+id(p));
-    p.R("nav('up');nav('up')");ok(p.R("zone")==="tabs",lang+" up from the top row: the tabs");
-    ["v-lab","v-big","v-pct","v-last","v-dn","v-dd","v-ds","v-set","v-tiles"].forEach(k=>raw(p,p.ids[k],lang+" ach "+k));}
-  {const p=page(CODE);feed(p,lang,{empty:true});go(p,"ach");ok(p.ids["v-big"].textContent==="0/55"&&p.ids["v-last"].textContent===T(p,"achNone"),lang+" no achievement yet: "+p.ids["v-last"].textContent);}
+    ok(p.ids["xp-ring"].innerHTML.includes("<b>2</b>")&&p.ids["xp-ring"].innerHTML.includes(T(p,"xpAchOf",55)),lang+" ach: 2 of 55");
+    ok(p.ids["xp-near"].innerHTML.includes(p.R("achName('12')"))&&p.ids["xp-near"].innerHTML.includes("50 %"),lang+" the closest one: "+p.ids["xp-near"].innerHTML);
+    const tl=p.ids["xp-tiles"].children;ok(tl.length===55,lang+" a tile per achievement: "+tl.length);
+    ok(tl[0].className.includes("got")&&tl[11].className.includes("part")&&tl[11].children[1].children.some(c=>c.className==="xptb")&&tl[1].className.includes("lock"),lang+" got, part, lock: "+[tl[0],tl[11],tl[1]].map(t=>t.className));
+    ok(tl[0].children[0].children[0]&&tl[0].children[0].children[0].src==="http://x/ach/1.png"&&!tl[6].children[0].children.length,lang+" the player's picture, loaded from its folder; else a mark");
+    ok(tl[1].children[1].children[0].textContent===p.R("achName('2')")&&tl[1].children[1].children[1].textContent===T(p,"xpAchLockL"),lang+" a tile's name and state");
+    ok(id(p)==="ach_1",lang+" focus on the first tile: "+id(p));p.R("nav('right')");ok(id(p)==="ach_2",lang+" ▶ in the grid");p.R("nav('down')");ok(id(p)==="ach_8",lang+" ▼ in the grid (six columns): "+id(p));
+    p.R("nav('up');nav('up')");ok(id(p)==="xp_achf",lang+" up: the filter "+id(p));p.R("nav('right')");ok(p.R("XP.achF")==="got",lang+" ▶ on the filter: unlocked");
+    ok(p.ids["xp-tiles"].children.length===2,lang+" two unlocked shown");p.R("nav('right')");ok(p.ids["xp-tiles"].children.length===1,lang+" one in progress");
+    p.R("nav('right')");ok(p.ids["xp-tiles"].children.length===52,lang+" 52 locked");p.R("nav('right')");ok(p.R("XP.achF")==="lock",lang+" ▶ stops at the end");p.R("nav('a')");ok(p.R("XP.achF")==="all",lang+" ✕ goes round to all "+p.R("XP.achF"));
+    p.R("nav('min')");ok(["ach_on","ach_sort","ach_pics","ach_reset"].every(x=>p.R("XS.items.map(x=>x.id).join()").includes(x)),lang+" △: the settings "+p.R("XS.items.map(x=>x.id).join()"));p.R("xsClose(true)");
+    raw(p,p.ids.page,lang+" ach");raw(p,p.ids["xp-tiles"],lang+" ach tiles");}
+  {const p=page(CODE);feed(p,lang,{empty:true});go(p,"ach");ok(p.ids["xp-ring"].innerHTML.includes("<b>0</b>")&&p.ids["xp-near"].innerHTML.includes(T(p,"xpAchNearNone")),lang+" no achievement yet");}
 
-  // Captures: the thumbnails, the one in focus large with its date and size, A opens it, △ offers its removal (lot x-struct; X
-  // before), which asks first, the folder.
-  {const p=page(CODE);feed(p,lang);go(p,"shot");const th=p.ids["v-thumbs"].children;
-    ok(th.length===7&&th.every((t,i)=>t.className==="vthumb"&&t.children[0].src==="http://x/shot/cap"+i+"_key.jpg"),lang+" shots: a thumbnail each");
-    ok(id(p)==="shot:cap0_key.jpg",lang+" focus on the first picture");p.R("nav('right');nav('down')");ok(id(p)==="shot:cap5_key.jpg",lang+" moves in the grid: "+id(p));
-    ok(p.ids["v-sd"].textContent.toLowerCase()===p.R("shotLabel(SHOTS[5])").toLowerCase()&&p.ids["v-sz"].textContent.includes(p.R(`fsize(${7*MB})`)),lang+" the large one: "+p.ids["v-sd"].textContent+" / "+p.ids["v-sz"].textContent);
+  // Captures (lot x-partie): the three options over the grid, the thumbnails with why and when, A opens one, △ offers its removal
+  // first (lot x-struct; X before), which asks first, the folder.
+  {const p=page(CODE);feed(p,lang);go(p,"shot");const th=p.ids["xp-shots"].children;
+    ok(th.length===7&&th.every((t,i)=>t.className==="xpshot"&&t.children[0].src==="http://x/shot/cap"+i+"_key.jpg"),lang+" shots: a thumbnail each");
+    ok(th[5].children[1].children[1].textContent===p.R("shotLabel(SHOTS[5])")&&th[5].children[1].children[0].textContent===p.R(`vCap(T("shotWhy_key"))`),lang+" why and when: "+th[5].children[1].children.map(c=>c.textContent));
+    ok(id(p)==="shot:cap0_key.jpg",lang+" focus on the first picture");p.R("nav('right');nav('down')");ok(id(p)==="shot:cap5_key.jpg",lang+" moves in the grid (four columns): "+id(p));
     ok(p.ids["h-a"].textContent===T(p,"hOpen")&&p.ids["h-y"].textContent===T(p,"xsActs")&&p.ids["h-min"].style.display!=="none",lang+" the key line: open, actions");
     p.R("nav('a')");ok(p.R("SHOTV")===5,lang+" A opens it");p.R("shotClose()");
-    p.sent.length=0;p.R("nav('min')");ok(p.R("XS.kind")==="acts"&&p.R("XS.items.map(x=>x.id).join()")==="xs_del",lang+" △: its removal");p.R("nav('a')");ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="shot_delete"),lang+" asked first");p.R("askNav('left');askNav('a')");
+    p.sent.length=0;p.R("nav('min')");ok(p.R("XS.kind")==="acts"&&p.R("XS.items[0].id")==="xs_del",lang+" △: its removal first");p.R("nav('a')");ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="shot_delete"),lang+" asked first");p.R("askNav('left');askNav('a')");
     ok(J(p.sent.filter(m=>m.cmd==="shot_delete").map(m=>m.name))===J(["cap5_key.jpg"]),lang+" deletes the one in focus");
-    p.R("nav('right');nav('right');nav('right')");ok(id(p)==="shot_ach",lang+" ▶ past the last column: the settings "+id(p));p.R("nav('down');nav('down')");ok(id(p)==="shot_dir",lang+" down to the folder");
+    p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='shot:cap1_key.jpg');draw();nav('up')");ok(id(p)==="shot_ach",lang+" ▲ from the grid: the options "+id(p));
+    p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="save"),lang+" ✕ on an option turns it "+J(p.sent.map(m=>m.cmd)));
+    p.R("nav('right');nav('right')");ok(id(p)==="shot_dir",lang+" ▶ to the folder");
     p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="shot_open"&&m.name===""),lang+" the folder opened");}
-  {const p=page(CODE);feed(p,lang,{empty:true});go(p,"shot");const th=p.ids["v-thumbs"].children;ok(th.length===1&&th[0].textContent===T(p,"vShotEmpty"),lang+" no capture: "+(th[0]||{}).textContent);
-    p.R("SHOTS=null;SHOTASK=true;rebuild()");go(p,"shot");ok(p.ids["v-thumbs"].children[0].textContent===T(p,"vShotScan"),lang+" the captures being read");}
+  {const p=page(CODE);feed(p,lang,{empty:true});go(p,"shot");const th=p.ids["xp-shots"].children;ok(th.length===1&&th[0].textContent===T(p,"vShotEmpty"),lang+" no capture: "+(th[0]||{}).textContent);
+    p.R("SHOTS=null;SHOTASK=true;rebuild()");go(p,"shot");ok(p.ids["xp-shots"].children[0].textContent===T(p,"vShotScan"),lang+" the captures being read");}
 
   // Mods (lot x-pages, on the launcher's one view): a line per mod with its engines as tags and one switch Coupé / Actif, the count,
   // ◀ ▶ and A set it; mixed, a conflict, a loader said; △ keeps Larp's « load the mods » and the folders; the empty state its folders.
@@ -132,22 +136,21 @@ for(const lang of ["fr","en","es"]){
   {const p=page(CODE);feed(p,lang,{empty:true});p.host({type:"modsx_list",running:false,conflicts:[],achievements:{},mods:[]});go(p,"mods");
     ok(p.ids["xm-e"].classList.contains("show")&&p.ids["xm-et"].textContent.startsWith(T(p,"xmNone"))&&id(p)==="modsdir",lang+" no mod: "+p.ids["xm-et"].textContent+" "+id(p));}
 
-  // Stockage: one bar whose parts add up to the total and follow the sizes, a legend, the lines under their engine.
-  {const p=page(CODE);feed(p,lang);go(p,"store");const U=p.ids["v-bar"].children,sum=U.reduce((a,u)=>a+u.size,0);
+  // Stockage (lot x-partie): what can go, in one figure and one button; the bar's parts adding up to everything; the lines that can
+  // go with their size and « Supprimer », asked first; nothing offered while the game runs.
+  {const p=page(CODE);feed(p,lang);go(p,"store");const U=p.R("J=JSON.stringify,J(xpStCats().map(c=>[c[0],c[2]]))"),cats=JSON.parse(U),sum=cats.reduce((a,c)=>a+c[1],0);
     const want=ITEMS.reduce((a,i)=>a+i.size,0)+240*MB+310*MB+(18+17+15)*MB;ok(sum===want,lang+" store: the parts add up to everything "+sum+" "+want);
-    ok(Math.abs(U.reduce((a,u)=>a+parseFloat(u.style.width),0)-100)<.01,lang+" the widths fill the bar");
-    ok(U.every(u=>Math.abs(parseFloat(u.style.width)/100-u.size/sum)<1e-4),lang+" each part as wide as its size");
-    ok(J(U.map(u=>[u.cat,u.size]))===J([["larp",12*GB],["vodka",8*GB],["shots",3*GB],["copies",50*MB],["rest",want-23*GB-50*MB]]),lang+" the parts: "+J(U.map(u=>u.cat)));
-    ok(p.ids["v-tot"].textContent===T(p,"vStTotal",p.R(`fsize(${want})`)),lang+" the total said: "+p.ids["v-tot"].textContent);
-    ok(p.ids["v-leg"].children.length===U.length,lang+" a legend for each part");
-    const L=p.ids["v-rows"].children,heads=L.filter(c=>c.className==="vgrp").map(c=>c.textContent);ok(J(heads)===J(["grpLarp","grpVodka","stShared"].map(k=>T(p,k))),lang+" grouped by engine: "+J(heads));
-    const lines=L.filter(c=>/vst/.test(c.className));ok(lines.every(c=>c.children.length===3),lang+" three columns");
-    const old=lines.find(c=>c.children[0].textContent===p.R("stName(STORE.items[1])"));ok(old&&old.children[1].textContent===T(p,"vStC_engine")&&old.children[2].textContent===p.R(`fsize(${256*MB})`),lang+" what deleting it does, its size");
-    ok(id(p)==="st:larp\\bin_avant_maj",lang+" focus on the first line that can be deleted: "+id(p));p.sent.length=0;p.R("nav('a')");ok(p.R("!!ASK"),lang+" deleting asked");p.R("askNav('left');askNav('a')");
+    ok(J(cats)===J([["eng",550*MB],["cache",20*GB],["old",260*MB],["copies",50*MB],["shots",3*GB],["logs",38*MB]]),lang+" the parts: "+U);
+    ok(p.ids["xp-stbig"].innerHTML.includes(p.R(`fsize(${260*MB})`))&&p.ids["xp-stbig"].innerHTML.includes(T(p,"xpStFree")),lang+" what can go: "+p.ids["xp-stbig"].innerHTML);
+    ok(p.ids["xp-stleg"].innerHTML.split("<span>").length-1===cats.length,lang+" a legend for each part");
+    const L=p.ids["xp-strows"].children.filter(c=>c.className==="xpst");ok(L.length===4&&L[0]._sz===p.R(`fsize(${256*MB})`),lang+" the lines that can go: "+L.length);
+    ok(p.R("ROWEL.find(d=>d&&d._c&&d._sz===fsize(256*2**20))._c.textContent")===T(p,"xpStDel",p.R(`fsize(${256*MB})`)),lang+" size · Supprimer");
+    ok(id(p)==="st_all",lang+" focus on « Libérer »: "+id(p));p.R("nav('down')");ok(id(p)==="st:larp\\bin_avant_maj",lang+" then the first line that can go: "+id(p));
+    p.sent.length=0;p.R("nav('a')");ok(p.R("!!ASK"),lang+" deleting asked");p.R("askNav('left');askNav('a')");
     ok(p.sent.some(m=>m.cmd==="storage_delete"&&J(m.ids)===J(["larp\\bin_avant_maj"])),lang+" deleted "+J(p.sent));
-    raw(p,p.ids.page,lang+" store");}
-  {const p=page(CODE);feed(p,lang,{two:false});go(p,"store");const heads=p.ids["v-rows"].children.filter(c=>c.className==="vgrp").map(c=>c.textContent);
-    ok(!heads.includes(T(p,"grpVodka"))&&!p.ids["v-bar"].children.some(u=>u.cat==="vodka"),lang+" Larp alone: no Vodka part or heading "+J(heads));
-    p.R("STORE=null;STASK=true;rebuild()");go(p,"store");ok(p.ids["v-rows"].children[0].textContent===T(p,"stScan"),lang+" the space being measured");}}
+    p.R("RUN=true;draw()");p.sent.length=0;p.R("nav('a')");ok(!p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="storage_delete")&&p.ids["xp-strun"].innerHTML.includes(T(p,"xpStRun")),lang+" nothing offered while the game runs");p.R("RUN=false");
+    raw(p,p.ids.page,lang+" store");raw(p,p.ids["xp-strows"],lang+" store rows");}
+  {const p=page(CODE);feed(p,lang,{two:false});go(p,"store");ok(!p.R("xpStCats().some(c=>c[0]==='eng'&&c[2]>240*2**20)"),lang+" Larp alone: only its engine");
+    p.R("STORE=null;STASK=true;rebuild()");go(p,"store");ok(p.ids["xp-strows"].children[0].textContent===T(p,"stScan"),lang+" the space being measured");}}
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");
 

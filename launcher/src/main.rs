@@ -68,7 +68,11 @@ fn cover_in_page(root: &Path) -> String {
 
 /// The most a cover may weigh to be written into the page: what the page's own text leaves of
 /// [`PAGE_MOST`].
-const COVER_IN_PAGE: usize = PAGE_MOST - if DASH_HTML.len() > HTML.len() { DASH_HTML.len() } else { HTML.len() };
+const COVER_IN_PAGE: usize = PAGE_MOST - CITY_IN_PAGE - if DASH_HTML.len() > HTML.len() { DASH_HTML.len() } else { HTML.len() };
+
+/// The built-in city written into the page a second time (`__CITY__`), so the Réglages' « Notre ville »
+/// shows it while the player's own picture or video stays kept: the size of [`cover_plain`].
+const CITY_IN_PAGE: usize = "data:image/svg+xml;base64,".len() + include_str!("../ui/cover.svg").len().div_ceil(3) * 4;
 
 /// The most a page given as text may weigh with its cover. The web view refuses 2 MiB, counted on
 /// a form of the text a third larger than it: 1 572 864 bytes of ours, and a page of 1 613 486 was
@@ -382,7 +386,8 @@ fn storage_info(root: &Path) -> Value {
     let outside = bogdy::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}));
     // Mandy's, the same way.
     let mandy_outside = mandy::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}));
-    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "bogdy": found.bogdy, "bogdy_cache": outside, "mandy": found.mandy, "mandy_cache": mandy_outside, "items": found.items})
+    // The space left on the game's disk, for the Diagnostic page's checks (null when Windows does not say).
+    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "bogdy": found.bogdy, "bogdy_cache": outside, "mandy": found.mandy, "mandy_cache": mandy_outside, "items": found.items, "free": storage::free_space(root)})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -2549,7 +2554,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     let video_root = root.clone();
     let mut shown = true;
     let webview = WebViewBuilder::new_with_web_context(&mut ctx)
-        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__THEME__", &theme_word(&root)).replace("__INTRO__", &page_word(&root, "dash_intro")).replace("__MUTE__", &page_word(&root, "dash_mute")))
+        .with_html(if console_mode() { DASH_HTML } else { HTML }.replace("__COVER__", &cover_in_page(&root)).replace("__CITY__", &cover_plain()).replace("__THEME__", &theme_word(&root)).replace("__INTRO__", &page_word(&root, "dash_intro")).replace("__MUTE__", &page_word(&root, "dash_mute")))
         .with_background_color((15, 10, 24, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| handle(req.body(), &ipc_root, &ipc_proxy))
@@ -2894,6 +2899,9 @@ mod tests {
         assert!(super::backend::set_cover(&root, Some(&root.join("x.gif"))).is_err());
         super::backend::set_cover(&root, None).unwrap();
         assert!(super::cover(&root).starts_with("data:image/svg+xml;base64,"));
+        // The city written a second time into the console page fits in what is counted for it.
+        assert_eq!(super::CITY_IN_PAGE, super::cover_plain().len());
+        assert_eq!(super::DASH_HTML.matches("__CITY__").count(), 1, "the console page names the built-in city once");
         // A cover too large for the page's own text leaves the built-in one there.
         assert!(super::COVER_IN_PAGE > 2 * super::cover_plain().len() && super::DASH_HTML.len().max(super::HTML.len()) + super::COVER_IN_PAGE <= 1_500_000, "the page with a cover stays under what the web view takes");
         std::fs::write(root.join("cover.png"), vec![0u8; super::COVER_IN_PAGE]).unwrap();
