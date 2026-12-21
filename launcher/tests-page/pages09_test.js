@@ -55,8 +55,12 @@ const reach=(p,lang,vodka)=>{const seen=new Set();for(const st of STATES){feed(p
 // Lot x-regl regroups Réglages by task: Avancé's lines go into Monde et détails' fold (POURQUOI.md §4, « Avancé (80 lignes) → Monde
 // et détails › Réglages fins du moteur »), so no section adv; Affichage is shown when it has lines (in these messages none: the
 // upscaler is in Image et fluidité). Their lines are all counted here.
+// Lot x-fin: Jouer with no engine says AUCUN MOTEUR and has one button, « Choisir un moteur » (xwchoose: POURQUOI.md §3, « Un mot
+// géant dit l'état : … AUCUN MOTEUR »; the mockup's hd_home_noengine), which opens the engines' screen of the first configuration:
+// install there, or show its folder. So Larp's and Vodka's install lines and « Montrer son dossier » (einst, vinst, eatt) leave
+// Jouer; they stay on Moteurs (elinst on each card, edetect) and in that screen.
 for(const lang of ["fr","en","es"])for(const vodka of [false,true]){
-  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all"&&x!=="engsel"&&x!=="section adv"&&x!=="section image"&&!(/^mod:/.test(x)&&now.has("mx:file:"+x.slice(4).split("/").pop())));
+  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all"&&!(["einst","vinst","eatt"].includes(x)&&now.has("xwchoose")&&now.has("edetect"))&&x!=="engsel"&&x!=="section adv"&&x!=="section image"&&!(/^mod:/.test(x)&&now.has("mx:file:"+x.slice(4).split("/").pop())));
   ok(before.size>60&&!lost.length,lang+(vodka?" with Vodka":"")+" lines lost: "+J(lost)+" of "+before.size);}
 
 // 2. The six pages, in their order and in each language; LB/RB and the tab bar step through them (lot x-struct: the nine tabs of

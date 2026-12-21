@@ -749,15 +749,9 @@ body.onhome .emotif{opacity:.5}body:not(.onhome) .emotif{opacity:.7}
 @keyframes ewout{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-16vh)}}
 @keyframes ewin{from{opacity:0;transform:translateX(20vh)}to{opacity:1;transform:none}}
 @keyframes epin{from{opacity:0}to{opacity:.85}}
-html.ewipe .ecard{animation:ecard .62s var(--ease) both}
-html.ewipe .ecard:nth-child(2){animation-delay:.06s}html.ewipe .ecard:nth-child(3){animation-delay:.12s}html.ewipe .ecard:nth-child(n+4){animation-delay:.18s}
-html.ewipe .ecard.chosen{animation-name:ecardpick}
-@keyframes ecard{from{opacity:.4;transform:translateY(.8rem)}to{opacity:1;transform:none}}
-@keyframes ecardpick{0%{opacity:.6;transform:scale(.97)}60%{opacity:1;transform:scale(1.02)}100%{transform:none}}
 /* Fewer animations: the names crossfade in place (the colours change at once). None: at once. */
 html[data-motion="reduced"] .emotif.go .ew.was{animation:efadeout .25s linear both}
 html[data-motion="reduced"] .emotif.go .ew.now,html[data-motion="reduced"] .emotif.go .ep{animation:efadein .3s linear both}
-html[data-motion="reduced"] .ecard,html[data-motion="none"] .ecard{animation:none!important}
 html[data-motion="none"] .emotif .ew,html[data-motion="none"] .emotif .ep{animation:none!important}
 @keyframes efadeout{from{opacity:1}to{opacity:0}}@keyframes efadein{from{opacity:0}}
 /* The chosen engine named at the top, in its own colour. */
@@ -765,39 +759,6 @@ html[data-motion="none"] .emotif .ew,html[data-motion="none"] .emotif .ep{animat
   font:600 .9rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--foam);white-space:nowrap}
 .echip.on{display:flex}
 .echip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--e-a1,var(--flamingo));box-shadow:0 0 .7rem var(--e-a1,var(--flamingo))}
-/* The Moteurs page: a card per engine side by side, then the one in view's actions and settings, and on the right what is
-   common to all and the text of the line in focus. */
-.page.veng{grid-template-rows:auto minmax(0,1fr)}
-.ecards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1.4rem}
-.ecard{--glow:var(--e-glow);--warm:var(--e-warm);position:relative;overflow:hidden;min-height:14.5rem;padding:1.4rem 1.6rem 1.3rem;border-radius:1.3rem;cursor:pointer;
-  display:flex;flex-direction:column;gap:.5rem;color:var(--e-foam);border:1px solid rgba(var(--e-glow),.3);
-  background:linear-gradient(155deg,rgba(var(--e-glow),.26),rgba(var(--e-deep),.94) 58%);transition:transform var(--t-fast,.12s) var(--ease)}
-.ecard::before{content:"";position:absolute;inset:0;background:var(--e-pat);opacity:.5;pointer-events:none;
-  -webkit-mask:linear-gradient(200deg,#000,transparent 72%);mask:linear-gradient(200deg,#000,transparent 72%)}
-.ecard>*{position:relative}
-.ecard .eword{position:absolute;right:-.5rem;bottom:-1.7rem;font:800 7.5rem/.8 var(--display);color:transparent;-webkit-text-stroke:2px rgba(var(--e-glow),.14);white-space:nowrap;pointer-events:none}
-.etop{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
-.ename{font:700 2rem/1 var(--display);letter-spacing:.02em}
-.echp{font:600 .8rem var(--display);letter-spacing:.08em;text-transform:uppercase;padding:.25rem .7rem;border-radius:1rem;border:1.5px solid rgba(var(--e-glow),.6);color:var(--e-a1);white-space:nowrap}
-.ecard.chosen .echp{background:linear-gradient(100deg,var(--e-a2),var(--e-a1));color:var(--e-ink);border-color:transparent}
-.ecard.up .echp{border-color:var(--e-a2);color:var(--e-a2)}
-.ecard.off .echp{border-color:rgba(255,255,255,.28);color:var(--e-dim)}
-.ewho{color:var(--e-dim);font-size:1.05rem;line-height:1.35}
-.evar{color:var(--e-faint);font-size:.95rem}.evar:empty,.ewarn:empty{display:none}
-.ewarn{color:#ffb3b3;font-size:.95rem;line-height:1.35}
-.efacts{display:flex;gap:.6rem 1.8rem;flex-wrap:wrap;margin-top:auto;padding-top:.6rem}
-.efacts small{display:block;font:600 .72rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--e-faint)}
-.efacts b{display:block;font:600 1.2rem var(--display);font-variant-numeric:tabular-nums;color:var(--e-foam)}
-.efacts .up b{color:var(--e-a2)}.efacts .todo b{color:var(--e-a2)}
-.ecard.off{background:linear-gradient(155deg,rgba(var(--e-glow),.1),rgba(var(--e-deep),.9) 58%)}.ecard.off .ename{opacity:.78}
-.ecard.chosen{box-shadow:0 0 0 .2rem var(--e-a1),0 1.4rem 3.6rem -1rem rgba(var(--e-glow),.6)}
-.ecard.on{transform:translateY(-.35rem);box-shadow:0 0 0 .25rem var(--foam),0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
-.ecard.chosen.on{box-shadow:0 0 0 .2rem var(--e-a1),0 0 0 .45rem var(--foam),0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
-html[data-motion="reduced"] .ecard.on{transform:none}
-.erest{display:grid;grid-template-columns:minmax(0,1fr) minmax(22rem,30rem);gap:1.4rem;min-height:0}
-.epane{display:none;flex-direction:column;min-height:0;flex:1}.epane.show{display:flex}
-.epane .vbtns{margin-bottom:.4rem}
-.eside .vdet{margin-top:auto}
 /* Motion: a few durations and the page's one easing (--ease) for everything that moves, so that the focus, the sections,
    the values and the windows move alike. Only transform and opacity are animated, never the layout. The focus moves on the
    press; what shows it glides after it and never holds it up. Système, Apparence, "Animations": all of it, reduced (fades,
@@ -980,14 +941,12 @@ html[data-motion="reduced"] .hints>#status,html[data-motion="none"] .hints>#stat
 html[data-motion="reduced"] #xfr i,html[data-motion="none"] #xfr i{transition:none}
 /* Where the frame stands, the rings of the elements' own focus stand aside (they come back with the mouse). */
 html.xfr .btn.on::after{opacity:0}
-html.xfr .ecard.on,html.xfr .ecard.chosen.on{box-shadow:0 0 0 .2rem var(--e-a1),0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
-html.xfr .ecard.on:not(.chosen){box-shadow:0 1.6rem 4rem -1rem rgba(var(--e-glow),.7)}
 html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
 /* One hover and focus language: the mouse moves the focus, so a hover and the pad's focus look the same. 220 ms, eased, and
    only position, size, opacity and brightness move. Rows slide a touch and their name lights up; tabs rise a hair; buttons
    grow a little and brighten; Play grows less; the engines' cards rise, grow a little and glow; the home screen's cards,
    tiles and pictures rise a little. Less motion: the colours change at once and nothing moves. */
-.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn{
+.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn{
   transition:transform var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov),opacity var(--t-hov) var(--e-hov),background .15s linear,color .15s linear}
 .row>.l,.vline>span:first-child{display:inline-block}
 .list>.row:not(.on)>.l{opacity:.88}
@@ -999,12 +958,8 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
 .btn.hnews.on,.btn.hfr.on,.btn.hnews.on:not(.main),.btn.hfr.on:not(.main){transform:translateY(-.3rem) scale(1.02);filter:none}
 .vbtn.on,.ask .ok.on,.ask .ok:hover{transform:scale(1.035);filter:brightness(1.12)}
 .vtrf.on,.vtile.on,.vthumb.on{transform:translateY(-.3rem) scale(1.02)}
-.ecard::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
-  box-shadow:0 0 0 .18rem var(--e-a1),0 1.4rem 3.6rem -.6rem rgba(var(--e-glow),.65);transition:opacity var(--t-hov) var(--e-hov)}
-.ecard.on{transform:translateY(-.6rem) scale(1.025)}.ecard.on::after{opacity:1}
-.ecard:not(.on) .efacts{opacity:.86;transition:opacity var(--t-hov) var(--e-hov)}.ecard.on .efacts{opacity:1}
-html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn),
-html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn){transform:none!important;transition:none}
+html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn),
+html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset,.xpcard,.xpcopy,.xptile,.xpshot,.xpst,.xpchk,.xpbtn){transform:none!important;transition:none}
 /* A page drawn again in place (a value changed, an engine chosen, news from the host): it shows its state, it does not move
    into it again. The class is on for two frames after such a drawing (the page's script). */
 .page.notr,.page.notr *,.page.notr *::before,.page.notr *::after{transition:none!important}
@@ -1067,13 +1022,6 @@ html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.v
 /* A backdrop of the player's own (a picture, a video): a shade under the left side, the engine's name in Bahnschrift. */
 html.xcustom body.onhome .frame::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(5,6,10,.78),rgba(5,6,10,.35) 46%,transparent 70%)}
 html.xcustom .emotif .ew{font-family:Bahnschrift,var(--display);font-weight:700}
-/* Moteurs: the current engine's card wears its band, its header lit, and stands a little higher; the focus stays its own sign. */
-.ecard.chosen{transform:translateY(-.45rem)}
-.ecard.chosen::before{content:attr(data-cur);position:absolute;inset:0 0 auto 0;opacity:1;z-index:2;-webkit-mask:none;mask:none;mix-blend-mode:normal;padding:.55rem 1.2rem;border-radius:var(--r-card) var(--r-card) 0 0;
-  background:linear-gradient(100deg,var(--e-a1),color-mix(in srgb,var(--e-a1) 70%,#fff));
-  font:700 .95rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#0b0d12}
-.ecard.chosen{padding-top:3.5rem}
-.ecard.chosen{box-shadow:0 0 0 .14rem var(--e-a1),0 1.6rem 4rem -1rem rgba(var(--e-glow),.55)}
 /* The windows of the gestures: actions near what has the focus, the launcher's menu at the left, the quick settings and the
    friends at the right, over a light veil. */
 .xso{position:fixed;inset:0;z-index:58;display:none;background:rgba(4,5,8,.38)}
@@ -1474,6 +1422,121 @@ html.xcustom body.onhome .emotif{opacity:.92}
 html.xpveil body.onhome .vdim{background:linear-gradient(90deg,rgba(var(--shade),.9),rgba(var(--shade),.6) 40%,rgba(var(--shade),.45)),linear-gradient(0deg,rgba(var(--shade),.9),transparent 40%)}
 html.xpveil body:not(.onhome) .vdim{background:rgba(var(--shade),.94)}
 /* end lot x-partie */
+/* lot x-fin */
+/* --- The first start (the mockup's four screens) and the engines' block it shares with Moteurs. A full screen on the
+   night of the engine in use (or a neutral one before any), one question a screen: the mark and « Première configuration »,
+   the four steps, the title as a road sign, its line, the content, the buttons, the keys. The block alone (Moteurs) is the
+   same parts in a window over the dimmed page. --- */
+.setup.xw{z-index:66;align-items:stretch;justify-content:stretch;background:linear-gradient(180deg,var(--night),color-mix(in srgb,var(--night) 78%,#000));backdrop-filter:none}
+.setup.xw .box.xwbox{flex:1;width:auto;max-width:none;max-height:none;height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:3.4rem var(--padx) 0;border:0;border-radius:0;
+  background:none;box-shadow:none;overflow:hidden;animation:none}
+.setup.xw.show .box.xwbox{animation:xwin var(--t-page) var(--e-hov) both}
+@keyframes xwin{from{opacity:0;transform:translateY(1.2rem)}to{opacity:1;transform:none}}
+.xwtop{display:flex;align-items:center;gap:1.4rem;font:500 1.2rem var(--display);color:var(--tx3)}
+.xwtop .sp{flex:1}
+.xwmark{width:2.7rem;height:2.7rem;border-radius:.55rem;display:grid;place-items:center;font:800 1.15rem var(--display);color:var(--ink);background:linear-gradient(135deg,var(--a1),var(--a2))}
+.xwskip{font:600 1.05rem var(--display);color:var(--tx2);padding:.5rem 1rem;border-radius:var(--r-ctl);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer;transition:color .15s linear,background .15s linear}
+.xwskip:hover{color:var(--tx1);background:var(--fill2)}
+.xwsteps{display:flex;align-items:center;gap:.6rem;margin-top:2.2rem;font:500 1.15rem var(--display);color:var(--tx3)}
+.xwsteps i{width:4rem;height:.3rem;border-radius:1rem;background:var(--fill2);position:relative;overflow:hidden}
+.xwsteps i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,var(--a1),var(--a2));transform:scaleX(0);transform-origin:0 50%;transition:transform var(--t-page) var(--e-hov)}
+.xwsteps i.d::after{transform:none}
+.xwsteps span{margin-left:1rem}
+.setup.xw h2{font:800 6.2rem/.95 var(--display);font-stretch:75%;letter-spacing:-.005em;text-transform:uppercase;color:var(--tx1);margin:2.4rem 0 1rem}
+.setup.xw .su-sub{font:500 1.5rem/1.4 var(--display);color:var(--tx2);max-width:74rem;margin:0}
+.setup.xw #su-list{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:none;margin-top:2.4rem;padding:.4rem .6rem 1.4rem;margin-left:-.6rem;margin-right:-.6rem}
+.setup.xw .su-foot:empty{display:none}
+.xwkeys{flex:none;display:flex;align-items:center;gap:2rem;height:5.2rem;margin:0 calc(-1 * var(--padx));padding:0 var(--padx);border-top:1px solid var(--line2);
+  font:500 1.08rem var(--display);color:var(--tx2);background:rgba(0,0,0,.18)}
+.xwkeys span{display:inline-flex;align-items:center;gap:.6rem}.xwkeys span:first-child{color:var(--tx1);font-weight:600}
+.xwkeys kbd.xg{font-size:1rem}
+/* The buttons: the main one in the engine's colours, the others quiet; a switch: a track and its knob sliding. */
+.setup.xw .su-b{display:inline-flex;align-items:center;gap:.6rem;padding:.85rem 1.4rem;border-radius:var(--r-ctl);border:0;background:var(--fill);
+  box-shadow:inset 0 0 0 1px var(--line2);font:600 1.15rem var(--display);color:var(--tx1);cursor:pointer;
+  transition:transform var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov),background .15s linear,box-shadow .15s linear}
+.setup.xw .su-b.main{background:linear-gradient(100deg,var(--a1),var(--a2));color:var(--ink);box-shadow:none;font-weight:700}
+.setup.xw .su-b.off{opacity:.45}
+.setup.xw .su-b.cur:not(.xwsw){box-shadow:inset 0 0 0 2px var(--a1);color:var(--tx1)}
+.setup.xw .su-b.on{transform:scale(1.035);filter:brightness(1.12);box-shadow:inset 0 0 0 2px var(--a1),0 0 1.6rem -.2rem color-mix(in srgb,var(--a1) 55%,transparent)}
+.setup.xw .su-b.main.on{box-shadow:0 0 0 .2rem var(--tx1),0 0 2rem -.2rem color-mix(in srgb,var(--a1) 70%,transparent)}
+html.xfr .setup.xw .su-b.on{box-shadow:none}html.xfr .setup.xw .su-b.main.on{box-shadow:none}
+.setup.xw .su-b:active,.setup.xw .su-b.press{transform:scale(.97);filter:brightness(.95)}
+.setup.xw .su-b.xwlink{padding:.35rem .2rem;background:none;box-shadow:none;color:var(--tx2);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:.3em;font-weight:600;font-size:1.02rem}
+.setup.xw .su-b.xwlink.on{color:var(--tx1);text-decoration-color:var(--a1);transform:none}
+.setup.xw .su-b.xwsw{gap:.8rem;padding:.55rem .8rem;background:none;box-shadow:none;font-size:1.02rem;color:var(--tx2)}
+.setup.xw .su-b.xwsw.cur{color:var(--tx1)}
+.setup.xw .su-b.xwsw.on{background:var(--fill2);transform:none}
+.xwtg{position:relative;flex:none;width:3.1rem;height:1.7rem;border-radius:99rem;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line2);transition:background var(--t-value) var(--e-hov)}
+.xwtg b{position:absolute;top:.2rem;left:.2rem;width:1.3rem;height:1.3rem;border-radius:50%;background:var(--tx2);transition:transform var(--t-value) var(--e-hov),background var(--t-value) linear}
+.xwsw.cur .xwtg{background:linear-gradient(100deg,var(--a1),var(--a2));box-shadow:none}
+.xwsw.cur .xwtg b{transform:translateX(1.4rem);background:#fff}
+.xwsw.off{opacity:.42}
+.xwacts{display:flex;flex-wrap:wrap;gap:1rem;margin-top:2rem}
+.xwacts .su-b{min-height:3.2rem}
+/* A card that says where a thing stands: a disc (✓ ok, ! to do), its title and its line. */
+.xwcard{display:flex;align-items:center;gap:1.6rem;padding:1.6rem 1.8rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);max-width:80rem}
+.xwcard .xwic{flex:none;width:3.4rem;height:3.4rem;border-radius:50%;display:grid;place-items:center;font:800 1.6rem var(--display);background:var(--fill2);color:var(--tx2)}
+.xwcard.ok .xwic{background:var(--ok);color:#06230f}.xwcard.bad .xwic{background:var(--warn);color:#2a1500}
+.xwcard b{display:block;font:700 1.6rem var(--display);color:var(--tx1);overflow-wrap:anywhere}.xwcard span{display:block;margin-top:.3rem;font:500 1.1rem var(--display);color:var(--tx3)}
+/* The engines' block: what was found (two switches each), what was not (two buttons each), side by side when there is room. */
+.xwblock{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:2rem;align-items:start;max-width:120rem}
+.setup.xwd .xwblock,.xwblock:has(>.xwfd:only-of-type){grid-template-columns:minmax(0,1fr)}
+@media (max-aspect-ratio:16/10){.xwblock{grid-template-columns:minmax(0,1fr)}}
+.xwfd{display:flex;flex-direction:column;gap:.2rem;padding:1.3rem 1.5rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2)}
+.xwfd h3{display:flex;align-items:baseline;gap:.8rem;margin:0 0 .6rem;font:700 1.35rem var(--display);color:var(--tx1)}
+.xwfd h3 span{font:500 1rem var(--display);color:var(--tx3)}
+.xwrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4rem 1.4rem;padding:1rem 0;border-top:1px solid var(--line2)}
+.xwrow .xwname b{display:block;font:700 1.45rem var(--display);font-stretch:85%;color:var(--e-a1,var(--tx1))}
+.xwrow .xwname span{display:block;margin-top:.25rem;font:500 1rem var(--display);color:var(--tx3);overflow-wrap:anywhere}
+.xwrow .xwname .xwdir{font-family:Consolas,"Cascadia Mono",monospace;font-size:.95rem;color:var(--tx2)}
+.xwrow .xwsws,.xwrow .xwbtns{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:.35rem .6rem}
+.setup.xw:not(.xwd) .xwblock:has(>.xwfd:only-of-type) .xwrow{padding:.8rem 0}
+.xwrow .xwnote{grid-column:1/-1;font:500 .95rem var(--display);color:var(--tx3)}
+.xwrow.has .xwname b::after{content:" ✓";color:var(--ok)}
+.xwrow:not(.take) .xwname b{opacity:.75}.xwnf .xwrow .xwname b,.xwrow.take .xwname b{opacity:1}
+.xwfd .xwwait,.xwfd .xwnone{padding:1rem 0;border-top:1px solid var(--line2);font:500 1.1rem var(--display);color:var(--tx2)}
+.xwfd .xwwait::before{content:"";display:inline-block;width:1rem;height:1rem;margin-right:.8rem;vertical-align:-.1rem;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--a1);animation:xwspin .9s linear infinite}
+@keyframes xwspin{to{transform:rotate(1turn)}}
+.xwmore{display:flex;flex-wrap:wrap;gap:1.4rem;padding-top:.8rem;border-top:1px solid var(--line2)}
+.xwblock>.xwnote,.setup.xw #su-list>.xwnote{grid-column:1/-1;font:500 1.02rem var(--display);color:var(--tx3);margin:0}
+/* The settings advised: one line each, its name, its value. */
+.xwrec{display:grid;grid-template-columns:auto 1fr;gap:1rem 3rem;max-width:60rem;padding:1.6rem 1.8rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);font:500 1.3rem var(--display)}
+.xwrec .xwrr{display:contents}.xwrec .xwrr span{color:var(--tx2)}.xwrec .xwrr b{color:var(--tx1);font-weight:700}
+/* The end: each thing asked, where it stands, its bar while under way. */
+.xwjob{max-width:80rem;padding:1.3rem 1.6rem;margin-bottom:1rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2)}
+.xwjh{display:flex;align-items:baseline;justify-content:space-between;gap:2rem}
+.xwjh b{font:700 1.35rem var(--display);color:var(--tx1)}.xwjh span{font:600 1.05rem var(--display);color:var(--tx3)}
+.xwjob.done .xwjh span{color:var(--ok)}.xwjob.err .xwjh span{color:var(--bad)}.xwjob.busy .xwjh span{color:var(--tx1)}
+.xwjob.done .xwjh b::before{content:"✓ ";color:var(--ok)}
+.xwbar{position:relative;height:.6rem;margin-top:1rem;border-radius:1rem;background:var(--fill2);overflow:hidden}
+.xwbar i{position:absolute;top:0;bottom:0;left:0;width:34%;border-radius:inherit;background:linear-gradient(90deg,var(--e-a1,var(--a1)),var(--e-a2,var(--a2)));animation:xwflow 1.5s ease-in-out infinite}
+.xwbar.pc i{animation:none;transition:width .6s var(--e-hov)}
+@keyframes xwflow{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+.xwmsg{margin:.7rem 0 0;font:500 1.05rem var(--display);color:var(--bad)}
+/* The block alone (Moteurs): a window over the dimmed page, from where it was called. */
+.setup.xw.xwd{background:rgba(0,0,0,.55);backdrop-filter:blur(10px);align-items:center;justify-content:center}
+.setup.xw.xwd .box.xwbox{flex:none;height:auto;max-height:90vh;width:min(96rem,92vw);padding:2.2rem 2.6rem 0;border-radius:var(--r-card);background:rgba(16,19,26,.97);box-shadow:inset 0 0 0 1px var(--line2),0 2rem 6rem rgba(0,0,0,.6)}
+.setup.xw.xwd .xwskip{display:none}
+.setup.xw.xwd h2{font-size:2.6rem;margin:1.4rem 0 .6rem;text-transform:none;font-stretch:100%}
+.setup.xw.xwd .su-sub{font-size:1.2rem}
+.setup.xw.xwd #su-list{margin-top:1.4rem}
+.setup.xw.xwd .xwkeys{height:4.2rem;margin:0 -2.6rem;padding:0 2.6rem;border-radius:0 0 var(--r-card) var(--r-card)}
+.setup.xw.xwd.show .box.xwbox{animation:xwpop var(--t-card) var(--e-hov) both}
+@keyframes xwpop{from{opacity:0;transform:translateY(1rem) scale(.97)}to{opacity:1;transform:none}}
+/* The focus frame over the window. */
+html.xwon #xfr{z-index:67}
+/* Jouer with no engine: grey, the plate « Choisir un moteur » in white. */
+html.xnoeng .page.home .xverd h1{color:rgba(255,255,255,.82)}
+html.xnoeng .page.home .playline .btn.main{width:auto;min-width:27rem;padding:0 2.4rem;background:rgba(255,255,255,.06);color:var(--tx1);
+  box-shadow:inset 0 0 0 .2rem rgba(255,255,255,.75),0 0 2.4rem -.4rem rgba(255,255,255,.35);border-radius:var(--r-plate)}
+html.xnoeng .page.home .playline .btn.main::before{content:"+";margin-right:1.2rem;font-weight:500}
+/* Less motion: the screens come at once, the knob jumps, the bars stand. */
+html[data-motion="reduced"] .setup.xw *,html[data-motion="none"] .setup.xw *,html[data-motion="reduced"] .setup.xw .box,html[data-motion="none"] .setup.xw .box{animation-duration:0s!important;transition-duration:0s!important}
+@media (prefers-reduced-motion:reduce){.setup.xw *,.setup.xw .box{animation-duration:0s!important;transition-duration:0s!important}}
+.xpold{margin:1rem 0 0;font-size:1.25rem;color:var(--dim,#9aa3b2)}
+/* C. Motion. While the engine's wipe plays, nothing fades its colours on its own: the new side is the new engine's at once. */
+html.ewipe *,html.ewipe *::before,html.ewipe *::after{transition:none!important}
+/* end lot x-fin */
 </style>
 </head>
 <body>
@@ -7012,6 +7075,393 @@ if(document.addEventListener)document.addEventListener("visibilitychange",()=>vi
 {const w0=xrWhy;xrWhy=function(r){if(r&&(r.id==="bgfile"||r.id==="bgveil")&&!xpBg())return T("xpBgOnly");return w0.apply(this,arguments);};}
 {const h0=xrHidden;xrHidden=function(r){if(r&&["cov","covr","vid","vidr"].includes(r.id)&&SECS[sec]&&SECS[sec].id==="sys")return true;return h0.apply(this,arguments);};}
 /* end lot x-partie */
+/* lot x-fin */
+// --- The last lot of the redesign (the mockup's lots 2, 9 and 10): the first start in four full screens and the engines'
+// block it shares with Moteurs, Jouer with no engine, one word per thing in the three languages, the final motion, the sweep.
+
+// ===== A. The first start =====
+// Four screens, one question each: the game, the engines (what the launcher found on this PC and what it did not), the
+// settings, the end. The engines' screen is the block Moteurs shows too (its « Installer » on a card, « Rechercher les moteurs
+// déjà installés »), alone in the same window there. The host is asked what it was asked before: pick_game, detect,
+// engine_import (with the saves' choice), engine_update / vodka_install / bogdy_install / mandy_install, larp_recommend.
+// XW: the screen (1 to 4; 0: the block alone), what each find becomes (take: brought into the launcher; saves: its saves
+// with it), the engines asked to be installed, the finds of the first look, the queue of what was asked and where each stands.
+var XW={step:0,first:false,finds:null,capped:false,pick:[],inst:{},queue:[],res:[],cur:-1,from:0};
+const XWE=["larp","vodka","bogdy","mandy"],xwCap=s=>s.charAt(0).toUpperCase()+s.slice(1),
+  // The engines the launcher can offer here: Larp, Vodka always; VIctory Bogdy and Mandy where the host knows them.
+  xwEngs=()=>XWE.filter(e=>e==="bogdy"?!!bog():e==="mandy"?!!man():true),
+  // Larp's line names the build its install takes (the one for this card), as Jouer's install line did.
+  xwWho=e=>T("eWho"+xwCap(e))+(e==="larp"&&eOffer()?" · "+T("engInstallSub",eName(esrc())):"")+(e==="larp"&&eHasFork()&&eCard()==="city-arc"?" · "+T("engArcShort"):""),xwCanDl=e=>e==="larp"?eOffer():true,
+  xwJoin=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" "+T("xwAnd")+" "+a[a.length-1],
+  xwDir=p=>String(p||"").replace(/[\\/][^\\/]*$/,"");
+// The window made for the four screens once: its top (the mark, the name, the steps, « Passer »), the title and its line,
+// the content, the buttons, the keys.
+function xwBox(){const o=$("setup");if(!o||o._xw)return;o._xw=true;
+  o.innerHTML='<div class="box xwbox"><div class="xwtop"><span class="xwmark">VI</span><span class="xwk" id="xw-k"></span><span class="sp"></span><span class="xwskip" id="xw-skip"></span></div>'+
+    '<div class="xwsteps" id="xw-steps"><i></i><i></i><i></i><i></i><span id="xw-n"></span></div><h2 id="su-title"></h2><p class="su-sub" id="su-sub"></p>'+
+    '<div id="su-list"></div><div class="su-foot" id="su-foot"></div><div class="xwkeys" id="xw-keys"></div></div>';
+  const s=$("xw-skip");if(s)s.onclick=()=>{if(XW.step)xwSkipAsk();else setupClose();};}
+// Opened at a screen (1 the game, 2 the engines), from the first start, Jouer with no engine, the launcher's menu, Diagnostic.
+function xwOpen(step,first){if(!S||RUN||TOUR)return SND.no();if(NEWS)newsClose();if(XS&&XS.kind)xsClose(true);
+  XW.step=step||1;XW.first=!!first;XW.from=XW.step;SETUP=true;SUFID="";SUERR="";DET.show=false;xwBox();const o=$("setup");o.classList.add("show");o.classList.add("xw");o.classList.remove("xwd");
+  const H=document.documentElement;if(H&&H.classList)H.classList.add("xwon");SND.open();xwLook();setupDraw();}
+// The engines' first look, once a start (and again when asked): its finds kept for the screen.
+function xwLook(again){if(DET.waiting||engBusy())return;if(XW.finds&&!again)return;DET.asked=true;
+  Object.assign(DET,{mode:"first",engine:"",dl:null,was:true,show:false,waiting:true,finds:[],tick:[],capped:false,queue:[]});post("detect",{});}
+setupOpen=function(){xwOpen(1);};
+setupClose=function(force){if(!SETUP)return;if(DET.show&&XW.step&&!force){DET.show=false;DET.mode="";SUFID="";return setupDraw();}
+  SETUP=false;DET.show=false;const o=$("setup");o.classList.remove("show");o.classList.remove("xwd");const H=document.documentElement;if(H&&H.classList)H.classList.remove("xwon");
+  XW.step=0;SND.back();draw();};
+// The game started (or its screen over it): the window goes, whatever it shows.
+{const h=window.host;window.host=m=>{h(m);if(SETUP&&m&&(m.type==="running"||(m.type==="overlay"&&m.mode!=="none")))setupClose(true);};}
+// The block alone (Moteurs): the finds of the look asked from there, or what was not found.
+detShow=function(){DET.show=true;SUFID="";xwBox();const o=$("setup");if(!SETUP){SETUP=true;XW.step=0;SND.open();}
+  if(!XW.step){o.classList.add("xwd");const H=document.documentElement;if(H&&H.classList)H.classList.add("xwon");}o.classList.add("show");o.classList.add("xw");setupDraw();};
+detHide=function(){DET.show=false;SUFID="";if(XW.step)return setupDraw();SETUP=false;const o=$("setup");o.classList.remove("show");o.classList.remove("xwd");
+  const H=document.documentElement;if(H&&H.classList)H.classList.remove("xwon");draw();};
+// Nothing found before an install: its question as before (download it, or show its folder).
+// The first start's look: kept for the engines' screen (a take for each first find of an engine the launcher does not have,
+// its saves with it when it has some), not shown in a window of its own.
+{const g0=detGot;detGot=function(m){if(DET.waiting&&DET.mode==="first"&&XW.step){DET.waiting=false;DET.mode="";if(STK==="dtLooking")setStatus("");
+    const all=(Array.isArray(m.finds)?m.finds:[]).filter(f=>f&&DETE.includes(f.engine)&&!f.same&&typeof f.folder==="string");
+    XW.finds=all;XW.capped=!!m.capped;XW.pick=all.map((f,i)=>({take:!detHas(f.engine)&&all.findIndex(g=>g.engine===f.engine)===i,saves:!!f.saves}));return setupDraw();}
+  DET.none=false;if(DET.mode==="scan"){const all=(Array.isArray(m.finds)?m.finds:[]).filter(f=>f&&DETE.includes(f.engine)&&!f.same&&typeof f.folder==="string");
+    XW.pick=all.map((f,i)=>({take:!detHas(f.engine)&&all.findIndex(g=>g.engine===f.engine)===i,saves:!!f.saves}));}
+  return g0.apply(this,arguments);};}
+// A scan from Moteurs that finds nothing still shows the block: what can be installed or shown.
+{const g0=detGot;detGot=function(m){const scan=DET.waiting&&DET.mode==="scan",n=(Array.isArray(m.finds)?m.finds:[]).filter(f=>f&&DETE.includes(f.engine)&&!f.same).length;
+  const r=g0.apply(this,arguments);if(scan&&!n&&!SETUP){DET.mode="scan";DET.finds=[];DET.none=true;detShow();}return r;};}
+
+// --- The block: what was found (each with « Reprendre dans le launcher » and « Récupérer ses sauvegardes »), what was not
+// (« Choisir le dossier… » or « Installer »), what the launcher already has. `ctx`: wiz (the second screen), want (one
+// engine, before its install), scan (the four, asked from Moteurs). `finds`: the finds shown; `pick`: their switches.
+function xwSw(box,id,on,label,act,off){suItem(box,id,()=>{if(off)return SND.no();act(!on);},"xwsw"+(on?" cur":"")+(off?" off":""),d=>{d.innerHTML='<i class="xwtg"><b></b></i><span></span>';
+  const s=d.querySelector("span");if(s)s.textContent=label;d.setAttribute("role","switch");d.setAttribute("aria-checked",on?"true":"false");});
+  const it=SUI[SUI.length-1];it.sw=v=>{if(off||v===on)return false;act(v);return true;};}
+function xwBlock(list,ctx,finds,pick){const want=ctx==="want",only=want?[DET.engine]:xwEngs();
+  const fd=suEl("div","xwfd"),h=suEl("h3","",T("xwFound"));fd.appendChild(h);list.appendChild(fd);
+  if(ctx==="wiz"&&DET.waiting&&!finds)fd.appendChild(suEl("div","xwwait",T("xwLooking")));
+  const shown=(finds||[]).map((f,i)=>[f,i]).filter(([f])=>!want||f.engine===DET.engine);
+  if(finds&&!shown.length)fd.appendChild(suEl("div","xwnone",T(want?"xwNoneOne":"xwNone",engName(DET.engine))));
+  h.appendChild(suEl("span","",shown.length?T("xwNFound",shown.length):""));
+  shown.forEach(([f,i])=>{const p=pick[i]||{take:false,saves:false},r=suEl("div","xwrow"+(p.take?" take":""));r.setAttribute("data-engine",f.engine);
+    const n=suEl("div","xwname");n.appendChild(suEl("b","",detName(f)));n.appendChild(suEl("span","xwdir",f.short||f.folder));
+    n.appendChild(suEl("span","",detComes(f)+(detHas(f.engine)?" · "+T("xwHas"):"")));r.appendChild(n);const sw=suEl("div","xwsws");r.appendChild(sw);
+    xwSw(sw,"tk:"+i,p.take,T("xwTake"),v=>{(finds||[]).forEach((g,j)=>{if(v&&j!==i&&g.engine===f.engine)pick[j].take=false;});p.take=v;SND.move();setupDraw();});
+    xwSw(sw,"sv:"+i,p.take&&p.saves,T("xwSaves"),v=>{p.saves=v;SND.move();setupDraw();},!p.take||!f.saves);
+    if(!f.saves)r.appendChild(suEl("span","xwnote",T("xwNoSaves")));fd.appendChild(r);});
+  if(ctx!=="want"){const a=suEl("div","xwmore");fd.appendChild(a);suItem(a,"again",()=>{if(DET.waiting)return SND.no();if(ctx==="wiz"){SND.pick();xwLook(true);setupDraw();}else{detHide();detLook("scan");}},"xwlink",d=>{d.textContent=T(DET.waiting?"dtLooking":"xwAgain");});
+    suItem(a,"pick",()=>{if(ctx!=="wiz")detHide();detPick("");},"xwlink",d=>{d.textContent=T("xwPickAny");});}
+  // Not found (or not taken): install it, or show its folder. The ones the launcher already has, said.
+  const nf=suEl("div","xwfd xwnf"),h2=suEl("h3","",T(want?"xwOr":"xwNotFound"));nf.appendChild(h2);let n=0;
+  only.forEach(e=>{if(!want&&shown.some(([f])=>f.engine===e))return;const has=detHas(e),r=suEl("div","xwrow"+(has?" has":""));r.setAttribute("data-engine",e);
+    const nm=suEl("div","xwname");nm.appendChild(suEl("b","",engName(e)));nm.appendChild(suEl("span","",has?T("xwHasTag",(engList().find(x=>x.id===e)||{}).tag||""):xwWho(e)));r.appendChild(nm);
+    if(!has){const b=suEl("div","xwbtns");r.appendChild(b);
+      // The owner's rule: nothing is downloaded for an engine already found on this PC.
+      if(xwCanDl(e)&&!shown.some(([f])=>f.engine===e))suItem(b,"in:"+e,()=>{if(ctx==="wiz"){XW.inst[e]=!XW.inst[e];SND.move();return setupDraw();}SND.pick();const dl=DET.dl;DET.mode="";detHide();if(dl)dl();else xwInstall(e);},
+        ctx==="wiz"&&XW.inst[e]?"cur":"",d=>{d.textContent=ctx==="wiz"&&XW.inst[e]?"✓ "+T("xwToInst"):T("xwInst");});
+      suItem(b,"dir:"+e,()=>{if(ctx!=="wiz"){DET.mode="";detHide();}detPick(e);},"",d=>{d.textContent=T("xwPickDir");});}
+    nf.appendChild(r);n++;});
+  if(n)list.appendChild(nf);}
+// The install of an engine, as each one's own line does it.
+function xwInstall(e){if(e==="larp")return eOffer()?suInstall(esrc()):SND.no();if(e==="vodka")return vodInstall();if(e==="bogdy")return bInstall();if(e==="mandy")return mInstall();SND.no();}
+// What the engines' screen will do, said on its button.
+function xwPlan(){const f=XW.finds||[],take=f.filter((x,i)=>XW.pick[i]&&XW.pick[i].take).map(x=>engName(x.engine)),inst=xwEngs().filter(e=>XW.inst[e]&&!detHas(e)&&!take.includes(engName(e))).map(engName);
+  return {take,inst,label:[take.length?T("xwTakeN",xwJoin(take)):"",inst.length?T("xwInstN",xwJoin(inst)):""].filter(Boolean).join(", ")};}
+
+// --- The four screens.
+const xwBtns=()=>{const a=suEl("div","xwacts");$("su-list").appendChild(a);return a;};
+function xwCard(ok,title,sub){const c=suEl("div","xwcard"+(ok===true?" ok":ok===false?" bad":""));c.appendChild(suEl("span","xwic",ok===true?"✓":ok===false?"!":"…"));
+  const t=suEl("div");t.appendChild(suEl("b","",title));if(sub)t.appendChild(suEl("span","",sub));c.appendChild(t);$("su-list").appendChild(c);return c;}
+function xwS1(){const ok=suGame(),pk=STK==="gdirPicking";$("su-title").textContent=T("xwGameT");$("su-sub").textContent=T("xwGameX");
+  if(pk)xwCard(null,T("gdirPicking"),"");else if(ok)xwCard(true,T("xwGameOk",xwDir(GAME.exe)),T("xwGameExe"));else xwCard(false,T("xwGameNo"),GAME&&GAME.exe?T("gdirGone",GAME.exe):T("gdirHelp"));
+  const a=xwBtns();if(ok){suItem(a,"next",()=>xwGo(2),"main",d=>{d.textContent=T("xwGameGo");});suItem(a,"game",()=>{if(pk)return SND.no();pickGame();setupDraw();},"",d=>{d.textContent=T("xwGameElse");});}
+  else{suItem(a,"game",()=>{if(pk)return SND.no();pickGame();setupDraw();},"main",d=>{d.textContent=T("gdirPick");});suItem(a,"next",()=>xwGo(2),"",d=>{d.textContent=T("xwGameSkip");});}
+  return ok?"next":"game";}
+function xwS2(){$("su-title").textContent=T("xwEngT");$("su-sub").textContent=T(XW.finds&&XW.finds.length?"xwEngX":"xwEngX0");
+  const l=suEl("div","xwblock");$("su-list").appendChild(l);xwBlock(l,"wiz",XW.finds,XW.pick);
+  if(XW.capped)l.appendChild(suEl("p","xwnote",T("dtCut")));
+  const a=xwBtns(),p=xwPlan();suItem(a,"next",()=>xwStart(),"main",d=>{const t=p.label?T("xwGoN",p.label):T(engIds().length?"xwGo0":"xwGoNone");d.textContent=t.charAt(0).toUpperCase()+t.slice(1);});
+  suItem(a,"back",()=>xwGo(1),"",d=>{d.textContent=T("xwBack");});return "next";}
+function xwS3(){$("su-title").textContent=T("xwSetT");const card=suCard(),scr=typeof screen==="object"&&screen&&screen.width?screen.width+"×"+screen.height:"";
+  $("su-sub").textContent=REC?T("xwSetX",card,scr||"—"):T("xwSetWait",card);
+  if(REC){const t=suEl("div","xwrec");Object.entries(REC.values||{}).forEach(([k,v])=>{const row=suEl("div","xwrr");row.appendChild(suEl("span","",xwRecName(k)));row.appendChild(suEl("b","",recShow(k,v)));t.appendChild(row);});
+    $("su-list").appendChild(t);}
+  const a=xwBtns(),n=REC?recTodo().length:0;
+  if(n){suItem(a,"apply",()=>{if(RUN||WARMING)return SND.no();recApply();xwGo(4);},"main",d=>{d.textContent=T("xwApply");});suItem(a,"keep",()=>xwGo(4),"",d=>{d.textContent=T("xwKeep");});}
+  else suItem(a,"next",()=>xwGo(4),"main",d=>{d.textContent=T("xwNext");});
+  suItem(a,"back",()=>xwGo(2),"",d=>{d.textContent=T("xwBack");});return n?"apply":"next";}
+const xwRecName=k=>{const r=lget(k);return k==="console"?T("xwRecConsole"):r&&r.label?r.label:LTXT[lang()]&&LTXT[lang()][k]?LTXT[lang()][k][0]:k;};
+// The end: each thing asked and where it stands (waiting, under way with its step, done, refused with why), then Jouer.
+function xwS4(){const left=XW.res.some(r=>r.st==="wait"||r.st==="busy"),bad=XW.res.filter(r=>r.st==="err").length;
+  $("su-title").textContent=T(left?"xwEndT":"xwDoneT");
+  $("su-sub").textContent=!XW.queue.length?T(engIds().length?"xwEndNone":"xwEndNoEng"):left?T("xwEndX"):bad?T("xwEndBad"):T("xwEndOk");
+  XW.queue.forEach((q,i)=>{const r=XW.res[i],c=suEl("div","xwjob "+r.st);c.setAttribute("data-engine",q.e);const h=suEl("div","xwjh");
+    h.appendChild(suEl("b","",T(q.k==="imp"?"xwJobImp":"xwJobInst",engName(q.e))));h.appendChild(suEl("span","",r.st==="busy"?xwStepOf(q):T("xwSt_"+r.st)));c.appendChild(h);
+    if(r.st==="busy"){const b=suEl("div","xwbar"),pc=xwPct(q);const fill=suEl("i");if(pc>0&&fill.style){fill.style.width=pc+"%";b.classList.add("pc");}b.appendChild(fill);c.appendChild(b);}
+    if(r.msg)c.appendChild(suEl("p","xwmsg",r.msg));$("su-list").appendChild(c);});
+  if(XW.res.some(r=>r.st==="done")&&xwWarmLeft())$("su-list").appendChild(suEl("p","xwnote",T("xwWarmAfter")));
+  const a=xwBtns();suItem(a,"done",xwDone,"main",d=>{d.textContent=T("xwPlay");});return "done";}
+const xwWarmLeft=()=>engIds().length>0;
+function xwStepOf(q){if(q.k==="imp")return T(STK&&/^dtSt_|^attCopying$/.test(STK)?STK:"attCopying");
+  return q.e==="larp"?T(EST||"engDl"):q.e==="vodka"?T(VST||"engDl"):q.e==="bogdy"?(BST?bStep():T("engDl")):MST?mStep():T("engDl");}
+const xwPct=q=>q.k!=="inst"?0:q.e==="bogdy"&&BST==="engDl"?BPCT||0:q.e==="mandy"&&MST==="engDl"?MPCT||0:0;
+function xwGo(n){if(n===XW.step)return;SND.move();XW.dir=n>XW.step?1:-1;XW.step=n;SUFID="";if(n===3&&ENG.installed&&!REC)post("larp_recommend");setupDraw();xwSlide();}
+// Moving between screens: the content slides in from the side it comes from (not again on a redraw of the same screen).
+function xwSlide(){const l=$("su-list"),t=$("su-title");if(motionLevel()!=="full")return;const d=XW.dir||1;XW.dir=0;
+  [t,$("su-sub"),l].forEach((e,i)=>{if(e&&typeof e.animate==="function")try{e.animate([{opacity:0,transform:"translateX("+(d*3)+"rem)"},{opacity:1,transform:"none"}],{duration:340,delay:i*40,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"});}catch(x){}});}
+// The engines' screen done: what was chosen is queued (imports first, then installs) and the queue starts.
+function xwStart(){const f=XW.finds||[],q=[];
+  f.forEach((x,i)=>{const p=XW.pick[i];if(p&&p.take)q.push({k:"imp",e:x.engine,f:x,saves:!!(p.saves&&x.saves)});});
+  xwEngs().forEach(e=>{if(XW.inst[e]&&!detHas(e)&&!q.some(x=>x.e===e))q.push({k:"inst",e});});
+  if(q.length){XW.queue=XW.queue.filter((x,i)=>XW.res[i]&&XW.res[i].st!=="wait").concat(q);XW.res=XW.res.filter(r=>r.st!=="wait").concat(q.map(()=>({st:"wait",msg:""})));}
+  SND.pick();xwGo(3);xwNext();}
+// The next of the queue, when nothing else runs. An import: its saves brought (take: the launcher's own kept as a copy first)
+// or left where they are (leave). An install: each engine's own (its question first, as on Moteurs).
+function xwNext(){if(XW.cur>=0||RUN||WARMING||engBusy()||DET.waiting)return;const i=XW.res.findIndex(r=>r.st==="wait");if(i<0)return;const q=XW.queue[i];XW.cur=i;XW.res[i].st="busy";
+  // Its saves on: as before, asked first when the launcher holds some of that engine (kept or taken, never overwritten unasked).
+  if(q.k==="imp"){const go=s=>{ATT=true;setStatus("attCopying");post("engine_import",{engine:q.e,from:q.f.folder,saves:s});if(SETUP)setupDraw();draw();};
+    if(q.saves&&svHeld(q.e))return detSaves(q.f,go);go(q.saves?"":"leave");return;}
+  else{xwInstall(q.e);if(ASK)ASK.xw=i;else if(!engBusy())xwEnd(i,"err",T("xwNotStarted"));}
+  if(SETUP)setupDraw();}
+function xwEnd(i,st,msg){if(i<0||!XW.res[i])return;XW.res[i]={st,msg:msg||""};if(XW.cur===i)XW.cur=-1;if(SETUP&&XW.step)setupDraw();
+  if(typeof setTimeout==="function")setTimeout(xwNext,0);else xwNext();}
+// An install's question answered « no »: that engine is left aside.
+{const e0=askEnd;askEnd=function(yes){const a=ASK,i=a&&a.xw;const r=e0.apply(this,arguments);if(i!=null&&!yes)xwEnd(i,"skip");return r;};}
+// The host's answers to what the queue asked.
+{const h=window.host;window.host=m=>{h(m);if(!m||XW.cur<0)return;const q=XW.queue[XW.cur],i=XW.cur;if(!q)return;
+  if(q.k==="imp"&&m.type==="engine_imported")return xwEnd(i,m.cancelled?"skip":m.error?"err":"done",m.error?said(m.error):"");
+  const done={larp:"engine_done",vodka:"vodka_done",bogdy:"bogdy_done",mandy:"mandy_done"}[q.e];
+  if(q.k==="inst"&&m.type===done&&!m.back)return xwEnd(i,m.error?"err":"done",m.error?said(m.error):"");
+  if(m.type==="error"&&!engBusy()&&!ATT)return xwEnd(i,"err",said(m.message));
+  if(SETUP&&XW.step===4&&/_step$|^engine_import_step$/.test(m.type||""))setupDraw();};}
+// Done: never shown again by itself; Jouer, with its verdict.
+function xwDone(){S.display.setup="done";S.display.tour="done";post("save");SND.pick();const was=SETUP;SETUP=false;DET.show=false;XW.step=0;
+  const o=$("setup");o.classList.remove("show");o.classList.remove("xwd");const H=document.documentElement;if(H&&H.classList)H.classList.remove("xwon");
+  const i=SECS.findIndex(s=>s.id==="home");if(i>=0){sec=i;zone="list";rcur=0;}if(was)rebuild();else draw();}
+function xwSkipAsk(){ask(T("xwSkipT"),T("xwSkipX"),T("xwSkip"),xwDone,T("xwStay"),()=>SND.back(),1);}
+// Drawn again at each change the host tells; the focus stays on its item, else on the screen's main button.
+setupDraw=function(){if(!SETUP)return;xwBox();const o=$("setup");if(o.classList){o.classList.add("xw");o.classList.toggle("xwd",!XW.step);}
+  $("su-list").innerHTML="";SUI=[];const f=$("su-foot");f.innerHTML="";let main="";
+  const top=$("xw-k"),steps=$("xw-steps"),skip=$("xw-skip");
+  if(XW.step){if(top)top.textContent=T(XW.first?"suTitle":"xwRedo");if(skip)skip.textContent=T("xwSkip");
+    if(steps){steps.style&&(steps.style.display="");[...(steps.children||[])].forEach((e,i)=>{if(e.tagName!=="SPAN"&&e.classList)e.classList.toggle("d",i<XW.step);});const n=$("xw-n");if(n)n.textContent=T("xwStepN",XW.step,4);}
+    main=[xwS1,xwS2,xwS3,xwS4][XW.step-1]();}
+  else{// The block alone: one engine before its install, or the four.
+    const want=DET.mode==="want",e=DET.engine;if(top)top.textContent=T("xsEng");if(skip)skip.textContent=T("xwClose");if(steps&&steps.style)steps.style.display="none";
+    $("su-title").textContent=want?T("dtWantT",engName(e)):T("xwScanT");
+    $("su-sub").textContent=want?T("dtWantSub"):T("xwScanX");
+    if(want)main=xwWant();else{
+    const l=suEl("div","xwblock");$("su-list").appendChild(l);xwBlock(l,"scan",DET.finds,XW.pick);
+    if(DET.capped)l.appendChild(suEl("p","xwnote",T("dtCut")));
+    const a=xwBtns(),take=DET.finds.filter((x,i)=>XW.pick[i]&&XW.pick[i].take);
+    if(DET.finds.length)suItem(a,"go",()=>{if(!take.length)return SND.no();SND.pick();const q=take.map(x=>{const p=XW.pick[DET.finds.indexOf(x)];return Object.assign({},x,{xwSaves:!!(p.saves&&x.saves)});});
+      DET.mode="";detHide();xwTakeNow(q);},take.length?"main":"off",d=>{d.textContent=take.length===1?T("xwTakeOne",engName(take[0].engine)):T("dtGo");});
+    suItem(a,"close",()=>{SND.back();DET.mode="";detHide();},"",d=>{d.textContent=T("xwClose");});main=DET.finds.length?"go":"close";}}
+  xwKeys();
+  SUF=SUI.findIndex(x=>x.id===SUFID);if(SUF<0)SUF=Math.max(0,SUI.findIndex(x=>x.id===main));SUFID=SUI[SUF]?SUI[SUF].id:"";suFocus();};
+// One engine before its install, already on this PC (the mockup's « Installer Vodka »): each place it was found, taken by one
+// press (nothing downloaded); or its download all the same, or another folder; Fermer. The ids and the host commands of before.
+function xwWant(){const e=DET.engine,dl=DET.dl,l=suEl("div","xwblock");$("su-list").appendChild(l);const fd=suEl("div","xwfd");l.appendChild(fd);
+  const h=suEl("h3","",T("xwFound"));h.appendChild(suEl("span","",T("xwNFound",DET.finds.length)));fd.appendChild(h);
+  DET.finds.forEach((f,i)=>{const r=suEl("div","xwrow");r.setAttribute("data-engine",f.engine);const n=suEl("div","xwname");n.appendChild(suEl("b","",detName(f)));
+    n.appendChild(suEl("span","xwdir",f.short||f.folder));n.appendChild(suEl("span","",detComes(f)));r.appendChild(n);const b=suEl("div","xwbtns");r.appendChild(b);
+    suItem(b,"imp:"+i,()=>{SND.pick();DET.mode="";detHide();detImport([f]);},i?"":"main",d=>{d.textContent=T("dtImp");});fd.appendChild(r);});
+  if(DET.capped)l.appendChild(suEl("p","xwnote",T("dtCut")));
+  l.appendChild(suEl("p","xwnote xwok",T("xwWantNo")));
+  const a=xwBtns();if(dl)suItem(a,"dl",()=>{DET.mode="";detHide();dl();},"",d=>{d.textContent=T("dtDlNew");});
+  suItem(a,"pick",()=>{DET.mode="";detHide();detPick(e);},"",d=>{d.textContent=T("dtPickOther");});
+  suItem(a,"later",()=>{SND.back();DET.mode="";detHide();},"",d=>{d.textContent=T("xwClose");});return "imp:0";}
+// Taken from the block alone: the same queue, without the screens.
+function xwTakeNow(list){const q=list.map(f=>({k:"imp",e:f.engine,f,saves:f.xwSaves}));XW.queue=XW.queue.concat(q);XW.res=XW.res.concat(q.map(()=>({st:"wait",msg:""})));xwNext();}
+// The keys at the foot: ✕ Valider, ○ Revenir (Fermer for the block alone, Passer on the first screen), △ Passer.
+function xwKeys(){const k=$("xw-keys");if(!k)return;const it=SUI[SUF],sw=it&&it.sw;
+  const b=XW.step>1?T("xwBack"):XW.step===1?T("xwSkip"):T("xwClose"),parts=[["a",sw?T("xwToggle"):T("xwOk")],["b",b]];if(XW.step>1)parts.push(["y",T("xwSkip")]);
+  if(sw)parts.push(["lr",T("xsChange")]);
+  const h=parts.map(([g,t])=>'<span><kbd class="xg">'+xg(g)+"</kbd>"+kesc(t)+"</span>").join("");if(k._h!==h){k.innerHTML=h;k._h=h;}}
+{const f0=suFocus;suFocus=function(){f0.apply(this,arguments);try{xwKeys();xwFrame();}catch(e){}};}
+// The frame waits for the window's own movements (its coming in, a screen sliding) to end, then goes where the focus is.
+function xwFrame(){xfFrame(xwFrameNow);}
+function xwFrameNow(){const b=$("setup"),run=b&&typeof b.getAnimations==="function"?b.getAnimations({subtree:true}).filter(a=>{const t=a.effect&&a.effect.getTiming&&a.effect.getTiming();return a.playState==="running"&&t&&t.iterations!==Infinity;}):[];
+  if(!run.length)return xfPlace();const h=xfHalo();if(h)h.classList.add("off");Promise.all(run.map(a=>a.finished.catch(()=>0))).then(()=>xfPlace(true));}
+// Its keys: the cross (and arrows) move; on a switch ◀ ▶ turn it off and on; ✕ presses; ○ goes back a screen (on the
+// first, asks to skip); △ asks to skip. □, L2 R2 and the friends do nothing here (the mockup's rule).
+setupNav=function(k){const x=SUI[SUF];
+  if(k==="b"){if(XW.step>1)return xwGo(XW.step-1);if(XW.step===1)return xwSkipAsk();return setupClose();}
+  if(k==="min"){if(XW.step)return xwSkipAsk();return SND.no();}
+  if(k==="a"){if(!x)return SND.no();SUFID=x.id;return x.act();}
+  if((k==="left"||k==="right")&&x&&x.sw){SUFID=x.id;if(x.sw(k==="right"))return;}
+  if(["up","down","left","right"].includes(k)){const n=xwNear(k);if(n<0||n>=SUI.length)return SND.no();SUF=n;SUFID=SUI[n].id;SND.move();return suFocus();}
+  SND.no();};
+// The item the cross goes to: the nearest one on that side (its centre past the current one's, the distance along the move
+// counted once and across it twice); where the boxes cannot be read, the next or previous in their order.
+function xwNear(k){const x=SUI[SUF],lin=SUF+(k==="up"||k==="left"?-1:1),box=e=>e&&e.getBoundingClientRect?e.getBoundingClientRect():null,a=x&&box(x.el);
+  if(!a||!a.width)return lin;const c=r=>[r.left+r.width/2,r.top+r.height/2],[ax,ay]=c(a),v=k==="up"||k==="down";let best=-1,bs=Infinity,same=true;
+  SUI.forEach((y,i)=>{if(i===SUF)return;const r=box(y.el);if(!r||!r.width)return;if(r.left!==a.left||r.top!==a.top)same=false;const [bx,by]=c(r),dx=bx-ax,dy=by-ay;
+    const along=v?(k==="down"?dy:-dy):(k==="right"?dx:-dx),across=Math.abs(v?dx:dy);if(along<=4)return;
+    // Up and down keep to the column when they can: a box that overlaps the current one across the move costs less.
+    const over=v?Math.min(r.right,a.right)-Math.max(r.left,a.left):Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top),sc=along+(over>0?0:across*2+200);if(sc<bs){bs=sc;best=i;}});
+  return same?lin:best;}
+// The first start: the four screens by themselves once (the old tour of ten steps does not come back by itself; it stays
+// in the launcher's menu, « Aide et premiers pas »). A player who already plays (game and engine there) is never asked.
+layersNext=function(){if(!S||!KNOWN.engine||!KNOWN.game||RUN||NEWS||TOUR||!SECS.length||SETUP)return;if(INTRO||!$("intro").classList.contains("gone"))return layersSoon();
+  const d=S.display;if(d.setup==="done")return;if(!FIRSTRUN&&suReady()){d.setup="done";post("save");return;}d.tour="done";xwOpen(1,true);};
+// The frame glides over the window's buttons too.
+{const t0=xfTarget;xfTarget=function(){if(SETUP&&!ASK&&!NEWS&&!TOUR){const x=SUI[SUF];return x&&x.el||null;}return t0.apply(this,arguments);};}
+// Again from the launcher's menu (« Aide et premiers pas », as the mockup: the first configuration or the tour), Réglages ›
+// Launcher and Diagnostic: « Refaire la configuration ».
+function xwHelp(){if(RUN)return SND.no();ask(T("xsHelp"),T("xwHelpX"),T("xwRedo"),()=>xwOpen(1),T("xwTour"),()=>tourStart(false),0);}
+{const m0=xsMenu;xsMenu=function(){m0.apply(this,arguments);const h=XS.items.find(x=>x.id==="xs_help");if(h)h.act=()=>{xsClose(true);xwHelp();};};}
+{const f=sections;sections=function(){const a=f();a.forEach(s=>(s.rows||[]).forEach(r=>{if(r.id==="setup"){r.label=T("xwRedo");r.about=T("xwRedoAbout");r.act=()=>{if(RUN)return SND.no();xwOpen(1);};}}));
+  const dg=a.find(s=>s.id==="diag");if(dg&&!dg.rows.some(r=>r.id==="xw_redo"))dg.rows.push({id:"xw_redo",label:T("xwRedo"),about:T("xwRedoAbout"),val:()=>T("trRowGo"),act:()=>{if(RUN)return SND.no();xwOpen(1);}});
+  return a;};}
+
+// --- Jouer with no engine: AUCUN MOTEUR, its line, and one button « Choisir un moteur » that opens the engines' screen. While an
+// engine installs, its progress stays where it was.
+{const hr=homeRows;homeRows=function(){const r=hr();if(engIds().length||EST||VST||BST||MST||ATT||DET.waiting||RUN)return r;
+  const out=r.filter(x=>!["einst","vinst","eatt"].includes(x.id));out.unshift({id:"xwchoose",main:true,icon:"",label:()=>T("xwChoose"),sub:()=>T("xwChooseSub"),act:()=>{SND.pick();xwOpen(2);}});return out;};}
+XSVERD.hsNoEngine="xwVNone";
+{const hd=xsHomeDraw;xsHomeDraw=function(){hd.apply(this,arguments);const s=SECS[sec];if(!s||s.id!=="home"||engIds().length)return;const r=$("xv-r");
+  if(r&&!EST&&!VST&&!BST&&!MST&&!ATT)r.textContent=T("xwVNoneX");const H=document.documentElement;if(H&&H.classList)H.classList.toggle("xnoeng",true);};}
+{const d0=draw;draw=function(){const r=d0.apply(this,arguments);try{const H=document.documentElement;if(H&&H.classList&&S&&engIds().length)H.classList.remove("xnoeng");}catch(e){}return r;};}
+Object.assign(I18N.fr,{xwAnd:"et",xwFound:"Trouvés sur ce PC",xwLooking:"Le launcher cherche les moteurs sur ce PC…",xwNoneOne:"{0} n'est pas sur ce PC.",xwNone:"Aucun moteur trouvé sur ce PC.",
+  xwNFound:"{0} trouvé(s)",xwHas:"le launcher a déjà le sien : il sera remplacé",xwTake:"Reprendre dans le launcher",xwSaves:"Récupérer ses sauvegardes",xwNoSaves:"Pas de sauvegardes avec ce moteur.",
+  xwAgain:"Chercher encore",xwPickAny:"Un moteur ailleurs ? Choisir son dossier…",xwOr:"Ou bien",xwNotFound:"Pas trouvés",xwHasTag:"Déjà dans le launcher · {0}",xwToInst:"À installer",xwInst:"Installer",
+  xwPickDir:"Choisir le dossier…",xwTakeN:"reprendre {0}",xwInstN:"installer {0}",
+  xwGameT:"Le jeu",xwGameX:"Le launcher a cherché le jeu sur ce PC.",xwGameOk:"Trouvé dans {0}",xwGameExe:"game_scarlett_master.exe · c'est lui que le moteur lance",xwGameNo:"Pas trouvé sur ce PC",
+  xwGameGo:"C'est le bon · continuer",xwGameElse:"Chercher ailleurs",xwGameSkip:"Continuer sans le jeu",
+  xwEngT:"Tes moteurs",xwEngX:"Le launcher a regardé sur ce PC. Reprends ceux qui y sont déjà, avec leurs sauvegardes ; installe les autres si tu veux.",xwEngX0:"Le launcher regarde sur ce PC ce qui y est déjà. Pour le reste : installer, ou montrer son dossier.",
+  xwGoN:"{0} · continuer",xwGo0:"Continuer",xwGoNone:"Continuer sans moteur",xwBack:"Revenir",
+  xwSetT:"Les réglages",xwSetX:"Ce qui va bien avec ta {0} et ton écran {1}.",xwSetWait:"Les réglages conseillés pour ta {0} viennent du moteur : ils seront proposés sur Jouer une fois le moteur en place.",
+  xwApply:"Appliquer · continuer",xwKeep:"Garder ceux du jeu",xwNext:"Continuer",xwRecConsole:"Préréglage",
+  xwEndT:"Presque prêt",xwDoneT:"Tout est prêt",xwEndNone:"Rien à installer : tu peux jouer.",xwEndNoEng:"Aucun moteur pour l'instant : Jouer te proposera d'en choisir un.",
+  xwEndX:"Le launcher s'en occupe. Tu peux aller sur Jouer : ce qui reste continue derrière.",xwEndBad:"Une étape n'a pas marché : la raison est dessous. Moteurs permet de recommencer.",xwEndOk:"Tout ce que tu as choisi est en place.",
+  xwJobImp:"Reprendre {0}",xwJobInst:"Installer {0}",xwSt_wait:"En attente",xwSt_busy:"En cours",xwSt_done:"Fait",xwSt_err:"Pas fait",xwSt_skip:"Laissé de côté",
+  xwWarmAfter:"Ensuite, les shaders se préparent une seule fois : tu peux jouer avant, ce sera saccadé au début.",xwPlay:"Aller sur Jouer",xwNotStarted:"Le launcher n'a pas pu le lancer. Recommence depuis Moteurs.",
+  xwSkipT:"Passer la configuration ?",xwSkipX:"Elle ne reviendra pas d'elle-même. Tu la retrouves dans le menu du launcher et dans Outils › Diagnostic : « Refaire la configuration ».",xwSkip:"Passer",xwStay:"Continuer la configuration",
+  xwRedo:"Refaire la configuration",xwRedoAbout:"Les quatre écrans du premier lancement : le jeu, les moteurs (ceux déjà sur ce PC repris, les autres installés), les réglages conseillés.",
+  xwStepN:"Étape {0} sur {1}",xwOk:"Valider",xwClose:"Fermer",
+  xwScanT:"Les moteurs de ce PC",xwScanX:"Ce que le launcher a trouvé, et ce qu'il peut installer.",xwTakeOne:"Reprendre {0}",xwToggle:"Changer",
+  xwWantNo:"✓ Le reprendre ne télécharge rien : le launcher le copie à sa place, avec ses sauvegardes et ses réglages.",xwHelpX:"La première configuration : le jeu, les moteurs, les réglages conseillés. La visite : chaque page en dix étapes.",xwTour:"Voir la visite",xwChoose:"Choisir un moteur",xwChooseSub:"Reprendre celui de ce PC, ou en installer un",xwVNone:"Aucun moteur",xwVNoneX:"Choisis un moteur pour commencer. Il s'installe en quelques minutes."});
+Object.assign(I18N.en,{xwAnd:"and",xwFound:"Found on this PC",xwLooking:"The launcher is looking for engines on this PC…",xwNoneOne:"{0} is not on this PC.",xwNone:"No engine found on this PC.",
+  xwNFound:"{0} found",xwHas:"the launcher already has one: it will be replaced",xwTake:"Take it into the launcher",xwSaves:"Bring its saves",xwNoSaves:"No saves with this engine.",
+  xwAgain:"Look again",xwPickAny:"An engine elsewhere? Choose its folder…",xwOr:"Or",xwNotFound:"Not found",xwHasTag:"Already in the launcher · {0}",xwToInst:"To install",xwInst:"Install",
+  xwPickDir:"Choose the folder…",xwTakeN:"take {0}",xwInstN:"install {0}",
+  xwGameT:"The game",xwGameX:"The launcher looked for the game on this PC.",xwGameOk:"Found in {0}",xwGameExe:"game_scarlett_master.exe · the one the engine starts",xwGameNo:"Not found on this PC",
+  xwGameGo:"That's the one · continue",xwGameElse:"Look elsewhere",xwGameSkip:"Continue without the game",
+  xwEngT:"Your engines",xwEngX:"The launcher looked on this PC. Take the ones already here, with their saves; install the others if you like.",xwEngX0:"The launcher is looking at what is already on this PC. For the rest: install, or show its folder.",
+  xwGoN:"{0} · continue",xwGo0:"Continue",xwGoNone:"Continue without an engine",xwBack:"Back",
+  xwSetT:"The settings",xwSetX:"What suits your {0} and your {1} screen.",xwSetWait:"The settings advised for your {0} come from the engine: Play will offer them once the engine is in place.",
+  xwApply:"Apply · continue",xwKeep:"Keep the game's",xwNext:"Continue",xwRecConsole:"Preset",
+  xwEndT:"Almost ready",xwDoneT:"All set",xwEndNone:"Nothing to install: you can play.",xwEndNoEng:"No engine for now: Play will offer to choose one.",
+  xwEndX:"The launcher takes care of it. You can go to Play: what is left goes on behind.",xwEndBad:"A step did not work: the reason is below. Engines lets you try again.",xwEndOk:"Everything you chose is in place.",
+  xwJobImp:"Take {0}",xwJobInst:"Install {0}",xwSt_wait:"Waiting",xwSt_busy:"Under way",xwSt_done:"Done",xwSt_err:"Not done",xwSt_skip:"Left aside",
+  xwWarmAfter:"Then the shaders are prepared, once: you can play before, it will stutter at first.",xwPlay:"Go to Play",xwNotStarted:"The launcher could not start it. Try again from Engines.",
+  xwSkipT:"Skip the setup?",xwSkipX:"It will not come back by itself. You find it in the launcher's menu and in Tools › Diagnostics: “Redo the setup”.",xwSkip:"Skip",xwStay:"Go on with the setup",
+  xwRedo:"Redo the setup",xwRedoAbout:"The four screens of the first start: the game, the engines (the ones already on this PC taken, the others installed), the advised settings.",
+  xwStepN:"Step {0} of {1}",xwOk:"Confirm",xwClose:"Close",
+  xwScanT:"The engines on this PC",xwScanX:"What the launcher found, and what it can install.",xwTakeOne:"Take {0}",xwToggle:"Change",
+  xwWantNo:"✓ Taking it downloads nothing: the launcher copies it into place, with its saves and settings.",xwHelpX:"The first setup: the game, the engines, the advised settings. The tour: each page in ten steps.",xwTour:"See the tour",xwChoose:"Choose an engine",xwChooseSub:"Take the one on this PC, or install one",xwVNone:"No engine",xwVNoneX:"Choose an engine to begin. It installs in a few minutes."});
+Object.assign(I18N.es,{xwAnd:"y",xwFound:"Encontrados en este PC",xwLooking:"El launcher busca motores en este PC…",xwNoneOne:"{0} no está en este PC.",xwNone:"Ningún motor encontrado en este PC.",
+  xwNFound:"{0} encontrado(s)",xwHas:"el launcher ya tiene el suyo: se sustituirá",xwTake:"Recuperar en el launcher",xwSaves:"Recuperar sus partidas",xwNoSaves:"Sin partidas con este motor.",
+  xwAgain:"Buscar otra vez",xwPickAny:"¿Un motor en otro sitio? Elegir su carpeta…",xwOr:"O bien",xwNotFound:"No encontrados",xwHasTag:"Ya en el launcher · {0}",xwToInst:"Por instalar",xwInst:"Instalar",
+  xwPickDir:"Elegir la carpeta…",xwTakeN:"recuperar {0}",xwInstN:"instalar {0}",
+  xwGameT:"El juego",xwGameX:"El launcher ha buscado el juego en este PC.",xwGameOk:"Encontrado en {0}",xwGameExe:"game_scarlett_master.exe · el que inicia el motor",xwGameNo:"No encontrado en este PC",
+  xwGameGo:"Es este · continuar",xwGameElse:"Buscar en otro sitio",xwGameSkip:"Continuar sin el juego",
+  xwEngT:"Tus motores",xwEngX:"El launcher ha mirado en este PC. Recupera los que ya están, con sus partidas; instala los demás si quieres.",xwEngX0:"El launcher mira lo que ya está en este PC. Para lo demás: instalar, o mostrar su carpeta.",
+  xwGoN:"{0} · continuar",xwGo0:"Continuar",xwGoNone:"Continuar sin motor",xwBack:"Volver",
+  xwSetT:"Los ajustes",xwSetX:"Lo que va bien con tu {0} y tu pantalla {1}.",xwSetWait:"Los ajustes aconsejados para tu {0} vienen del motor: Jugar los propondrá cuando el motor esté listo.",
+  xwApply:"Aplicar · continuar",xwKeep:"Dejar los del juego",xwNext:"Continuar",xwRecConsole:"Preajuste",
+  xwEndT:"Casi listo",xwDoneT:"Todo listo",xwEndNone:"Nada que instalar: puedes jugar.",xwEndNoEng:"Ningún motor por ahora: Jugar te propondrá elegir uno.",
+  xwEndX:"El launcher se encarga. Puedes ir a Jugar: lo que falta sigue detrás.",xwEndBad:"Un paso no ha funcionado: el motivo está debajo. Motores permite volver a intentarlo.",xwEndOk:"Todo lo que elegiste está listo.",
+  xwJobImp:"Recuperar {0}",xwJobInst:"Instalar {0}",xwSt_wait:"En espera",xwSt_busy:"En curso",xwSt_done:"Hecho",xwSt_err:"No hecho",xwSt_skip:"Dejado de lado",
+  xwWarmAfter:"Después, los shaders se preparan una sola vez: puedes jugar antes, irá a tirones al principio.",xwPlay:"Ir a Jugar",xwNotStarted:"El launcher no ha podido iniciarlo. Vuelve a intentarlo desde Motores.",
+  xwSkipT:"¿Saltar la configuración?",xwSkipX:"No volverá sola. La encuentras en el menú del launcher y en Herramientas › Diagnóstico: «Rehacer la configuración».",xwSkip:"Saltar",xwStay:"Seguir con la configuración",
+  xwRedo:"Rehacer la configuración",xwRedoAbout:"Las cuatro pantallas del primer inicio: el juego, los motores (los que ya están en este PC recuperados, los demás instalados), los ajustes aconsejados.",
+  xwStepN:"Paso {0} de {1}",xwOk:"Confirmar",xwClose:"Cerrar",
+  xwScanT:"Los motores de este PC",xwScanX:"Lo que el launcher ha encontrado, y lo que puede instalar.",xwTakeOne:"Recuperar {0}",xwToggle:"Cambiar",
+  xwWantNo:"✓ Recuperarlo no descarga nada: el launcher lo copia en su sitio, con sus partidas y ajustes.",xwHelpX:"La primera configuración: el juego, los motores, los ajustes aconsejados. La visita: cada página en diez pasos.",xwTour:"Ver la visita",xwChoose:"Elegir un motor",xwChooseSub:"Recuperar el de este PC, o instalar uno",xwVNone:"Ningún motor",xwVNoneX:"Elige un motor para empezar. Se instala en unos minutos."});
+
+// ===== B. Words =====
+// Spanish for the engines' own options (the 160 that had French only, LFR, and their 29 values, LVFR): before, Spanish showed the
+// engine's English. Used where nothing else gives a Spanish text.
+const LES={"picture_mode":["Modo de imagen","Xbox Series S o Series X con su imagen: ajusta de una vez la consola, la resolución, el escalado y el tamaño de renderizado. Series S + FSR es lo más rápido; 1440p nativo es lo más nítido. Por defecto: cada opción como esté ajustada."],"ultrawide":["Ultrapanorámico","La imagen, el HUD y los menús con la forma de la pantalla (VI-Ultrawide, de outcome). Auto: solo en una pantalla más ancha que 16:9. Una resolución elegida a mano se usa tal cual."],"vsync":["V-Sync","Muestra las imágenes al ritmo de la pantalla: sin desgarro de imagen, y las imágenes por segundo se limitan a las de la pantalla. Desactivado (por defecto): cada imagen se muestra al instante."],"antilag2_max_fps":["Límite de imágenes de Anti-Lag 2","El límite de imágenes por segundo del controlador de AMD cuando Anti-Lag 2 está activado. Sin efecto si Anti-Lag 2 está desactivado."],"fsr_version":["Versión de FSR","La versión de FSR que se usa: la más reciente disponible (por defecto), 4 (escalado en RX 6000 y más recientes; la generación de imágenes FSR 4 solo en RX 9000) o 3.1 (todas las tarjetas)."],"fsr_hudless":["Generación de imágenes FSR sin el HUD","La generación de imágenes FSR recibe la imagen anterior al HUD, para que el HUD no deje estelas. Tarjetas AMD, opción de prueba."],"fsr_fg_generated":["Imágenes FSR por imagen real","Experimental: el número de imágenes que FSR genera entre dos imágenes reales (1 = 2x, 2 = 3x, 3 = 4x). Por encima de 1, la generación de imágenes ofrece 3x y 4x: más defectos visuales, no menos latencia, y hacen falta al menos 50 imágenes por segundo de base."],"fg_own_multi":["Generación de imágenes 3x/4x del motor","Experimental: el motor añade sus propias imágenes sobre el 2x de FSR para dar 3x o 4x. Más defectos visuales, no menos latencia, y hacen falta al menos 50 imágenes por segundo de base."],"fg_own_multi_min_fps":["3x/4x: imágenes de base mínimas","Por debajo de estas imágenes por segundo de base, el 3x/4x del motor vuelve a 2x (se reanuda un 10 % por encima)."],"cpu_profile":["Perfil de procesador","Agresivo (por defecto): todos los cambios de procesador de la V3.0, incluidos los más fuertes; es el mejor medido en el juego. Seguro: solo los cambios que hacen el mismo trabajo en menos tiempo."],"core_v3":["Núcleo de memoria V3 (experimental)","Desactivado (por defecto): el núcleo de memoria probado, el mejor medido en el juego. Activado: el nuevo núcleo de la V3.0, con un solo presupuesto para la tarjeta (usó más memoria de la tarjeta en las pruebas)."],"core_v3_pipelines":["Núcleo V3: pipelines por adelantado","Experimental, con el núcleo V3 activado: prepara los pipelines por adelantado; el resto se prepara la primera vez que se muestra (por comprobar en los árboles y las explosiones)."],"list_fence_early":["Liberación anticipada de listas","Cuántas listas de comandos pueden esperar antes de que el motor devuelva antes las que han terminado (0 = desactivado). 512 por defecto."],"list_fence_alarm_mb":["Liberación anticipada de listas (MB)","La memoria pendiente en las listas de comandos, en MB, que también activa la liberación anticipada. 512 por defecto."],"fg_vram_reserve_mb":["Reserva de memoria de la generación de imágenes","La memoria de la tarjeta, en MB, que se quita a las texturas y se guarda para la generación de imágenes (0 = desactivado). 256 por defecto."],"image_preset":["Preajuste de imagen","Nitidez: sin desenfoque de movimiento, profundidad de campo, viñeta ni distorsión por calor, con un enfoque de 0,3 (alivia la tarjeta). Nitidez + árboles: además, el filtrado 16x y los árboles en ultra."],"bogdy_preset":["Preajuste PS5 (calidad)","Tarjetas AMD: sube las sombras, la iluminación, el agua, la iluminación global y la estructura del ray tracing hacia una calidad cercana a la de PS5 Pro, sin bajar nunca nada. Cuesta imágenes por segundo y memoria de la tarjeta."],"fps_mode":["Modo FPS","Activado: el 60 % de los peatones y los coches, sombras locales, reflejos y espejos menos costosos, y se quitan los objetos muy pequeños. Max: alrededor del 40 %. Desactivado (por defecto): el juego como esté ajustado."],"discord_presence":["Presencia de Discord del motor","El propio motor muestra en tu perfil de Discord que estás jugando. Solo habla con la aplicación de Discord de este PC. El launcher ya tiene su propia presencia de Discord."],"skip_intro":["Saltar los vídeos de introducción","Los vídeos del arranque terminan al instante y el juego continúa. Los vídeos dentro del juego (tele, teléfono, cinemáticas) se siguen reproduciendo."],"anisotropy":["Filtrado anisótropo","Hace que el suelo y las carreteras se vean más nítidos cuando los miras de lado. Por defecto: el valor del juego."],"mip_bias":["Nitidez de las texturas (escalado)","Texturas más nítidas con FSR o XeSS. Auto suave (por defecto): un ajuste prudente. Auto: hasta lo que recomienda FSR. Sin escalado: ningún efecto."],"mip_bias_static":["Nitidez de las texturas (fija)","Un nivel de nitidez fijo para las texturas (-0,5 por defecto; desactivado: el del juego). Un cambio obliga a volver a preparar los shaders."],"texture_preset":["Calidad de las texturas","Ajusta a la vez el detalle de las texturas y la parte de memoria de la tarjeta objetivo. Max: texturas completas, 88 %. Equilibrado: texturas completas, 80 %. 8 GB: un nivel por debajo, 75 %, para tarjetas de 8 GB."],"vram_target":["Memoria de la tarjeta objetivo","La parte de la memoria de la tarjeta por debajo de la cual el motor intenta mantenerse: más bajo deja más margen y quita antes las texturas finas guardadas. Se aplica al instante. Por defecto: 88 % en Radeon."],"kept_mips":["Niveles de textura guardados","La memoria, en MB, de los niveles finos de textura guardados en la tarjeta."],"inflate_cache":["Caché de descompresión","La memoria RAM, en MB, que se guarda para los datos descomprimidos."],"ray_tracing":["Preajuste de ray tracing","Desactivado: las sombras con ray tracing del juego al mínimo. Ligero: sombras del sol en medio, el resto en bajo. Completo: las del juego (por defecto)."],"host_ray_tracing":["Ray tracing (hardware)","Hardware (por defecto): la tarjeta construye y traza el ray tracing. Desactivado: ninguna sombra con ray tracing, lo que alivia la tarjeta y el procesador."],"ds_triggers":["Gatillos DualSense","Los efectos de los gatillos adaptativos de un DualSense: activados (por defecto), desactivados o auto (los del juego)."],"ds_haptics":["Respuesta háptica DualSense","La respuesta háptica de un DualSense a partir de las vibraciones del juego: auto (por defecto), activada o desactivada."],"ds_lightbar":["Barra de luz DualSense","El color de la barra de luz de un DualSense. Por defecto: el del juego."],"ds_strength_left":["Fuerza del gatillo izquierdo","La fuerza de los efectos del gatillo izquierdo de un DualSense: fuerte (por defecto), media, débil o desactivada."],"ds_strength_right":["Fuerza del gatillo derecho","La fuerza de los efectos del gatillo derecho de un DualSense: media (por defecto), fuerte, débil o desactivada."],"pad_a":["Mando: A","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_b":["Mando: B","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_x":["Mando: X","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_y":["Mando: Y","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_lb":["Mando: LB","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_rb":["Mando: RB","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_ls":["Mando: clic del stick izquierdo","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_rs":["Mando: clic del stick derecho","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_view":["Mando: View","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_menu":["Mando: Menú","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_up":["Mando: cruceta arriba","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_down":["Mando: cruceta abajo","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_left":["Mando: cruceta izquierda","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"pad_right":["Mando: cruceta derecha","Lo que este botón del mando envía al juego. Por defecto: él mismo. Se aplica al instante."],"display_mode":["Modo de pantalla","Sin bordes: el juego ocupa toda la pantalla y Alt+Tab es inmediato. En ventana: una ventana normal que se puede mover. Alt+Intro cambia de uno a otro durante el juego."],"hdr":["HDR10","Salida HDR10. Requiere que el HDR de Windows esté activado para tu pantalla; si no, la imagen sigue en SDR. Se aplica en el próximo inicio del juego."],"hdr_paper_white":["Blanco de papel HDR (nits)","El brillo de las partes SDR (la interfaz y los menús) en una salida HDR10. Se aplica al instante."],"hdr_peak_nits":["Pico de brillo HDR (nits)","El pico de brillo de la pantalla tal como se le anuncia al juego, al que apunta su renderizado HDR. Por defecto: lo que declara la pantalla."],"upscaler_sharpener":["Filtro de nitidez DLSS","El filtro de nitidez que se usa con DLSS: RCAS (por defecto), CAS (contraste adaptativo) o NIS de NVIDIA (Vodka 0.8)."],"hdr_peak_brightness":["Pico de brillo HDR (nits)","Los reflejos más brillantes en HDR. Pon el valor máximo de tu pantalla. Por defecto en el juego: 1000."],"hdr_brightness":["Brillo HDR","El brillo general de la imagen en HDR; los reflejos se quedan por debajo del pico. Por defecto en el juego: 50."],"hdr_black_level":["Nivel de negro HDR","Lo oscuras que son las sombras en HDR. Más bajo: negros más profundos. Por defecto en el juego: 50."],"perf_alerts":["Alertas de rendimiento","Auto: avisa solo cuando la memoria de vídeo, la memoria o la compilación de shaders bajan los FPS (F11 lo oculta). Siempre: muestra arriba lo que limita los FPS. Off: nada."],"left_stick_sensitivity":["Sensibilidad del stick izquierdo","Solo mando. Por debajo del 100 %, empujar a fondo da menos desplazamiento y dirección."],"left_stick_curve":["Curva del stick izquierdo","Solo mando. Cuadrática suaviza los movimientos pequeños y mantiene el empuje completo."],"right_stick_sensitivity":["Sensibilidad del stick derecho","Solo mando. Por debajo del 100 %, empujar a fondo gira menos la cámara."],"right_stick_curve":["Curva del stick derecho","Solo mando. Cuadrática suaviza los movimientos pequeños y mantiene el empuje completo."],"ray_reconstruction":["Ray Reconstruction","DLSS limpia los reflejos y las sombras con ray tracing. Requiere una tarjeta NVIDIA RTX y el archivo nvngx_dlssd.dll."],"neural_rendering":["Neural Rendering (DLSS 5)","El renderizado neuronal de NVIDIA, desactivado por defecto. Requiere una tarjeta RTX, un escalado activo y los archivos de NVIDIA."],"neural_rendering_scale":["Resolución del Neural Rendering","La resolución del modelo: más baja, menos trabajo para la tarjeta y menos detalles finos. El tamaño de la imagen mostrada no cambia."],"frame_warp":["Reflex 2 Frame Warp","Experimental. Reajusta la imagen a tu puntería en el último momento. Requiere una tarjeta RTX, el archivo nvngx_latewarp.dll y un escalado. Solo o con la generación de imágenes DLSS, no con la de FSR ni la de XeSS."],"frame_warp_reach":["Alcance del Frame Warp","Cuántos grados puede girar Frame Warp una imagen. Por encima de 1,9, los bordes se emborronan más."],"depth_of_field":["Profundidad de campo","Experimental. Desactivado: sin desenfoque de profundidad, todo queda nítido. Se aplica en el próximo inicio del juego."],"first_person_fov":["Campo de visión en primera persona","El campo de visión horizontal base, en 16:9. El zoom sigue funcionando."],"vignette":["Viñeta","Experimental. Desactivado: las esquinas de la imagen ya no se oscurecen. Se aplica en el próximo inicio del juego."],"aim_vignette":["Viñeta al apuntar y por velocidad","Experimental. Desactivado: ya no se oscurece cuando apuntas o vas rápido; la exposición tampoco cambia ya. Se aplica en el próximo inicio del juego."],"dark_edges":["Bordes de pantalla oscuros","Experimental y parcial. Desactivado: la parte de arriba, la de abajo y los lados ya no se oscurecen. Si aparecen cuadrados, vuelve a activarlo. Se aplica en el próximo inicio del juego."],"heat_haze":["Distorsión por calor","Experimental. Desactivado: sin deformación por el calor; el cielo y la atmósfera quedan intactos. Se aplica en el próximo inicio del juego."],"draw_scale":["Distancia de visualización","Ajusta la distancia de detalle de los objetos y la hierba. Por debajo del 100 %, los objetos pequeños desaparecen antes, lo que alivia el procesador."],"crowd_density":["Densidad de peatones","El número de peatones en las calles, del 0 % al 150 %. Menos peatones alivia el procesador."],"traffic_density":["Densidad del tráfico","El número de vehículos en circulación y aparcados, del 0 % al 150 %. Menos vehículos alivia el procesador."],"rain_fix":["Corrección de lluvia","Por defecto: sigue el ajuste del launcher. Activado o Desactivado lo fuerza al instante. Las misiones y las cinemáticas mantienen su propia lluvia."],"panel_scale":["Tamaño del panel de rendimiento","El tamaño del panel de rendimiento (F9) y de su texto."],"nvapi_cvv":["Memoria de la tarjeta visible para el procesador (NVAPI CVV)","Para tarjetas NVIDIA con Resizable BAR, cuando Windows no ofrece el envío directo a la tarjeta (RTX 20, o Windows 10). Desactivado por defecto. Se aplica en el próximo inicio del juego."],"film_grain":["Grano de película","Experimental: el ruido que el juego pone sobre la imagen. Desactivado lo quita. Aún sin confirmar en el juego."],"lens_flares":["Reflejos de lente","Experimental: los reflejos que las luces intensas y el sol dejan en la lente. Desactivado los quita. Aún sin confirmar en el juego."],"weather_fix":["Corrección del clima","Experimental: desbloquea el clima del juego cuando se queda congelado. El clima sigue cambiando despacio, al ritmo del juego."],"pipeline_cache_dir":["Carpeta de la caché de pipelines","La carpeta donde se guardan los pipelines preparados, en lugar de la de la caché."],"keep_graphics_pipelines":["Guardar los pipelines en memoria","Guarda los pipelines preparados en la memoria RAM. Actívalo solo en un PC con 64 GB de memoria o más."],"preload_threads":["Hilos de preparación de shaders","El número de hilos que preparan los shaders en segundo plano (sobre todo después de una actualización). Se aplica en el próximo inicio del juego."],"desired_fps":["Cadencia deseada","Una cadencia que el juego guarda junto al límite; no se ha encontrado ningún efecto."],"directional_shadow_quality":["Calidad de las sombras del sol","La calidad de las sombras del sol."],"global_illumination_quality":["Calidad de la iluminación global","La calidad de la iluminación global."],"graphics_quality_preset":["Preajuste gráfico","El número del preajuste gráfico del juego; no se ha encontrado ningún efecto."],"lighting_quality":["Calidad de la iluminación","La calidad de la iluminación."],"local_shadow_quality":["Calidad de las sombras locales","La calidad de las sombras de las luces locales."],"mirror_quality":["Calidad de los espejos","La calidad de los reflejos en los espejos."],"particle_quality":["Calidad de las partículas","La calidad de las partículas."],"reflection_quality":["Calidad de los reflejos","La calidad de los reflejos. Se aplica en el próximo inicio del juego."],"subsurface_scatter_quality":["Dispersión subsuperficial","La calidad de la dispersión de la luz bajo la superficie (la piel, por ejemplo)."],"tessellation":["Teselado","El nivel de teselado."],"texture_quality":["Calidad de las texturas","La calidad de las texturas; no se ha encontrado ningún efecto."],"volumetrics_quality":["Calidad de los efectos volumétricos","La calidad de los efectos volumétricos (niebla, rayos de luz)."],"water_quality":["Calidad del agua","La calidad del agua."],"async_compute_enabled":["Cómputo asíncrono","Deja que el juego use su cola de cómputo asíncrono."],"alpha_transmission":["Luz a través de superficies finas","La calidad de la luz a través de las superficies finas (hojas, telas)."],"damage_models_enabled":["Modelos de daños","Los modelos de daños de los vehículos y los objetos."],"decal_quality":["Calidad de las calcomanías","La calidad de las calcomanías (marcas, impactos, señalizaciones)."],"decoration_texture_shift":["Reducción de las texturas de decorado","La resolución de las texturas de decorado, dividida entre dos en cada paso."],"deepsurface_quality":["Calidad de las superficies profundas","La calidad de las superficies que se deforman (nieve, barro, arena)."],"directional_screen_space_shadow_quality":["Sombras del sol en pantalla","La calidad de las sombras del sol calculadas en pantalla."],"fur_display_quality":["Calidad del pelaje","La calidad del pelaje."],"grass_lod":["Distancia de detalle de la hierba","La escala de la distancia de detalle de la hierba."],"hair_gpu_memory_budget":["Memoria del pelo","La memoria de la tarjeta reservada para el pelo."],"hair_simulation_quality":["Simulación del pelo","La calidad de la simulación del pelo."],"object_detail_distance":["Distancia de detalle de los objetos","La escala de la distancia de detalle de los objetos."],"texture_distance_all":["Distancia de texturas, todas","La escala de la distancia de detalle de todas las texturas."],"texture_distance_high_mat":["Distancia de texturas, materiales muy detallados","La escala de la distancia de detalle de las texturas de los materiales muy detallados."],"texture_distance_medium_mat":["Distancia de texturas, materiales medios","La escala de la distancia de detalle de las texturas de los materiales medianamente detallados."],"texture_distance_low_mat":["Distancia de texturas, materiales poco detallados","La escala de la distancia de detalle de las texturas de los materiales poco detallados."],"texture_distance_buildings":["Distancia de texturas, edificios","La escala de la distancia de detalle de las texturas de los edificios."],"texture_distance_objects":["Distancia de texturas, objetos","La escala de la distancia de detalle de las texturas de los objetos."],"texture_distance_hd_models":["Distancia de texturas, modelos HD","La escala de la distancia de detalle de las texturas de los modelos muy detallados."],"texture_distance_lone_hd":["Distancia de texturas, modelos HD aislados","La escala de la distancia de detalle de las texturas de los modelos muy detallados sin padre."],"texture_distance_distant":["Distancia de texturas, modelos distantes","La escala de la distancia de detalle de las texturas de los modelos distantes."],"texture_distance_far_1":["Distancia de texturas, lejano 1","La escala de la distancia de detalle de las texturas de los modelos lejanos, nivel 1."],"texture_distance_far_2":["Distancia de texturas, lejano 2","La escala de la distancia de detalle de las texturas de los modelos lejanos, nivel 2."],"texture_distance_far_3":["Distancia de texturas, lejano 3","La escala de la distancia de detalle de las texturas de los modelos lejanos, nivel 3."],"texture_distance_far_4":["Distancia de texturas, lejano 4","La escala de la distancia de detalle de las texturas de los modelos lejanos, nivel 4."],"small_cull_threshold":["Tamaño de los objetos pequeños ocultos","El tamaño por debajo del cual no se dibujan los objetos pequeños."],"texture_upgrades_a_frame":["Texturas mejoradas por imagen","El número máximo de texturas que el juego puede afinar en cada imagen."],"texture_streaming_quality":["Calidad de la carga de texturas","La calidad de la carga progresiva de las texturas."],"lens_flares_screen_res_div_exponent":["Reducción de los reflejos de lente","La resolución de los reflejos de lente, con la pantalla dividida entre dos en cada paso."],"people_texture_limit":["Límite de texturas de los personajes","La calidad de textura más alta para los personajes."],"people_props_texture_limit":["Límite de texturas de los accesorios","La calidad de textura más alta para los accesorios de los personajes."],"pom_quality":["Calidad del relieve de las superficies","La calidad del relieve simulado en las superficies (parallax occlusion)."],"shadow_alpha_shadow_quality":["Sombras de superficies transparentes","La calidad de las sombras de las superficies transparentes."],"shadow_alpha_tinted_shadows":["Sombras tintadas","Las sombras tintadas de las superficies transparentes."],"shadow_grass_shadows":["Sombras de la hierba","La calidad de las sombras de la hierba."],"shadow_long_shadows":["Sombras largas","Las sombras largas."],"shadow_particle_shadows":["Sombras de las partículas","Las sombras de las partículas."],"shadow_soft_shadows":["Sombras suaves","La calidad de las sombras suaves."],"sharpen_intensity":["Nitidez (avanzado)","Una segunda fuerza de nitidez, de la parte avanzada; no se ha encontrado ningún efecto."],"ssro_sample_count":["Muestras en pantalla","El número de muestras de los reflejos y la oclusión calculados en pantalla."],"transfer_queues_enabled":["Colas de transferencia","Deja que el juego use sus colas de transferencia."],"tree_quality":["Calidad de los árboles","La calidad de los árboles."],"tree_tessellation_enabled":["Teselado de los árboles","El teselado de los árboles."],"imposter_quality":["Calidad de las siluetas lejanas","La calidad de las imágenes planas que sustituyen a los objetos lejanos."],"vehicle_lod_bias":["Detalle de los vehículos","El desplazamiento del nivel de detalle de los vehículos."],"vehicle_texture_limit":["Límite de texturas de los vehículos","La calidad de textura más alta para los vehículos."],"vehicle_hd_count":["Vehículos muy detallados","El número de vehículos que se muestran con alto detalle a la vez."],"volumetrics_lighting_quality":["Iluminación de los efectos volumétricos","La calidad de la iluminación de los efectos volumétricos."],"volumetrics_raymarch_resolution_unclamped":["Efectos volumétricos a resolución completa","Calcula los efectos volumétricos sin límite de resolución."],"water_lighting_quality":["Iluminación del agua","La calidad de la iluminación del agua."],"water_reflection_res_x":["Anchura de los reflejos en el agua","La anchura de la imagen de los reflejos en el agua."],"water_reflection_res_y":["Altura de los reflejos en el agua","La altura de la imagen de los reflejos en el agua."],"water_reflection_ssr":["Reflejos en pantalla sobre el agua","Los reflejos calculados en pantalla sobre el agua."],"water_simulation_quality":["Simulación del agua","La calidad de la simulación del agua."],"water_surface_wave_sim_quality":["Simulación de las olas","La calidad de la simulación de las olas en la superficie del agua."],"water_tessellation_quality":["Teselado del agua","El teselado del agua."],"weapon_texture_limit":["Límite de texturas de las armas","La calidad de textura más alta para las armas."],"world_height_shadow_quality":["Sombras del relieve","La calidad de las sombras del relieve del mundo."],"map_msaa":["Suavizado del mapa","El suavizado (multimuestreo) del mapa."],"vrs_enabled":["Sombreado de tasa variable","El sombreado de tasa variable (VRS)."],"timecycle_quality":["Calidad del ciclo día-noche","La calidad de los efectos ligados a la hora del día."],"texture_level_bias":["Nitidez de las texturas","Desplazamiento del nivel de las texturas: por debajo de 0 más nítido, por encima más borroso."]},LVES={"unlimited":"Ilimitado","high quality":"Alta calidad","lite":"Ligero","hardware":"Hardware","safe":"Seguro","aggressive":"Agresivo","strong":"Fuerte","weak":"Débil","blue":"Azul","red":"Rojo","amber":"Ámbar","magenta":"Magenta","white":"Blanco","clarity":"Nitidez","clarity-trees":"Nitidez + árboles","ps5":"PS5","8gb":"8 GB","auto-soft":"Auto suave","series-s":"Series S","series-x":"Series X","series-s-fsr":"Series S + FSR","1080p-fsr":"1080p + FSR","1080p-to-1440p":"1080p a 1440p","native-1440p":"1440p nativo","borderless":"Sin bordes","windowed":"En ventana","ultra quality":"Calidad ultra","rcas":"RCAS","cas":"CAS"};
+// The engines' own options in Spanish where nothing else gives one (their label, help and values).
+{const f=lrow;lrow=function(s){const r=f.apply(this,arguments);if(lang()!=="es"||!s)return r;const own=LTWIN[s.key]||s.key;
+  if(!LTXT.es[s.key]&&!LTXT.es[own]){const t=LES[s.key]||LES[own];if(t){r.label=t[0];if(s.values&&s.values.length)r.about=t[1];}}
+  const esv=v=>!LVAL.es[v]&&LVES[v]?LVES[v]:null;
+  if(r.opts){const o=r.opts;r.opts=()=>o().map(x=>{const e=esv(x[0]);if(e)x[1]=e;return x;});}
+  if(r.val){const v=r.val;r.val=()=>{const c=(lget(s.key)||s).value,e=esv(c);return e||v();};}
+  return r;};}
+// Preparing the shaders when the engine is asked at each start: the four engines, not two (a list rather than a two-button question).
+{const s0=startWarm;startWarm=function(){if(RUN)return SND.no();if(WARMING)return busyNo();if(warmEng()||engIds().length<3)return s0.apply(this,arguments);
+  const go={larp:()=>{rebuild();warmGo();},vodka:vwarmOpen,bogdy:bwarmGo,mandy:mwarmGo};
+  xsShow("acts",{title:T("engPick"),sub:T("vwWhich"),items:engIds().filter(e=>go[e]).map(e=>({id:"xw_w:"+e,label:()=>engName(e),act:()=>{xsClose(true);WPICK=e;go[e]();}}))});};}
+// One word per thing (POURQUOI.md §2 and the lot 2 « Mots »): préparer les shaders, mise à l'échelle, génération d'images, i/s, the six
+// pages by their names, no engine in brackets. Every change is listed in MOTS.md (out of the repo). The news card is left as it was.
+Object.assign(I18N.fr,{"warm":"Préparer les shaders","warmStop":"Arrêter la préparation","warmDone":"Préparation terminée : {0} shaders prêts.","warmStopped":"Préparation arrêtée à {0} sur {1}.","warmBusy":"Préparation en cours : arrête-la avant de jouer.","subWarm":"Disponible une fois les shaders préparés","wMinSub":"La préparation continue ; utilise ton PC en attendant","warmRun":"Préparation des shaders","wNow":"Préparer maintenant","engAbout":"Le moteur qui fait tourner le jeu. CTA Larp fork : LarpCity avec nos ajouts : la préparation des shaders hors du jeu (uniquement chez nous) et une génération d'images qui fonctionne (cassée dans LarpCity d'origine quand la carte est à 100 % ; cartes AMD pour l'instant). Le launcher prend tout seul la version faite pour ta carte (NVIDIA, AMD ou Intel Arc) et installe d'abord le LarpCity dont elle part : tu n'as rien à installer avant. LarpCity d'origine : le moteur tel que son projet le publie, en secours. Le choix sert à la mise à jour ci-dessous.","warmNoMsg":"La préparation hors du jeu demande le Fork CTA.","kbOnlyLarp":"{0} · Larp seul","kbOnlyVodka":"{0} · Vodka seul","cov":"Image de fond","measLine":"Mesuré sur {0}, sortie 4K, scène en intérieur, comparé à la mise à l'échelle sur Qualité : {1}.","secAdv":"Réglages fins du moteur","secSys":"Launcher","playedAbout":"Le temps passé en jeu depuis ce launcher, toutes parties confondues. Les préparations de shaders ne comptent pas.","sysInfo":"Infos du PC","sumFg":"génération d'images {0}","gHome":"Jouer","vidAbout":"Une vidéo à toi (mp4 ou webm) jouée en boucle et sans son derrière les menus, à la place de l'image de fond, assombrie pour que les textes restent lisibles. Elle est copiée dans les données du launcher. Elle s'arrête pendant que le jeu tourne et quand le launcher est réduit. Si elle manque ou ne peut pas être lue, l'image de fond reste.","vidResetAbout":"Retire la vidéo d'arrière-plan : l'image de fond revient. Ton fichier d'origine n'est pas touché.","animAbout":"La courte animation à l'ouverture du launcher : son nom, puis Jouer. Une touche, un bouton de la manette ou un clic la passe. Le launcher se prépare pendant qu'elle joue : elle ne retarde rien. Elle ne joue pas quand Windows est réglé sur moins d'animations. Prend effet au prochain démarrage du launcher.","xessAbout":"La mise à l'échelle et le générateur d'images d'Intel, pour toute carte. Ses fichiers ne sont pas fournis avec CTA : ils viennent du GitHub d'Intel (77 Mo), sont téléchargés seulement quand tu le demandes, et vont dans game\\larp\\bin\\xess avec la licence d'Intel. Choisis la ligne pour le télécharger, arrêter le téléchargement ou le retirer.","xessDelSub":"Efface le dossier game\\larp\\bin\\xess. La mise à l'échelle et le générateur d'images réglés sur XeSS reviennent à leur valeur par défaut. Tu pourras le télécharger de nouveau.","xessFgSub":"2x au plus sur une carte AMD, pris au lancement du jeu, demande une mise à l'échelle","gLive":"{0} i/s · {1} ms par image","forkOnly":"Disponible avec le moteur CTA Larp fork : il se choisit dans Moteurs.","forkFg":"Le correctif de la génération d'images (une image sur deux qui n'arrive pas à l'écran quand la carte est à 100 %) est disponible avec le moteur CTA Larp fork : il se choisit dans Moteurs.","trPlayX":"Le grand bouton lance le jeu. Au-dessus apparaît ce qui attend ton accord : le moteur à installer, une préparation des shaders ou une mise à jour proposée.","trPerfX":"Ce qui joue sur la fluidité : la console que le jeu croit être (Series S ou X) et, une fois le moteur installé, la limite d'images, la génération d'images et les réglages que Larp recommande pour ton PC.","trUpX":"Dans Moteurs, la carte de chaque moteur montre sa version et la nouvelle, et le met à jour d'ici ; le launcher se met à jour dans Réglages › Launcher. Tes sauvegardes et tes réglages sont gardés.","trKeysX":"La ligne du bas rappelle les touches. Pendant la partie, F1 fait revenir le launcher par-dessus le jeu et F2 ouvre le menu rapide, comme le bouton Home de la manette. Le jeu est mis en pause pendant ce temps (réglable dans Réglages › Launcher).","trEndX":"Cette visite se revoit quand tu veux : menu du launcher, « Aide et premiers pas ».","trRow":"Voir la visite","suSub":"Ce qu'il faut pour jouer, écran par écran. Tu peux passer : tout se retrouve dans le menu du launcher, « Aide et premiers pas ».","suForkX":"Notre fork, posé sur le LarpCity de ta carte : la préparation des shaders hors du jeu, une génération d'images qui fonctionne avec la carte à 100 % (cartes AMD pour l'instant) et nos autres fonctions.","sumShown":"Avec la génération d'images : {0} images affichées par seconde","tabHome":"Jouer","askMandyRt":"Son archive n'a pas les fichiers que son propre launcher télécharge à part (D3D12, FSR, DLSS) : sans eux, le moteur prend ceux de Windows et la mise à l'échelle FSR n'est pas là. Importer celui déjà installé les apporte.","bnFpsV":"{0} i/s","vrFps":"{0} i/s","vrF_upscaler":"mise à l'échelle","vrF_mode":"mode de mise à l'échelle","vsSumHead":"Le PC pendant les passages : ","xpDgWait":"Vérification en cours…","xpBg":"Fond du launcher","xpBgActs":"Fond du launcher","trTabsX":"Tout est rangé en six pages, nommées ici en haut : Jouer, Moteurs, Mods, Réglages, Ma partie et Outils.","trRowAbout":"La visite du launcher : les pages, l'écran Jouer, les réglages, les mises à jour, le stockage et les touches en jeu."});
+Object.assign(I18N.en,{"warm":"Prepare the shaders","warmStop":"Stop preparing","warmDone":"Shaders prepared: {0} ready.","warmStopped":"Preparation stopped at {0} of {1}.","warmBusy":"Shaders being prepared: stop it before you play.","subWarm":"Available once the shaders are prepared","wMinSub":"Preparation goes on; use your PC meanwhile","warmRun":"Preparing the shaders","wNow":"Prepare now","engAbout":"The engine that runs the game. CTA Larp fork: LarpCity with our additions: the shader preparation outside the game (ours only) and a frame generation that works (broken in the original LarpCity when the card is at 100%; AMD cards for now). The launcher takes the build made for your card on its own (NVIDIA, AMD or Intel Arc) and first installs the LarpCity it starts from: nothing to install beforehand. Original LarpCity: the engine as its project publishes it, as a fallback. This choice is used by the update below.","warmNoMsg":"Shader preparation outside the game needs the CTA fork.","kbOnlyLarp":"{0} · Larp only","kbOnlyVodka":"{0} · Vodka only","cov":"Background picture","measLine":"Measured on {0}, 4K output, indoor scene, against upscaling on Quality: {1}.","secAdv":"Fine engine settings","secSys":"Launcher","playedAbout":"The time spent in the game from this launcher, all sessions together. Shader preparations don't count.","sysInfo":"PC info","gHome":"Play","vidAbout":"A video of your own (mp4 or webm) played in a loop, without sound, behind the menus in place of the background picture, darkened so that the texts stay readable. It is copied into the launcher's data. It stops while the game runs and when the launcher is minimised. If it is missing or can't be played, the background picture stays.","vidResetAbout":"Removes the background video: the background picture is back. Your original file is not touched.","animAbout":"The short animation when the launcher opens: its name, then Play. Any key, pad button or click skips it. The launcher gets ready while it plays: it delays nothing. It does not play when Windows is set to show fewer animations. Takes effect the next time the launcher starts.","xessAbout":"Intel's upscaling and frame generator, for any card. Its files do not come with CTA: they come from Intel's GitHub (77 MB), are downloaded only when you ask, and go in game\\larp\\bin\\xess with Intel's licence. Choose this line to download it, stop the download or remove it.","xessDelSub":"Deletes the folder game\\larp\\bin\\xess. Upscaling or frame generator set to XeSS goes back to its default. You can download it again later.","xessFgSub":"2x at most on an AMD card, taken when the game starts, needs upscaling","forkOnly":"Available with the CTA Larp fork engine: choose it in Engines.","forkFg":"The frame generation fix (one frame in two never reaching the screen when the card is at 100%) is available with the CTA Larp fork engine: choose it in Engines.","trTabsX":"Everything is sorted into six pages, named up here: Play, Engines, Mods, Settings, My game and Tools.","trPlayX":"The big button starts the game. Above it shows what waits for your OK: the engine to install, shader preparation or an update on offer.","trUpX":"In Engines, each engine's card shows its version and the new one, and updates it from here; the launcher updates in Settings › Launcher. Your saves and settings are kept.","trKeysX":"The bottom line recalls the keys. During play, F1 brings the launcher back over the game and F2 opens the quick menu, like the controller's Home button. The game is paused meanwhile (can be changed in Settings › Launcher).","trEndX":"You can see this tour again whenever you like: the launcher's menu, “Help and first steps”.","trRow":"See the tour","suSub":"What it takes to play, screen by screen. You can skip: everything is in the launcher's menu, “Help and first steps”.","suForkX":"Our fork, laid over the LarpCity for your card: the shader preparation outside the game, a frame generation that works with the card at 100% (AMD cards for now) and our other features.","tabHome":"Play","askMandyRt":"Its archive lacks the files its own launcher downloads separately (D3D12, FSR, DLSS): without them, the engine uses Windows' own and FSR upscaling is missing. Importing the one already installed brings them.","vrF_upscaler":"upscaling","vsSumHead":"The PC during the passes: ","xpBg":"Launcher background","xpBgActs":"Launcher background","trRowAbout":"The launcher's tour: the pages, the Play screen, the settings, updates, storage and the keys in game."});
+Object.assign(I18N.es,{"warm":"Preparar los shaders","warmStop":"Detener la preparación","warmDone":"Shaders preparados: {0} listos.","warmStopped":"Preparación detenida en {0} de {1}.","warmBusy":"Preparación de shaders en curso: detenla antes de jugar.","subWarm":"Disponible cuando los shaders estén preparados","wMinSub":"La preparación sigue; usa tu PC mientras tanto","warmRun":"Preparando los shaders","wNow":"Preparar ahora","engAbout":"El motor que hace funcionar el juego. CTA Larp fork: LarpCity con nuestros añadidos: la preparación de shaders fuera del juego (solo en el nuestro) y una generación de imágenes que funciona (rota en el LarpCity original con la tarjeta al 100 %; tarjetas AMD por ahora). El launcher elige solo la versión hecha para tu tarjeta (NVIDIA, AMD o Intel Arc) e instala primero el LarpCity del que parte: no hay nada que instalar antes. LarpCity original: el motor tal como lo publica su proyecto, como alternativa. La elección sirve para la actualización de abajo.","warmNoMsg":"La preparación fuera del juego necesita el Fork CTA.","kbOnlyLarp":"{0} · solo Larp","kbOnlyVodka":"{0} · solo Vodka","cov":"Imagen de fondo","measLine":"Medido en {0}, salida 4K, escena interior, frente al escalado en Calidad: {1}.","secAdv":"Ajustes finos del motor","secSys":"Launcher","playedAbout":"El tiempo pasado en el juego desde este launcher, todas las partidas juntas. Las preparaciones de shaders no cuentan.","sysInfo":"Info del PC","sumFg":"generación de imágenes {0}","gHome":"Jugar","vidAbout":"Un vídeo tuyo (mp4 o webm) reproducido en bucle y sin sonido detrás de los menús, en lugar de la imagen de fondo, oscurecido para que los textos se lean bien. Se copia en los datos del launcher. Se detiene mientras el juego está en marcha y cuando el launcher está minimizado. Si falta o no se puede reproducir, se queda la imagen de fondo.","vidResetAbout":"Quita el vídeo de fondo: vuelve la imagen de fondo. Tu archivo original no se toca.","animAbout":"La breve animación al abrir el launcher: su nombre y luego Jugar. Cualquier tecla, botón del mando o clic la salta. El launcher se prepara mientras se reproduce: no retrasa nada. No se reproduce cuando Windows está configurado con menos animaciones. Se aplica la próxima vez que inicies el launcher.","xessAbout":"El escalado y el generador de imágenes de Intel, para cualquier tarjeta. Sus archivos no vienen con CTA: vienen del GitHub de Intel (77 MB), se descargan solo cuando lo pides y van a game\\larp\\bin\\xess con la licencia de Intel. Elige esta línea para descargarlo, detener la descarga o quitarlo.","xessDelSub":"Borra la carpeta game\\larp\\bin\\xess. El escalado o el generador de imágenes puestos en XeSS vuelven a su valor predeterminado. Podrás descargarlo de nuevo.","xessFgSub":"2x como máximo en una tarjeta AMD, se toma al iniciar el juego, necesita escalado","forkOnly":"Disponible con el motor CTA Larp fork: se elige en Motores.","forkFg":"La corrección de la generación de imágenes (una imagen de cada dos que no llega a la pantalla cuando la tarjeta va al 100 %) está disponible con el motor CTA Larp fork: se elige en Motores.","trTabsX":"Todo está ordenado en seis páginas, nombradas aquí arriba: Jugar, Motores, Mods, Ajustes, Mi partida y Herramientas.","trPlayX":"El botón grande inicia el juego. Encima aparece lo que espera tu visto bueno: el motor por instalar, una preparación de shaders o una actualización propuesta.","trPerfX":"Lo que influye en la fluidez: la consola que el juego cree ser (Series S o X) y, con el motor instalado, el límite de imágenes, la generación de imágenes y los ajustes que Larp recomienda para tu PC.","trUpX":"En Motores, la tarjeta de cada motor muestra su versión y la nueva, y lo actualiza desde aquí; el launcher se actualiza en Ajustes › Launcher. Tus partidas y tus ajustes se conservan.","trKeysX":"La línea de abajo recuerda las teclas. Durante la partida, F1 trae el launcher sobre el juego y F2 abre el menú rápido, como el botón Home del mando. El juego se pausa mientras tanto (se cambia en Ajustes › Launcher).","trEndX":"Puedes ver esta visita cuando quieras: menú del launcher, «Ayuda y primeros pasos».","trRow":"Ver la visita","suSub":"Lo necesario para jugar, pantalla por pantalla. Puedes saltarlo: todo está en el menú del launcher, «Ayuda y primeros pasos».","suForkX":"Nuestro fork, instalado sobre el LarpCity de tu tarjeta: la preparación de shaders fuera del juego, una generación de imágenes que funciona con la tarjeta al 100 % (tarjetas AMD por ahora) y nuestras otras funciones.","sumShown":"Con la generación de imágenes: {0} imágenes mostradas por segundo","tabHome":"Jugar","askMandyRt":"Su archivo no trae los ficheros que su propio launcher descarga aparte (D3D12, FSR, DLSS): sin ellos, el motor usa los de Windows y falta el escalado FSR. Recuperar el ya instalado los trae.","vrF_upscaler":"escalado","vsSumHead":"El PC durante las pasadas: ","xpS_larp2":"Generación de imágenes que funciona","xrHFg":"Generación de imágenes","xrNeedFg":"Solo con la generación de imágenes","xrFw":"Resolución|Generación de imágenes|HDR|Campo de visión|Idioma|Sombras|Ratón y teclado|Desenfoque|Mando|Sonido","xpBg":"Fondo del launcher","xpBgActs":"Fondo del launcher","trRowAbout":"La visita del launcher: las páginas, la pantalla Jugar, los ajustes, las actualizaciones, el almacenamiento y las teclas en el juego."});
+Object.assign(LTXT.fr,{"upscaler":["Mise à l'échelle","Ce qui agrandit l'image rendue jusqu'à la taille de l'écran : FSR (FSR 4 sur les cartes AMD qui l'ont), DLSS sur une carte NVIDIA, ou celui du jeu. Ou XeSS (Intel), sur toute carte, quand le moteur le prend en charge : ses fichiers se téléchargent à part, depuis Intel."],"upscaler_mode":["Qualité de la mise à l'échelle","La taille de l'image rendue avant agrandissement : qualité 67 %, équilibré 58 %, performance 50 %, ultra performance 33 % de chaque côté."],"frame_generation":["Génération d'images","Des images calculées entre celles du jeu. Demande FSR ou DLSS comme mise à l'échelle ; FSR en fait une (2x). Dans LarpCity d'origine elle est cassée quand la carte est à 100 % : une image sur deux n'arrive pas à l'écran. Elle fonctionne dans CTA Larp fork (cartes AMD pour l'instant)."],"frame_generator":["Générateur d'images","Ce qui calcule les images intermédiaires : celui de FSR (2x au plus), celui de DLSS (carte NVIDIA) ou MVFG, celui du moteur, sur toute carte et jusqu'à 4x ici ; ses changements comptent au prochain lancement du jeu. XeSS (Intel) : 2x au plus sur une carte AMD, pris au lancement du jeu, et rien sans mise à l'échelle."],"scaling_mode":["Échelle de rendu du jeu","L'échelle de rendu du jeu lui-même, quand aucune mise à l'échelle ne la remplace."]});
+Object.assign(LTXT.en,{"upscaler":["Upscaling","What scales the rendered picture up to the size of the screen: FSR (FSR 4 on AMD cards that have it), DLSS on an NVIDIA card, or the game's own. Or XeSS (Intel), on any card, when the engine supports it: its files are downloaded separately, from Intel."],"upscaler_mode":["Upscaling quality","The size of the picture rendered before it's scaled up: quality 67%, balanced 58%, performance 50%, ultra performance 33% on each side."],"frame_generation":["Frame generation","Extra frames computed between the game's own. Needs FSR or DLSS for upscaling; FSR adds one (2x). In the original LarpCity it is broken when the card is at 100%: one frame in two never reaches the screen. It works in CTA Larp fork (AMD cards for now)."],"frame_generator":["Frame generator","What computes the in-between frames: FSR's (2x at most), DLSS's (NVIDIA card) or MVFG, the engine's own, on any card and up to 4x here; its changes count the next time the game starts. XeSS (Intel): 2x at most on an AMD card, taken when the game starts, and nothing without upscaling."],"scaling_mode":["Game render scale","The game's own render scale, when no upscaling takes its place."]});
+Object.assign(LTXT.es,{"upscaler":["Escalado","Lo que amplía la imagen renderizada hasta el tamaño de la pantalla: FSR (FSR 4 en las tarjetas AMD que lo tienen), DLSS en una tarjeta NVIDIA o el del propio juego. O XeSS (Intel), en cualquier tarjeta, cuando el motor lo admite: sus archivos se descargan aparte, desde Intel."],"upscaler_mode":["Calidad del escalado","El tamaño de la imagen renderizada antes de ampliarla: calidad 67 %, equilibrado 58 %, rendimiento 50 %, ultra rendimiento 33 % por lado."],"frame_generation":["Generación de imágenes","Imágenes extra calculadas entre las del juego. Necesita FSR o DLSS como escalado; FSR añade una (2x). En el LarpCity original está rota cuando la tarjeta va al 100 %: una imagen de cada dos no llega a la pantalla. Funciona en CTA Larp fork (tarjetas AMD por ahora)."],"frame_generator":["Generador de imágenes","Lo que calcula las imágenes intermedias: el de FSR (2x como máximo), el de DLSS (tarjeta NVIDIA) o MVFG, el del motor, en cualquier tarjeta y hasta 4x aquí; sus cambios cuentan en el próximo inicio del juego. XeSS (Intel): 2x como máximo en una tarjeta AMD, se toma al iniciar el juego y nada sin escalado."],"scaling_mode":["Escala de renderizado del juego","La escala de renderizado del propio juego, cuando ningún escalado la reemplaza."]});
+// Mods: a conflict says the other mod's name once, then what clashes and on which engines (« Conflit avec A : même touche (F5)
+// sur Larp et Vodka »), not one sentence per engine repeating the name.
+{const x0=xmSub;xmSub=function(m){const c=(m&&m.conflicts)||[];if(!c.length)return x0.apply(this,arguments);const by=new Map(),own=[];
+  c.forEach(k=>{const o=(k.ids||[]).filter(x=>x!==m.id).map(xmName).join(", "),e=engName(k.engine);
+    if(k.kind==="engine_key"||!o){const t=T("xmC_ekey",k.key||"",e);if(!own.includes(t))own.push(t);return;}
+    const g=by.get(o)||new Map();by.set(o,g);const what=k.kind==="key"?T("xmCw_key",k.key||""):k.kind==="proxy"?T("xmCw_proxy",k.file||""):T("xmCw_file",k.file||"");
+    const es=g.get(what)||[];if(!es.includes(e))es.push(e);g.set(what,es);});
+  const parts=[...by].map(([o,g])=>T("xmCw",o,[...g].map(([w,es])=>T("xmCw_on",w,xwJoin(es))).join(", "))).concat(own);
+  return [parts.join(" · "),"warn"];};}
+// Storage: what « à libérer » counts, said; Larp's mods folder named like the others'.
+Object.assign(I18N.fr,{xmCw:"Conflit avec {0} : {1}",xmCw_key:"même touche ({0})",xmCw_proxy:"même fichier de chargement ({0})",xmCw_file:"même fichier ({0})",xmCw_on:"{0} sur {1}",
+  xpStFree:"en caches et fichiers que plus aucun moteur installé ne lit",modsDir:"Dossier des mods de Larp",vModsEmpty:"Aucun mod dans le dossier des mods de Larp : « Dossier des mods de Larp » l'ouvre pour en ajouter."});
+Object.assign(I18N.en,{xmCw:"Clashes with {0}: {1}",xmCw_key:"same key ({0})",xmCw_proxy:"same loader file ({0})",xmCw_file:"same file ({0})",xmCw_on:"{0} on {1}",
+  xpStFree:"in caches and files no installed engine reads any more",modsDir:"Larp's mods folder",vModsEmpty:"No mod in Larp's mods folder: “Larp's mods folder” opens it to add some."});
+Object.assign(I18N.es,{xmCw:"Conflicto con {0}: {1}",xmCw_key:"misma tecla ({0})",xmCw_proxy:"mismo archivo de carga ({0})",xmCw_file:"mismo archivo ({0})",xmCw_on:"{0} en {1}",
+  xpStFree:"en cachés y archivos que ya no lee ningún motor instalado",modsDir:"Carpeta de mods de Larp",vModsEmpty:"Ningún mod en la carpeta de mods de Larp: «Carpeta de mods de Larp» la abre para añadir alguno."});
+// Benchmark: the runs of engines no longer installed stay out of the comparison, behind « Voir les anciens moteurs » (△).
+let XBOLD=false;
+const xbOld=()=>[...new Set((VR.runs||[]).map(r=>r.engine))].filter(e=>e&&!engIds().includes(e)&&BNORDER.includes(e));
+{const c0=xpCmpHtml;xpCmpHtml=function(){const old=xbOld();if(XBOLD||!old.length||!engIds().length)return c0.apply(this,arguments);
+  const r0=VR.runs;VR.runs=r0.filter(r=>!old.includes(r.engine));let h;try{h=c0.apply(this,arguments);}finally{VR.runs=r0;}
+  return h+'<p class="xpold">'+xpE(T("xbOldLine",old.map(bnName).join(T("trfAnd"))))+"</p>";};}
+{const a0=xpActs;xpActs=function(){const o=a0.apply(this,arguments),s=SECS[sec];if(!o||!s||s.id!=="bench"||!xbOld().length||!engIds().length)return o;
+  const at=o.items.findIndex(x=>x.id==="xp_more")+1;
+  o.items.splice(at,0,{id:"xb_old",label:()=>T(XBOLD?"xbOldHide":"xbOldShow"),val:()=>xbOld().map(bnName).join(", "),act:()=>{XBOLD=!XBOLD;xsClose(true);draw();}});return o;};}
+Object.assign(I18N.fr,{xbOldShow:"Voir les anciens moteurs",xbOldHide:"Cacher les anciens moteurs",xbOldLine:"Les mesures de {0}, qui n'est plus installé, sont rangées : △ « Voir les anciens moteurs »."});
+Object.assign(I18N.en,{xbOldShow:"See former engines",xbOldHide:"Hide former engines",xbOldLine:"The measures of {0}, no longer installed, are put away: △ “See former engines”."});
+Object.assign(I18N.es,{xbOldShow:"Ver los motores anteriores",xbOldHide:"Ocultar los motores anteriores",xbOldLine:"Las medidas de {0}, que ya no está instalado, se guardan aparte: △ «Ver los motores anteriores»."});
+// Génération d'images as a segmented control where it fits: « Par défaut » instead of « Par défaut (Non) » in the choices.
+{const f=sections;sections=function(){const L=f.apply(this,arguments);L.forEach(s=>(s.rows||[]).forEach(r=>{
+  if(!r||r.xfFg||!r.opts||!/(^|[:_])frame_generation$/.test(String(r.id)))return;const o0=r.opts;r.xfFg=true;
+  r.opts=()=>{const o=o0(),sh=o.map(x=>x[0]==="default"?[x[0],T("xrDefShort")].concat(x.slice(2)):x);
+    return sh.length<=5&&sh.every(x=>String(x[1]).length<=14)&&sh.reduce((n,x)=>n+String(x[1]).length,0)<=44?sh:o;};}));return L;};}
+Object.assign(I18N.fr,{xrDefShort:"Par défaut"});Object.assign(I18N.en,{xrDefShort:"Default"});Object.assign(I18N.es,{xrDefShort:"Predeterminado"});
+// No engine in brackets on a label.
+Object.assign(I18N.fr,{engCtaAmd:"Fork CTA AMD, sur LarpCity",vrNewer:"VIrage {0} est disponible : Vodka en a besoin."});
+Object.assign(I18N.en,{engCtaAmd:"CTA fork AMD, on LarpCity",vrNewer:"VIrage {0} is available: Vodka needs it."});
+Object.assign(I18N.es,{engCtaAmd:"Fork CTA AMD, sobre LarpCity",vrNewer:"VIrage {0} está disponible: Vodka lo necesita."});
+// ===== C. Motion =====
+// The engine's wipe takes the page as it was before the change, its texts included: the change itself (the engine named on
+// Jouer, the cards of Moteurs, the lines of Réglages) is made inside the transition, so what the edge has not passed yet is
+// the old engine's page to the letter and what it has passed the new one's. Without the browser's transitions, with
+// reduced motion or another theme: at once, as before.
+function xfWipeRun(run,dir){const h=document.documentElement;
+  if(EW||typeof document.startViewTransition!=="function"||themeOf()!=="engine"||RUN||!SHOWN||document.hidden||INTRO||motionLevel()!=="full"||!h||!h.classList)return run();
+  engWipe(run,dir);}
+{const s0=xsEngStep;xsEngStep=function(d){const a=arguments,t=this;if(RUN||!manyEng())return s0.apply(t,a);xfWipeRun(()=>s0.apply(t,a),d<0?-1:1);};}
+{const s0=engStep;engStep=function(d){const a=arguments,t=this;if(RUN||!manyEng())return s0.apply(t,a);xfWipeRun(()=>s0.apply(t,a),d<0?-1:1);};}
+{const c0=engChoose;engChoose=function(id){const a=arguments,t=this;if(RUN||engChosen()===id&&S.display.engine_run===id)return c0.apply(t,a);
+  xfWipeRun(()=>c0.apply(t,a),engDir(ETHEME,engTheme(id)));};}
+// The focus frame does not move for less than half a pixel: a redraw that changes nothing leaves it still (it used to glide
+// by a tenth of a pixel after each drawing, a transition that never ends being started again).
+{const p0=xfPlace;xfPlace=function(){const h=xfHalo(),k=h&&h.children?[...h.children]:[],was=k.map(e=>e.style?e.style.transform:"");
+  const r=p0.apply(this,arguments),n=s=>(String(s).match(/-?\d+(\.\d+)?/g)||[]).map(Number);
+  k.forEach((e,i)=>{if(!e.style||!was[i]||e.style.transform===was[i])return;const a=n(was[i]),b=n(e.style.transform);
+    if(a.length===b.length&&a.every((x,j)=>Math.abs(x-b[j])<.5))e.style.transform=was[i];});return r;};}
+/* end lot x-fin */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

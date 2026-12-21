@@ -34,9 +34,9 @@ for(const L of ["fr","en","es"]){
   ok(foot(p,"g-a")===T("hChoose")&&foot(p,"g-b")===T("hResume")&&!p.ids.guide.classList.contains("lv"),L+" foot of the first level");
   // The run's figures: shown while the host has recent ones, nothing otherwise; the time of this run and in all, the engine.
   p.host({type:"run_now",fps:58.4,ms:17.1,card:8427,budget:15408,age:3});const live=p.ids["g-live"].innerHTML;
-  ok(/58 fps/.test(live)&&/17[.,]1/.test(live)&&/8[.,]2/.test(live)&&/15[.,]0/.test(live)&&live.includes(T("gPaused"))&&live.includes(T("gLiveHeld")),L+" figures: "+live);
+  ok(/58 (fps|i\/s)/.test(live)&&/17[.,]1/.test(live)&&/8[.,]2/.test(live)&&/15[.,]0/.test(live)&&live.includes(T("gPaused"))&&live.includes(T("gLiveHeld")),L+" figures: "+live);
   ok(live.includes("CTA Larp fork")&&live.includes("Series X")&&live.includes(T("gTotal"))&&live.includes(T("gThisRun"))&&/3 h 5/.test(live),L+" head: "+live);
-  p.host({type:"run_now"});ok(!/fps/.test(p.ids["g-live"].innerHTML),L+" no stale figures: "+p.ids["g-live"].innerHTML);
+  p.host({type:"run_now"});ok(!/fps|i\/s/.test(p.ids["g-live"].innerHTML),L+" no stale figures: "+p.ids["g-live"].innerHTML);
   // The lines are kept from one move to the next.
   const b=p.ids["g-opts"],first=b.children.slice(0,7);p.R("nav('down')");
   ok(p.R("gcur")===1&&first.every((d,i)=>b.children[i]===d)&&first[1].className==="opt on",L+" kept after a move");

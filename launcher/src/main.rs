@@ -748,7 +748,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                         return send(&proxy, json!({"type": "engine_imported", "engine": want, "error": e}));
                     }
                 };
-                if detect::needs_choice(&root, &f) && !["keep", "take"].contains(&choice.as_str()) {
+                if detect::needs_choice(&root, &f) && !detect::CHOICES.contains(&choice.as_str()) {
                     detect::remember(std::slice::from_ref(&f));
                     RUNNING.store(false, Ordering::SeqCst);
                     return send(&proxy, json!({"type": "engine_import_ask", "find": f}));

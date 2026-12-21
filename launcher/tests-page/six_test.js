@@ -73,7 +73,7 @@ host({type:"larp_warm",made:2500,of:10000});
 console.log("count:",R("ROWEL[0].note.querySelector('b').textContent"),"|",R("ROWEL[0].note.querySelector('span').textContent"),"|",R("ROWEL[0].note.querySelector('i').style.width"));
 ok(R("ROWEL[0].note.querySelector('i').style.width")==="25.0%","bar width");
 ok(R("SECS.find(s=>s.id==='eng').rows.find(r=>r.id==='warm').val()")==="2,500 / 10,000","sys warm row");
-clear();R("rcur=2;nav('a')");ok(sent.length===0&&ids.status.textContent==="Warm-up running: stop it before you play.","play during warm: "+JSON.stringify(sent)+ids.status.textContent);
+clear();R("rcur=2;nav('a')");ok(sent.length===0&&ids.status.textContent==="Shaders being prepared: stop it before you play.","play during warm: "+JSON.stringify(sent)+ids.status.textContent);
 host({type:"larp_warm_check",missing:5000,of:9000});ok(home()==="min,wstop,play,news","proposal during warm");
 // 1. Minimise: the row, and the launcher's menu (lot x-struct: Y / R open the actions of the focus, no more minimise); nothing
 // while unfocused or while the game runs.
