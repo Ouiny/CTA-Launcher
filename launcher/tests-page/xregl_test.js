@@ -85,7 +85,8 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,"larp");
   ok(k("upscaler")==="seg","upscaler (4 short values) segmented: "+k("upscaler"));ok(k("frame_rate")==="slider","frame rate (numbers) slider: "+k("frame_rate"));
   ok(k("hdr_paper_white")==="slider","paper white slider");ok(k("upscaler_mode")==="list","upscaler mode (6 values) a list: "+k("upscaler_mode"));
   ok(k("resolution")==="panel","resolution (18 values) the panel: "+k("resolution"));ok(k("xrfold:rt")==="fold","the fold");
-  ok(k("frame_generation")==="list","frame generation (its default named « Par défaut (Désactivé) », too long for a segment) a list: "+k("frame_generation"));
+  ok(k("frame_generation")==="seg","frame generation (lot x-fin: its default shortened to « Par défaut » in the choices) segmented: "+k("frame_generation"));
+  ok(p.R(`xrOpts(SECS.flatMap(s=>s.rows).find(r=>r.id==="frame_generation"))[0][1]`)==="Par défaut","the short default in the segment");
   ok(k("hdr")==="seg","HDR (3 short values) segmented: "+k("hdr"));}
 
 // 4. ◀ ▶ step (not past the ends), ✕ cycles a segmented control, ✕ on a list opens the panel, held ▶ goes faster on a slider; the writes.

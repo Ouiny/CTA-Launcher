@@ -487,12 +487,16 @@ fn put_saves(from: &Path, ours: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The answers to the saves' question: ours kept, theirs taken (ours kept as a copy first), or theirs left where they are.
+pub const CHOICES: [&str; 3] = ["keep", "take", "leave"];
+
 /// The one import of every engine (see the module's words). `choice`: what to do of the saves when ours
-/// holds some (`keep`, `take`); refused when it is needed and not given. `said` hears each step
-/// (`copy`, `saves`, `settings`, `cache`).
+/// holds some (`keep`, `take`); refused when it is needed and not given. `leave`: its saves are not
+/// brought at all, whether ours holds some or not (the first start's switch turned off). `said` hears
+/// each step (`copy`, `saves`, `settings`, `cache`).
 pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -> Result<Imported, String> {
     let conflict = needs_choice(root, f);
-    if conflict && !["keep", "take"].contains(&choice) {
+    if conflict && !CHOICES.contains(&choice) {
         return Err("Choisis d'abord quelles sauvegardes garder.".into());
     }
     if !f.bin.join(exe_of(f.engine)).is_file() {
@@ -527,7 +531,7 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
     let mut decided = false;
     if let Some(t) = title.as_ref().filter(|t| holds_file(&t.join("saves"))) {
         decided = true;
-        if !conflict || choice == "take" {
+        if choice != "leave" && (!conflict || choice == "take") {
             if conflict {
                 kept = saves::keep_copy_of(root, f.engine)?;
             }
@@ -926,6 +930,30 @@ mod tests {
         let t = import(&root, &f, "take", |_| {}).unwrap();
         assert!(t.brought.contains(&"saves") && t.kept.is_some() && fs::read(ours.join(SLOT)).unwrap() == b"ms");
         assert!(saves::backups(&root).iter().any(|b| Some(&b.id) == t.kept.as_ref()));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// The first start's « Récupérer ses sauvegardes » turned off: the engine comes, its saves stay where they are,
+    /// with or without saves of ours, and nothing of ours is copied aside.
+    #[test]
+    fn saves_left_where_they_are_when_the_player_says_so() {
+        let d = temp("leave");
+        let p = pc(&d);
+        their_installs(&d, &p);
+        let root = d.join("game");
+        let ours = root.join("mandy").join("data").join(saves::TITLE);
+        // No saves of ours: no question, and theirs still stay.
+        let f = look_in(&root, &p, Some("mandy"), BUDGET).finds.remove(0);
+        assert!(!needs_choice(&root, &f));
+        let l = import(&root, &f, "leave", |_| {}).unwrap();
+        assert!(!l.brought.contains(&"saves") && l.kept.is_none() && !ours.join(SLOT).exists());
+        assert!(root.join("mandy").join("bin").exists());
+        // Saves of ours: « leave » answers the question, ours untouched.
+        put(&ours.join(SLOT), b"mine");
+        let f = look_in(&root, &p, Some("mandy"), BUDGET).finds.remove(0);
+        assert!(needs_choice(&root, &f));
+        let l = import(&root, &f, "leave", |_| {}).unwrap();
+        assert!(!l.brought.contains(&"saves") && l.kept.is_none() && fs::read(ours.join(SLOT)).unwrap() == b"mine");
         let _ = fs::remove_dir_all(&d);
     }
 

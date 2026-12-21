@@ -99,7 +99,7 @@ for(const lang of ["fr","en","es"]){
     ok(M[0]._tags.innerHTML.includes('data-engine="larp"')&&M[2]._tags.innerHTML.includes('data-engine="mandy"')&&/class="n"/.test(M[2]._tags.innerHTML),lang+" its engines as tags, the one it is off for struck");
     ok(M[2]._s.textContent===T(p,"xmMixedL","Larp","Mandy")&&M[2]._on.classList.contains("mix"),lang+" mixed said "+M[2]._s.textContent);
     ok(M[3]._s.textContent===T(p,"xmUnknownL")&&M[3].classList.contains("unk"),lang+" unknown said "+M[3]._s.textContent);
-    ok(M[0]._s.textContent===T(p,"xmConflict",T(p,"xmC_key","Free camera","F7","Larp")),lang+" the conflict in words "+M[0]._s.textContent);
+    ok(M[0]._s.textContent===T(p,"xmCw","Free camera",T(p,"xmCw_on",T(p,"xmCw_key","F7"),"Larp")),lang+" the conflict in words (lot x-fin: the other mod named once) "+M[0]._s.textContent);
     ok(p.ids["xm-ld"].textContent.includes("ViceHook")&&p.ids["xm-ld"].textContent===T(p,"xmLoaders","ViceHook (Larp, Mandy)"),lang+" the loader a quiet line "+p.ids["xm-ld"].textContent);
     ok(!p.R(`SECS.find(s=>s.id==="mods").rows.some(r=>/achiev|succ/i.test(r.id))`),lang+" no achievements file");
     // The achievements: the engine chosen on Jouer, the others in one line, from the code (never the French reason).

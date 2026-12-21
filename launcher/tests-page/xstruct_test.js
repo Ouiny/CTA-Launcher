@@ -74,7 +74,7 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
   for(const t of ["mods","part","tools"]){const s=p.R(`xsSubs.call(null)`)&&p.R(`(sec=tabSec(${J(t)}),zone="list",rcur=0,draw(),xsSubs().map(i=>XSUBN[SECS[i].id]?T(XSUBN[SECS[i].id]):txt(SECS[i].name)))`);
     ok(J(s)===J(SUBS[lang][t]),lang+" "+t+" sections: "+J(s));
     const pills=p.ids["xs-st"].children.filter(c=>/xst/.test(c.className)).map(c=>c.textContent);ok(J(pills)===J(SUBS[lang][t]),lang+" "+t+" strip under the title: "+J(pills));}
-  ok(p.R(`SECS.find(s=>s.id==="diag").rows.map(r=>r.id).filter(i=>!/^dg[:_]/.test(i)).join()`)==="report,sysinfo,padinfo",lang+" Diagnostic: the report, the PC, the pads (lot x-partie adds its checks and the logs)");
+  ok(p.R(`SECS.find(s=>s.id==="diag").rows.map(r=>r.id).filter(i=>!/^dg[:_]/.test(i)).join()`)==="report,sysinfo,padinfo,xw_redo",lang+" Diagnostic: the report, the PC, the pads (lot x-partie adds its checks and the logs; lot x-fin « Refaire la configuration »)");
   ok(p.R(`SECS.find(s=>s.id==="reco").rows.length`)>=1&&p.R(`SECS.find(s=>s.id==="reco").rows.every(r=>r.info)`),lang+" Recommandés: said empty for now");
   ok(p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`)==="perf,rt,game,kb,sys,xrfind",lang+" Réglages: its groups (lot x-regl: the six by task, those with lines, then the search) "+p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`));
   ok(p.R(`SECS.filter(s=>s.tab==="eng").length`)===1,lang+" Moteurs: no sections");

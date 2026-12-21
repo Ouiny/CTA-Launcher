@@ -1,5 +1,5 @@
-// The guided tour: started by itself once at the very first start (after the opening, once the engine and the game are known,
-// never over a running game), steps through the sections on the page itself, waits on three steps for the player to do the thing,
+// The guided tour: no longer started by itself (lot x-fin: the very first start opens the four screens of the first configuration
+// instead, after the opening, once the engine and the game are known, never over a running game); from the launcher's menu, it steps through the sections on the page itself, waits on three steps for the player to do the thing,
 // is skipped by its button, Escape or the pad's Start, noted as seen, and replayed from its line in Système.
 const vm=require("vm"),fs=require("fs");
 const code=fs.readFileSync(__dirname+"/dash_script.js","utf8"),html=fs.readFileSync(__dirname+"/../ui/dash.html","utf8");
@@ -27,19 +27,21 @@ function page(o){o=o||{};const ids={};const root=el("html");
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);},J=x=>JSON.stringify(x);
 const step=p=>p.R("TOUR&&TOUR.steps[TOUR.i].id"),secId=p=>p.R("SECS[sec].id"),shown=p=>p.R(`$("tour").classList.contains("show")`);
 const saved=p=>p.sent.filter(m=>m.cmd==="save").map(m=>m.settings.display.tour);
+// The first configuration that comes instead, closed; the tour started as its line does.
+const fw=p=>p.R(`SETUP&&XW.first&&$("setup").classList.contains("show")`),own=p=>{p.run();p.R("if(SETUP)setupClose(true)");p.R("tourStart(false)");};
 
 // The page's parts and their looks: the card and its buttons, the theme's colours, less motion.
 ok(/<div class="tour" id="tour">/.test(html)&&/id="t-skip"/.test(html)&&/id="t-next"/.test(html)&&/id="t-back"/.test(html)&&/id="t-dots"/.test(html),"the tour's block");
 ok(/\.tspot\{[^}]*rgba\(var\(--shade\)/.test(html)&&/\.tspot::after\{[^}]*var\(--flamingo\)/.test(html)&&/\.tcard\{[^}]*var\(--lift\)/.test(html),"the tour takes the theme's colours");
 ok(/prefers-reduced-motion:reduce\)\{\.tspot,\.tcard\{transition:none\}\.tspot::after,\.tc-do,\.tc-body\.swap\{animation:none\}/.test(html),"less motion: no movement");
 
-// The very first start: after the engine and the game are known, by itself, on the Play screen; the steps of a page with no engine.
-{const p=page();p.start({});ok(!shown(p)&&!p.R("TOUR"),"not at once");p.run();
-  ok(shown(p)&&step(p)==="hello"&&p.R("TOUR.first"),"started by itself: "+step(p));
+// The very first start: after the engine and the game are known, the first configuration, not the tour; the tour from its line,
+// on the Play screen; the steps of a page with no engine.
+{const p=page();p.start({});ok(!shown(p)&&!p.R("TOUR")&&!fw(p),"not at once");p.run();ok(fw(p)&&!p.R("TOUR"),"the first configuration, not the tour");
+  own(p);ok(shown(p)&&step(p)==="hello"&&!p.R("TOUR.first"),"started from its line: "+step(p));
   const ids=p.R("TOUR.steps.map(s=>s.id).join()");ok(ids==="hello,tabs,play,rows,panel,perf,up,st,keys,end","steps without an engine: "+ids);
   ok(p.ids["t-n"].textContent==="Étape 1 sur 10"&&p.ids["t-title"].textContent==="Bienvenue"&&p.ids["t-back"].classList.contains("gone"),"first card "+p.ids["t-n"].textContent);
   ok(p.ids["t-dots"].children.length===10&&p.ids["t-dots"].children[0].className==="on","dots");
-  ok(saved(p).includes("due"),"noted as due as soon as it shows "+J(saved(p)));
   // A goes on; the sections step points at their names and waits for LB / RB.
   p.R(`nav("a")`);ok(step(p)==="tabs"&&secId(p)==="home"&&!p.ids["t-spot"].classList.contains("none"),"step 2 on the names "+step(p));
   ok(/<kbd class="lr">A<\/kbd>.*<kbd class="lr">E<\/kbd>/.test(p.ids["t-do"].innerHTML),"keyboard signs in what to do: "+p.ids["t-do"].innerHTML);
@@ -67,33 +69,33 @@ ok(/prefers-reduced-motion:reduce\)\{\.tspot,\.tcard\{transition:none\}\.tspot::
   p.R("S.display.tour='done'");p.start(p.R("S.display"));p.run();ok(!p.R("TOUR"),"not shown again");}
 
 // Skipped by Escape (before the page's own keys), by the pad's Start, by its button; ended by the game starting.
-{const p=page();p.start({});p.run();p.R(`nav("a")`);p.sent.length=0;
+{const p=page();p.start({});own(p);p.R(`nav("a")`);p.sent.length=0;
   const e=p.fire("keydown",{key:"Escape",keyCode:27});ok(e.stopped&&!p.R("TOUR")&&saved(p).includes("done")&&secId(p)==="home","Escape skips "+J(saved(p)));}
-{const pad={id:"xbox",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))},p=page({pads:[pad]});p.start({});p.run();
+{const pad={id:"xbox",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))},p=page({pads:[pad]});p.start({});own(p);
   p.R("tourPads()");ok(!!p.R("TOUR"),"a pad at rest");pad.buttons[9].pressed=true;p.R("tourPads()");ok(!p.R("TOUR"),"Start skips");
   ok(p.R(`(()=>{tourStart(false);return !!TOUR})()`)===true,"replayable");p.R("tourPads()");ok(!!p.R("TOUR"),"a Start held from before does not skip");}
-{const p=page();p.start({});p.run();p.ids["t-skip"].onclick();ok(!p.R("TOUR"),"Passer");}
-{const p=page();p.start({});p.run();p.sent.length=0;p.host({type:"running"});ok(!p.R("TOUR")&&!saved(p).includes("done")&&p.R("S.display.tour")==="due","the game starting ends it, still due");}
+{const p=page();p.start({});own(p);p.ids["t-skip"].onclick();ok(!p.R("TOUR"),"Passer");}
+{const p=page();p.start({});own(p);p.sent.length=0;p.host({type:"running"});ok(!p.R("TOUR")&&!saved(p).length,"the game starting ends it, nothing saved");}
 
-// Not over the opening, the window of what's new, a running game; not for a player who has used the launcher before.
-{const p=page({motion:true});p.start({});p.run();ok(!!p.R("TOUR")&&p.R("INTRO")===false,"after the opening");}
+// The first configuration: not over the opening, the window of what's new, a running game; not for a player who has used the launcher before.
+{const p=page({motion:true});p.start({});p.run();ok(fw(p)&&p.R("INTRO")===false,"after the opening");}
 {const p=page();p.host({type:"init",version:"0.6.0",settings:{console:"series-s",display:{},overrides:{}},root:"C:\\g",running:false});
   p.host({type:"engine",installed:true,source:"city-nv-cta",tag:"t",suggest:"city-nv",city:true});p.host({type:"game",exe:"x",ok:true});p.run();
-  ok(p.R("NEWS")&&!p.R("TOUR"),"waits for the news to be closed");p.R(`nav("a")`);p.run();ok(!!p.R("TOUR"),"then starts");}
-{const p=page();p.start({},null,true);p.run();ok(!p.R("TOUR"),"not over a running game");}
-{const p=page();p.start({news_seen:"0.5.0"});p.run();ok(!!p.R("TOUR")&&p.R("TOUR.first"),"a player from an earlier version: once by itself too");}
-{const p=page();p.start({tour:"done",news_seen:"0.5.0"});p.run();ok(!p.R("TOUR"),"a player who ended it: not by itself");
+  ok(p.R("NEWS")&&!fw(p),"waits for the news to be closed");p.R(`nav("a")`);p.run();ok(fw(p)&&!p.R("TOUR"),"then starts");}
+{const p=page();p.start({},null,true);p.run();ok(!p.R("TOUR")&&!fw(p),"not over a running game");}
+{const p=page();p.start({news_seen:"0.5.0"});p.run();ok(fw(p)&&!p.R("TOUR"),"a player from an earlier version: once by itself too");}
+{const p=page();p.start({tour:"done",news_seen:"0.5.0"},{installed:true,source:"city-nv-cta",tag:"t",city:true});p.run();ok(!p.R("TOUR")&&!fw(p),"a player who ended it: not by itself");
   const row=`SECS.find(s=>s.id==="sys").rows.find(r=>r.id==="tour")`;
-  ok(p.R(row+".label")==="Revoir le tutoriel"&&p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='tour')")===p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='news')")+1,"its line in Système, after what's new");
+  ok(p.R(row+".label")==="Voir la visite"&&p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='tour')")===p.R("SECS.find(s=>s.id==='sys').rows.findIndex(r=>r.id==='news')")+1,"its line in Système, after what's new");
   p.R(row+".act()");ok(!!p.R("TOUR")&&!p.R("TOUR.first"),"replayed from Système");p.R("tourEnd()");ok(!p.R("TOUR"),"ended");}
-{const p=page();p.start({tour:"due",news_seen:"0.6.0"});p.run();ok(!!p.R("TOUR"),"still due from a start where it did not show");}
+{const p=page();p.start({tour:"due",news_seen:"0.6.0"});p.run();ok(fw(p),"still due from a start where it did not show: the first configuration");}
 
 // With an engine, its keys and mods: their steps too; a line with values chosen by the mouse only when it has values.
 {const p=page();p.start({},{installed:true,source:"city-nv-cta",tag:"t",city:true});p.host({type:"mods",items:[["a.asi",true]]});
   p.host({type:"larp_settings",items:[{key:"exposure",section:"picture",value:"default",values:["default","1"],label:"Exposure"}]});
-  p.host({type:"larp_bindings",data:{model:"larp",items:[{code:"KEY_W",keys:["W"],group:"move",note:""}],problem:null}});p.run();
+  p.host({type:"larp_bindings",data:{model:"larp",items:[{code:"KEY_W",keys:["W"],group:"move",note:""}],problem:null}});own(p);
   const ids=p.R("TOUR.steps.map(s=>s.id).join()");ok(/perf,kb,mods,up/.test(ids),"steps with an engine: "+ids);console.log("with an engine:",ids);
   ok(p.R("TOUR.steps.find(s=>s.id==='rows').sec")==="image","settings shown on Image");}
-for(const l of ["en","es"]){const p=page();p.start({lang:l});p.run();ok(p.ids["t-title"].textContent===(l==="en"?"Welcome":"Bienvenido")&&!/undefined|\{\d\}/.test(p.ids["t-text"].innerHTML),l+" texts");
+for(const l of ["en","es"]){const p=page();p.start({lang:l});own(p);ok(p.ids["t-title"].textContent===(l==="en"?"Welcome":"Bienvenido")&&!/undefined|\{\d\}/.test(p.ids["t-text"].innerHTML),l+" texts");
   for(let i=0;i<12&&p.R("TOUR");i++){ok(!/undefined|\{\d\}|^tr/.test(p.ids["t-title"].textContent+p.ids["t-text"].innerHTML+p.ids["t-do"].innerHTML),l+" step "+step(p));p.R("tourStep(1)");}}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
