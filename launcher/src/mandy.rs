@@ -599,9 +599,14 @@ fn mods_places(root: &Path) -> Vec<PathBuf> {
     [mods_dir(root), root.join("mandy").join("mods")].into_iter().chain(local).collect()
 }
 
-/// Whether a run keeps achievements: asked for, and no mod of the player's in any folder the engine loads from.
+/// The menu its own launcher offers and installs (Palmline, of its mods catalogue): with it the
+/// achievements still count, by the player's choice (2026-12-21), as with VIctory Bogdy's menu.
+const OWN_MODS: [&str; 1] = ["palmline.dll"];
+
+/// Whether a run keeps achievements: asked for, and no other mod of the player's in any folder the engine loads from.
 pub fn achievements_kept(root: &Path, s: &Settings) -> bool {
-    s.display.get("larp_achievements").map(String::as_str) == Some("1") && mods_places(root).iter().all(|d| crate::succes::others(d).is_empty())
+    s.display.get("larp_achievements").map(String::as_str) == Some("1")
+        && mods_places(root).iter().all(|d| crate::succes::others(d).iter().all(|n| OWN_MODS.contains(&n.to_ascii_lowercase().as_str())))
 }
 
 fn game(root: &Path) -> Result<PathBuf, String> {
@@ -1033,6 +1038,23 @@ mod tests {
         let kept = remove(&root, false).unwrap();
         assert!(kept.is_none() && !root.join("mandy").exists() && !root.join(".mandy-retire").exists());
         assert_eq!(remove(&root, true), Ok(None), "nothing there: nothing to do");
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use super::*;
+    #[test]
+    fn achievements_count_with_its_own_menu_and_not_with_another_mod() {
+        let root = std::env::temp_dir().join(format!("cta_mandy_kept_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(mods_dir(&root)).unwrap();
+        let asked = |v: &str| { let mut s = Settings { profile: String::new(), framegen: false, safe: false, cpu_path: String::new(), console: "series-x".into(), overrides: Default::default(), display: Default::default() }; s.display.insert("larp_achievements".into(), v.into()); s };
+        fs::write(mods_dir(&root).join("Palmline.dll"), b"x").unwrap();
+        assert!(achievements_kept(&root, &asked("1")) && !achievements_kept(&root, &asked("0")));
+        fs::write(mods_dir(&root).join("trainer.asi"), b"x").unwrap();
+        assert!(!achievements_kept(&root, &asked("1")));
         let _ = fs::remove_dir_all(&root);
     }
 }
