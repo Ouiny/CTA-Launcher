@@ -409,6 +409,9 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
             // Not the engine's Safe Mode after a crash (its marker is in the cache, shared with the player's games):
             // it changes the window and the mods, and the measure would not be the engine's as it plays.
             env.extend([("LARP_NO_MODS".into(), "1".into()), ("LARP_FRAME_GENERATION".into(), "off".into()), ("LARP_SAFE_MODE".into(), "0".into())]);
+            // Larp adds its settings to the game's pause menu by patching it; with VIrage's own patches the card was lost the moment
+            // that menu opened (three runs of 2026-12-21). Not for a benchmark.
+            env.push(("LARP_PAUSE_SETTINGS".into(), "0".into()));
             // Its panel (F9): `medium` is the whole one (`mini` the one line), as the launcher's own start names them.
             Ok(Plan { engine: "larp", exe: bin.join("larp.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: None, needs: None, panel: Some(("LARP_PERF_OVERLAY", "medium")), confidence: "named" })
         }
