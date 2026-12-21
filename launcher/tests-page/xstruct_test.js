@@ -23,7 +23,9 @@ function page(code){const ids={},DL={};
   return {ids,sent,root,key,R:c=>vm.runInContext(c,ctx),host:m=>ctx.window.host(m)};}
 const script=html=>{const i=html.lastIndexOf("<script>"),j=html.lastIndexOf("</script>");return html.slice(i+8,j);};
 const NOW=fs.readFileSync(path.join(__dirname,"dash_script.js"),"utf8");
-const OLD=script(execFileSync("git",["show","HEAD:launcher/ui/dash.html"],{cwd:path.join(__dirname,".."),encoding:"utf8",maxBuffer:64<<20}));
+// The page before this lot: the commit the lot started from (603e844), so the comparison still means something once the lot is committed.
+const BEFORE=(()=>{for(const r of ["603e844","HEAD"])try{return [r,execFileSync("git",["show",r+":launcher/ui/dash.html"],{cwd:path.join(__dirname,".."),encoding:"utf8",maxBuffer:64<<20,stdio:["ignore","pipe","ignore"]})];}catch(e){}})();
+const OLD=script(BEFORE[1]),PINNED=BEFORE[0]!=="HEAD";
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);},J=x=>JSON.stringify(x);
 const REAL=JSON.parse(fs.readFileSync(path.join(__dirname,"kb_real.json"),"utf8")).bindings;
 const item=(key,section,value,values)=>({key,label:key,about:"",section,value,values});
@@ -54,7 +56,7 @@ const reach=(code,lang,four)=>{const seen=new Set();for(const st of STATES){cons
   p.R("sections()").forEach(s=>{seen.add("section "+s.id);s.rows.forEach(r=>seen.add(r.id));});}return seen;};
 for(const lang of ["fr","en","es"])for(const four of [false,true]){const before=reach(OLD,lang,four),now=reach(NOW,lang,four);
   const lost=[...before].filter(x=>!now.has(x)&&!RETIRED.includes(x));ok(before.size>60&&!lost.length,lang+(four?" four engines":" Larp alone")+" lines lost: "+J(lost)+" of "+before.size);
-  if(four&&lang==="fr")ok(before.has("engsel")&&before.has("friends")&&!now.has("engsel")&&!now.has("friends"),"the two retired lines were there and are gone");}
+  if(PINNED&&four&&lang==="fr")ok(before.has("engsel")&&before.has("friends")&&!now.has("engsel")&&!now.has("friends"),"the two retired lines were there and are gone");}
 
 // 2. The six pages in their order, their sections in theirs.
 const PAGES={fr:["Jouer","Moteurs","Mods","Réglages","Ma partie","Outils"],en:["Play","Engines","Mods","Settings","My game","Tools"],es:["Jugar","Motores","Mods","Ajustes","Mi partida","Herramientas"]};
