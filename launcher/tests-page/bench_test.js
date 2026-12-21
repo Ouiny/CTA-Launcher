@@ -22,7 +22,8 @@ const run=(engine,at,o)=>Object.assign({id:engine+"-"+at.replace(/\D/g,""),engin
 function feed(p,lang,vodka){p.host({type:"init",settings:{console:"series-s",display:{lang,news_seen:"9.9.9",tour:"done"},overrides:{}},root:"C:\\g",running:false,version:"9.9.9"});
   p.host({type:"engine",source:"city-amd-cta",tag:"v1.4",warm:true,installed:true,vodka:vodka===false?{installed:false,tag:"",saves:false}:{installed:true,tag:"v0.8.1",saves:true}});
   p.host({type:"game",exe:"C:\\g\\x.exe",ok:true});}
-const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;draw()");
+// Lot x-partie: the comparison of before is the page's « Détails et mesure libre » view (△), opened here.
+const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;if(typeof XP!=='undefined')XP.bview='more';draw()");
 // Larp and Vodka here: one engine VIrage can run (it is off for Larp for now), so no line for "all of them".
 const CONTROLS="bn_eng,vr_tool,vr_go,vr_stats,vr_track,bn_dur,bn_go";
 const T=(p,k,...a)=>p.R("T("+[k,...a].map(J).join(",")+")");
@@ -64,9 +65,9 @@ for(const lang of ["fr","en","es"]){
     ok(J(pk.map(x=>x[0]))===J(["bn_pick:larp","bn_pick:vodka"])&&pk[0][1]===2&&pk[0][2].includes(T(p,"bnKSession")),lang+" the runs to pick "+J(pk));
     p.R("SECS[sec].rows.find(r=>r.id==='bn_pick:vodka').set('vodka-20261221090000')");
     ok(rows(p)[1].children[0].children[1].textContent.includes(T(p,"bnKSession"))&&p.ids["v-bnote"].textContent===T(p,"bnSame")+T(p,"bnScene"),lang+" picked; scenes not alike told: "+p.ids["v-bnote"].textContent);
-    // Up and down between the controls and the runs.
-    p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='bn_go');draw();nav('down')");ok(p.R("SECS[sec].rows[rcur].id")==="bn_pick:larp",lang+" down to the runs");
-    p.R("nav('up')");ok(p.R("SECS[sec].rows[rcur].id")==="bn_go",lang+" up to the controls");}
+    // The controls and the runs (lot x-partie: under △ on the page, VIrage's own button on it).
+    p.R("zone='list';draw();nav('min')");const xi=p.R("XS.items.map(x=>x&&x.id).join()");ok(["bn_eng","bn_dur","bn_go","bn_pick:larp","bn_pick:vodka"].every(x=>xi.split(",").includes(x)),lang+" △: the controls and the runs "+xi);
+    p.R("xsClose(true)");}
   // 4. Different settings: named with their values, no winner.
   {const p=page();feed(p,lang);
     p.host({type:"bench",runs:[run("larp","2026-12-20T17:00:00Z"),run("vodka","2026-12-20T18:00:00Z",{kind:"bench",shown:undefined,setup:Object.assign({},SET,{render:"1488x832",fg:"off",fg_factor:undefined})}),
@@ -82,7 +83,7 @@ for(const lang of ["fr","en","es"]){
   // 6. A benchmark: the usual start with its engine and minutes; told over the game at its start and its end; kept and compared.
   {const p=page();feed(p,lang);p.host({type:"bench",runs:[]});open(p);
     p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('vodka');SECS[sec].rows.find(r=>r.id==='bn_dur').set('2')");p.sent.length=0;
-    p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='bn_go');draw();nav('a')");const l=p.sent.find(m=>m.cmd==="launch");
+    p.R("xsRowGo('bench','bn_go')");const l=p.sent.find(m=>m.cmd==="launch");
     ok(l&&l.engine==="vodka"&&l.bench===2,lang+" started with its minutes "+J(p.sent.map(m=>[m.cmd,m.engine,m.bench])));
     ok(p.R("SECS[sec].rows.find(r=>r.id==='bn_go').val()")===T(p,"bnLvAsked"),lang+" starting said");
     p.sent.length=0;p.R("post('launch',{engine:'larp'})");ok(p.sent[0].bench===undefined,lang+" a later start is no benchmark");

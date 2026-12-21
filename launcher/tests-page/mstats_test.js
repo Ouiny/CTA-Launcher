@@ -27,7 +27,8 @@ const SYS={samples:440,passes_only:true,cpu_avg:41.2,cpu_peak:77,gpu_avg:96.4,gp
   vram_avg_mb:10000,vram_peak_mb:11264,vram_total_mb:16384,gpu_temp_avg:66,gpu_temp_max:71,ram_full:false,vram_full:false,paging:false};
 const rec=(engine,at,o)=>Object.assign({id:engine+"-"+at.replace(/\D/g,""),engine,engine_version:"x",at,virage:"0.7.3",track:"virage-reference",track_sha256:"2bac",status:"complete",diagnostic:false,
   setup:Object.assign({},SET),card:"card",fps:53.25,fps_passes:55.3,p50:18,p95:24,p99:27,samples:23917,seconds:449,wall:640,passes:[{index:1,part:"a",name:"b",status:"complete",fps:50,p95:20,p99:22}],dir:""},o||{});
-const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;draw()");
+// Lot x-partie: the comparison of before is the page's « Détails et mesure libre » view (△), opened here.
+const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;if(typeof XP!=='undefined')XP.bview='more';draw()");
 const T=(p,k,...a)=>p.R("T("+[k,...a].map(J).join(",")+")");
 const R=(p,id)=>`SECS[sec].rows.find(r=>r.id==='${id}')`;
 const yes=p=>p.R("askEnd(true)");

@@ -28,7 +28,8 @@ const PASSES=[["abismo-key-road",65.79,16.55,17.36],["vice-city-downtown-1",52.1
   .map(([part,fps,p95,p99],i)=>({index:i+1,part,name:"day-night",status:"complete",fps,p95,p99}));
 const rec=(engine,at,o)=>Object.assign({id:engine+"-"+at.replace(/\D/g,""),engine,engine_version:"x",at,virage:"0.7.3",track:"virage-reference",track_sha256:"2bac",status:"complete",diagnostic:false,
   setup:Object.assign({},SET),card:"AMD Radeon RX 7800 XT",fps:53.25,fps_passes:55.32,p50:18.35,p95:24.37,p99:27.51,samples:23917,seconds:449,wall:640,passes:PASSES,dir:""},o||{});
-const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;draw()");
+// Lot x-partie: the comparison of before is the page's « Détails et mesure libre » view (△), opened here.
+const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;if(typeof XP!=='undefined')XP.bview='more';draw()");
 const T=(p,k,...a)=>p.R("T("+[k,...a].map(J).join(",")+")");
 const row=(p,id)=>p.R(`SECS[sec].rows.find(r=>r.id==='${id}').val()`),act=(p,id)=>p.R(`SECS[sec].rows.find(r=>r.id==='${id}').act()`);
 const asked=p=>p.R("ASK?{title:$('a-title').textContent,text:$('a-text').textContent,yes:$('a-yes').textContent}:null"),yes=p=>p.R("askEnd(true)");

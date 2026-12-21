@@ -19,7 +19,8 @@ const SAVES={type:"saves",there:true,current:{containers:[{name:"Player",size:23
   backups:[{id:"2026-12-12_18-40-05",made:NOW+1000,kind:"manual",label:"mission",title:"7952987A",print:"a",saved:NOW,size:934000},
     {id:"2026-12-11_10-00-00",made:NOW-9e7,kind:"auto",label:"",title:"7952987A",print:"b",saved:NOW-9e7,size:5*2**20}]};
 const rows=()=>R(`sections().find(s=>s.id==="saves").rows.map(r=>[r.id,typeof r.label==="function"?r.label():r.label,r.val(),!!r.act||!!r.opts,typeof r.about==="function"?r.about():r.about])`);
-const at=id=>R(`(()=>{const i=SECS.findIndex(s=>s.id==="saves");sec=i;zone="list";rcur=SECS[i].rows.findIndex(r=>r.id===${JSON.stringify(id)});draw();return rcur;})()`);
+// The line taken as △ takes it (lot x-partie: some lines are reached by △ on the page, not drawn on it).
+const at=id=>R(`(()=>{const i=SECS.findIndex(s=>s.id==="saves");sec=i;zone="list";draw();rcur=SECS[i].rows.findIndex(r=>r.id===${JSON.stringify(id)});return rcur;})()`);
 // A line's values opened and one chosen, as the pad does (A, then A on the value).
 const pick=(id,v)=>{at(id);R(`enter()`);R(`ocur=SECS[sec].rows[rcur].opts().findIndex(o=>o[0]===${JSON.stringify(v)});choose()`);};
 const optsOf=id=>{at(id);return R(`SECS[sec].rows[rcur].opts().map(o=>o[1])`);};
@@ -59,10 +60,10 @@ for(const lang of ["fr","en","es"]){
   // An export at once; an import from the line; a dialog closed says nothing.
   sent.length=0;pick("svb:2026-12-12_18-40-05","export");ok(sent.some(m=>m.cmd==="save_export"&&m.id==="2026-12-12_18-40-05"),lang+" export asked");
   host({type:"saves_done",did:"save_export",cancelled:true});ok(R(`$("status").textContent`)==="",lang+" cancelled quietly");
-  sent.length=0;at("sv_import");R(`SECS[sec].rows[rcur].act()`);ok(sent.some(m=>m.cmd==="save_import"),lang+" import asked");
+  sent.length=0;at("sv_import");R(`SECS[sec].rows.find(r=>r.id==="sv_import").act()`);ok(sent.some(m=>m.cmd==="save_import"),lang+" import asked");
   host({type:"saves_done",did:"save_import",error:"Pas de sauvegardes de ce jeu dans ce dossier : D:\\x"});
   ok(R(`$("status").textContent`).includes("D:\\x")&&(lang==="fr"||!/Pas de/.test(R(`$("status").textContent`))),lang+" refusal said in the language: "+R(`$("status").textContent`));
-  sent.length=0;at("sv_opencopies");R(`SECS[sec].rows[rcur].act()`);ok(sent.some(m=>m.cmd==="save_open"&&m.what==="backups"),lang+" copies folder opened");
+  sent.length=0;at("sv_opencopies");R(`SECS[sec].rows.find(r=>r.id==="sv_opencopies").act()`);ok(sent.some(m=>m.cmd==="save_open"&&m.what==="backups"),lang+" copies folder opened");
   // The automatic copy: on by default, turned off; the number kept.
   ok(R(`SECS[sec].rows.find(r=>r.id==="sv_auto").get()`)==="",lang+" automatic on by default");
   pick("sv_auto","0");ok(R(`S.display.save_auto`)==="0",lang+" automatic off kept");pick("sv_auto","");

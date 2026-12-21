@@ -104,17 +104,16 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);p.R("sec
 // focus starting on the copies, up to the actions' strip then the transfer; a transfer asked.
 for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,false);const ids_=()=>p.R("SECS.find(s=>s.id==='saves').rows.map(r=>r.id)");
   ok(ids_()[0]==="svc_larp"&&!ids_().some(i=>/^svc_vodka|^trf/.test(i)),lang+" one engine, one card: "+J(ids_().slice(0,3)));
-  p.R("sec=SECS.findIndex(s=>s.id==='saves');zone='list';rcur=0;draw()");ok(p.ids.page.classList.contains("vsaves")&&p.ids["v-engs"].children.length===1&&p.ids["v-engs"].children[0].engine==="larp",lang+" the card over the list");
+  p.R("sec=SECS.findIndex(s=>s.id==='saves');zone='list';rcur=0;draw()");ok(p.ids.page.classList.contains("vsaves")&&p.ids["xp-cards"].children.length===1&&p.ids["xp-cards"].children[0]._e==="larp",lang+" the card over the list (lot x-partie)");
   const p2=page(NOW);feed(p2,lang,true);const i2=p2.R("SECS.find(s=>s.id==='saves').rows.map(r=>r.id)");
-  ok(J(i2.slice(0,4))===J(["svc_larp","trflv","trfvl","svc_vodka"]),lang+" both engines: "+J(i2.slice(0,5)));
-  p2.R("sec=SECS.findIndex(s=>s.id==='saves');zone='list';rcur=0;draw()");const E=p2.ids["v-engs"].children;
-  ok(E.length===3&&E[0].engine==="larp"&&E[1].className==="vswap"&&E[2].engine==="vodka",lang+" card, transfer, card");
+  p2.R("sec=SECS.findIndex(s=>s.id==='saves');zone='list';rcur=0;draw()");const E=p2.ids["xp-cards"].children;
+  ok(E.length===2&&E[0]._e==="larp"&&E[1]._e==="vodka",lang+" a card each (lot x-partie: the transfer is on the card, ✕ Copier vers…)");
   const larpVal=p2.R("SECS[sec].rows[0].val()"),vodVal=p2.R("SECS[sec].rows[3].val()");ok(/293/.test(larpVal)&&vodVal===p2.R("T('svNone')"),lang+" what each holds: "+larpVal+" / "+vodVal);
-  const id=()=>p2.R("SECS[sec].rows[rcur].id");ok(/^svb:/.test(id()),lang+" the focus starts on the first copy: "+id());
-  p2.R("nav('up')");ok(id()==="sv_backup",lang+" up: the actions");p2.R("nav('right')");ok(id()==="sv_auto",lang+" ▶ along the actions");
-  p2.R("nav('up')");ok(id()==="trflv",lang+" up: the transfer");p2.R("nav('down')");ok(id()==="trfvl",lang+" down: the other way");
-  p2.R("nav('down')");ok(id()==="sv_auto",lang+" down: back to the action left");p2.R("nav('down')");ok(/^svb:/.test(id()),lang+" down into the copies");
-  p2.R("rcur=1;draw()");p2.sent.length=0;p2.R("nav('a')");ok(p2.R("!!ASK")&&!p2.sent.some(m=>m.cmd==="save_transfer"),lang+" a transfer is asked first");p2.R("askNav('left');askNav('a')");
+  const id=()=>p2.R("SECS[sec].rows[rcur].id");ok(id()==="svc_larp",lang+" the focus starts on the first card: "+id());
+  p2.R("nav('right')");ok(id()==="svc_vodka",lang+" ▶ along the cards");p2.R("nav('up')");ok(id()==="sv_share"||id()==="svc_vodka",lang+" up: the shared save if there "+id());
+  p2.R("zone='list';rcur=SECS[sec].rows.findIndex(r=>r.id==='svc_larp');draw();nav('down')");ok(id()==="sv_backup",lang+" down: « Copier maintenant » "+id());p2.R("nav('down')");ok(/^svb:/.test(id()),lang+" down into the copies "+id());
+  p2.R("zone='list';rcur=0;draw()");p2.sent.length=0;p2.R("nav('a')");ok(p2.R("XS.items.map(x=>x.id).join()")==="xp_to:vodka",lang+" ✕ on Larp's card: where to");p2.R("nav('a')");
+  ok(p2.R("!!ASK")&&!p2.sent.some(m=>m.cmd==="save_transfer"),lang+" a transfer is asked first");p2.R("askNav('left');askNav('a')");
   ok(p2.sent.some(m=>m.cmd==="save_transfer"&&m.from==="larp"&&m.to==="vodka"),lang+" transfer sent "+J(p2.sent));
   p2.sent.length=0;p2.host({type:"transfer_done",from:"larp",to:"vodka",undo:null});ok(p2.sent.some(m=>m.cmd==="saves"),lang+" the cards read again after it");}
 
@@ -124,10 +123,9 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);const ro
   const ids_=rows.map(r=>r[0]);ok(J(ids_)===J(["st_engine","st:larp\\cache\\shaders","st:larp\\bin_avant_maj","st_vodka","st:vodka\\cache\\shaders","st:vodka\\logs","st:vodka\\bin_avant_maj","st:Claude Theft Auto Launcher (avant mods).exe","st_all","root"]),lang+" order "+J(ids_));
   const heads=rows.filter(r=>r[1]).map(r=>r[0]+">"+r[1]).join();ok(heads==="st_engine>grpLarp,st_vodka>grpVodka,st:Claude Theft Auto Launcher (avant mods).exe>stShared,st_all>stOldHead",lang+" heads "+heads);
   ok(rows.slice(0,3).every(r=>r[2]==="larp")&&rows.slice(3,7).every(r=>r[2]==="vodka")&&rows[7][2]==="",lang+" whose each line is");
-  ok(rows[5][3]===({fr:"Journaux",en:"Logs",es:"Registros"})[lang]&&/50/.test(rows[3][4]),lang+" Vodka's logs and engine: "+rows[5][3]+" "+rows[3][4]);
-  p.R("sec=SECS.findIndex(s=>s.id==='store');zone='list';rcur=0;draw()");const hd=p.ids["v-rows"].children.filter(c=>c.className==="vgrp").map(c=>c.textContent);
-  ok(hd.length===3&&hd[0]==="Larp"&&hd[1]==="Vodka"&&hd[2]===p.R("T('stShared')"),lang+" heads shown: "+J(hd));
-  ok(p.ids["v-acts"].children.map(c=>c._l.textContent).join()===p.R("T('stAll')+','+T('root')"),lang+" all the old and the folder over the list");
+  p.R("sec=SECS.findIndex(s=>s.id==='store');zone='list';rcur=0;draw()");const go=p.R("SECS[sec].rows[rcur].id"),dl=p.ids["xp-strows"].children.filter(c=>c.className==="xpst").length;
+  ok(go==="st_all"&&dl===4,lang+" (lot x-partie) « Libérer » first, then the lines that can go, Vodka's logs and old engine among them: "+go+" "+dl);
+  p.R("nav('min')");ok(p.R("XS.items.map(x=>x.id).join()").includes("root"),lang+" △: the launcher's folder");p.R("xsClose(true)");
   ok(!p.R("T('stA_logs')").includes("main")&&p.R("SECS[sec].rows[5].about").startsWith(p.R("T('stA_logs')")),lang+" logs told as logs");}
 
 // 6. The warm-up follows the engine that will start the game.

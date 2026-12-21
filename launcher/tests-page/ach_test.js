@@ -15,7 +15,8 @@ ctx.window.document=document;ctx.getComputedStyle=()=>({getPropertyValue:()=>" #
 const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const NOW=Date.UTC(2026,11,12,17,19,42);
-const rows=()=>R(`sections().find(s=>s.id==="ach").rows.map(r=>[r.id,r.label,r.val(),r.about])`);
+// The wall's filter (lot x-partie, xp_achf) is the page's own line, left out here.
+const rows=()=>R(`sections().find(s=>s.id==="ach").rows.filter(r=>r.id!=="xp_achf").map(r=>[r.id,r.label,r.val(),r.about])`);
 for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievements","Unlocked on"],["es","Logros","Desbloqueado el"]]){
   sent.length=0;R("ACH=null;ACHASK=false;");
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
@@ -30,14 +31,14 @@ for(const [lang,word,got] of [["fr","Succès","Débloqué le"],["en","Achievemen
   ok(R(`S.display.larp_achievements`)==="1"&&sent.some(m=>m.cmd==="save"&&m.settings.display.larp_achievements==="1"),lang+" turned on and saved");
   // The list: unlocked with its date, in progress with its percentage; the count is of the unlocked.
   sent.length=0;host({type:"achievements",items:[{id:"12",percent:50,at:NOW},{id:"7",percent:100,at:NOW-60000}],pictures:{"7":"7.png"},base:"http://x/ach/"});
-  const r=rows(),st=R(`sections().find(s=>s.id==="ach").rows.slice(5).map(r=>r.ach.st+r.ach.percent+r.ach.pic).join()`).split(",");ok(r.length===60&&r[1][2].startsWith("1 ")&&r[1][2].includes("55")&&!r[1][2].includes("G")&&r[16][1]==="Snow Storm"&&r[16][2].includes("50")&&st[11]==="part50"&&r[11][1]==="Trust"&&r[11][3].includes("Breakfast Run")&&r[11][3].includes(got)&&st[6]==="got100http://x/ach/7.png"&&st[0]==="lock0"&&r[5][2]===""&&st.filter(x=>x.startsWith("lock")).length===53,lang+" the list: "+JSON.stringify(r.slice(0,16).map(x=>x.slice(0,3)))+st.slice(0,12));
+  const r=rows(),st=R(`sections().find(s=>s.id==="ach").rows.slice(5).filter(r=>r.ach).map(r=>r.ach.st+r.ach.percent+r.ach.pic).join()`).split(",");ok(r.length===60&&r[1][2].startsWith("1 ")&&r[1][2].includes("55")&&!r[1][2].includes("G")&&r[16][1]==="Snow Storm"&&r[16][2].includes("50")&&st[11]==="part50"&&r[11][1]==="Trust"&&r[11][3].includes("Breakfast Run")&&r[11][3].includes(got)&&st[6]==="got100http://x/ach/7.png"&&st[0]==="lock0"&&r[5][2]===""&&st.filter(x=>x.startsWith("lock")).length===53,lang+" the list: "+JSON.stringify(r.slice(0,16).map(x=>x.slice(0,3)))+st.slice(0,12));
   ok(!sent.some(m=>m.cmd==="toast"),lang+" nothing told for what was there at the first reading");
   // The order asked for: one kind first, the game's order within it; the nearest one under way on the Play screen.
   const names=()=>R(`sections().find(s=>s.id==="ach").rows.slice(5,8).map(r=>r.label).join()`);
   ok(names()==="Just Like Paradise,Paradise Lost,T**s Ass Drug Money",lang+" the game's order: "+names());
   R(`SECS.find(s=>s.id==="ach").rows[2].set("got")`);ok(names()==="Trust,Snow Storm,Just Like Paradise"&&sent.some(m=>m.cmd==="save"&&m.settings.display.ach_sort==="got"),lang+" unlocked first: "+names());
   R(`SECS.find(s=>s.id==="ach").rows[2].set("part")`);ok(names()==="Snow Storm,Just Like Paradise,Paradise Lost",lang+" under way first: "+names());
-  R(`SECS.find(s=>s.id==="ach").rows[2].set("lock")`);ok(names().startsWith("Just Like Paradise,Paradise Lost")&&R(`sections().find(s=>s.id==="ach").rows.slice(-2).map(r=>r.label).join()`)==="Snow Storm,Trust",lang+" remaining first");
+  R(`SECS.find(s=>s.id==="ach").rows[2].set("lock")`);ok(names().startsWith("Just Like Paradise,Paradise Lost")&&R(`sections().find(s=>s.id==="ach").rows.filter(r=>r.ach).slice(-2).map(r=>r.label).join()`)==="Snow Storm,Trust",lang+" remaining first");
   R(`SECS.find(s=>s.id==="ach").rows[2].set("")`);
   const nx=R(`(r=>r&&[r.label(),r.sub()])(SECS[0].rows.find(r=>r.id==="achnext"))`);ok(nx&&nx[0]==="Snow Storm"&&nx[1].includes("50"),lang+" the nearest on the Play screen: "+JSON.stringify(nx));
   sent.length=0;

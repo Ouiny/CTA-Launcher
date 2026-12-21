@@ -74,7 +74,7 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
   for(const t of ["mods","part","tools"]){const s=p.R(`xsSubs.call(null)`)&&p.R(`(sec=tabSec(${J(t)}),zone="list",rcur=0,draw(),xsSubs().map(i=>XSUBN[SECS[i].id]?T(XSUBN[SECS[i].id]):txt(SECS[i].name)))`);
     ok(J(s)===J(SUBS[lang][t]),lang+" "+t+" sections: "+J(s));
     const pills=p.ids["xs-st"].children.filter(c=>/xst/.test(c.className)).map(c=>c.textContent);ok(J(pills)===J(SUBS[lang][t]),lang+" "+t+" strip under the title: "+J(pills));}
-  ok(p.R(`SECS.find(s=>s.id==="diag").rows.map(r=>r.id).join()`)==="report,sysinfo,padinfo",lang+" Diagnostic: the report, the PC, the pads");
+  ok(p.R(`SECS.find(s=>s.id==="diag").rows.map(r=>r.id).filter(i=>!/^dg[:_]/.test(i)).join()`)==="report,sysinfo,padinfo",lang+" Diagnostic: the report, the PC, the pads (lot x-partie adds its checks and the logs)");
   ok(p.R(`SECS.find(s=>s.id==="reco").rows.length`)>=1&&p.R(`SECS.find(s=>s.id==="reco").rows.every(r=>r.info)`),lang+" Recommandés: said empty for now");
   ok(p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`)==="perf,rt,game,kb,sys,xrfind",lang+" Réglages: its groups (lot x-regl: the six by task, those with lines, then the search) "+p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`));
   ok(p.R(`SECS.filter(s=>s.tab==="eng").length`)===1,lang+" Moteurs: no sections");
@@ -131,7 +131,7 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
   p.R("sec=tabSec('eng');zone='list';rcur=SECS[sec].rows.findIndex(r=>r.ecard==='mandy');draw();nav('min')");
   ok(p.R("XS.title")==="Mandy"&&p.R("XS.items.some(x=>x.id==='mgrm')")&&p.R("XS.items.some(x=>x.id==='mgwarm')"),"△ on Mandy's card: its actions "+p.R("XS.items.map(x=>x.id).join()"));p.R("nav('min')");ok(!p.R("XS.kind"),"△ again closes");
   p.R("sec=tabSec('part');draw();nav('r2');nav('r2');zone='list';rcur=SECS[sec].rows.findIndex(r=>/^shot:/.test(r.id));draw();nav('min')");
-  ok(p.R("XS.items.map(x=>x.id).join()")==="xs_del","△ on a capture: Supprimer");p.R("nav('a')");ok(p.R("!!ASK"),"asked first");p.R("askEnd(false)");
+  ok(p.R("XS.items[0].id")==="xs_del","△ on a capture: Supprimer, first");p.R("nav('a')");ok(p.R("!!ASK"),"asked first");p.R("askEnd(false)");
   p.R("sec=tabSec('set');zone='groups';draw();nav('min')");ok(!p.R("XS.kind"),"△ on Réglages: nothing");
   // ○ on Jouer: the launcher's menu, the logo opens it too.
   p.R("sec=0;zone='list';rcur=0;draw();nav('b')");ok(p.R("XS.kind")==="menu"&&p.R("XS.items.map(x=>x.id).join()")==="xs_min,xs_snd,xs_news,xs_help,xs_quit","○ on Jouer: the menu "+p.R("XS.items.map(x=>x.id).join()"));p.R("nav('b')");

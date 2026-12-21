@@ -382,6 +382,25 @@ pub fn remove(root: &Path, exe: Option<&Path>, ids: &[String], all_old: bool) ->
     Ok(freed)
 }
 
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetDiskFreeSpaceExW(dir: *const u16, free_to_caller: *mut u64, total: *mut u64, free_total: *mut u64) -> i32;
+}
+
+/// The space left on the disk that holds `dir`, in bytes, as Windows gives it to this user; None
+/// when the folder cannot be read (a disk gone, a path that does not exist).
+pub fn free_space(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    if !dir.is_dir() {
+        return None;
+    }
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let (mut free, mut total, mut all) = (0u64, 0u64, 0u64);
+    // SAFETY: a path ended by a zero, and three numbers the call writes.
+    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, &mut all) };
+    (ok != 0 && total > 0).then_some(free)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -752,5 +771,13 @@ mod tests {
             println!("{:?}\t{}\t{}\t{}", i.state, i.kind, i.size, i.id);
         }
         println!("scan: {:?}", at.elapsed());
+    }
+
+    /// The space left is read for a folder that exists, and not for one that does not.
+    #[test]
+    fn free_space_is_read() {
+        let dir = std::env::temp_dir();
+        assert!(free_space(&dir).is_some_and(|n| n > 0));
+        assert_eq!(free_space(&dir.join(format!("cta-no-such-dir-{}", std::process::id()))), None);
     }
 }
