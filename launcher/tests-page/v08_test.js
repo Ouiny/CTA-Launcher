@@ -54,7 +54,10 @@ for(const lang of ["fr","en","es"]){
   R(`S.display.larp_achievements=""`);
   // --- what a mod says of itself ---
   host({type:"mods_about",about:{"palmline.dll":{name:"palmline.dll",about:"Palm line tweaks",version:"1.2.0",maker:"",size:2097152,at:"2026-12-01"}}});
-  const ma=txt(`SECS.find(s=>s.id==="mods").rows.find(r=>r.id==="mod:palmline.dll").about`);ok(ma.includes("Palm line tweaks")&&ma.includes("1.2.0")&&ma.includes("2026-12-01")&&ma.startsWith(R(`T("modAbout")`)),lang+" mod: "+ma);
+  // Lot x-pages: the mod's line (on the launcher's one view) carries what its own file says.
+  host({type:"modsx_list",running:false,conflicts:[],achievements:{},mods:[{id:"file:palmline.dll",name:"palmline.dll",kind:"experience",known:true,switchable:true,state:"on",keys:[],
+    engines:{larp:{on:true,files:[{path:"larp\\mods\\palmline.dll",on:true,size:1}]}},conflicts:[]}]});
+  const ma=txt(`SECS.find(s=>s.id==="mods").rows.find(r=>r.id==="mx:file:palmline.dll").about`);ok(ma.includes("Palm line tweaks")&&ma.includes("1.2.0")&&ma.includes("2026-12-01")&&R(`xmSub(xmGet("file:palmline.dll"))[0]`)==="Palm line tweaks",lang+" mod: "+ma);
   // --- the pictures ---
   ok(sent.some(m=>m.cmd==="shots")||R("SHOTASK"),lang+" the pictures asked");
   host({type:"shots",items:[{name:"2026-12-13_08-00-00_ach.jpg",size:1500000,at:Date.UTC(2026,11,13,8)},{name:"2026-12-12_23-00-01_key.jpg",size:900000,at:Date.UTC(2026,11,12,23)}],base:"http://x/shot/"});
