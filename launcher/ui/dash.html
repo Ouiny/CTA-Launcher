@@ -3007,6 +3007,112 @@ const svSec=()=>svEngs().length?[{id:"saves",name:T("secSaves"),rows:svRows()}]:
     else{$("status").textContent={save_backup:()=>T("svMade"),save_restore:()=>T("svRestored",at(m.id))+(m.undo?T("svUndo"):""),save_delete:()=>T("svFreed",fsize(m.freed)),save_export:()=>T("svExported",m.to),save_import:()=>T("svImported")}[m.did]();SND.pick();}draw();}
   if(m.type==="saves_done"&&m.did==="save_auto"){STK=null;$("status").textContent=m.error?T("svAutoFail",said(m.error)):T("svAutoMade");}
   if(m.type==="finished")post("saves");};}
+/* lot m-savecommune */
+// The shared save (`display.save_share`, off by default) and the safety copies (`display.save_safety`) on the Saves page, from
+// the host's `share` ({on, safety, min, last, engines: {engine: {state, from, played, saved, ...}}}); an older host sends none and
+// nothing of it shows. A start the host stopped to ask (share_ask) is asked once the start is over (idle), then made again with
+// the answer, carried by the launch message (`share`: take, keep or later). The copies made for it (kinds share and safety) are
+// listed apart, under their engine; their restore puts them back into that engine.
+Object.assign(I18N.fr,{svShGrp:"Sauvegarde commune",svSh:"Sauvegarde commune",
+  svShAbout:"Quand tu changes de moteur, le lancement reprend les sauvegardes du dernier moteur joué si sa partie a duré 10 minutes ou plus et si elles sont plus récentes. Seules les sauvegardes du jeu sont reprises : les réglages, les touches et les caches de chaque moteur restent les siens. Les sauvegardes remplacées sont gardées dans les copies de sécurité. Si les deux moteurs ont chacun leur progression, le launcher demande au lancement.",
+  svShOnSub:"Reprend la partie du dernier moteur joué",svShWarnT:"Activer la sauvegarde commune ?",
+  svShWarn:"Avant chaque lancement, le launcher pourra remplacer les sauvegardes du moteur lancé par celles du dernier moteur joué (partie de 10 minutes ou plus, sauvegardes plus récentes). La progression propre à un moteur peut donc être remplacée par celle d'un autre. Une copie des sauvegardes remplacées est gardée à chaque fois : Sauvegardes, Copies de sécurité, Restaurer. En cas de doute, le launcher te demande.",
+  svShWarnYes:"Activer",svShState:"État de la sauvegarde commune",svShStateAbout:"Ce que fera le prochain lancement du moteur choisi, d'après la dernière partie suivie par le launcher.",
+  svShOff:"Désactivée",svShSame:"Commune : à jour",svShTake:"{0} a une partie plus récente ({1}) : reprise au lancement de {2}",svShShort:"{0} a une partie plus récente ({1}, moins de 10 min) : pas reprise",
+  svShConflict:"{0} et {1} ont chacun leur progression : question au lancement",svShKept:"{0} garde ses propres sauvegardes",svShNone:"Aucune partie suivie pour l'instant",
+  svShTip:"Conseil : copie de sécurité",svShTipAbout:"Sans sauvegarde commune, chaque moteur garde ses propres sauvegardes. Active la copie automatique de sécurité : après chaque partie de 10 minutes ou plus, une copie des sauvegardes du moteur est gardée et se restaure ici.",
+  svSf:"Copie automatique de sécurité",svSfAbout:"Après chaque partie de 10 minutes ou plus qui a changé les sauvegardes, le launcher en garde une copie pour ce moteur. Les 10 dernières de chaque moteur sont gardées, la plus ancienne part ensuite. Recommandée, surtout sans sauvegarde commune.",
+  svSfCopies:"Copies de sécurité",svSfShareAbout:"Les sauvegardes de {0} telles qu'elles étaient avant d'être remplacées par celles de {1}. Restaurer les remet dans {0} ; celles d'aujourd'hui sont copiées avant.",
+  svSfSafeAbout:"Une copie des sauvegardes de {0} faite après une partie de 10 minutes ou plus. Restaurer la remet dans {0} ; celles d'aujourd'hui sont copiées avant.",
+  svSfRestoreSub:"Remet ces sauvegardes dans {0}",svSfRestoreAsk:"Remplacer les sauvegardes actuelles de {0} par cette copie du {1} ? Les actuelles sont copiées avant.",
+  svSfNone:"Aucune copie de sécurité",svSfNoneAbout:"Les copies faites avant une reprise de la sauvegarde commune et celles faites après une longue partie apparaîtront ici.",
+  svSfFail:"Copie de sécurité non faite : {0}",svK_share:"avant une reprise",svK_safety:"de sécurité",svShDone:"Sauvegarde de {0} reprise ({1} de jeu)",
+  svShAskT:"Deux progressions différentes",svShAskText:"{0} et {1} ont chacun des sauvegardes que l'autre n'a pas. Rien n'a été remplacé.",svShSide:"{0} : dernière sauvegarde le {1}, partie de {2}",
+  svShTakeBtn:"Prendre celles de {0}",svShMore:"Autres choix",svShMoreText:"Garder celles de {0} : elles restent, la question ne revient pas tant que rien ne change. Plus tard : le jeu démarre tel quel, la question revient au prochain lancement.",
+  svShKeepBtn:"Garder celles de {0}",svShLater:"Plus tard"});
+Object.assign(I18N.en,{svShGrp:"Shared save",svSh:"Shared save",
+  svShAbout:"When you switch engines, the start takes up the saves of the last engine played if its game lasted 10 minutes or more and they are newer. Only the game's saves are taken: each engine's settings, keys and caches stay its own. The saves replaced are kept in the safety copies. If both engines have progress of their own, the launcher asks at the start.",
+  svShOnSub:"Takes up the game of the last engine played",svShWarnT:"Turn on the shared save?",
+  svShWarn:"Before each start, the launcher may replace the saves of the engine started with those of the last engine played (a game of 10 minutes or more, newer saves). An engine's own progress can therefore be replaced by another's. A copy of the saves replaced is kept every time: Saves, Safety copies, Restore. When in doubt, the launcher asks you.",
+  svShWarnYes:"Turn on",svShState:"Shared save state",svShStateAbout:"What the next start of the chosen engine will do, from the last game the launcher followed.",
+  svShOff:"Off",svShSame:"Shared: up to date",svShTake:"{0} has a newer game ({1}): taken up when {2} starts",svShShort:"{0} has a newer game ({1}, under 10 min): not taken up",
+  svShConflict:"{0} and {1} each have their own progress: asked at the start",svShKept:"{0} keeps its own saves",svShNone:"No game followed yet",
+  svShTip:"Tip: safety copy",svShTipAbout:"Without the shared save, each engine keeps its own saves. Turn on the automatic safety copy: after each game of 10 minutes or more, a copy of the engine's saves is kept and can be restored here.",
+  svSf:"Automatic safety copy",svSfAbout:"After each game of 10 minutes or more that changed the saves, the launcher keeps a copy of them for that engine. The last 10 of each engine are kept, then the oldest goes. Recommended, above all without the shared save.",
+  svSfCopies:"Safety copies",svSfShareAbout:"The saves of {0} as they were before being replaced by those of {1}. Restoring puts them back into {0}; today's are copied first.",
+  svSfSafeAbout:"A copy of the saves of {0} made after a game of 10 minutes or more. Restoring puts it back into {0}; today's are copied first.",
+  svSfRestoreSub:"Puts these saves back into {0}",svSfRestoreAsk:"Replace the current saves of {0} with this copy from {1}? The current ones are copied first.",
+  svSfNone:"No safety copy",svSfNoneAbout:"The copies made before the shared save takes up a game, and those made after a long game, will appear here.",
+  svSfFail:"Safety copy not made: {0}",svK_share:"before a take-up",svK_safety:"safety",svShDone:"Saves of {0} taken up ({1} played)",
+  svShAskT:"Two different progresses",svShAskText:"{0} and {1} each have saves the other lacks. Nothing was replaced.",svShSide:"{0}: last save on {1}, game of {2}",
+  svShTakeBtn:"Take those of {0}",svShMore:"Other choices",svShMoreText:"Keep those of {0}: they stay, and the question does not come back while nothing changes. Later: the game starts as it is, the question comes back at the next start.",
+  svShKeepBtn:"Keep those of {0}",svShLater:"Later"});
+Object.assign(I18N.es,{svShGrp:"Partida común",svSh:"Partida común",
+  svShAbout:"Cuando cambias de motor, el inicio retoma las partidas del último motor jugado si su sesión duró 10 minutos o más y son más recientes. Solo se retoman las partidas del juego: los ajustes, las teclas y las cachés de cada motor siguen siendo suyos. Las partidas reemplazadas se guardan en las copias de seguridad. Si los dos motores tienen cada uno su progreso, el launcher pregunta al iniciar.",
+  svShOnSub:"Retoma la partida del último motor jugado",svShWarnT:"¿Activar la partida común?",
+  svShWarn:"Antes de cada inicio, el launcher podrá reemplazar las partidas del motor que se inicia por las del último motor jugado (sesión de 10 minutos o más, partidas más recientes). El progreso propio de un motor puede ser reemplazado por el de otro. Cada vez se guarda una copia de las partidas reemplazadas: Partidas, Copias de seguridad, Restaurar. En caso de duda, el launcher te pregunta.",
+  svShWarnYes:"Activar",svShState:"Estado de la partida común",svShStateAbout:"Lo que hará el próximo inicio del motor elegido, según la última sesión que siguió el launcher.",
+  svShOff:"Desactivada",svShSame:"Común: al día",svShTake:"{0} tiene una sesión más reciente ({1}): se retoma al iniciar {2}",svShShort:"{0} tiene una sesión más reciente ({1}, menos de 10 min): no se retoma",
+  svShConflict:"{0} y {1} tienen cada uno su progreso: pregunta al iniciar",svShKept:"{0} conserva sus propias partidas",svShNone:"Ninguna sesión seguida todavía",
+  svShTip:"Consejo: copia de seguridad",svShTipAbout:"Sin partida común, cada motor conserva sus propias partidas. Activa la copia automática de seguridad: después de cada sesión de 10 minutos o más, se guarda una copia de las partidas del motor y se restaura aquí.",
+  svSf:"Copia automática de seguridad",svSfAbout:"Después de cada sesión de 10 minutos o más que cambió las partidas, el launcher guarda una copia para ese motor. Se conservan las 10 últimas de cada motor, luego se va la más antigua. Recomendada, sobre todo sin partida común.",
+  svSfCopies:"Copias de seguridad",svSfShareAbout:"Las partidas de {0} como estaban antes de ser reemplazadas por las de {1}. Restaurar las vuelve a poner en {0}; las de hoy se copian antes.",
+  svSfSafeAbout:"Una copia de las partidas de {0} hecha después de una sesión de 10 minutos o más. Restaurar la vuelve a poner en {0}; las de hoy se copian antes.",
+  svSfRestoreSub:"Vuelve a poner estas partidas en {0}",svSfRestoreAsk:"¿Reemplazar las partidas actuales de {0} por esta copia del {1}? Las actuales se copian antes.",
+  svSfNone:"Ninguna copia de seguridad",svSfNoneAbout:"Aquí aparecerán las copias hechas antes de que la partida común retome una sesión y las hechas después de una sesión larga.",
+  svSfFail:"Copia de seguridad no hecha: {0}",svK_share:"antes de retomar",svK_safety:"de seguridad",svShDone:"Partidas de {0} retomadas ({1} de juego)",
+  svShAskT:"Dos progresos distintos",svShAskText:"{0} y {1} tienen cada uno partidas que el otro no tiene. No se reemplazó nada.",svShSide:"{0}: última partida el {1}, sesión de {2}",
+  svShTakeBtn:"Tomar las de {0}",svShMore:"Otras opciones",svShMoreText:"Conservar las de {0}: se quedan, y la pregunta no vuelve mientras nada cambie. Más tarde: el juego empieza tal cual, la pregunta vuelve en el próximo inicio.",
+  svShKeepBtn:"Conservar las de {0}",svShLater:"Más tarde"});
+ERRS.push(["Sauvegarde commune non faite : la copie ne correspond pas à l'original","Shared save not made: the copy does not match the original","Partida común no hecha: la copia no coincide con el original"],
+  ["Sauvegarde commune non faite : aucune sauvegarde de ","Shared save not made: no saves of ","Partida común no hecha: no hay partidas de "],["Sauvegarde commune non faite : ","Shared save not made: ","Partida común no hecha: "]);
+// SHCH: the answer the next launch message carries. SHQ: the question the host asked, shown once the start it stopped is over.
+let SHCH="",SHQ=null;
+const SHK=["share","safety"],shOn=()=>!!S&&S.display.save_share==="1",sfOn=()=>!!S&&S.display.save_safety==="1",
+  shDur=s=>{const m=Math.max(1,Math.round((s||0)/60)),h=Math.floor(m/60);return h?T("playH",h,m%60):T("playM",m);},
+  // The engine the state line speaks of: the one chosen to start, else the one with the most to say.
+  shTarget=()=>{const E=SAVES&&SAVES.share&&SAVES.share.engines||{},c=engChosen();if(c&&E[c])return c;const ids=engIds().filter(e=>E[e]);
+    return ["conflict","take","short","kept","same"].map(st=>ids.find(e=>E[e].state===st)).find(Boolean)||ids[0]||"";},
+  shLine=()=>{const sh=SAVES.share;if(!sh.on)return T("svShOff");const to=shTarget(),d=(sh.engines||{})[to]||{};
+    switch(d.state){case "same":return T("svShSame");case "take":return T("svShTake",vname(d.from),shDur(d.played),vname(to));case "short":return T("svShShort",vname(d.from),shDur(d.played));
+      case "conflict":return T("svShConflict",vname(d.from),vname(to));case "kept":return T("svShKept",vname(to));default:return d.why==="own"?T("svShSame"):T("svShNone");}};
+// Turned on, the first time after its warning only; off at once.
+function shSet(v){if(v!=="1"){S.display.save_share="";post("save");post("saves");return draw();}if(shOn())return;
+  const on=()=>{S.display.save_share="1";S.display.save_share_seen="1";post("save");post("saves");draw();};
+  if(S.display.save_share_seen==="1")return on();ask(T("svShWarnT"),T("svShWarn"),T("svShWarnYes"),on);}
+function shPick(b,v){if(RUN||WARMING){SND.no();return setStatus(WARMING?"warmBusy":"svRun");}if(SVBUSY||EST)return SND.no();
+  if(v==="restore")return ask(T("svRestore"),T("svSfRestoreAsk",vname(b.engine),svWhen(b.made)),T("svRestore"),()=>svDo("save_restore",{id:b.id}));
+  ask(T("svDelete"),T("askSvDelete",fsize(b.size)),T("askDelete"),()=>svDo("save_delete",{id:b.id}));}
+function shRows(){const mine=(SAVES.backups||[]).filter(b=>SHK.includes(b.kind));
+  return [{id:"sv_share",grp:"svShGrp",label:T("svSh"),about:T("svShAbout"),val:()=>T(shOn()?"svAutoOn":"svAutoOff"),isSet:shOn,
+      opts:()=>[["",T("svAutoOff"),""],["1",T("svAutoOn"),T("svShOnSub")]],get:()=>shOn()?"1":"",set:shSet},
+    {id:"sv_share_state",info:true,label:T("svShState"),about:T("svShStateAbout"),val:shLine},
+    ...(!shOn()&&!sfOn()?[{id:"sv_share_tip",info:true,label:T("svShTip"),about:T("svShTipAbout"),val:()=>""}]:[]),
+    {id:"sv_safety",label:T("svSf"),about:T("svSfAbout"),val:()=>T(sfOn()?"svAutoOn":"svAutoOff"),isSet:sfOn,
+      opts:()=>[["",T("svAutoOff"),""],["1",T("svAutoOn"),""]],get:()=>sfOn()?"1":"",set:v=>{S.display.save_safety=v==="1"?"1":"";post("save");post("saves");draw();}},
+    ...(mine.length?mine.map((b,i)=>({id:"svs:"+b.id,grp:i?"":"svSfCopies",label:()=>svWhen(b.made)+" · "+vname(b.engine),
+        about:()=>T(b.kind==="share"?"svSfShareAbout":"svSfSafeAbout",vname(b.engine),b.label||"")+"\n\nlarp\\save-backups\\"+b.id,val:()=>fsize(b.size)+" · "+T("svK_"+b.kind),
+        opts:()=>[["restore",T("svRestore"),T("svSfRestoreSub",vname(b.engine))],["delete",T("svDelete"),fsize(b.size)]],get:()=>null,set:v=>shPick(b,v)}))
+      :[{id:"sv_sfnone",grp:"svSfCopies",info:true,label:T("svSfNone"),about:T("svSfNoneAbout"),val:()=>""}])];}
+// The Saves rows with these after the automatic copy's, and the copies made for them out of the general list.
+{const f=svRows;svRows=function(){const r=f();if(!SAVES||!SAVES.share)return r;
+  const mine=new Set((SAVES.backups||[]).filter(b=>SHK.includes(b.kind)).map(b=>"svb:"+b.id)),out=r.filter(x=>!mine.has(x.id));
+  if(mine.size){const first=out.find(x=>/^svb:/.test(x.id));if(first)first.grp="svCopies";
+    else out.splice(Math.max(0,out.findIndex(x=>x.id==="sv_import")),0,{id:"sv_nocopy",grp:"svCopies",info:true,label:T("svNoCopy"),about:T("svNoCopyAbout"),val:()=>""});}
+  const i=out.findIndex(x=>x.id==="sv_keep");out.splice(i<0?out.length:i+1,0,...shRows());return out;};}
+// The question at a start: take the other's saves at once, or (another dialog) keep these or decide later.
+function shAsk(m){const a=vname(m.from),b=vname(m.to),side=(n,x)=>T("svShSide",n,svWhen(x.saved),x.played?shDur(x.played):"—"),
+  text=T("svShAskText",a,b)+"\n\n"+side(a,m.a||{})+"\n"+side(b,m.b||{});
+  ask(T("svShAskT"),text,T("svShTakeBtn",a),()=>shGo("take",m.to),T("svShMore"),
+    ()=>ask(T("svShAskT"),text+"\n\n"+T("svShMoreText",b),T("svShKeepBtn",b),()=>shGo("keep",m.to),T("svShLater"),()=>shGo("later",m.to)));}
+function shGo(c,to){SHCH=c;play(to);}
+{const p0=post;post=function(cmd,extra){if(cmd==="launch"&&SHCH){extra=Object.assign({},extra||{},{share:SHCH});SHCH="";}return p0(cmd,extra);};}
+{const h=window.host;window.host=m=>{h(m);
+  if(m.type==="share_done"){STK=null;$("status").textContent=m.error?said(m.error):T("svShDone",vname(m.from),shDur(m.played));if(m.error)SND.no();}
+  if(m.type==="share_ask")SHQ=m;
+  if(m.type==="idle"&&SHQ){const q=SHQ;SHQ=null;shAsk(q);}
+  if(m.type==="safety_done"&&m.error){STK=null;$("status").textContent=T("svSfFail",said(m.error));}};}
+/* end lot m-savecommune */
 
 // The quick menu's part of the host's messages (its code above, with the guide's): what waits for the next start, the run's
 // figures, a new run, the end of one (what was written, a restart asked).
