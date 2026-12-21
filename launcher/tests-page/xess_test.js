@@ -21,7 +21,7 @@ const T=x=>R(`(v=>typeof v==="function"?v():v)(${x})`);
 const S_=(k,values,value)=>({key:k,section:"picture",label:k,about:"",values,value:value||"default",when:"start"});
 const items=x=>[S_("resolution",["default","3440x1440"]),S_("upscaler",["default","off","dlss","fsr"].concat(x?["xess"]:[])),
   S_("frame_generator",["default","dlss","fsr","mvfg"].concat(x?["xess"]:[]),"fsr"),S_("frame_generation",["default","off","2x","3x","4x"])].concat(x?[S_("ultrawide_interface",["default","off","on"])]:[]);
-const img=()=>R(`sections().find(s=>s.id==="image").rows.map(r=>r.id)`),engIds=()=>R(`sections().find(s=>s.id==="eng").rows.map(r=>r.id)`),row=(sec,id)=>`sections().find(s=>s.id==="${sec}").rows.find(r=>r.id==="${id}")`;
+const img=()=>R(`sections().filter(s=>s.tab==="set").flatMap(s=>s.rows).map(r=>r.id)`),engIds=()=>R(`sections().find(s=>s.id==="eng").rows.map(r=>r.id)`),row=(sec,id)=>`sections().find(s=>s.id==="${sec}").rows.find(r=>r.id==="${id}")`;
 const XS={engine:true,installed:false,ultrawide:true,size:76839749,url:"https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip"};
 const WANT={fr:["Non installé","Téléchargement : 50 %","Interface ultra large"],en:["Not installed","Downloading: 50%","Ultrawide interface"],es:["No instalado","Descargando: 50 %","Interfaz ultrapanorámica"]};
 for(const lang of ["fr","en","es"]){
@@ -37,16 +37,16 @@ for(const lang of ["fr","en","es"]){
   ok(T(`${row("eng","xess")}.val`)===WANT[lang][0],lang+" not installed "+T(`${row("eng","xess")}.val`));
   ok(R(`${row("image","ultrawide_interface")}.label`)===WANT[lang][2],lang+" ultrawide label");
   ok(/3440x1440/.test(R(`${row("image","ultrawide_interface")}.about`)),lang+" ultrawide about");
-  const xo=R(`${row("image","upscaler")}.opts().find(o=>o[0]==="xess")`);
+  const xo=R(`${row("perf","upscaler")}.opts().find(o=>o[0]==="xess")`);
   ok(xo&&xo[1]==="XeSS (Intel)"&&/77/.test(xo[2]),lang+" xess option "+J(xo));
   // In the quick menu (in game) XeSS is not offered while its files are missing.
   ok(!R(`qrow(lget("upscaler")).opts().some(o=>o[0]==="xess")`),lang+" quick menu hides xess");
   // Choosing it asks first: nothing is written and nothing downloaded until the answer.
-  clear();R(`${row("image","upscaler")}.set("xess")`);
+  clear();R(`${row("perf","upscaler")}.set("xess")`);
   ok(!sent.some(m=>m.cmd==="larp_set"||m.cmd==="xess_get"),lang+" nothing before the answer "+J(sent));
   ok(ids["ask"].classList.contains("show")&&/77/.test(ids["a-yes"].textContent)&&/github\.com\/intel\/xess/.test(ids["a-text"].textContent)&&/LICENSE\.txt/.test(ids["a-text"].textContent),lang+" question names size, source, licence");
   R(`askEnd(false)`);ok(!sent.some(m=>m.cmd==="xess_get"),lang+" no is no download");
-  R(`${row("image","upscaler")}.set("xess")`);R(`askEnd(true)`);
+  R(`${row("perf","upscaler")}.set("xess")`);R(`askEnd(true)`);
   ok(last().cmd==="xess_get",lang+" yes downloads "+J(last()));
   host({type:"xess_step",step:"download",done:76839749/2,total:76839749});
   ok(T(`${row("eng","xess")}.val`)===WANT[lang][1],lang+" progress "+T(`${row("eng","xess")}.val`));
@@ -55,7 +55,7 @@ for(const lang of ["fr","en","es"]){
   ok(!sent.some(m=>m.cmd==="larp_set"),lang+" refused archive writes nothing");
   ok(lang==="fr"?/SHA-256/.test(ids["status"].textContent):!/Fichier/.test(ids["status"].textContent),lang+" error said "+ids["status"].textContent);
   // Installed: the option asked for is written.
-  R(`${row("image","upscaler")}.set("xess")`);R(`askEnd(true)`);clear();host({type:"xess_done"});
+  R(`${row("perf","upscaler")}.set("xess")`);R(`askEnd(true)`);clear();host({type:"xess_done"});
   ok(J(last())===J(Object.assign({},last(),{cmd:"larp_set",key:"upscaler",value:"xess"})),lang+" set after install "+J(last()));
   host({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-9",warm:true,installed:true,suggest:"city-amd",xess:Object.assign({},XS,{installed:true})});
   clear();R(`${row("perf","frame_generator")}.set("xess")`);ok(last().cmd==="larp_set"&&last().value==="xess",lang+" installed: set at once");

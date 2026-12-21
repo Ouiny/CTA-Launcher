@@ -26,16 +26,16 @@ for(const lang of ["fr","en","es"]){
   host({type:"engine",installed:true,source:"city-amd-cta",tag:"city-1.3.1-1",city:true,warm:true});
   host({type:"larp_settings",items:items()});
   // Nothing known yet: no row, no badge, no proposal.
-  ok(!has("perf","recapply")&&!has("home","recnow")&&tags("image","upscaler_mode")==="",lang+" nothing before the engine answered");
+  ok(!has("perf","recapply")&&!has("home","recnow")&&tags("perf","upscaler_mode")==="",lang+" nothing before the engine answered");
   sent.length=0;host({type:"larp_recommend",can:true,rec});
   ok(has("home","recnow")&&has("home","reclater"),lang+" proposed on the home screen");
   ok(R("S.display.larp_rec_offered")==="1"&&sent.some(m=>m.cmd==="save"&&m.settings.display.larp_rec_offered==="1"),lang+" the proposal is noted in the launcher's settings");
   const head=R(`${row("home","recnow")}.head()`);
   ok(head[0].length>10&&/Series X/.test(head[1])&&!/stream_budget|undefined|\{\d\}|rec[A-Z]/.test(head.join()),lang+" what it proposes is named: "+head.join(" | "));
   // The badge: on the recommended value only, an option already on it included, and beside the console's.
-  ok(tags("image","upscaler_mode")==="quality",lang+" badge on the upscaler's mode: "+tags("image","upscaler_mode"));
-  ok(tags("perf","frame_generation")==="2x"&&tags("perf","texture_detail")===""&&tags("perf","console")==="series-x",lang+" badges elsewhere");
-  R(`sec=SECS.findIndex(s=>s.id==="image");rcur=SECS[sec].rows.findIndex(r=>r.id==="upscaler_mode");zone="list";shown="";draw();enter();`);
+  ok(tags("perf","upscaler_mode")==="quality",lang+" badge on the upscaler's mode: "+tags("perf","upscaler_mode"));
+  ok(tags("perf","frame_generation")==="2x"&&tags("rt","texture_detail")===""&&tags("perf","console")==="series-x",lang+" badges elsewhere");
+  R(`sec=SECS.findIndex(s=>s.id==="perf");rcur=SECS[sec].rows.findIndex(r=>r.id==="upscaler_mode");zone="list";shown="";draw();enter();`);
   const drawn=ids["vals"].children.map(d=>/class="tag"/.test(d._h)?d._q[".tag"].textContent:"");
   ok(drawn.length===4&&drawn.filter(Boolean).length===1&&drawn[1]===R(`T("recTag")`)&&drawn[1].length>5&&drawn[1]!=="recTag",lang+" badge drawn "+JSON.stringify(drawn));
   ok(ids["p-text"].textContent.includes(R(`T("recLine",lv("quality"))`)),lang+" the row's text names the recommended value");
@@ -57,7 +57,7 @@ for(const lang of ["fr","en","es"]){
   // The host's answers after it: the file with the new value, nothing left to change. The badges stay.
   host({type:"larp_settings",items:items().map(s=>s.key==="upscaler_mode"?Object.assign(s,{value:"quality"}):s)});
   host({type:"larp_recommend",can:true,rec:Object.assign({},rec,{changes:[]})});
-  ok(!R(`${row("perf","recapply")}.isSet()`)&&tags("image","upscaler_mode")==="quality"&&!has("home","recnow"),lang+" nothing left, badges kept");
+  ok(!R(`${row("perf","recapply")}.isSet()`)&&tags("perf","upscaler_mode")==="quality"&&!has("home","recnow"),lang+" nothing left, badges kept");
   // Already offered at an earlier start: no proposal, the row only.
   R("REC=null;RECASK=false;LSET=[];");
   host({type:"init",settings:{console:"series-s",display:{lang,news_seen:"9.9.9",larp_rec_offered:"1"},overrides:{}},root:"C:\\g",running:false,version:"9.9.9"});
@@ -65,9 +65,9 @@ for(const lang of ["fr","en","es"]){
   ok(!has("home","recnow")&&has("perf","recapply")&&R(`${row("perf","recapply")}.isSet()`),lang+" proposed once only");
   // An engine without the command: nothing of it shows.
   host({type:"larp_recommend",can:false,rec:{pc:"",changes:[],values:{}}});
-  ok(!has("perf","recapply")&&!has("home","recnow")&&tags("image","upscaler_mode")===""&&tags("perf","console")==="",lang+" hidden with an engine that cannot recommend");
+  ok(!has("perf","recapply")&&!has("home","recnow")&&tags("perf","upscaler_mode")===""&&tags("perf","console")==="",lang+" hidden with an engine that cannot recommend");
   // The performance panel at launch: off unless chosen, three choices with LarpCity, kept in the launcher's settings.
-  const ovl=row("perf","ovl");
+  const ovl=row("rt","ovl");
   ok(R(`${ovl}.get()`)===""&&!R(`${ovl}.isSet()`)&&R(`${ovl}.opts().map(o=>o[0]).join()`)===",mini,full",lang+" panel off by default, three choices");
   ok(/F9/.test(R(`${ovl}.about`))&&R(`${ovl}.opts()`).every(o=>o[1]&&!/^ovl/.test(o[1])),lang+" the text names F9");
   sent.length=0;R(`${ovl}.set("mini")`);

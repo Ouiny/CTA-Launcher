@@ -72,11 +72,12 @@ for(const lang of ["fr","en","es"]){
   host({type:"mandy_warm_progress",done:120,of:96066});ok(R(`SECS[0].rows[0].head()[1]`).includes("120"),lang+" its count on the home screen");
   clear();R(`SECS[0].rows.find(r=>r.id==="wstop").act()`);ok(last().cmd==="vodka_warm_stop",lang+" stopped "+J(last()));
   host({type:"mandy_warm_done",code:0,stopped:false});ok(!R("WARMING")&&!R("MWARM")&&ids.status.textContent===R(`T("mwDone")`),lang+" warm-up done");
-  // Its options: placed by the page's pages, with texts in the language; the launcher's two in Image; a change sent.
+  // Its options: placed by the page's groups (lot x-regl: the upscaler in Image et fluidité, Avancé's in Monde et détails' fold),
+  // with texts in the language; the launcher's two in Image; a change sent.
   clear();host({type:"larp_settings",engine:"mandy",items:ITEMS,queued:{},live:false});
   ok(sent.some(m=>m.cmd==="larp_bindings"),lang+" its keys asked again when its options are shown");
   const where=k=>R(`sections().filter(s=>s.rows.some(r=>r.id==="${k}")).map(s=>s.id).join()`);
-  ok(where("upscaler")==="image"&&where("frame_rate")==="perf"&&where("language")==="game"&&where("display_mode")==="image"&&where("water_quality")==="adv"&&where("rt_local_shadows")==="rt",lang+" placed "+["upscaler","frame_rate","language","display_mode","water_quality","rt_local_shadows"].map(where));
+  ok(where("upscaler")==="perf"&&where("frame_rate")==="perf"&&where("language")==="game"&&where("display_mode")==="image"&&where("water_quality")==="rt"&&where("rt_local_shadows")==="rt",lang+" placed "+["upscaler","frame_rate","language","display_mode","water_quality","rt_local_shadows"].map(where));
   const labels=R(`sections().flatMap(s=>s.rows).filter(r=>${J(ITEMS.map(i=>i.key))}.includes(r.id)).map(r=>[r.id,r.label,r.about])`);
   ok(labels.length>=ITEMS.length-1,lang+" every option shown "+labels.length+"/"+ITEMS.length);
   const raw=labels.filter(([k,l,a])=>l===k||!a||/undefined/.test(l+a));ok(!raw.length,lang+" every option has a text "+J(raw.slice(0,5)));

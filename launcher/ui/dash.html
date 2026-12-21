@@ -987,7 +987,7 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
    only position, size, opacity and brightness move. Rows slide a touch and their name lights up; tabs rise a hair; buttons
    grow a little and brighten; Play grows less; the engines' cards rise, grow a little and glow; the home screen's cards,
    tiles and pictures rise a little. Less motion: the colours change at once and nothing moves. */
-.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb{
+.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset{
   transition:transform var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov),opacity var(--t-hov) var(--e-hov),background .15s linear,color .15s linear}
 .row>.l,.vline>span:first-child{display:inline-block}
 .list>.row:not(.on)>.l{opacity:.88}
@@ -1003,8 +1003,8 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
   box-shadow:0 0 0 .18rem var(--e-a1),0 1.4rem 3.6rem -.6rem rgba(var(--e-glow),.65);transition:opacity var(--t-hov) var(--e-hov)}
 .ecard.on{transform:translateY(-.6rem) scale(1.025)}.ecard.on::after{opacity:1}
 .ecard:not(.on) .efacts{opacity:.86;transition:opacity var(--t-hov) var(--e-hov)}.ecard.on .efacts{opacity:1}
-html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb),
-html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb){transform:none!important;transition:none}
+html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset),
+html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate,.xec,.xemb,.xrn,.xrar,.xrreset){transform:none!important;transition:none}
 /* A page drawn again in place (a value changed, an engine chosen, news from the host): it shows its state, it does not move
    into it again. The class is on for two frames after such a drawing (the page's script). */
 .page.notr,.page.notr *,.page.notr *::before,.page.notr *::after{transition:none!important}
@@ -1223,6 +1223,115 @@ html[data-motion="reduced"] .xmrl,html[data-motion="none"] .xmrl{transform:none!
 .page.home .xverd h1[data-long="1"]{font-size:calc(var(--fs-verdict)*.78)}
 .page.home .xverd h1[data-long="2"]{font-size:calc(var(--fs-verdict)*.62)}
 /* end lot x-pages */
+/* lot x-regl */
+/* --- Réglages as the mockup draws them: the groups at the left with their counters and the search under them, the lines
+   without a frame (a thin line between them), each with its name, its help in one sentence and its control at the right; the
+   panel only for a long list (or, at 21:9 and wider, as the help column). The quick settings use the same line. --- */
+.page.g3.xrp{grid-template-columns:minmax(13rem,15vw) minmax(0,1fr);gap:2.2rem}
+.page.g3.xrp:has(.panel.open){grid-template-columns:minmax(13rem,15vw) minmax(0,1fr) minmax(24rem,30vw)}
+.page.g3.xrp>.panel{display:none}.page.g3.xrp>.panel.open{display:flex}
+@media (min-aspect-ratio:21/10){.page.g3.xrp{grid-template-columns:minmax(14rem,13vw) minmax(0,1fr) minmax(26rem,24vw)}.page.g3.xrp>.panel{display:flex}}
+.page.g3.xrp>.list.xrlist{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 .4rem 2rem 0;max-width:86rem}
+.list.xrlist>.grp{font:600 .98rem var(--display);letter-spacing:.02em;text-transform:none;color:var(--tx3);padding:1.6rem 1.1rem .45rem}
+.list.xrlist>.grp:first-child{padding-top:.3rem}
+.row.xr{display:flex;align-items:center;gap:2rem;min-height:4.4rem;padding:.9rem 1.1rem;border-radius:var(--r-ctl);border:0;color:var(--tx1);cursor:pointer}
+.list.xrlist>.row.xr+.row.xr::before{left:1.1rem;right:1.1rem;top:0;background:var(--line2,rgba(255,255,255,.08))}
+.row.xr.on,.list.xrlist>.row.xr.on{background:rgba(10,12,18,.74);color:var(--tx1)}
+.list.xrlist>.fx{display:none}
+.dim .row.xr.on,.list.xrlist>.row.xr.on{background:rgba(10,12,18,.74);color:var(--tx1)}
+.list.xrlist>.fx{display:none}
+.row.xr>.c,.row.xr>.v,.row.xr>.go{display:none}
+.xrl{flex:1;min-width:0;display:flex;flex-direction:column;gap:.22rem}
+.xrn{display:flex;align-items:center;gap:.65rem;min-width:0}
+.row.xr .xrn .l{font:700 var(--fs-name)/1.2 var(--display);color:var(--tx1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;display:block;opacity:1;transform:none}
+.list>.row.xr:not(.on) .xrn{opacity:.9}
+.row.xr.on .xrn{transform:translateX(.35rem)}
+.xra{font:500 var(--fs-help)/1.35 var(--display);color:var(--tx2);display:block;max-width:60rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xra:empty,.xrwhy:empty,.xrsc:empty,.xrsv2:empty{display:none}
+.xrwhy{font:500 .95rem/1.3 var(--display);color:var(--tx3);display:block}
+.xrdot{flex:none;width:.55rem;height:.55rem;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a2));display:none}
+.row.xrchg .xrdot{display:block}
+.xrbars{flex:none;display:inline-flex;align-items:flex-end;gap:.14rem;height:.95rem;margin-left:.2rem}
+.xrbars.none{display:none}
+.xrbars b{width:.24rem;border-radius:.1rem;background:rgba(255,255,255,.16)}
+.xrbars b:nth-child(1){height:40%}.xrbars b:nth-child(2){height:70%}.xrbars b:nth-child(3){height:100%}
+.xrbars.l1 b:nth-child(1){background:var(--ok)}
+.xrbars.l2 b:nth-child(-n+2){background:var(--warn)}
+.xrbars.l3 b{background:var(--bad)}
+.xrsc{flex:none;font:600 .8rem/1 var(--display);font-style:normal;padding:.26rem .55rem;border-radius:var(--r-pill);color:var(--tx3);box-shadow:inset 0 0 0 1px var(--line2)}
+.xrsv2{flex:none;font:600 .9rem var(--display);font-style:normal;color:var(--ok)}
+.row.xrdis .xrn .l{color:var(--tx3)}.row.xrdis .xrc{opacity:.42}
+.row.xrfine{padding-left:2rem}
+.xrgone{display:none!important}
+.xrc{flex:none;display:flex;align-items:center;justify-content:flex-end;min-width:0}
+/* The segmented control: the value in use lit by a thumb that moves to it (the value's only motion). */
+.xsg.xrseg{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:.22rem;--i:0}
+.xrseg .xrth{position:absolute;top:.22rem;bottom:.22rem;left:calc(.22rem + var(--i) * (100% - .44rem) / var(--n));width:calc((100% - .44rem) / var(--n));border-radius:calc(var(--r-ctl) - .1rem);
+  background:rgba(255,255,255,.92);transition:left var(--t-value) var(--e-hov)}
+.row.xr.on .xrseg .xrth{background:linear-gradient(100deg,var(--a1),var(--a2))}
+.xrseg.none .xrth{opacity:0}
+.xsg.xrseg i{position:relative;z-index:1;min-width:5.4rem;background:none;white-space:nowrap}
+.xsg.xrseg i.cur{background:none;color:#0b0d12}
+.row.xr.on .xsg.xrseg i.cur{color:var(--ink,#0b0d12)}
+.xsg.xrseg i.off{text-decoration:line-through;opacity:.45;cursor:default}
+.xrrec{position:absolute;left:50%;top:-1.05rem;transform:translateX(-50%);font:700 .64rem/1 var(--display);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--ok);white-space:nowrap}
+.xrseg:has(.xrrec){margin-top:.9rem}
+.xrchips{grid-template-columns:repeat(var(--n),auto)}.xrchips .xrth{display:none}
+.xsg.xrchips i{min-width:0;padding:.48rem .8rem}.xsg.xrchips i.cur{background:rgba(255,255,255,.92);color:#0b0d12}
+/* The slider: a track, its fill and its knob; the value and its unit beside it. */
+.xrsl{display:flex;align-items:center;gap:1.2rem}
+.xrtr{position:relative;width:15rem;height:.36rem;border-radius:1rem;background:rgba(255,255,255,.14);cursor:pointer}
+.xrtr::after{content:"";position:absolute;inset:-.8rem 0}
+.xrfill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:1rem;background:linear-gradient(90deg,var(--a1),var(--a2));transition:width var(--t-value) var(--e-hov)}
+.xrknob{position:absolute;top:50%;left:0;width:1.25rem;height:1.25rem;margin:-.625rem 0 0 -.625rem;border-radius:50%;background:#fff;box-shadow:0 .2rem .6rem rgba(0,0,0,.45);transition:left var(--t-value) var(--e-hov)}
+.xrsv{min-width:5rem;text-align:right;font:600 1.12rem var(--display);font-style:normal;font-variant-numeric:tabular-nums;color:var(--tx1)}
+/* The list: the value between ‹ ›; ✕ opens the whole list (said on the line in focus). */
+.xrli{display:flex;align-items:center;gap:.5rem}
+.xrar{font:500 1.5rem/1 var(--display);font-style:normal;color:var(--tx3);padding:.1rem .45rem;cursor:pointer;border-radius:.3rem}
+.row.xr.on .xrar{color:var(--tx1)}
+.xrlv{min-width:10rem;text-align:center;font:600 1.12rem var(--display);font-style:normal;color:var(--tx1);white-space:nowrap}
+.xrlk{align-items:center;gap:.35rem;margin-left:.6rem;color:var(--tx3)}.xrlk kbd.xg{font-size:.85rem}.xrlk small{font:500 .9rem var(--display)}
+.xrlk{display:inline-flex;opacity:.55}.row.xr.on .xrlk{opacity:1}
+/* A line that opens something, a fold, a line that only tells. */
+.xrgo,.xrinfo,.xrfo{display:flex;align-items:center;gap:.8rem;font:500 1.05rem var(--display);color:var(--tx2);white-space:nowrap}
+.xrgo em,.xrinfo em,.xrfo em{font-style:normal;max-width:34rem;overflow:hidden;text-overflow:ellipsis}
+.xrgo b{font:500 1.5rem/1 var(--display);color:var(--tx3)}.row.xr.on .xrgo b{color:var(--tx1)}
+.row.xr.xr-fold{margin-top:1.2rem}
+.list.xrlist>.row.xr.xr-fold::before{opacity:1!important;background:var(--line2)}
+.row.xr.xr-fold .xrn .l{font-size:1.2rem}
+.xrchev{width:1.3rem;height:1.3rem;fill:none;stroke:var(--tx2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--t-value) var(--e-hov)}
+.row.xr.open .xrchev{transform:rotate(180deg)}
+.row.xr.xrcard{margin:.2rem 0 .8rem;padding:1.1rem 1.4rem;border-radius:var(--r-card);background:rgba(10,14,20,.72);box-shadow:inset 0 0 0 1px rgba(var(--e-glow,80,220,210),.38)}
+.row.xr.xrcard .xrn .l{font-size:1.25rem}.row.xr.xrcard .xra{color:var(--tx2)}
+.list.xrlist>.row.xr.xrcard+.row.xr::before{display:none}
+.xrbtn{display:inline-flex;align-items:center;padding:.62rem 1.3rem;border-radius:var(--r-ctl);font:700 1.1rem var(--display);color:var(--ink,#0b0d12);background:linear-gradient(100deg,var(--a1),var(--a2));cursor:pointer}
+.xrbtn.done{background:rgba(255,255,255,.08);color:var(--tx2);box-shadow:inset 0 0 0 1px var(--line2)}
+/* The groups' column: a counter of the changed lines, the search apart under the groups. */
+.page.xrp .gitem{display:flex;align-items:center}
+.gitem .xrgc{margin-left:auto;padding-left:.8rem;font:600 .9rem var(--display);color:var(--a1)}.gitem.on .xrgc{color:var(--on-grad)}
+.gitem.xrsrch{margin-top:.9rem;color:var(--tx3);font-size:1.08rem;gap:.5rem}
+.xrmag{flex:none;width:1.05rem;height:1.05rem;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.gitem.xrsrch::after{content:"";position:absolute;left:1.3rem;right:1rem;top:-.5rem;border-top:1px solid var(--line2)}
+/* The header: the reset of the group shown, at its right. */
+.xrreset{display:none;margin-left:auto;flex:none;padding:.55rem 1.1rem;border-radius:var(--r-pill);border:0;background:rgba(10,12,16,.55);box-shadow:inset 0 0 0 1px var(--line2);
+  font:600 1rem var(--display);color:var(--tx2);cursor:pointer}
+.xrreset.on{display:inline-flex}.xrreset:hover{color:var(--tx1)}
+/* The help column's facts. */
+.xrfacts{display:grid;grid-template-columns:auto 1fr;gap:.45rem 1.3rem;margin-top:var(--sp-5);font:500 1rem var(--display)}
+.xrfacts dt{color:var(--tx3)}.xrfacts dd{margin:0;color:var(--tx1);font-weight:600}
+.panel.open .xrfacts{display:none}
+/* The quick settings: the same line, a little tighter. */
+.xso.quick .xsi.row.xr{min-height:0;padding:.85rem .9rem;gap:1.4rem}
+.xso.quick .xsi.row.xr .xrn .l{font-size:1.15rem}
+.xso.quick .xsi.row.xr .xra{font-size:.92rem;white-space:normal}
+.xso.quick .xsi.row.xr .xrtr{width:9rem}
+.xso.quick .xsi.row.xr .xrlv{min-width:7rem}
+.xso.quick .xsi.row.xr.on{background:var(--fill2)}
+/* A control made anew shows its value; it does not move to it. Less motion: the values change at once. */
+.xrsnap *,.xrsnap *::before{transition:none!important}
+html[data-motion="reduced"] :is(.xrth,.xrknob,.xrfill,.xrchev),html[data-motion="none"] :is(.xrth,.xrknob,.xrfill,.xrchev){transition:none!important}
+@media (prefers-reduced-motion:reduce){:is(.xrth,.xrknob,.xrfill,.xrchev){transition:none!important}}
+/* end lot x-regl */
 </style>
 </head>
 <body>
@@ -5870,6 +5979,373 @@ Object.assign(I18N.es,{xpNMvOn:"logros cuentan",xpNMvOff:"logros desactivados",x
   xmLoaders:"Cargadores, que siguen a los mods: {0}",xmApplies:"Presente para {0}.",xmState:"Estado",xmVersion:"Versión",xmFiles:"Archivos",xmWhen:"Se aplica",xmNext:"En el próximo inicio",
   xmActsHint:"Sus carpetas, las carpetas de los motores",xmOpenOf:"Abrir {0}"});
 /* end lot x-pages */
+/* lot x-regl */
+// --- Réglages as the mockup draws them (its lots 3 and 5): the settings' line, the six groups by task.
+// The line: its name, a dot when its value is not the default (the default then said in its help), the load it puts on the
+// card in three bars, a quiet mark when fewer engines than those installed keep the option, one sentence of help, the reason
+// when it is greyed; its value changed on the line itself: a segmented control for a few short values, a slider for a range
+// of numbers, "‹ value ›" for a list (✕ opens the whole list), the value panel only for those lists. The same line in the
+// quick settings. Every value is written by the line's own `set`, as before: nothing new is sent.
+// The groups: Image et fluidité (the recommendation first), Affichage, Monde et détails, Jeu, Commandes, Launcher; the rare
+// settings of a group behind its fold « Réglages fins », the search by frequent words, another engine's settings for a while.
+Object.assign(I18N.fr,{xrG1:"Image et fluidité",xrG2:"Affichage",xrG3:"Monde et détails",xrG4:"Jeu",xrG5:"Commandes",xrG6:"Launcher",
+  xrHScale:"Mise à l'échelle",xrHFg:"Génération d'images",xrHCam:"Effets de caméra",xrHFine:"Technique",
+  xrFine:"Réglages fins",xrFineEng:"Réglages fins du moteur",xrFineVal:"{0} réglages · {1} changés",xrFineVal0:"{0} réglages",
+  xrFineAbout:"Les réglages rares de ce groupe. Ils restent repliés ; ce que tu ouvres reste ouvert jusqu'à la fermeture du launcher.",
+  xrFilt:"Afficher",xrFiltAbout:"Tous les réglages fins, ou seulement ceux que tu as changés.",xrFiltAll:"Tous",xrFiltChg:"Changés ({0})",
+  xrChanged:"{0} changés",xrTotal:"{0} changés en tout",xrNext:"au prochain lancement",xrReset:"Rétablir « {0} » ({1})",
+  xrResetQ:"Rétablir « {0} » ?",xrResetText:"Ces {0} réglages reprennent leur valeur par défaut : {1}.",xrResetYes:"Rétablir",xrResetDone:"« {0} » rétabli : {1} réglages.",
+  xrRowReset:"Remettre par défaut",xrRowResetDone:"{0} : remis par défaut.",xrDef:"Par défaut : {0}.",xrRec:"conseillé",
+  xrOnly:"Ce moteur seul",xrSome:"{0} moteurs sur {1}",xrScope:"Gardé pareil dans : {0}.",xrScopeOne:"Gardé seulement pour ce moteur.",
+  xrSaved:"✓ Enregistré",xrSavedNext:"✓ Enregistré · au prochain lancement",xrList:"Liste",
+  xrClosed:"Se change quand le jeu est fermé",xrNeedFg:"Seulement avec la génération d'images",xrNeedHdr:"Seulement avec le HDR",
+  xrNeedBlur:"Seulement avec le flou de mouvement",xrNeedUp:"Seulement avec une mise à l'échelle",xrNeedNr:"Seulement avec le Neural Rendering",
+  xrNeedFw:"Seulement avec Frame Warp",xrNeedAl:"Seulement avec Anti-Lag 2",xrNeedMus:"Seulement avec ta musique",xrNothing:"Rien à retirer",
+  xrRecFor:"Recommandé pour ce PC",xrRecForPc:"Recommandé pour {0}",xrApply:"Appliquer",
+  xrFind:"Chercher un réglage",xrFindQ:"Chercher",xrFindAbout:"Tape un mot au clavier, ou choisis un mot fréquent avec ◀ ▶.",xrFindType:"Tape un mot, ou choisis :",
+  xrFindWords:"Mots fréquents",xrFindNone:"Aucun réglage ne correspond à « {0} ».",xrFindN:"{0} réglages",
+  xrFw:"Résolution|Génération d'images|HDR|Champ de vision|Langue|Ombres|Souris et clavier|Flou|Manette|Son",
+  xrOther:"Régler un autre moteur…",xrOtherAbout:"Montre ici les réglages d'un autre moteur installé, sans changer celui de Jouer. Quitter Réglages revient à ceux du moteur de Jouer.",
+  xrOtherNow:"Réglages de {0}",xrSetOther:"Réglages de {0} (pas le moteur de Jouer) ·",xrOtherTitle:"Les réglages de quel moteur ?",xrOtherSub:"Jusqu'à ce que tu quittes Réglages",
+  xrFacts:"Valeur|Par défaut|Portée|Charge|Prend effet",xrWhenNow:"Tout de suite",xrWhenStart:"Au prochain lancement",xrWhenReset:"Tout de suite, l'image refaite",
+  xrAll4:"Tous les moteurs installés"});
+Object.assign(I18N.en,{xrG1:"Picture and smoothness",xrG2:"Display",xrG3:"World and detail",xrG4:"Game",xrG5:"Controls",xrG6:"Launcher",
+  xrHScale:"Upscaling",xrHFg:"Frame generation",xrHCam:"Camera effects",xrHFine:"Technical",
+  xrFine:"Fine settings",xrFineEng:"Engine fine settings",xrFineVal:"{0} settings · {1} changed",xrFineVal0:"{0} settings",
+  xrFineAbout:"This group's rare settings. They stay folded; what you open stays open until the launcher closes.",
+  xrFilt:"Show",xrFiltAbout:"All the fine settings, or only the ones you changed.",xrFiltAll:"All",xrFiltChg:"Changed ({0})",
+  xrChanged:"{0} changed",xrTotal:"{0} changed in all",xrNext:"at the next start",xrReset:"Reset “{0}” ({1})",
+  xrResetQ:"Reset “{0}”?",xrResetText:"These {0} settings go back to their default: {1}.",xrResetYes:"Reset",xrResetDone:"“{0}” reset: {1} settings.",
+  xrRowReset:"Back to default",xrRowResetDone:"{0}: back to default.",xrDef:"Default: {0}.",xrRec:"advised",
+  xrOnly:"This engine only",xrSome:"{0} engines of {1}",xrScope:"Kept the same in: {0}.",xrScopeOne:"Kept for this engine only.",
+  xrSaved:"✓ Saved",xrSavedNext:"✓ Saved · at the next start",xrList:"List",
+  xrClosed:"Changes once the game is closed",xrNeedFg:"Only with frame generation",xrNeedHdr:"Only with HDR",
+  xrNeedBlur:"Only with motion blur",xrNeedUp:"Only with upscaling",xrNeedNr:"Only with Neural Rendering",
+  xrNeedFw:"Only with Frame Warp",xrNeedAl:"Only with Anti-Lag 2",xrNeedMus:"Only with your music",xrNothing:"Nothing to remove",
+  xrRecFor:"Recommended for this PC",xrRecForPc:"Recommended for {0}",xrApply:"Apply",
+  xrFind:"Find a setting",xrFindQ:"Find",xrFindAbout:"Type a word on the keyboard, or pick a frequent word with ◀ ▶.",xrFindType:"Type a word, or pick:",
+  xrFindWords:"Frequent words",xrFindNone:"No setting matches “{0}”.",xrFindN:"{0} settings",
+  xrFw:"Resolution|Frame generation|HDR|Field of view|Language|Shadows|Mouse and keyboard|Blur|Controller|Sound",
+  xrOther:"Adjust another engine…",xrOtherAbout:"Shows another installed engine's settings here, without changing the one on Play. Leaving Settings goes back to the Play engine's.",
+  xrOtherNow:"{0}'s settings",xrSetOther:"{0}'s settings (not the Play engine) ·",xrOtherTitle:"Which engine's settings?",xrOtherSub:"Until you leave Settings",
+  xrFacts:"Value|Default|Kept in|Load|Takes effect",xrWhenNow:"At once",xrWhenStart:"At the next start",xrWhenReset:"At once, the picture made again",
+  xrAll4:"Every installed engine"});
+Object.assign(I18N.es,{xrG1:"Imagen y fluidez",xrG2:"Pantalla",xrG3:"Mundo y detalles",xrG4:"Juego",xrG5:"Controles",xrG6:"Launcher",
+  xrHScale:"Escalado",xrHFg:"Generación de fotogramas",xrHCam:"Efectos de cámara",xrHFine:"Técnico",
+  xrFine:"Ajustes finos",xrFineEng:"Ajustes finos del motor",xrFineVal:"{0} ajustes · {1} cambiados",xrFineVal0:"{0} ajustes",
+  xrFineAbout:"Los ajustes poco usados de este grupo. Quedan plegados; lo que abres sigue abierto hasta que se cierra el launcher.",
+  xrFilt:"Mostrar",xrFiltAbout:"Todos los ajustes finos, o solo los que cambiaste.",xrFiltAll:"Todos",xrFiltChg:"Cambiados ({0})",
+  xrChanged:"{0} cambiados",xrTotal:"{0} cambiados en total",xrNext:"en el próximo inicio",xrReset:"Restablecer «{0}» ({1})",
+  xrResetQ:"¿Restablecer «{0}»?",xrResetText:"Estos {0} ajustes vuelven a su valor predeterminado: {1}.",xrResetYes:"Restablecer",xrResetDone:"«{0}» restablecido: {1} ajustes.",
+  xrRowReset:"Volver al predeterminado",xrRowResetDone:"{0}: vuelve al predeterminado.",xrDef:"Predeterminado: {0}.",xrRec:"aconsejado",
+  xrOnly:"Solo este motor",xrSome:"{0} motores de {1}",xrScope:"Se mantiene igual en: {0}.",xrScopeOne:"Se guarda solo para este motor.",
+  xrSaved:"✓ Guardado",xrSavedNext:"✓ Guardado · en el próximo inicio",xrList:"Lista",
+  xrClosed:"Se cambia con el juego cerrado",xrNeedFg:"Solo con la generación de fotogramas",xrNeedHdr:"Solo con HDR",
+  xrNeedBlur:"Solo con el desenfoque de movimiento",xrNeedUp:"Solo con un escalado",xrNeedNr:"Solo con Neural Rendering",
+  xrNeedFw:"Solo con Frame Warp",xrNeedAl:"Solo con Anti-Lag 2",xrNeedMus:"Solo con tu música",xrNothing:"Nada que quitar",
+  xrRecFor:"Recomendado para este PC",xrRecForPc:"Recomendado para {0}",xrApply:"Aplicar",
+  xrFind:"Buscar un ajuste",xrFindQ:"Buscar",xrFindAbout:"Escribe una palabra con el teclado, o elige una palabra frecuente con ◀ ▶.",xrFindType:"Escribe una palabra, o elige:",
+  xrFindWords:"Palabras frecuentes",xrFindNone:"Ningún ajuste coincide con «{0}».",xrFindN:"{0} ajustes",
+  xrFw:"Resolución|Generación de fotogramas|HDR|Campo de visión|Idioma|Sombras|Ratón y teclado|Desenfoque|Mando|Sonido",
+  xrOther:"Ajustar otro motor…",xrOtherAbout:"Muestra aquí los ajustes de otro motor instalado, sin cambiar el de Jugar. Al salir de Ajustes vuelven los del motor de Jugar.",
+  xrOtherNow:"Ajustes de {0}",xrSetOther:"Ajustes de {0} (no es el motor de Jugar) ·",xrOtherTitle:"¿Los ajustes de qué motor?",xrOtherSub:"Hasta que salgas de Ajustes",
+  xrFacts:"Valor|Predeterminado|Se mantiene en|Carga|Efecto",xrWhenNow:"Al instante",xrWhenStart:"En el próximo inicio",xrWhenReset:"Al instante, con la imagen rehecha",
+  xrAll4:"Todos los motores instalados"});
+
+// What the host says of each option: the engines that keep it the same for the player (the engine shown first), and the
+// engines that have settings at all.
+let XRSH=null,XRWITH=[];
+{const h=window.host;window.host=m=>{if(m&&m.type==="larp_settings"){XRSH=m.shared||null;XRWITH=m.sharing||[];}h(m);};}
+
+// --- The six groups. Each line of the settings' sections of before goes to one of them: the ones named here where they are
+// named (under the heading, or behind the fold: "*"), the others to the group of the section they were in, under their
+// heading of before (Avancé's behind Monde et détails' fold). Commandes and Launcher keep their lines as they were.
+const XRGROUPS=[["perf","xrG1"],["image","xrG2"],["rt","xrG3"],["game","xrG4"],["kb","xrG5"],["sys","xrG6"]],
+  XRSETSECS=["image","perf","rt","game","kb","adv","sys"],
+  XRPLACE=[["perf","",["recapply","vpro","console","picture_mode","resolution"]],
+    ["perf","xrHScale",["upscaler","xess","upscaler_mode","upscaler_sharpening","ray_reconstruction","dlss_rr","neural_rendering"]],
+    ["perf","xrHFg",["frame_generation","frame_generator","frame_rate","antilag2","frame_warp","vsync"]],
+    ["perf","*",["scaling_mode","taa","sync_interval","reflex","upscaler_sharpener","neural_rendering_scale","neural_intensity","neural_tone","neural_structure","neural_skin","neural_style",
+      "picture_preset","frame_warp_reach","fsr_version","fsr_hudless","fsr_fg_generated","fg_own_multi","fg_own_multi_min_fps","antilag2_max_fps","nvapi_cvv"]],
+    ["image","",["display_mode","borderless","ultrawide","ultrawide_interface","hud_placement","hud_scale","hdr","hdr_paper_white","hdr_peak_nits","hdr_peak_brightness","hdr_brightness","hdr_black_level","gamma","exposure"]],
+    ["image","xrHCam",["motion_blur","depth_of_field","vignette","no_vignette","aim_vignette","dark_edges","heat_haze","film_grain","lens_flares"]],
+    ["image","*",["motion_blur_limit","motion_blur_scale"]],
+    ["rt","",["rts","texture_detail","texture_preset","draw_scale","crowd_density","traffic_density","ray_tracing","host_ray_tracing","bogdy_preset","fps_mode","vram_target"]],
+    ["rt","grpPanel",["ovl","panel_scale","perf_alerts","panel_position","overlay_opacity","menu_scale"]],
+    ["rt","*secRt",["rton","rt_directional_shadows","rt_local_shadows","rt_lod_light_shadows","rt_dynamic_shadows","bvh_quality"]],
+    ["game","",["engrun","language","first_person","first_person_fov","fov_third_on_foot","fov_third_vehicle","fov_first_on_foot","fov_first_vehicle","intro","skip_intro","discord_presence","trainer","mpause","sum","gdir"]],
+    ["game","*",["weather_fix","rain_fix"]],
+    ["sys","*",["ptr"]]],
+  XRAT={};XRPLACE.forEach(([g,h,ids],b)=>ids.forEach((id,n)=>{XRAT[id]={g,h:h.replace(/^\*/,""),fine:h[0]==="*",b,n};}));
+// The folds open (by group) and their filter, for the session; the search; another engine's settings while on Réglages.
+let XRFOLD={},XRFILT={},XRQ="",XROTHER="",XRH={k:"",t:0,n:0,row:-1};
+const xrPlace=r=>XRAT[r.id]||XRAT[LTWIN[r.id]]||null;
+function xrRegroup(a){const src=a.filter(s=>XRSETSECS.includes(s.id));if(!src.length)return a;const at=a.indexOf(src[0]);
+  const G={};XRGROUPS.forEach(([g,n])=>{G[g]={id:g,name:T(n),tab:"set",blocks:[],fine:[]};});
+  const blk=(g,fine,h,key)=>{const L=G[g][fine?"fine":"blocks"];let b=L.find(x=>x.key===key);if(!b){b={key,h,rows:[]};L.push(b);}return b;};
+  XRPLACE.forEach(([g,h],b)=>blk(g,h[0]==="*",h.replace(/^\*/,""),"t"+b));
+  src.forEach(s=>{let h="";s.rows.forEach(r=>{if(r.grp)h=r.grp;
+    if(s.id==="kb"||s.id==="sys"&&!xrPlace(r)){blk(s.id,false,"","pass").rows.push([r,0,null]);return;}
+    const p=xrPlace(r);if(p){blk(p.g,p.fine,p.h,"t"+p.b).rows.push([r,p.n,""]);return;}
+    const g=s.id==="adv"?"rt":G[s.id]?s.id:"sys";blk(g,s.id==="adv",h,"o:"+s.id+":"+h).rows.push([r,0,h]);});});
+  const out=XRGROUPS.map(([g])=>{const o=G[g],rows=[],put=(b,fine)=>{const rs=b.rows.sort((x,y)=>x[1]-y[1]).map(x=>x[0]);if(!rs.length)return;
+      if(b.key!=="pass"){rs.forEach(r=>{delete r.grp;delete r.part;});if(b.h)rs[0].grp=b.h;}rs.forEach(r=>{r.fine=fine?g:"";if(r.id==="recapply")r.xkind="rec";rows.push(r);});};
+    o.blocks.forEach(b=>put(b,false));
+    // Another engine's settings, at the bottom of the first group, when more than one engine is installed.
+    if(g==="perf"&&engIds().length>1)rows.push({id:"xrother",label:()=>T("xrOther"),about:()=>T("xrOtherAbout"),val:()=>engName(SENG)||SENG,act:xrOtherAsk});
+    const n=o.fine.reduce((x,b)=>x+b.rows.length,0);
+    if(n){const fid="xrfold:"+g;rows.push({id:fid,fold:g,label:()=>T(g==="rt"?"xrFineEng":"xrFine"),about:()=>T("xrFineAbout"),
+        val:()=>{const c=xrFine(g).filter(xrChanged).length;return c?T("xrFineVal",xrFine(g).length,c):T("xrFineVal0",xrFine(g).length);},act:()=>xrFoldGo(g)});
+      if(n>12)rows.push({id:"xrfilt:"+g,fine:g,xfilt:true,label:()=>T("xrFilt"),about:()=>T("xrFiltAbout"),val:()=>XRFILT[g]?T("xrFiltChg",xrFine(g).filter(xrChanged).length):T("xrFiltAll"),
+        opts:()=>[["",T("xrFiltAll"),""],["1",T("xrFiltChg",xrFine(g).filter(xrChanged).length),""]],get:()=>XRFILT[g]?"1":"",set:v=>{XRFILT[g]=!!v;}});
+      o.fine.forEach(b=>put(b,true));}
+    o.rows=rows;return o;}).filter(o=>o.rows.length);
+  out.push({id:"xrfind",name:T("xrFind"),tab:"set",rows:xrFindRows(out)});
+  const rest=a.filter(s=>!XRSETSECS.includes(s.id));rest.splice(Math.min(at,rest.length),0,...out);return rest;}
+{const f=sections;sections=function(){return xrRegroup(f());};}
+const xrFine=g=>{const s=SECS.find(x=>x.id===g);return s?s.rows.filter(r=>r.fine===g&&!r.xfilt):[];};
+// L2 R2 go through the six groups only; the search is reached from the groups' column.
+{const x0=xsSubs;xsSubs=function(t){const L=x0.apply(this,arguments);return (t||tabNow())==="set"?L.filter(i=>SECS[i].id!=="xrfind"):L;};}
+
+// --- What a line is and shows.
+const xrOpts=r=>r&&r.opts?r.opts():[],xrNum=v=>/^[-+−]?\d+([.,]\d+)?\s*(%|ms|nits|mb|°)?$/i.test(String(v).trim());
+// Its control: seg (2 to 5 short values), slider (a range of numbers), list (‹ value ›, ✕ the whole list), panel (a very long
+// list: the panel at once), act (opens or does something), fold, info.
+function xrKind(r){if(!r)return "info";if(r.xkind)return r.xkind;if(r.fold)return "fold";if(r.info)return "info";if(!r.opts)return r.act?"act":"info";
+  const o=xrOpts(r);if(o.length<2)return o.length?"list":"info";
+  const vs=o.map(v=>String(v[0])),odd=vs.map((v,i)=>xrNum(v)?-1:i).filter(i=>i>=0);
+  if(vs.length-odd.length>=4&&odd.length<=2&&odd.every(i=>i<2||i===vs.length-1&&odd.length===1))return "slider";
+  if(o.length<=5&&o.every(v=>String(v[1]).length<=14)&&o.reduce((n,v)=>n+String(v[1]).length,0)<=44)return "seg";
+  return o.length>16?"panel":"list";}
+// The value it goes back to: an engine's option its own default, the launcher's lines the first of their values when that is
+// "" (their default), the ones named here theirs; none where a line has no default to go back to.
+const XRDEF={discord:"0",theme:"engine",rts:"default",snd:"0"},XRNODEF=["lang","console","intro","musv","engrun","engine","xrfilt"];
+function xrDefOf(r){if(!r||!r.opts||!r.get||r.info||XRNODEF.includes(r.id)||r.xfilt||r.xfind)return null;if(r.id in XRDEF)return XRDEF[r.id];
+  const o=xrOpts(r);if(lget(r.id)&&r.closed)return o.some(v=>v[0]==="default")?"default":null;return o.length&&o[0][0]===""?"":null;}
+const xrChanged=r=>{const d=xrDefOf(r);return d!=null&&r.get()!==d;};
+// What an option's value amounts to (its default read as the game's own value).
+const xrEff=k=>{const s=lget(k);if(!s)return null;const v=s.value;return v==="default"?(EDEF[k]||TDEF[k]||"off"):v;},xrOff=k=>{const v=xrEff(k);return v!=null&&["off","0","none","native","disabled"].includes(v);};
+// Why a line is greyed, in words; "" when it is not. Greyed lines keep their value and can still be changed.
+const XRDEP={frame_generator:["frame_generation","xrNeedFg"],fg_own_multi:["frame_generation","xrNeedFg"],fg_own_multi_min_fps:["frame_generation","xrNeedFg"],fsr_fg_generated:["frame_generation","xrNeedFg"],
+  hdr_paper_white:["hdr","xrNeedHdr"],hdr_peak_nits:["hdr","xrNeedHdr"],hdr_peak_brightness:["hdr","xrNeedHdr"],hdr_brightness:["hdr","xrNeedHdr"],hdr_black_level:["hdr","xrNeedHdr"],
+  motion_blur_limit:["motion_blur","xrNeedBlur"],motion_blur_scale:["motion_blur","xrNeedBlur"],upscaler_mode:["upscaler","xrNeedUp"],upscaler_sharpening:["upscaler","xrNeedUp"],
+  neural_rendering_scale:["neural_rendering","xrNeedNr"],neural_intensity:["neural_rendering","xrNeedNr"],neural_tone:["neural_rendering","xrNeedNr"],neural_structure:["neural_rendering","xrNeedNr"],
+  neural_skin:["neural_rendering","xrNeedNr"],neural_style:["neural_rendering","xrNeedNr"],frame_warp_reach:["frame_warp","xrNeedFw"],antilag2_max_fps:["antilag2","xrNeedAl"]};
+function xrWhy(r){if(!r)return "";if(r.closed&&r.closed())return T("xrClosed");const id=LTWIN[r.id]||r.id,d=XRDEP[id];if(d&&lget(d[0])&&xrOff(d[0]))return T(d[1]);
+  if(r.id==="musv"&&!MUS)return T("xrNeedMus");if((r.id==="covr"&&!COVOWN)||(r.id==="vidr"&&!VID)||(r.id==="musr"&&!MUS))return T("xrNothing");return "";}
+// Which engines keep the option the same: "" when all those with settings do (or for the launcher's own lines).
+function xrScope(r){if(!r||!XRSH||!lget(r.id))return "";const w=XRSH[r.id],all=XRWITH.length;if(!w||all<2||w.length>=all)return "";return w.length===1?T("xrOnly"):T("xrSome",w.length,all);}
+const xrScopeLine=r=>{if(!r||!XRSH||!lget(r.id)||!XRSH[r.id]||XRWITH.length<2)return "";const w=XRSH[r.id];return w.length>=XRWITH.length?T("xrAll4"):w.length===1?T("xrScopeOne"):w.map(e=>engName(e)||e).join(", ");};
+// One sentence of help: the first of the line's text.
+const xrOne=r=>{const t=String(txt(r&&r.about)||"").split("\n")[0].trim(),m=t.match(/^.*?[.!?](\s|$)/);return (m?m[0]:t).trim().slice(0,160);};
+// A value's words.
+const xrLab=(r,v)=>{const o=xrOpts(r).find(x=>x[0]===v);return o?String(o[1]):v===""?"":String(v);};
+// The line seen by a test or a window: its kind, its value's place, changed, greyed and why, its mark.
+function xrInfo(r){const o=xrOpts(r),g=r&&r.get?r.get():null;return {kind:xrKind(r),cur:o.findIndex(v=>v[0]===g),n:o.length,changed:xrChanged(r),why:xrWhy(r),scope:xrScope(r),def:xrDefOf(r)};}
+
+// One value further (back with d<0, n at once): the line's own `set`, the values that cannot be chosen stepped over; at an end
+// it stops, unless `wrap` (✕ on a segmented control) goes round. True when something was written.
+function xrStep(r,d,wrap,n){if(!r||!r.opts)return SND.no(),false;if(r.closed&&r.closed()){SND.no();setStatus("larpRun");return false;}
+  const o=xrOpts(r).filter(v=>!v[3]);if(!o.length)return SND.no(),false;const i=o.findIndex(v=>v[0]===r.get());let j=i<0?(d>0?0:o.length-1):i+d*(n||1);
+  if(j<0||j>=o.length)j=wrap?(i<0?0:(d>0?0:o.length-1)):Math.max(0,Math.min(o.length-1,j));
+  if(o[j][0]===r.get())return SND.no(),false;r.set(o[j][0]);SND.move();xrSaw(r);return true;}
+// A value picked on the control (a click on a segment or on the slider).
+function xrPick(r,i){const v=xrOpts(r)[i];if(!r||!v)return false;if(r.closed&&r.closed()){SND.no();setStatus("larpRun");return false;}if(v[3]||v[0]===r.get())return SND.no(),false;
+  r.set(v[0]);SND.move();xrSaw(r);draw();return true;}
+// "✓ Saved" on the line for a moment.
+let XRSAVED={id:"",t:0};
+function xrSaw(r){XRSAVED={id:r.id,t:Date.now()};const at=XRSAVED;xfLater(()=>{if(XRSAVED===at){XRSAVED={id:"",t:0};try{draw();}catch(e){}}},1600);}
+
+// --- Drawing the line. The control is made once for a line's values and kept: a value changed moves its thumb (the only
+// movement, --t-value); a drawing that changes nothing moves nothing.
+function xrCtlHtml(r,k){const o=xrOpts(r);
+  if(k==="seg"||k==="chips")return '<span class="xsg xrseg'+(k==="chips"?" xrchips":"")+'" style="--n:'+Math.max(1,o.length)+'"><b class="xrth"></b>'+
+    o.map((v,i)=>'<i data-i="'+i+'"'+(v[3]?' class="off"':"")+">"+(v[4]&&k==="seg"?'<em class="xrrec">'+kesc(T("xrRec"))+"</em>":"")+kesc(v[1])+"</i>").join("")+"</span>";
+  if(k==="slider")return '<span class="xrsl"><span class="xrtr"><b class="xrfill"></b><i class="xrknob"></i></span><em class="xrsv"></em></span>';
+  if(k==="list")return '<span class="xrli"><i class="xrar" data-d="-1">‹</i><em class="xrlv"></em><i class="xrar" data-d="1">›</i><span class="xrlk"><kbd class="xg"></kbd><small></small></span></span>';
+  if(k==="fold")return '<span class="xrfo"><em class="xrfv"></em><svg class="xrchev" viewBox="0 0 24 24"><path d="M7 9.5l5 5 5-5"/></svg></span>';
+  if(k==="rec")return '<span class="xrbtn"></span>';
+  if(k==="act"||k==="panel")return '<span class="xrgo"><em class="xrgv"></em><b>›</b></span>';
+  return '<span class="xrinfo"><em class="xriv"></em></span>';}
+const XRROW='<div class="xrl"><div class="xrn"><span class="l"></span><i class="xrdot"></i><i class="xrbars"><b></b><b></b><b></b></i><em class="xrsc"></em><em class="xrsv2"></em></div>'+
+  '<small class="xra"></small><small class="xrwhy"></small></div><div class="xrc"></div><span class="c"></span><span class="v"></span>';
+// The control's clicks: a segment, the slider's track, an arrow of the list; they act on the line without opening anything.
+function xrWire(d,get){const c=d.querySelector&&d.querySelector(".xrc");if(!c)return;
+  c.onclick=ev=>{const r=get();if(!r)return;const t=ev&&ev.target,at=s=>t&&t.closest?t.closest(s):null;if(ev&&ev.stopPropagation)ev.stopPropagation();
+    const seg=at(".xrseg i[data-i]"),ar=at(".xrar"),tr=at(".xrtr"),k=xrKind(r);xrFocus(d,r);
+    if(seg)return xrPick(r,+seg.getAttribute("data-i"));
+    if(ar){if(xrStep(r,+ar.getAttribute("data-d"),false))draw();return;}
+    if(tr&&tr.getBoundingClientRect){const b=tr.getBoundingClientRect(),o=xrOpts(r),f=Math.max(0,Math.min(1,((ev.clientX||0)-b.left)/(b.width||1)));return xrPick(r,Math.round(f*(o.length-1)));}
+    if(k==="list"||k==="panel"||k==="act"||k==="fold")return xrA(r);};}
+// The focus put on the line a click was on (Réglages' list, or the quick settings' window).
+function xrFocus(d,r){if(XS.kind==="quick"){const i=XS.items.findIndex(x=>x.row===r);if(i>=0)XS.cur=i;return;}const i=ROWEL.indexOf(d);if(i>=0){if(zone==="opts")zone="list";zone="list";rcur=i;}}
+// The line's state written in its element.
+function xrFill(d,r,on){if(!d||!r||!d.querySelector)return;const k=xrKind(r),q=s=>d.querySelector(s),c=q(".xrc"),o=xrOpts(r),g=r.get?r.get():null,i=o.findIndex(v=>v[0]===g);
+  const key=k+"|"+o.map(v=>v[0]+":"+v[1]+":"+(v[3]?1:0)+(v[4]?1:0)).join("|")+"|"+lang();
+  if(c&&d._xk!==key){d._xk=key;c.innerHTML=xrCtlHtml(r,k);d._snap=true;}
+  if(d.classList){["seg","slider","list","panel","act","fold","info","chips"].forEach(x=>d.classList.toggle("xr-"+x,x===k));}
+  const why=xrWhy(r),ch=xrChanged(r),sc=xrScope(r),cost=costOf(r),lv=cost?cost[1]||0:0,sv=XRSAVED.id===r.id&&r.id;
+  if(d.classList){d.classList.toggle("xrchg",ch);d.classList.toggle("xrdis",!!why);d.classList.toggle("xrsaved",!!sv);d.classList.toggle("xrfine",!!r.fine&&!r.xfilt);}
+  const set=(s,t)=>{const e=q(s);if(e&&e.textContent!==t)e.textContent=t;};
+  set(".xra",r.xfind?txt(r.about):xrOne(r));set(".xrwhy",why?"↳ "+why:"");set(".xrsc",sc);set(".xrsv2",sv?T(lget(r.id)?"xrSavedNext":"xrSaved"):"");
+  const bars=q(".xrbars");if(bars&&bars.classList){[0,1,2,3].forEach(n=>bars.classList.toggle("l"+n,n===lv&&!!cost));bars.classList.toggle("none",!cost);}
+  if(!c)return;const st=(e,p,v)=>{if(e&&e.style){if(e.style.setProperty)e.style.setProperty(p,v);else e.style[p]=v;}};
+  if(k==="seg"||k==="chips"){const sg=q(".xrseg");st(sg,"--i",String(Math.max(0,i)));if(sg&&sg.classList)sg.classList.toggle("none",i<0);
+    const kids=sg&&sg.querySelectorAll?[...sg.querySelectorAll("i[data-i]")]:[];kids.forEach((e,n)=>{if(e.classList)e.classList.toggle("cur",n===i);});}
+  else if(k==="slider"){const f=o.length>1&&i>=0?i/(o.length-1):0,pc=(f*100).toFixed(2)+"%";st(q(".xrknob"),"left",pc);st(q(".xrfill"),"width",pc);set(".xrsv",i>=0?String(o[i][1]):r.val?r.val():"");}
+  else if(k==="list"){set(".xrlv",r.val?r.val():"");const lk=q(".xrlk");if(lk){const kb=lk.querySelector&&lk.querySelector("kbd");if(kb&&kb._p!==xgPad()){kb._p=xgPad();kb.innerHTML=xg("a");}set(".xrlk small",T("xrList").toLowerCase());}}
+  else if(k==="fold"){set(".xrfv",r.val?r.val():"");if(d.classList)d.classList.toggle("open",!!XRFOLD[r.fold]);}
+  else if(k==="act"||k==="panel")set(".xrgv",r.val?r.val():"");
+  // The recommendation as the mockup's card: for which PC, the values it sets, its button.
+  else if(k==="rec"){const n=recTodo().length;set(".l",REC&&REC.pc?T("xrRecForPc",REC.pc):T("xrRecFor"));set(".xrbtn",n?T("xrApply"):T("recSame"));
+    set(".xra",REC?Object.entries(REC.values||{}).map(([a,v])=>recShow(a,v)).join(", "):"");const bt=q(".xrbtn");if(bt&&bt.classList)bt.classList.toggle("done",!n);}
+  else set(".xriv",r.val?r.val():"");
+  // A control made anew shows its value without moving to it.
+  if(d._snap&&d.classList){d._snap=false;d.classList.add("xrsnap");xfFrame(()=>xfFrame(()=>{if(d.classList)d.classList.remove("xrsnap");}));}}
+
+// --- Which lines show: a fold's lines when it is open (and, filtered, the changed ones only); the search's lines always.
+function xrHidden(r){if(!r)return true;if(r.fine&&!XRFOLD[r.fine])return true;if(r.fine&&!r.xfilt&&XRFILT[r.fine]&&!xrChanged(r))return true;return false;}
+const xrSetList=()=>{const s=SECS[sec];return !!s&&s.tab==="set"&&!kbBoard()&&!visOn();};
+function xrVis(){const s=SECS[sec];return s.rows.map((r,i)=>xrHidden(r)?-1:i).filter(i=>i>=0);}
+// The folds: one press opens or closes; the focus stays on the fold.
+function xrFoldGo(g){XRFOLD[g]=!XRFOLD[g];SND[XRFOLD[g]?"open":"back"]();draw();}
+
+// --- The page: Réglages' lines drawn as the new line, the groups' column with its counters and the search.
+{const p0=page;page=function(still){const r=p0.apply(this,arguments);try{xrPage();}catch(e){}return r;};}
+function xrPage(){const s=SECS[sec],pg=$("page");if(!s||!pg||!pg.classList)return;pg.classList.toggle("xrp",s.tab==="set"&&!kbBoard());if(!xrSetList())return;
+  const box=$("rows");if(box&&box.classList)box.classList.add("xrlist");let head=[];
+  (box&&box.children?[...box.children]:[]).forEach(e=>{if(e&&e.classList&&e.classList.contains("grp")){head.push(e);return;}const i=ROWEL.indexOf(e);if(i<0)return;e._xh=head;head=[];});
+  s.rows.forEach((r,i)=>{const d=ROWEL[i];if(!d)return;d.className="row xr"+(r.info?" info":"")+(r.id==="recapply"?" xrcard":"");d.innerHTML=XRROW;d._xk="";
+    xrWire(d,()=>SECS[sec].rows[i]);
+    d.onclick=()=>{const x=SECS[sec].rows[i];if(zone==="opts")back(true);zone="list";rcur=i;draw();const k=xrKind(x);if(k!=="seg"&&k!=="slider"&&k!=="chips")xrA(x);};});
+  // The panel's facts (the 21:9 column): value, default, where it is kept, load, when it takes effect.
+  const p=$("panel");if(p&&!$("xr-facts")&&typeof p.appendChild==="function"){const f=document.createElement("dl");f.id="xr-facts";f.className="xrfacts";p.appendChild(f);}}
+{const g0=groupsFill;groupsFill=function(){g0.apply(this,arguments);try{GEL.forEach(([i,d])=>{const s=SECS[i];if(!s||!d)return;if(s.id==="xrfind"){if(d.classList)d.classList.add("xrsrch");d.innerHTML='<svg class="xrmag" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>'+kesc(s.name);return;}
+  const c=document.createElement("span");c.className="xrgc";d.appendChild(c);d._c=c;});}catch(e){}};}
+// A group's changed lines, its counter.
+const xrGroupRows=s=>s&&s.id!=="xrfind"?s.rows.filter(r=>!r.xfilt&&!r.fold):[],xrGroupN=s=>xrGroupRows(s).filter(xrChanged).length,
+  xrTotalN=()=>SECS.filter(s=>s.tab==="set"&&s.id!=="xrfind").reduce((n,s)=>n+xrGroupN(s),0);
+
+// --- Drawn after each drawing: the lines, the counters, the header's line and its reset, the panel's facts.
+{const d0=draw;draw=function(){const out=d0.apply(this,arguments);try{xrDraw();}catch(e){}return out;};}
+function xrDraw(){if(!S||!SECS.length)return;const s=SECS[sec];
+  // Another engine's settings end with the page: back to the Play engine's.
+  if(XROTHER&&s.tab!=="set")xrOtherEnd();
+  GEL.forEach(([i,d])=>{const c=d&&d._c;if(!c)return;const n=xrGroupN(SECS[i]);const t=n?"• "+n:"";if(c.textContent!==t)c.textContent=t;});
+  xrHead();if(!xrSetList())return;
+  // A line in focus behind a closed fold (put there from elsewhere: the quick settings, a search, the tour): its fold opens.
+  const fr=s.rows[rcur];if(fr&&xrHidden(fr)&&fr.fine){XRFOLD[fr.fine]=true;if(xrHidden(fr))XRFILT[fr.fine]=false;}
+  s.rows.forEach((r,i)=>{const d=ROWEL[i];if(!d)return;const hid=xrHidden(r);if(d.classList)d.classList.toggle("xrgone",hid);(d._xh||[]).forEach(h=>{if(h.classList)h.classList.toggle("xrgone",!!(hid||r.fine&&XRFILT[r.fine]));});
+    if(d.note&&d.note.classList)d.note.classList.toggle("xrgone",hid);xrFill(d,r,i===rcur);});
+  const r=s.rows[rcur];if(!r)return;
+  // The help: the default when the value is not it, where the option is kept.
+  const pt=$("p-text");if(pt&&zone!=="opts"){const def=xrDefOf(r),add=(def!=null&&xrChanged(r)?"\n\n"+T("xrDef",xrLab(r,def)||lv("default")):"")+(xrScope(r)?"\n\n"+(xrScopeLine(r).includes(",")?T("xrScope",xrScopeLine(r)):xrScopeLine(r)):"");
+    if(add&&!pt.textContent.endsWith(add))pt.textContent+=add;}
+  const f=$("xr-facts");if(f&&typeof f.appendChild==="function"){const L=T("xrFacts").split("|"),c=costOf(r),w=lget(r.id)&&lget(r.id).when,def=xrDefOf(r),
+      rows=[[L[0],r.val?r.val():""],[L[1],def!=null?xrLab(r,def)||lv("default"):""],[L[2],xrScopeLine(r)],[L[3],c?costTag(r):""],[L[4],w?T(w==="now"?"xrWhenNow":w==="reset"?"xrWhenReset":"xrWhenStart"):lget(r.id)?T("xrWhenStart"):""]].filter(x=>x[1]);
+    const h=rows.map(([a,b])=>"<dt>"+kesc(a)+"</dt><dd>"+kesc(b)+"</dd>").join("");if(f._h!==h){f.innerHTML=h;f._h=h;}}}
+// The header under the title: how many changed in all, and the reset of the group shown.
+function xrHead(){const b=$("xsub");if(!b||typeof b.appendChild!=="function")return;let btn=$("xr-reset");
+  if(!btn||!btn.parentNode&&btn._mine!==1){btn=document.createElement("button");btn.id="xr-reset";btn.className="xrreset";btn._mine=1;btn.onclick=()=>{if(!xsBusy())xrResetAsk(SECS[sec]);};b.appendChild(btn);}
+  const s=SECS[sec],on=!!s&&s.tab==="set"&&s.id!=="xrfind"&&!xsBusy(),n=on?xrGroupN(s):0,t=n?T("xrReset",s.name,n):"";
+  if(btn.textContent!==t)btn.textContent=t;if(btn.classList)btn.classList.toggle("on",!!n);
+  const dd=$("xs-d");if(!dd||!s||s.tab!=="set")return;const tot=xrTotalN(),other=SENG&&engChosen()&&SENG!==engChosen();
+  const h=(other?kesc(T("xrSetOther",engName(SENG)||SENG)):kesc(T("xsSetLine",engName(engChosen())||"Larp")))+' <kbd class="xg">'+xg("l2")+'</kbd><kbd class="xg">'+xg("r2")+"</kbd> "+kesc(T("xsGroupW"))+
+    (tot?" · "+kesc(T("xrTotal",tot)):"")+" · "+kesc(T("xrNext"));if(dd._xh!==h||dd._xs!==dd._h){dd.innerHTML=h;dd._xh=h;dd._xs=dd._h;}}
+
+// --- Resetting: a group (asked first, naming what changes), or one line (from △).
+function xrResetAsk(s){if(!s||s.tab!=="set")return SND.no();const rs=xrGroupRows(s).filter(r=>xrChanged(r)&&!(r.closed&&r.closed()));if(!rs.length)return SND.no();
+  ask(T("xrResetQ",s.name),T("xrResetText",rs.length,rs.map(r=>txt(r.label)).join(", ")),T("xrResetYes"),()=>{rs.forEach(r=>r.set(xrDefOf(r)));SND.pick();STK=null;
+    $("status").textContent=T("xrResetDone",s.name,rs.length);draw();});}
+function xrRowReset(r){if(!r||!xrChanged(r))return SND.no();if(r.closed&&r.closed()){SND.no();return setStatus("larpRun");}r.set(xrDefOf(r));SND.pick();xrSaw(r);STK=null;$("status").textContent=T("xrRowResetDone",txt(r.label));draw();}
+// △ on a line of Réglages: the line back to its default, its group reset (on the groups' column, nothing, as before).
+{const a0=xsActs;xsActs=function(){const s=SECS[sec];if(!s||s.tab!=="set"||kbBoard()||XS.kind||zone!=="list")return a0.apply(this,arguments);
+  const r=s.rows[rcur],items=[],n=xrGroupN(s);
+  if(r&&xrChanged(r))items.push({id:"xr_row",label:()=>T("xrRowReset"),val:()=>xrLab(r,xrDefOf(r))||lv("default"),act:()=>xrRowReset(r)});
+  if(n)items.push({id:"xr_grp",label:()=>T("xrReset",s.name,n),sep:items.length>0,act:()=>xrResetAsk(s)});
+  return items.length?{title:txt(r&&r.label)||s.name,items}:a0.apply(this,arguments);};}
+
+// --- The moves on Réglages' lines: up and down over the lines shown; ◀ ▶ the value on its control (held: faster on a slider);
+// ✕ a segmented control's next value (round), a list's whole list, a line's action, a fold opened or closed.
+function xrA(r){if(!r)return SND.no();const k=xrKind(r);if(r.closed&&r.closed()&&r.opts){SND.no();return setStatus("larpRun");}
+  if(k==="fold"){xrFoldGo(r.fold);return;}
+  if(k==="seg"||k==="chips"){if(xrStep(r,1,true))draw();return;}
+  if(r.opts)return enter();if(r.act)return r.act();SND.no();}
+{const n0=nav;nav=function(k){if(XS.kind||ASK||NEWS||TOUR||CAP||OVER==="guide"||xsBusy()||!xrSetList()||zone!=="list")return n0.apply(this,arguments);
+  const s=SECS[sec],r=s.rows[rcur],V=xrVis(),j=V.indexOf(rcur),kind=xrKind(r);
+  if(k==="up"||k==="down"){if(k==="up"&&j<=0){zone="tabs";SND.move();return draw();}const n=j<0?V.find(i=>i>rcur):V[j+(k==="down"?1:-1)];if(n==null)return SND.no();rcur=n;SND.move();return draw();}
+  if((k==="left"||k==="right")&&(kind==="seg"||kind==="slider"||kind==="list"||kind==="chips")){const now=performance.now();
+    if(XRH.k===k&&XRH.row===rcur&&now-XRH.t<220)XRH.n++;else XRH.n=0;XRH.k=k;XRH.t=now;XRH.row=rcur;
+    const o=xrOpts(r).length,by=kind==="slider"?(XRH.n>=14?Math.max(1,Math.round(o/8)):XRH.n>=6?2:1):1;if(xrStep(r,k==="right"?1:-1,false,by))draw();return;}
+  if(k==="a")return xrA(r);
+  return n0.apply(this,arguments);};}
+// ✕ on the bar: what it does on the line in focus; the d-pad's "change the value" beside it.
+{const kl=keyLine;keyLine=function(){kl.apply(this,arguments);try{const s=S&&SECS[sec],r=s&&s.rows[rcur],k=r?xrKind(r):"",on=!!s&&xrSetList()&&zone==="list"&&!XS.kind;
+  if(on){const e=$("h-a"),t=k==="seg"||k==="chips"?T("hChange"):k==="fold"?T("hOpen"):null;if(e&&t)e.textContent=t;}
+  let h=$("h-xrv");const l2=$("h-l2");if(!h&&l2&&typeof l2.insertAdjacentElement==="function"){h=document.createElement("span");h.id="h-xrv";h.innerHTML='<kbd class="lr xg" id="xk-xrv"></kbd><span id="h-xrvt"></span>';l2.insertAdjacentElement("afterend",h);XGIDS.push(["xk-xrv","lr"]);xgPaint();}
+  const v=on&&["seg","slider","list","chips"].includes(k);if(h&&h.style)h.style.display=v?"":"none";const t=$("h-xrvt");if(t&&v)t.textContent=T("xsChange");}catch(e){}};}
+
+// --- The quick settings: the same lines, the same control, the same steps.
+xsQStep=function(it,d){const r=it&&it.row;if(!r)return SND.no();if(xrStep(r,d,false))draw();};
+{const g0=xsGo;xsGo=function(){const it=XS.items[XS.cur];if(XS.kind==="quick"&&it&&it.row){const k=xrKind(it.row);if(k==="seg"||k==="chips"){if(xrStep(it.row,1,true))draw();return;}
+    if(k==="list"||k==="slider"||k==="panel"){const r=it.row;xsClose(true);const i=SECS.findIndex(x=>x.rows.includes(r));if(i<0)return SND.no();sec=i;zone="list";rcur=SECS[i].rows.indexOf(r);draw();return enter();}}
+  return g0.apply(this,arguments);};}
+// The quick settings' lines are made once for the window and kept, so a value changed moves only its control.
+{const r0=xsRender;xsRender=function(){const l=$("xs-l");if(XS.kind!=="quick"||!l||typeof l.appendChild!=="function"){if(l)l._xq=null;return r0.apply(this,arguments);}
+  try{const o=$("xso");if(o&&o.classList)o.className="xso show quick";$("xs-h").textContent=XS.title;$("xs-s").textContent=XS.sub;const key=XS.items.map(x=>x.id).join()+"|"+lang();
+    if(l._xq!==key){l._xq=key;l._h="";l.innerHTML="";XS.items.forEach((it,i)=>{const d=vEl("div","xsi",null,l);d._it=it;
+      if(it.row){d.innerHTML=XRROW;xrWire(d,()=>it.row);}else{vEl("b","xsl",txt(it.label),d);vEl("span","xsv","",d);}
+      d.onmouseenter=()=>{if(XS.cur!==i){XS.cur=i;SND.move();xsRender();xfSoon();}};d.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();XS.cur=i;xsGo();};});}
+    [...(l.children||[])].forEach((d,i)=>{const it=d._it;if(!it)return;d.className=(it.row?"xsi row xr":"xsi")+(it.sep?" sep":"")+(i===XS.cur?" on":"");
+      if(it.row){const n=d.querySelector&&d.querySelector(".l");if(n)n.textContent=txt(it.row.label);xrFill(d,it.row,i===XS.cur);}
+      else{const v=d.querySelector&&d.querySelector(".xsv");if(v)v.textContent=it.val?it.val():"";}});
+    const f=$("xs-f");if(f)f.innerHTML='<span><kbd class="xg">'+xg("lr")+'</kbd>'+kesc(T("xsChange"))+'</span>';
+    const bx=$("xs-box");if(bx&&bx.style){bx.style.left="";bx.style.top="";bx.style.bottom="";}}catch(e){l._xq=null;r0.apply(this,arguments);}};}
+// Another value from outside (the host, another window) redraws the quick settings' lines in place.
+
+// --- Search by frequent words: a word typed on the keyboard, or picked with ◀ ▶ among the frequent ones. The lines found are
+// the groups' own lines (the same writes), each under its group's name.
+const XRSYN={resolution:"résolution resolution resolución taille écran pantalla 1080 1440 4k",frame_generation:"génération images frame generation generación fotogramas fg fluide",
+  frame_generator:"génération images frame generation generación fotogramas générateur generator",upscaler:"mise à l'échelle upscaling escalado fsr dlss xess",
+  upscaler_mode:"mise à l'échelle qualité upscaling quality escalado calidad",upscaler_sharpening:"netteté sharpen nitidez",hdr:"hdr luminosité brightness brillo",
+  hdr_paper_white:"hdr",hdr_peak_nits:"hdr",hdr_peak_brightness:"hdr",hdr_brightness:"hdr",hdr_black_level:"hdr",
+  fov_third_on_foot:"champ de vision field of view campo de visión fov",fov_third_vehicle:"champ de vision field of view campo de visión fov",fov_first_on_foot:"champ de vision field of view campo de visión fov",
+  fov_first_vehicle:"champ de vision field of view campo de visión fov",first_person_fov:"champ de vision field of view campo de visión fov",
+  language:"langue language idioma jeu game juego",lang:"langue language idioma launcher",rts:"ombres shadows sombras ray tracing",rton:"ombres shadows sombras ray tracing",
+  rt_directional_shadows:"ombres shadows sombras",rt_local_shadows:"ombres shadows sombras",rt_lod_light_shadows:"ombres shadows sombras",rt_dynamic_shadows:"ombres shadows sombras",
+  kbdarner:"souris et clavier mouse and keyboard ratón y teclado",darner_mouse:"souris et clavier mouse and keyboard ratón y teclado",kbonly:"souris et clavier mouse and keyboard ratón y teclado touches keys teclas",
+  motion_blur:"flou blur desenfoque",motion_blur_limit:"flou blur desenfoque",motion_blur_scale:"flou blur desenfoque",depth_of_field:"flou blur desenfoque",
+  pad_triggers:"manette controller mando dualsense",pad_haptics:"manette controller mando dualsense",pad_strength:"manette controller mando dualsense",pad_gain:"manette controller mando dualsense",
+  pad_lightbar:"manette controller mando dualsense",pad_controls:"manette controller mando",pad_prompts:"manette controller mando xbox playstation",pad_buzz:"manette controller mando vibrations",
+  padtest:"manette controller mando",kbpadgo:"manette controller mando",snd:"son sound sonido",mus:"son musique music música sound sonido",musv:"son musique music música sound sonido",
+  frame_rate:"images par seconde limite fps frames limit límite",console:"préréglage preset preajuste series ps5",gamma:"luminosité brightness brillo",exposure:"luminosité brightness brillo"};
+const xrNorm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g," ").replace(/\s+/g," ").trim();
+const xrWords=()=>T("xrFw").split("|");
+function xrMatch(r,q){if(!q||!r||r.fold||r.xfilt||r.xfind)return false;const hay=xrNorm(txt(r.label)+" "+r.id.replace(/_/g," ")+" "+(XRSYN[r.id]||XRSYN[LTWIN[r.id]]||""));
+  return xrNorm(q).split(" ").every(w=>hay.includes(w));}
+function xrFindRows(groups){const q=XRQ,o=()=>[["",T("xrFindType"),""]].concat(xrWords().map(w=>[w,w,""]));
+  const rows=[{id:"xrfindq",xfind:true,xkind:"info",label:()=>T("xrFindQ"),about:()=>T("xrFindAbout"),val:()=>(XRQ||"")+"▏"},
+    {id:"xrfindw",xfind:true,xkind:"chips",label:()=>T("xrFindWords"),about:()=>T("xrFindAbout"),val:()=>XRQ||T("xrFindType"),opts:()=>o().slice(1),get:()=>XRQ,set:v=>xrFindSet(v)}];
+  if(!q)return rows;let n=0;
+  (groups||[]).forEach(g=>{let first=true;const key=(XRGROUPS.find(x=>x[0]===g.id)||[])[1];g.rows.forEach(r=>{if(!xrMatch(r,q))return;
+    const p=Object.create(r);p.fine="";p.part=undefined;p.grp=first?key:undefined;first=false;n++;rows.push(p);});});
+  if(!n)rows.push({id:"xrfindnone",xfind:true,info:true,label:()=>T("xrFindNone",XRQ),about:()=>T("xrFindAbout"),val:()=>""});
+  return rows;}
+function xrFindSet(q){XRQ=String(q||"");const i=SECS.findIndex(s=>s.id==="xrfind");rebuild();const j=SECS.findIndex(s=>s.id==="xrfind");if(j>=0&&sec===j){zone="list";rcur=Math.min(1,SECS[j].rows.length-1);}draw();}
+// Typed on the keyboard while the search is shown: the letters into the word, Backspace back one.
+function xrType(key){const s=SECS[sec];if(!s||s.id!=="xrfind"||XS.kind||ASK||NEWS||CAP||TOUR)return false;
+  if(key==="Backspace"){if(!XRQ)return false;xrFindSet(XRQ.slice(0,-1));return true;}
+  if(key.length!==1||/[\u0000-\u001f]/.test(key))return false;if(XRQ.length>=40)return true;xrFindSet(XRQ+key);return true;}
+// On the window and in its capture, so the letters reach the word before the page's keys (the document's and the window's).
+if(typeof addEventListener==="function")addEventListener("keydown",e=>{if(!e||e.ctrlKey||e.altKey||e.metaKey)return;try{if(xrType(e.key)){if(e.preventDefault)e.preventDefault();if(e.stopImmediatePropagation)e.stopImmediatePropagation();if(e.stopPropagation)e.stopPropagation();}}catch(x){}},true);
+
+// --- Another engine's settings for a while: chosen among the engines installed, shown until Réglages is left (the Play engine's
+// settings come back then). The engine of Jouer does not change.
+function xrOtherAsk(){const ids=engIds();if(ids.length<2)return SND.no();
+  xsShow("acts",{title:T("xrOtherTitle"),sub:T("xrOtherSub"),items:ids.map(id=>({id:"xr_o:"+id,label:()=>engName(id),val:()=>id===SENG?T("xrOtherNow",engName(id)):id===engChosen()?T("xsCur"):"",act:()=>xrOtherGo(id)}))});}
+function xrOtherGo(id){if(id===SENG)return;XROTHER=id===engChosen()?"":id;post("settings_engine",{engine:id});SND.pick();}
+function xrOtherEnd(){XROTHER="";post("settings_engine",{engine:S.display.engine_run||""});}
+/* end lot x-regl */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

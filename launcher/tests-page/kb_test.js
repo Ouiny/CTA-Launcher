@@ -28,7 +28,7 @@ ok(R("SECS.find(s=>s.id==='kb').rows.map(r=>r.id).join()")==="padtest,pad_buzz",
 // An AZERTY keyboard: the places of W, A, Q and Z print Z, Q, A and W.
 layout=new Map([["KeyW","z"],["KeyA","q"],["KeyQ","a"],["KeyZ","w"],["KeyS","s"],["KeyD","d"],["KeyR","r"],["KeyF","f"]]);
 host({type:"larp_bindings",data:REAL});R("kmap()");R('KBVIEW="list"');
-const secs=R("SECS.map(s=>s.id).join()");ok(secs==="home,perf,rt,game,kb,eng,sys,saves,shot,mods,bench,store,diag,reco","sections (lot x-struct: Outils › Diagnostic and Mods › Recommandés added): "+secs);
+const secs=R("SECS.map(s=>s.id).join()");ok(secs==="home,perf,rt,game,kb,sys,xrfind,eng,saves,shot,mods,bench,store,diag,reco","sections (lot x-struct: Outils › Diagnostic and Mods › Recommandés added; lot x-regl: Réglages' six groups together, then the search): "+secs);
 R(`sec=SECS.findIndex(s=>s.id==='kb');zone="list";rcur=0;draw();`);
 console.log("rows:",rows());
 const heads=ids.rows.children.filter(c=>c.className==="grp").map(c=>c.textContent);

@@ -2182,10 +2182,12 @@ fn run_vodka(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
 }
 
 /// The engine's options for the page: whose they are, the changes waiting
-/// for the game's end, and whether the running engine takes one at once.
+/// for the game's end, whether the running engine takes one at once, and the
+/// engines each option is kept the same in.
 fn settings_msg(root: &Path) -> Value {
+    let (sharing, shared) = backend::settings_shared(root);
     json!({"type": "larp_settings", "engine": backend::settings_engine(root), "items": backend::larp_settings(root), "queued": quick::queued(),
-        "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)})
+        "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst), "sharing": sharing, "shared": shared})
 }
 
 fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine: &str, mods_off: bool) {

@@ -54,7 +54,9 @@ const STATES=["","WARMING=true;WM=[1,2];","PROPOSE=[9000,20000];LATER=false;","S
 // Lot x-pages retires the Mods page's line per file and per engine (mod:<file>, mod:<engine>/<file>): POURQUOI.md §4, « Charger les
 // mods, mods par moteur, dossiers des mods → Mods › Installés : un interrupteur par mod, appliqué à chaque moteur qui le prend »; each
 // one's mod is a line of its own now (mx:<id>), checked below.
-const RETIRED=["engsel","friends","mod:Trainer.asi","mod:old.dll"];
+// Lot x-regl regroups Réglages by task (POURQUOI.md §3, « six groupes par tâche »): a group is shown when it has lines, and with these
+// messages Affichage has none (the upscaler is in Image et fluidité), so the section image is not shown; its lines are all checked.
+const RETIRED=["engsel","friends","mod:Trainer.asi","mod:old.dll","section image"];
 const reach=(code,lang,four)=>{const seen=new Set();for(const st of STATES){const p=page(code);feed(p,lang,four);p.R(st+"rebuild()");
   p.R("sections()").forEach(s=>{seen.add("section "+s.id);s.rows.forEach(r=>seen.add(r.id));});}return seen;};
 for(const lang of ["fr","en","es"])for(const four of [false,true]){const before=reach(OLD,lang,four),now=reach(NOW,lang,four);
@@ -74,7 +76,7 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
     const pills=p.ids["xs-st"].children.filter(c=>/xst/.test(c.className)).map(c=>c.textContent);ok(J(pills)===J(SUBS[lang][t]),lang+" "+t+" strip under the title: "+J(pills));}
   ok(p.R(`SECS.find(s=>s.id==="diag").rows.map(r=>r.id).join()`)==="report,sysinfo,padinfo",lang+" Diagnostic: the report, the PC, the pads");
   ok(p.R(`SECS.find(s=>s.id==="reco").rows.length`)>=1&&p.R(`SECS.find(s=>s.id==="reco").rows.every(r=>r.info)`),lang+" Recommandés: said empty for now");
-  ok(p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`)==="image,perf,rt,game,kb,sys",lang+" Réglages: its groups (Avancé only with settings of its own) "+p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`));
+  ok(p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`)==="perf,rt,game,kb,sys,xrfind",lang+" Réglages: its groups (lot x-regl: the six by task, those with lines, then the search) "+p.R(`SECS.filter(s=>s.tab==="set").map(s=>s.id).join()`));
   ok(p.R(`SECS.filter(s=>s.tab==="eng").length`)===1,lang+" Moteurs: no sections");
   for(const k of Object.keys(p.R("I18N.fr")).filter(k=>/^xs/.test(k)))ok(p.R(`I18N.${lang}[${J(k)}]`)&&(lang==="fr"||p.R(`I18N.${lang}[${J(k)}]!==I18N.fr[${J(k)}]`)||/^xs(Mods|Bench|Acts|Menu|Section)$/.test(k)),lang+" text "+k);}
 
@@ -88,7 +90,7 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
   // Outils and Mods; Réglages by its groups.
   p.R("sec=tabSec('tools');draw();nav('r2');nav('r2')");ok(where(p)==="diag","Outils to Diagnostic: "+where(p));
   p.R("sec=tabSec('mods');draw();nav('r2')");ok(where(p)==="reco","Mods to Recommandés: "+where(p));
-  p.R("sec=tabSec('set');zone='groups';draw();nav('r2')");ok(where(p)==="perf"&&p.R("zone")==="groups","Réglages: R2 the next group "+where(p));
+  p.R("sec=tabSec('set');zone='groups';draw();nav('r2')");ok(where(p)==="rt"&&p.R("zone")==="groups","Réglages: R2 the next group "+where(p));
   // Moteurs: nothing.
   p.R("sec=tabSec('eng');zone='list';rcur=0;draw()");const e0=p.R("S.display.engine_run||''"),s0=where(p);p.R("nav('r2');nav('l2')");ok(where(p)===s0&&p.R("S.display.engine_run||''")===e0,"Moteurs: L2 R2 change nothing");
   // Jouer: the next engine installed each time, round, the wipe told its way; L2 the other way.
@@ -110,10 +112,10 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
   const ids_=p.R("XS.items.map(x=>x.id)");ok(["xq:console","xq:upscaler","xq:upscaler_mode","xq:frame_generation","xq:frame_rate","xq:snd","xs_all"].every(i=>ids_.includes(i)),"its lines: "+J(ids_));
   p.R("XS.cur=XS.items.findIndex(x=>x.id==='xq:upscaler')");p.sent.length=0;p.R("nav('right')");const a=p.sent.find(m=>m.cmd==="larp_set");
   ok(a&&a.key==="upscaler"&&a.value==="dlss","▶ writes the value as Réglages does: "+J(p.sent));
-  const q=page(NOW);feed(q,"fr",true);q.sent.length=0;q.R(`SECS.find(s=>s.id==="image").rows.find(r=>r.id==="upscaler").set("dlss")`);const b=q.sent.find(m=>m.cmd==="larp_set");
+  const q=page(NOW);feed(q,"fr",true);q.sent.length=0;q.R(`SECS.find(s=>s.id==="perf").rows.find(r=>r.id==="upscaler").set("dlss")`);const b=q.sent.find(m=>m.cmd==="larp_set");
   ok(b&&J(b)===J(a),"the same message from Réglages: "+J(b));
-  ok(p.R(`SECS.find(s=>s.id==="image").rows.find(r=>r.id==="upscaler").get()`)==="dlss","Réglages shows it");
-  p.R("XS.cur=XS.items.findIndex(x=>x.id==='xq:console')");const c0=p.R("S.console");p.R("nav('right')");ok(p.R("S.console")!==c0,"the preset changed: "+p.R("S.console"));
+  ok(p.R(`SECS.find(s=>s.id==="perf").rows.find(r=>r.id==="upscaler").get()`)==="dlss","Réglages shows it");
+  p.R("XS.cur=XS.items.findIndex(x=>x.id==='xq:console')");const c0=p.R("S.console");p.R("nav('left')");ok(p.R("S.console")!==c0,"the preset changed: "+p.R("S.console")); // lot x-regl: ◀ ▶ stop at the ends (Series X is the last)
   p.R("XS.cur=XS.items.findIndex(x=>x.id==='xq:snd')");const m0=p.R("MUTE");p.R("nav('right')");ok(p.R("MUTE")!==m0,"the launcher's sounds");
   p.R("nav('b')");ok(!p.R("XS.kind")&&where(p)==="saves","○ closes them where the page was");
   p.R("nav('mute');XS.cur=XS.items.findIndex(x=>x.id==='xs_all');nav('a')");ok(tab(p)==="set"&&!p.R("XS.kind"),"All the settings: Réglages");}

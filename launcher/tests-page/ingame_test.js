@@ -14,7 +14,7 @@ const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 for(const lang of ["fr","en","es"]){
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
-  const B=c=>document.body.classList.contains(c),txt=id=>ids[id].nextSibling.nodeValue,row=()=>`sections().find(s=>s.id==="sys").rows.find(r=>r.id==="mpause")`;
+  const B=c=>document.body.classList.contains(c),txt=id=>ids[id].nextSibling.nodeValue,row=()=>`sections().find(s=>s.id==="game").rows.find(r=>r.id==="mpause")`; // lot x-regl: in Réglages › Jeu
   // The four hints carry a text of the language, and the two of the launcher's bar only show while a game runs.
   for(const id of ["h-f1","h-f2","g-f1","g-f2"])ok(txt(id)&&txt(id)!=="?"&&!/^hKey/.test(txt(id)),lang+" hint "+id+": "+txt(id));
   R("draw()");ok(!B("ingame"),lang+" no key hint without a game");
