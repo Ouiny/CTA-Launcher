@@ -399,13 +399,13 @@ pub fn mods_dir(root: &Path) -> PathBuf {
     root.join("bogdy").join("bin").join("mods")
 }
 
-/// The mods its package carries itself: no mods of the player's.
-const OWN_MODS: [&str; 2] = ["vicehook.dll", "bogdymenu.asi"];
-
-/// Whether a run keeps achievements: asked for, and no mod of the player's in its folder.
+/// Whether a run keeps achievements: asked for, not a run without mods (the engine's switch would leave
+/// our file out too), and what it loads allowed by the owner's rule (`modsx`; its own ViceHook is a
+/// loader, its own menu kept by `modsx::BOGDY_MENU_KEEPS`).
 pub fn achievements_kept(root: &Path, s: &Settings) -> bool {
     s.display.get("larp_achievements").map(String::as_str) == Some("1")
-        && crate::succes::others(&mods_dir(root)).iter().all(|n| OWN_MODS.contains(&n.to_ascii_lowercase().as_str()))
+        && !crate::modsx::run_off(s)
+        && crate::modsx::achievements_with("bogdy", &crate::modsx::loaded(root, "bogdy", false, false)).0
 }
 
 #[repr(C)]
@@ -526,6 +526,10 @@ pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     }
     let mut cmd = script_command(root, &game(root)?, PLAY, &pwsh().ok_or(NO_PWSH)?, their_home().as_deref())?;
     cmd.args(["-Console", if s.console == "series-s" { "series-s" } else { "series-x" }]);
+    // A run asked without mods: the engine's own switch (its scripts pass the variable on to it).
+    for (k, v) in crate::modsx::run_env("bogdy", s) {
+        cmd.env(k, v);
+    }
     // The achievements, when asked for: our file in its mods folder keeps them in the file the engines
     // share (the script's variables go on to the engine it starts); taken out of the folder otherwise.
     // A frame on demand for the launcher's pictures, taken before the engine's panels are drawn

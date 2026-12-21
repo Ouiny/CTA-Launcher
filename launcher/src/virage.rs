@@ -968,54 +968,27 @@ pub fn interrupted(mut runs: Vec<Record>) -> Vec<Record> {
 /// A mods loader put next to an engine's program under the name of a system file (ViceHook's `xinput1_4.dll`): Windows loads
 /// it with the engine whatever the engine's own "no mods" switch says, and it loads `mods\ViceHook.dll` and what hangs on it
 /// (seen in Vodka's benchmark of 2026-12-21). For a run it is put aside under another name, so Windows takes the system's
-/// file, and put back when the run ends; `loaders_back` puts back one left aside by a launcher that was closed meanwhile.
+/// file, and put back when the run ends; `modsx::back_all` puts back one left aside by a launcher that was closed meanwhile.
+/// The same for every proxy `modsx` knows as a mods loader or a mod (VISE's, a `winmm.dll` mod): `modsx::aside`.
+#[cfg(test)]
 const LOADER: &str = "xinput1_4.dll";
+#[cfg(test)]
 const LOADER_ASIDE: &str = "xinput1_4.dll.cta-aside";
-/// Its name for itself, as the file spells it: in two-byte letters (seen in the real file), or in plain ones.
-const LOADER_MARK: &str = "ViceHook";
 
+#[cfg(test)]
 fn is_loader(b: &[u8]) -> bool {
-    let wide: Vec<u8> = LOADER_MARK.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
-    [LOADER_MARK.as_bytes(), &wide[..]].iter().any(|m| b.windows(m.len()).any(|w| w == *m))
+    crate::modsx::loader_of(b).is_some()
 }
 
-pub struct LoaderAside(PathBuf);
-
-impl Drop for LoaderAside {
-    fn drop(&mut self) {
-        loader_back(&self.0);
-    }
+/// The proxies of `bin` put aside, if there are mods loaders or mods among them (never another file of that name).
+pub fn loader_aside(bin: &Path) -> Option<crate::modsx::Aside> {
+    crate::modsx::aside(bin)
 }
 
-/// The loader of `bin` put aside, if there is one and it is a mods loader (never another file of that name).
-pub fn loader_aside(bin: &Path) -> Option<LoaderAside> {
-    loader_back(bin);
-    let on = bin.join(LOADER);
-    let b = fs::read(&on).ok()?;
-    if !is_loader(&b) {
-        return None;
-    }
-    fs::rename(&on, bin.join(LOADER_ASIDE)).ok().map(|_| LoaderAside(bin.to_path_buf()))
-}
-
-/// The loader of `bin` back under its name, unless one is there (then the one aside is the older: removed).
-pub fn loader_back(bin: &Path) {
-    let (on, aside) = (bin.join(LOADER), bin.join(LOADER_ASIDE));
-    if !aside.is_file() {
-        return;
-    }
-    if on.exists() {
-        let _ = fs::remove_file(&aside);
-    } else {
-        let _ = fs::rename(&aside, &on);
-    }
-}
-
-/// Every engine's loader back, at the launcher's start.
-pub fn loaders_back(root: &Path) {
-    for e in ["larp", "vodka", "bogdy"] {
-        loader_back(&root.join(e).join("bin"));
-    }
+/// The proxies of `bin` back under their names, unless one is there (then the one aside is the older: removed).
+#[cfg(test)]
+fn loader_back(bin: &Path) {
+    crate::modsx::back(bin)
 }
 
 /// The engines VIrage is not offered for, for now. Larp 1.4: the card is lost about 30 s in, when the tool opens the pause

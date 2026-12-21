@@ -718,10 +718,24 @@ fn mods_in(dir: &Path) -> Vec<(String, bool)> {
     out
 }
 
-/// Whether a run keeps achievements: asked for, and no mod is loaded (the
-/// mods all left alone for the run, or none of the folder's is on).
+/// Whether a run keeps achievements: asked for, and the mods loaded allow them (the mods all left alone
+/// for the run, or the folder's on mods allowed by the owner's rule: no menu, no mod the launcher does
+/// not know; [`crate::modsx::achievements_with`]). Runs use [`larp_counts`], which sees every folder.
+#[cfg(test)]
 pub fn achievements_run(asked: bool, mods_off: bool, mods: &[(String, bool)]) -> bool {
-    asked && (mods_off || !mods.iter().any(|m| m.1))
+    asked && (mods_off || crate::modsx::achievements_with("larp", &crate::modsx::of_names(mods)).0)
+}
+
+/// Whether a Larp run leaves its mods folder alone: the player's setting, or this run asked without mods.
+pub fn larp_mods_off(s: &Settings) -> bool {
+    s.display.get("larp_mods").map(String::as_str) == Some("off") || crate::modsx::run_off(s)
+}
+
+/// Whether a Larp run keeps achievements: asked for, and what it loads allows them ([`crate::modsx`]):
+/// its folder unless left alone, and a proxy beside it unless this run is without mods (put aside then).
+pub fn larp_counts(root: &Path, s: &Settings) -> bool {
+    s.display.get("larp_achievements").map(String::as_str) == Some("1")
+        && crate::modsx::achievements_with("larp", &crate::modsx::loaded(root, "larp", larp_mods_off(s), crate::modsx::run_off(s))).0
 }
 
 #[test]
@@ -781,11 +795,8 @@ pub fn larp_chosen(root: &Path, _s: &Settings) -> bool {
 /// keeps the achievements itself (LarpCity 1.4) the file only keeps the progress and the game's photos,
 /// so it goes in whatever the achievements' setting and the player's mods.
 pub fn larp_takes_our_file(root: &Path, s: &Settings) -> bool {
-    let get = |k: &str| s.display.get(k).map(String::as_str).unwrap_or("");
     let words = engine_words(root);
-    !words.achievements
-        && get("larp_mods") != "off"
-        && (words.keeps || achievements_run(get("larp_achievements") == "1", false, &mods(root)))
+    !words.achievements && !larp_mods_off(s) && (words.keeps || larp_counts(root, s))
 }
 
 /// Whether that file also takes the game's own photos (its photo and studio modes) in a Larp run:
@@ -865,13 +876,13 @@ fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, Pa
         cmd.env("LARP_DISPLAY_MODE", "borderless");
     }
     // The mods folder left alone for this run, to tell a mod's crash from the engine's.
-    if get("larp_mods", "") == "off" {
+    if larp_mods_off(s) {
         cmd.env("LARP_NO_MODS", "1");
     }
     // The achievements kept on this PC by our engine, when the player asked for them:
     // the title is then told it is online, and still reaches nothing.
     // Not with a mod loaded: an achievement then says nothing of the game as it is.
-    let kept = achievements_run(get("larp_achievements", "") == "1", get("larp_mods", "") == "off", &mods(root));
+    let kept = larp_counts(root, s);
     if kept {
         cmd.env("LARP_ACHIEVEMENTS", "1");
     }
