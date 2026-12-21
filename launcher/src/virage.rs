@@ -971,7 +971,13 @@ pub fn interrupted(mut runs: Vec<Record>) -> Vec<Record> {
 /// file, and put back when the run ends; `loaders_back` puts back one left aside by a launcher that was closed meanwhile.
 const LOADER: &str = "xinput1_4.dll";
 const LOADER_ASIDE: &str = "xinput1_4.dll.cta-aside";
-const LOADER_MARK: &[u8] = b"ViceHook loader";
+/// Its name for itself, as the file spells it: in two-byte letters (seen in the real file), or in plain ones.
+const LOADER_MARK: &str = "ViceHook";
+
+fn is_loader(b: &[u8]) -> bool {
+    let wide: Vec<u8> = LOADER_MARK.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+    [LOADER_MARK.as_bytes(), &wide[..]].iter().any(|m| b.windows(m.len()).any(|w| w == *m))
+}
 
 pub struct LoaderAside(PathBuf);
 
@@ -986,7 +992,7 @@ pub fn loader_aside(bin: &Path) -> Option<LoaderAside> {
     loader_back(bin);
     let on = bin.join(LOADER);
     let b = fs::read(&on).ok()?;
-    if !b.windows(LOADER_MARK.len()).any(|w| w == LOADER_MARK) {
+    if !is_loader(&b) {
         return None;
     }
     fs::rename(&on, bin.join(LOADER_ASIDE)).ok().map(|_| LoaderAside(bin.to_path_buf()))
@@ -1215,6 +1221,9 @@ mod tests {
         // Another file of that name is left alone.
         fs::write(bin.join(LOADER), b"some other xinput").unwrap();
         assert!(loader_aside(&bin).is_none() && bin.join(LOADER).is_file());
+        // The real file names itself in two-byte letters only.
+        let wide: Vec<u8> = "..ViceHook loader: loads ViceHook.dll..".encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+        assert!(is_loader(&wide) && is_loader(b"x ViceHook x") && !is_loader(b"XInputGetState"));
         fs::write(bin.join(LOADER), b"..ViceHook loader: loads ViceHook.dll..").unwrap();
         {
             let _g = loader_aside(&bin).expect("put aside");
