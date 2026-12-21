@@ -72,7 +72,7 @@ fn their_home() -> Option<PathBuf> {
 
 /// The engine its own launcher installed under `home`: the version that launcher has selected
 /// (`launcher\config.json`), else the newest one, with its tag. Reads only.
-fn theirs_in(home: &Path) -> Option<(PathBuf, String)> {
+pub(crate) fn theirs_in(home: &Path) -> Option<(PathBuf, String)> {
     let versions = home.join("launcher").join("versions");
     let whole = |tag: &str| {
         let d = versions.join(tag);
@@ -87,14 +87,9 @@ fn theirs_in(home: &Path) -> Option<(PathBuf, String)> {
     tags.iter().find_map(|t| whole(t))
 }
 
-/// The folder of the engine its own launcher installed on this PC.
-pub fn their_dir() -> Option<PathBuf> {
-    their_home().and_then(|h| theirs_in(&h)).map(|(d, _)| d)
-}
-
 /// The version of a package, as it says it itself: its start script's title line (`... PC EDITION
 /// (V3.0.0): ...`), else the name of its folder when that is a tag. Empty when it says nothing.
-fn tag_of(package: &Path) -> String {
+pub(crate) fn tag_of(package: &Path) -> String {
     let said = fs::read_to_string(package.join("scripts").join(PLAY)).ok().and_then(|t| {
         let rest = &t[t.find("PC EDITION (V")? + "PC EDITION (V".len()..];
         Some(format!("v{}", &rest[..rest.find(')')?]))
@@ -115,11 +110,6 @@ pub fn take(root: &Path, from: &Path) -> Result<(), String> {
     // What a download cut short left is of no use once the engine is taken from the PC itself.
     let _ = fs::remove_dir_all(home.join("update"));
     lay(&home, from, &tag, false)
-}
-
-/// The engine already on this PC, installed by its own launcher: its tag, when there is one to import.
-pub fn elsewhere() -> Option<String> {
-    their_home().and_then(|h| theirs_in(&h)).map(|(_, tag)| tag)
 }
 
 /// A release of the catalogue: its tag, the parts of its archive (name, size, SHA-256) and the whole's size and SHA-256.
@@ -240,12 +230,6 @@ pub fn install(root: &Path, mut said: impl FnMut(&str, u64, u64)) -> Result<Stri
     })();
     let _ = fs::remove_dir_all(&tmp);
     done.map(|_| new.tag)
-}
-
-/// Takes the engine its own launcher installed on this PC: a copy, that launcher's files left as they are. The tag.
-pub fn import(root: &Path) -> Result<String, String> {
-    let (from, tag) = their_home().and_then(|h| theirs_in(&h)).ok_or("VIctory Bogdy n'est pas installé sur ce PC.")?;
-    take(root, &from).map(|_| tag)
 }
 
 /// Its settings file before a first start: the engine writes it then, from the template its package

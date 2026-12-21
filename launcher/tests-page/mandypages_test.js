@@ -17,7 +17,7 @@ const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);},J=x=>JSON.stringify(x),clear=()=>{sent.length=0;},last=()=>sent[sent.length-1]||{};
 const eng=()=>root._a["data-engine"],E=(more)=>Object.assign({type:"engine",source:"city-amd-cta",tag:"city-1.4",warm:true,installed:true,city:true,suggest:"city-amd",
   xess:{engine:false,installed:false,ultrawide:false,size:1},vodka:{installed:false,tag:"",saves:false,prepared:null},larp_saves:true},more||{});
-const MAN=(m)=>Object.assign({installed:false,tag:"",saves:false,prepared:null,elsewhere:null,adopted:[]},m||{});
+const MAN=(m)=>Object.assign({installed:false,tag:"",saves:false,prepared:null,adopted:[]},m||{});
 const cards=()=>R(`SECS.find(s=>s.id==="eng").rows.filter(r=>r.ecard).map(r=>r.ecard)`),goEng=()=>R(`sec=SECS.findIndex(s=>s.id==="eng");zone="list";rcur=0;shown="";draw()`);
 const cardEl=id=>R(`ROWEL.find(d=>d&&d.engine==="${id}")`),erow=id=>`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="${id}")`;
 // The settings Mandy writes in its file, as the host sends them (src/mandy-settings-2.1.2.json, plus the two the launcher passes).
@@ -29,25 +29,32 @@ const src=["mandy.rs","mandy_keys.rs"].map(f=>fs.readFileSync(path.join(process.
 const FR=[...src.matchAll(/(?:Err\(|ok_or\(|ok_or_else\(\|\| |map_err\(\|e\| )(?:format!\()?"((?:[^"\\]|\\.)*)"/g)].map(m=>m[1].replace(/\\\\/g,"\\")).filter(s=>/[a-zà-ü]{4}/i.test(s)&&!/^\{\}|\.bak: /.test(s));
 for(const lang of ["fr","en","es"]){
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});root.classList.remove("ewipe");R('ETHEME="";MCHK=false;MLATEST=null');
-  // Named by the host: a card, its release asked once; already on this PC by its own launcher: its import.
-  clear();host(E({mandy:MAN({elsewhere:"v2.1.2"})}));
+  // Named by the host: a card, its release asked once.
+  clear();host(E({mandy:MAN({saves:true})}));
   ok(J(cards())===J(["larp","vodka","mandy"])&&sent.some(m=>m.cmd==="mandy_check"),lang+" Mandy's card and its release asked "+J(cards()));
-  clear();host(E({mandy:MAN({elsewhere:"v2.1.2"})}));ok(!sent.some(m=>m.cmd==="mandy_check"),lang+" its release asked once");
+  clear();host(E({mandy:MAN({saves:true})}));ok(!sent.some(m=>m.cmd==="mandy_check"),lang+" its release asked once");
   host({type:"mandy_latest",tag:"v2.1.3",size:52428800,newer:true});goEng();
-  // Already on this PC by its own launcher: the import is the only offer, wherever it is asked (no download).
-  ok(R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="mgimp")`)&&!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="mginst")`),lang+" the import alone when it is already on this PC");
-  clear();R("mInstall()");ok(R("!!ASK")&&ids["a-title"].textContent===R(`T("mImport")`)&&!sent.some(m=>m.cmd==="mandy_install"),lang+" asking to install asks the import");R("ASK=null");
+  ok(!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="mgimp")`)&&R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="mginst")`),lang+" one install line, no import line of its own");
   ok(cardEl("mandy")._a["data-engine"]==="mandy"&&cardEl("mandy").classList.contains("off"),lang+" its card in its identity, not installed");
   ok(R(`engAbout("mandy")`)===R(`T("mandyAbout")`)&&R(`T("eWhoMandy")`)!=="eWhoMandy",lang+" its texts");
-  clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:mandy");draw();nav("a")`);
-  ok(R("!!ASK")&&ids["a-text"].textContent.includes("v2.1.2")&&!sent.some(m=>/^mandy_/.test(m.cmd)),lang+" the card asks for the import first "+ids["a-text"].textContent);
-  R(`askNav("left");askNav("a")`);ok(last().cmd==="mandy_import"&&R("!!MST"),lang+" import sent "+J(last()));
-  clear();host({type:"mandy_done",tag:"v2.1.2"});
-  ok(!R("MST")&&ids.status.textContent===R(`T("mDone","v2.1.2")`)&&["mandy_check","saves","storage","mods","larp_bindings"].every(c=>sent.some(m=>m.cmd===c)),lang+" imported, everything asked again "+J(sent.map(m=>m.cmd)));
+  // Already on this PC (lot m-detect): the card looks first; two finds offered; both holding saves, which to keep is asked.
+  clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:mandy");draw();nav("a")`);ok(last().cmd==="detect"&&last().engine==="mandy"&&!sent.some(m=>/^mandy_/.test(m.cmd)),lang+" the card looks first "+J(last()));
+  const F=(folder,version,saves)=>({engine:"mandy",folder,short:folder,version,saves,settings:true,keys:true,cache:5,same:false,from:"theirs"});
+  host({type:"detected",engine:"mandy",capped:false,finds:[F("C:\\Mandy","v2.1.2",true),F("D:\\old\\Mandy","",false),{engine:"larp",folder:"X",short:"X",version:"",saves:false,same:false}]});
+  ok(R("SUI.map(x=>x.id).join()")==="imp:0,imp:1,dl,pick,later"&&ids["su-title"].textContent===R(`T("dtWantT","Mandy")`),lang+" its two places offered "+R("SUI.map(x=>x.id).join()"));
+  clear();R(`nav("a")`);ok(!sent.some(m=>m.cmd==="engine_import")&&R("!!ASK")&&ids["a-title"].textContent===R(`T("dtSavesT","Mandy")`),lang+" saves asked before anything");
+  R(`askNav("right");askNav("a")`);ok(last().cmd==="engine_import"&&last().from==="C:\\Mandy"&&last().saves==="take"&&R("ATT"),lang+" theirs taken "+J(last()));
+  clear();host({type:"engine_imported",engine:"mandy",tag:"v2.1.2",brought:["saves","settings","controls","cache"],kept:"x"});
+  ok(!R("ATT")&&ids.status.textContent.startsWith(R(`T("dtDone","Mandy","v2.1.2")`))&&ids.status.textContent.includes(R(`T("dtKept")`))&&["mandy_check","saves","storage","mods","larp_bindings"].every(c=>sent.some(m=>m.cmd===c)),lang+" imported, everything asked again "+ids.status.textContent);
+  // A folder shown by hand that needs the saves' choice: asked, then sent back with it; ours kept.
+  clear();host({type:"engine_import_ask",find:F("E:\\M","v2.1.0",true)});ok(R("!!ASK"),lang+" the host asks the saves' choice");
+  R(`askNav("left");askNav("a")`);ok(last().cmd==="engine_import"&&last().from==="E:\\M"&&last().saves==="keep",lang+" ours kept "+J(last()));host({type:"engine_imported",engine:"mandy",cancelled:true});
+  // Its download from the same question (its release told again after the check the import asked).
+  host({type:"mandy_latest",tag:"v2.1.3",size:52428800,newer:true});clear();R(`${erow("mginst")}.act()`);host({type:"detected",engine:"mandy",capped:false,finds:[F("C:\\Mandy","v2.1.2",false)]});
+  R(`SUF=SUI.findIndex(x=>x.id==="dl");nav("a")`);ok(R("!!ASK")&&/v2\.1\.3/.test(ids["a-text"].textContent)&&!R("SETUP"),lang+" the download asked as before");R("ASK=null");
   // Not on this PC: its install, asked first, its size and what its archive lacks named; its steps on its card.
   host(E({mandy:MAN()}));host({type:"mandy_latest",tag:"v2.1.3",size:52428800,newer:true});goEng();
-  ok(!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="mgimp")`),lang+" no import without an install elsewhere");
-  clear();R(`${erow("mginst")}.act()`);ok(R("!!ASK")&&/v2\.1\.3/.test(ids["a-text"].textContent)&&/50/.test(ids["a-text"].textContent)&&ids["a-text"].textContent.includes(R(`T("askMandyRt")`))&&!sent.some(m=>m.cmd==="mandy_install"),lang+" install asked "+ids["a-text"].textContent);
+  clear();R(`${erow("mginst")}.act()`);host({type:"detected",engine:"mandy",capped:false,finds:[]});R(`askEnd(true)`);ok(R("!!ASK")&&/v2\.1\.3/.test(ids["a-text"].textContent)&&/50/.test(ids["a-text"].textContent)&&ids["a-text"].textContent.includes(R(`T("askMandyRt")`))&&!sent.some(m=>m.cmd==="mandy_install"),lang+" install asked "+ids["a-text"].textContent);
   R(`askNav("left");askNav("a")`);ok(last().cmd==="mandy_install",lang+" install sent "+J(last()));
   host({type:"mandy_step",step:"download",percent:42});goEng();ok(cardEl("mandy")._f[1][2].textContent===R(`T("engDl")`)+" 42 %",lang+" its download on the card "+cardEl("mandy")._f[1][2].textContent);
   host({type:"mandy_step",step:"unpack",percent:0});ok(cardEl("mandy")._f[1][2].textContent===R(`T("engUnpack")`),lang+" its next step");
@@ -106,5 +113,5 @@ for(const lang of ["fr","en","es"]){
   if(lang!=="fr")for(const m of FR){const lit=m.replace(/\{[^}]*\}/g,"X");ok(R(`said(${J(lit)})`)!==lit,lang+" not said: "+lit);}
 }
 ok(/\[data-engine="mandy"\]\{--e-night:/.test(html)&&/\/\* lot mandy \*\//.test(html),"identity block mandy");
-ok(R(`ETHEMES.includes("mandy")&&EACTS.mandy.length===5`),"in the engine lists");
+ok(R(`ETHEMES.includes("mandy")&&EACTS.mandy.length===4`),"in the engine lists");
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");

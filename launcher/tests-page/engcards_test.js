@@ -17,7 +17,7 @@ const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);},J=x=>JSON.stringify(x),clear=()=>{sent.length=0;},last=()=>sent[sent.length-1]||{};
 const eng=()=>root._a["data-engine"],E=(more)=>Object.assign({type:"engine",source:"city-amd-cta",tag:"city-1.3.1-4",warm:true,installed:true,city:true,suggest:"city-amd",
   xess:{engine:false,installed:false,ultrawide:false,size:1},vodka:{installed:true,tag:"v0.7.5",saves:false,prepared:null},larp_saves:true},more||{});
-const BOG=(b)=>Object.assign({installed:false,tag:"",saves:false,prepared:null,amd:true,elsewhere:null},b||{});
+const BOG=(b)=>Object.assign({installed:false,tag:"",saves:false,prepared:null,amd:true},b||{});
 const cards=()=>R(`SECS.find(s=>s.id==="eng").rows.filter(r=>r.ecard).map(r=>r.ecard)`),goEng=()=>R(`sec=SECS.findIndex(s=>s.id==="eng");zone="list";rcur=0;shown="";draw()`);
 const cardEl=id=>R(`ROWEL.find(d=>d&&d.engine==="${id}")`);
 for(const lang of ["fr","en","es"]){
@@ -48,23 +48,31 @@ for(const lang of ["fr","en","es"]){
   host({type:"larp_warm_check",missing:700,of:20000});ok(/700/.test(cardEl("larp")._f[2][2].textContent),lang+" Larp's shaders to prepare "+cardEl("larp")._f[2][2].textContent);
   // The pad: from the cards down to the actions of the engine in view, right to what is common; up back to the cards.
   R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:vodka");zone="list";draw();nav("down")`);ok(/^ech:vodka|^vodka$/.test(R("SECS[sec].rows[rcur].id")),lang+" down from Vodka's card: its actions "+R("SECS[sec].rows[rcur].id"));
-  R(`nav("right");nav("right");nav("right");nav("right")`);ok(["engrun","warm","engbeta","engatt"].includes(R("SECS[sec].rows[rcur].id")),lang+" right: what is common "+R("SECS[sec].rows[rcur].id"));
+  R(`nav("right");nav("right");nav("right");nav("right")`);ok(["engrun","warm","engbeta","edetect"].includes(R("SECS[sec].rows[rcur].id")),lang+" right: what is common "+R("SECS[sec].rows[rcur].id"));
   R(`nav("up");nav("up");nav("up");nav("up");nav("up")`);ok(R("zone")==="tabs"||!!R("SECS[sec].rows[rcur].ecard"),lang+" up: the cards then the tabs");
-  // VIctory Bogdy named by the host: a third card, its install asked first then sent; its import when its own launcher has it.
-  host(E({bogdy:BOG({elsewhere:"v3.0.0"})}));ok(J(cards())===J(["larp","vodka","bogdy"])&&R("BCHK"),lang+" a third card "+J(cards()));
+  // VIctory Bogdy named by the host: a third card; before its install, where it already is asked first (lot m-detect).
+  host(E({bogdy:BOG()}));ok(J(cards())===J(["larp","vodka","bogdy"])&&R("BCHK"),lang+" a third card "+J(cards()));
   host({type:"bogdy_latest",tag:"v3.0.1",size:104857600});goEng();
   ok(cardEl("bogdy")._a["data-engine"]==="bogdy"&&cardEl("bogdy").classList.contains("off"),lang+" Bogdy's card, not installed");
-  // Already on this PC: the card takes it through the import every engine has (its place offered first, the file dialog as the other choice); the download stays on its own line.
-  clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:bogdy");draw();nav("a")`);ok(last().cmd==="engine_attach"&&last().look===true&&!sent.some(m=>/^bogdy_/.test(m.cmd)),lang+" the card asks for the import "+J(last()));
-  host({type:"engine_found",engine:"bogdy",path:"D:\\x\\v3.0.0"});ok(R("!!ASK")&&/VIctory Bogdy/.test(ids["a-text"].textContent),lang+" its place offered "+ids["a-text"].textContent);
-  host({type:"engine_attached",engine:"bogdy"});R("ASK=null");
-  host({type:"error",message:"x"});clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bginst").act()`);ok(R("!!ASK")&&/v3\.0\.1/.test(ids["a-text"].textContent)&&!sent.some(m=>m.cmd==="bogdy_install"),lang+" install asked first "+ids["a-text"].textContent);
+  // Already on this PC: the card looks for it, then offers it with the download and the file dialog; taken by the one import.
+  clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:bogdy");draw();nav("a")`);ok(last().cmd==="detect"&&last().engine==="bogdy"&&!sent.some(m=>/^bogdy_/.test(m.cmd)),lang+" the card looks first "+J(last()));
+  host({type:"detected",engine:"bogdy",capped:false,finds:[{engine:"bogdy",folder:"D:\\x\\v3.0.0",short:"D:\\x\\v3.0.0",version:"v3.0.0",saves:true,settings:true,keys:false,cache:0,same:false,from:"theirs"}]});
+  ok(R("SETUP&&DET.show")&&R("SUI.map(x=>x.id).join()")==="imp:0,dl,pick,later"&&/VIctory Bogdy/.test(ids["su-title"].textContent),lang+" its place offered "+R("SUI.map(x=>x.id).join()")+" "+ids["su-title"].textContent);
+  clear();R(`nav("a")`);ok(last().cmd==="engine_import"&&last().engine==="bogdy"&&last().from==="D:\\x\\v3.0.0"&&last().saves===""&&!R("SETUP"),lang+" taken "+J(last()));
+  host({type:"engine_import_step",engine:"bogdy",step:"saves"});ok(ids.status.textContent===R(`T("dtSt_saves")`),lang+" its steps told");
+  host({type:"engine_imported",engine:"bogdy",tag:"v3.0.0",brought:["saves","settings"],kept:null});
+  ok(ids.status.textContent.includes("v3.0.0")&&!R("ATT")&&sent.some(m=>m.cmd==="saves")&&sent.some(m=>m.cmd==="bogdy_check"),lang+" in place "+ids.status.textContent);
+  // Nothing found: its download, asked first then sent (its release told again after the check the import asked).
+  host({type:"bogdy_latest",tag:"v3.0.1",size:104857600});
+  clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bginst").act()`);ok(last().cmd==="detect"&&last().engine==="bogdy",lang+" its line looks first");
+  host({type:"detected",engine:"bogdy",capped:false,finds:[]});ok(R("!!ASK")&&!R("DET.show"),lang+" nothing found: asked");R(`askEnd(true)`);
+  ok(R("!!ASK")&&/v3\.0\.1/.test(ids["a-text"].textContent)&&!sent.some(m=>m.cmd==="bogdy_install"),lang+" install asked first "+ids["a-text"].textContent);
   R(`askNav("left");askNav("a")`);ok(last().cmd==="bogdy_install",lang+" install sent "+J(last()));
   host({type:"bogdy_step",step:"download",percent:0});ok(cardEl("bogdy")._f[1][2].textContent===R(`T("engDl")`),lang+" its step on the card");
   host({type:"bogdy_step",step:"download",percent:42});ok(cardEl("bogdy")._f[1][2].textContent===R(`T("engDl")`)+" 42 %",lang+" how far its download is "+cardEl("bogdy")._f[1][2].textContent);
   host({type:"bogdy_step",step:"unpack",percent:0});ok(cardEl("bogdy")._f[1][2].textContent===R(`T("engUnpack")`),lang+" no figure past the download");
   host({type:"bogdy_done",tag:"v3.0.1"});
-  ok(R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="bgimp")`),lang+" import offered");clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgimp").act()`);ok(last().cmd==="engine_attach",lang+" import sent");host({type:"engine_attached",engine:null});
+  ok(!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="bgimp")`),lang+" no import line of its own");
   host({type:"bogdy_done",tag:"v3.0.0"});
   // Its options go where the engine says (perf, game, rt), the rest with the picture or the advanced ones; its own ones have French text; a change is sent.
   {const it=(key,section,values)=>({key,section,label:"L "+key,about:"A",values:["default",...values],value:"default",when:"now",only:""});

@@ -1,8 +1,9 @@
-//! An engine the player already has on this PC, taken as the launcher's:
-//! the folder they name is looked at for Larp (`bin\larp.exe`) or Vodka
-//! (`bin\vodka.exe`), and its program files are copied where the launcher
-//! keeps that engine. Nothing is downloaded, nothing of the folder named is
-//! changed, and the saves stay where they are (the Saves page moves them).
+//! An engine the player already has on this PC: the folder named is looked at
+//! for one of the four engines' programs ([`find`], what a file dialog's choice
+//! and every place `detect.rs` reads are checked with), and its program files
+//! are copied where the launcher keeps that engine ([`attach`]). Nothing is
+//! downloaded and nothing of the folder named is changed; what the player has
+//! beside it (saves, settings, keys) is `detect::import`'s.
 
 use crate::backend;
 use std::fs;
@@ -32,32 +33,18 @@ pub fn find(named: &Path) -> Option<Found> {
     in_bin.or_else(beside)
 }
 
-/// The engines installed on this PC by their own installer, where those put them, that the launcher has
-/// not yet: offered before any question about a folder.
-pub fn known(root: &Path) -> Vec<Found> {
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    // VIctory Bogdy's own launcher keeps each version in a folder of its own: the one it has selected.
-    // Mandy's own launcher names the folder it installed its engine in, in its settings.
-    known_in(root, local.iter().flat_map(|l| [l.join("VODKA"), l.join("Programs").join("VODKA")]).chain(crate::bogdy::their_dir()).chain(crate::mandy::theirs().map(|t| t.bin)).collect())
-}
-
-fn known_in(root: &Path, places: Vec<PathBuf>) -> Vec<Found> {
-    places.iter().filter_map(|p| find(p)).filter(|f| !root.join(f.engine).join("bin").join(ENGINES.iter().find(|e| e.0 == f.engine).map_or("", |e| e.1)).is_file()).collect()
-}
-
 /// Takes the engine named as the launcher's: its program files copied to `<root>\<engine>\bin`, the ones
 /// that were there kept beside as `bin.bak_<date>`, and `engine.txt` (which build it is) copied when
 /// there is one, removed otherwise: the launcher then shows an engine put there by hand. Which engine.
 pub fn attach(root: &Path, named: &Path) -> Result<&'static str, String> {
     let Found { engine, bin: from, home } = find(named).ok_or("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe ou leonida.exe, ou le dossier qui le contient.")?;
-    // VIctory Bogdy is a package kept whole, with its scripts: laid as an install of it is.
+    // VIctory Bogdy is a package kept whole, with its scripts, and Mandy is taken without its own
+    // launcher: each laid as an install of it is (what comes with them is `detect::import`'s).
     if engine == "bogdy" {
         return crate::bogdy::take(root, &from).map(|_| engine);
     }
-    // Mandy is taken without its own launcher; from that launcher's install, its saves, settings and cache come along.
     if engine == "mandy" {
-        let theirs = crate::mandy::theirs().is_some_and(|t| matches!((t.bin.canonicalize(), from.canonicalize()), (Ok(a), Ok(b)) if a == b));
-        return if theirs { crate::mandy::import(root) } else { crate::mandy::take(root, &from) }.map(|_| engine);
+        return crate::mandy::take(root, &from).map(|_| engine);
     }
     let to = root.join(engine);
     let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
@@ -131,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn vodkas_own_install_is_taken_with_its_program_beside_the_rest_and_offered_until_it_is() {
+    fn vodkas_own_install_is_taken_with_its_program_beside_the_rest() {
         let (root, own) = (folder("root-v"), folder("own-v"));
         fs::create_dir_all(own.join("shader-replace")).unwrap();
         fs::write(own.join("vodka.exe"), b"v").unwrap();
@@ -140,10 +127,9 @@ mod tests {
         assert_eq!((find(&own), find(&own.join("vodka.exe"))), (Some(there.clone()), Some(there.clone())));
         // A folder above is never taken for the engine's.
         assert_eq!(find(&own.join("shader-replace")), None);
-        assert_eq!(known_in(&root, vec![own.clone(), root.join("nothing")]), [there]);
+        assert_eq!(find(&root.join("nothing")), None);
         assert_eq!(attach(&root, &own), Ok("vodka"));
         assert!(root.join("vodka").join("bin").join("vodka.exe").is_file() && root.join("vodka").join("bin").join("shader-replace").join("a").is_file());
-        assert!(known_in(&root, vec![own.clone()]).is_empty());
         let _ = (fs::remove_dir_all(&root), fs::remove_dir_all(&own));
     }
 }
