@@ -9,6 +9,7 @@ mod bench;
 mod bogdy;
 mod mandy;
 mod mandy_keys;
+mod modsx;
 mod capture;
 mod discord;
 mod discord_sdk;
@@ -1605,6 +1606,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             // The player's answer to the shared save's question, when this start follows one.
             let choice = v["share"].as_str().unwrap_or("").to_string();
             let timed = v["bench"].is_u64();
+            // This start only, without any mod (`modsx`): the settings' own say is left as it is.
+            let mods_off = v["mods"].as_str() == Some("off");
             std::thread::spawn(move || {
                 let after = s.clone();
                 // The shared save before the game (not for a timed benchmark); asked first, the start is not made.
@@ -1615,7 +1618,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
                 let safety = s.display.get("save_safety").map(String::as_str) == Some("1");
                 let began = saves::share::begin(&root, which);
-                run_game(&root, &proxy, s, &engine);
+                run_game(&root, &proxy, s, &engine, mods_off);
                 // The game recorded for the next start's shared save, and its safety copy after a long one.
                 match saves::share::end(&root, began, safety) {
                     Some(Ok(id)) => send(&proxy, json!({"type": "safety_done", "id": id})),
@@ -1658,6 +1661,20 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             send(&proxy, json!({"type": "mods", "items": backend::mods(&root), "others": backend::other_mods(&root)}));
             // What each file says of itself comes after: Windows takes a moment to read them.
             std::thread::spawn(move || send(&proxy, json!({"type": "mods_about", "about": backend::mods_about(&root)})));
+        }
+        // The Mods page: one entry per mod of the four engines (`modsx`).
+        "modsx" => {
+            let running = GAME_PID.load(Ordering::SeqCst) != 0 || RUNNING.load(Ordering::SeqCst);
+            std::thread::spawn(move || send(&proxy, modsx::list_json(&root, running)));
+        }
+        // One switch per mod, on every engine that has it; not while a game runs (it holds the files it loaded).
+        "modsx_set" => {
+            let running = GAME_PID.load(Ordering::SeqCst) != 0 || RUNNING.load(Ordering::SeqCst);
+            match modsx::set(&root, v["id"].as_str().unwrap_or(""), v["on"] == true, running) {
+                Ok(report) => send(&proxy, json!({"type": "modsx_done", "report": report, "error": Value::Null})),
+                Err(e) => send(&proxy, json!({"type": "modsx_done", "report": Value::Null, "error": e})),
+            }
+            send(&proxy, modsx::list_json(&root, running));
         }
         // Not while the game runs: it holds the files of the mods it loaded.
         "mod_toggle" => {
@@ -2171,12 +2188,23 @@ fn settings_msg(root: &Path) -> Value {
         "live": GAME_PID.load(Ordering::SeqCst) != 0 && LIVE_SET.load(Ordering::SeqCst)})
 }
 
-fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine: &str) {
+fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine: &str, mods_off: bool) {
     let _ = backend::save_settings(root, &s);
     if !ensure_game(root, proxy) {
         return;
     }
+    // A start without any mod: said to the engines in the run's settings only (never saved), and the
+    // proxies beside the engine put aside until the run is over (`_aside` dropped when this returns).
+    let mut s = s;
+    if mods_off {
+        s.display.insert(modsx::RUN_KEY.into(), "off".into());
+    }
     let which = run_engine(root, &s, engine);
+    let _aside = mods_off.then(|| modsx::aside(&modsx::bin(root, which))).flatten();
+    if mods_off {
+        let files: Vec<String> = _aside.iter().flat_map(|a| a.files.iter().map(|f| f.display().to_string())).collect();
+        send(proxy, json!({"type": "modsx_run", "engine": which, "aside": files}));
+    }
     if which == "mandy" {
         saves_before_start_of(root, proxy, &s, "mandy");
         return run_mandy(root, proxy, &s);
@@ -2202,7 +2230,7 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
             "started": chrono::Local::now().to_rfc3339(),
         }));
         // The achievements are counted on Discord when this run keeps them, as the engine is told.
-        let counted = backend::achievements_run(s.display.get("larp_achievements").map(String::as_str) == Some("1"), s.display.get("larp_mods").map(String::as_str) == Some("off"), &backend::mods(root));
+        let counted = backend::larp_counts(root, &s);
         // An engine that keeps the achievements whatever it is told (LarpCity 1.4) would count a run with
         // mods, or one with the achievements turned off: its file is put back as it was once the run is over.
         let uncounted = (!counted && backend::engine_words(root).keeps).then(|| achievements::held(root));
@@ -2299,8 +2327,8 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
 
 fn main() -> wry::Result<()> {
     let root = backend::find_root();
-    // A mods loader put aside for a benchmark and not put back (launcher closed during the run).
-    virage::loaders_back(&root);
+    // A mods loader put aside for a benchmark or a run without mods and not put back (launcher closed during the run).
+    modsx::back_all(&root);
     if std::env::args().any(|a| a == "--test-self") {
         // Check: this launcher's version against its newest release, and with `--update` the swap, to a file.
         let mut lines = vec![format!("{} {:?}", backend::launcher_version(), backend::launcher_latest())];

@@ -32,6 +32,7 @@ fn mods(root: &Path) -> PathBuf {
 }
 
 /// The mods of `folder` other than ours (`.dll` and `.asi`, as the engine loads them).
+#[cfg(test)]
 pub fn others(folder: &Path) -> Vec<String> {
     let mut all: Vec<String> = std::fs::read_dir(folder)
         .map(|d| d.flatten().filter(|e| e.path().is_file()).filter_map(|e| e.file_name().into_string().ok()).collect())
@@ -41,10 +42,13 @@ pub fn others(folder: &Path) -> Vec<String> {
     all
 }
 
-/// Whether a run with Vodka keeps achievements: asked for, and no other mod
-/// in its folder (an achievement then says nothing of the game as it is).
+/// Whether a run with Vodka keeps achievements: asked for, not a run without mods (the engine's switch
+/// leaves our file out too), and what it loads allowed by the owner's rule (`modsx`): every folder it
+/// loads from, `vodka\bin\mods` and its proxies included.
 pub fn kept(root: &Path, s: &Settings) -> bool {
-    s.display.get("larp_achievements").map(String::as_str) == Some("1") && others(&mods(root)).is_empty()
+    s.display.get("larp_achievements").map(String::as_str) == Some("1")
+        && !crate::modsx::run_off(s)
+        && crate::modsx::achievements_with("vodka", &crate::modsx::loaded(root, "vodka", false, false)).0
 }
 
 /// Makes Vodka's mods folder as the run wants it: our file there (written

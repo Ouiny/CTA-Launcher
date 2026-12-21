@@ -572,6 +572,10 @@ fn command(root: &Path, game: &Path, s: &Settings) -> Result<Command, String> {
     for (var, value) in crate::pad_options::env("vodka", &s.display) {
         cmd.env(var, value);
     }
+    // A run asked without mods: the engine's own switch (it leaves the proxies beside it, put aside by the caller).
+    for (k, v) in crate::modsx::run_env("vodka", s) {
+        cmd.env(k, v);
+    }
     // The achievements, when asked for: our file in its mods folder keeps them
     // in the one file both engines share; taken out of the folder otherwise.
     if let Some(file) = crate::succes::ready(root, s)? {
@@ -1097,6 +1101,12 @@ function After { }
         assert!(!env.contains_key("LARP_DLSS_PATH") && !env.contains_key("LARP_STREAMLINE_DIR"), "a folder that is not there is not named");
         assert!(!env.contains_key("LARP_SOMETHING_OF_LARP"), "Larp's own switches are not Vodka's");
         assert!(home.join("cache").join("shaders").is_dir() && home.join("data").is_dir() && home.join("logs").is_dir());
+        assert!(!env.contains_key("LARP_NO_MODS"), "mods on unless this run is asked without them");
+        // A run asked without mods (`modsx`): the engine's own switch.
+        s.display.insert(crate::modsx::RUN_KEY.into(), "off".into());
+        let cmd = command(&root, Path::new(r"F:\jeu\game.exe"), &s).unwrap();
+        assert!(cmd.get_envs().any(|(k, v)| k == "LARP_NO_MODS" && v == Some(std::ffi::OsStr::new("1"))));
+        s.display.remove(crate::modsx::RUN_KEY);
         // Without its replacement shaders the engine is not started.
         fs::remove_dir_all(bin.join("shader-replace")).unwrap();
         assert!(command(&root, Path::new(r"F:\jeu\game.exe"), &s).is_err());

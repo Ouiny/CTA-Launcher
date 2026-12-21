@@ -574,21 +574,14 @@ pub fn mods_dir(root: &Path) -> PathBuf {
     root.join("mandy").join("bin").join("mods")
 }
 
-/// Every folder the engine loads mods from (`apps/leonida/src/mods.rs`): beside it, the one above
-/// its folder, and `%LOCALAPPDATA%\leonida\mods`. Only the first is ours to change.
-fn mods_places(root: &Path) -> Vec<PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("leonida").join("mods"));
-    [mods_dir(root), root.join("mandy").join("mods")].into_iter().chain(local).collect()
-}
-
-/// The menu its own launcher offers and installs (Palmline, of its mods catalogue): with it the
-/// achievements still count, by the player's choice (2026-12-21), as with VIctory Bogdy's menu.
-const OWN_MODS: [&str; 1] = ["palmline.dll"];
-
-/// Whether a run keeps achievements: asked for, and no other mod of the player's in any folder the engine loads from.
+/// Whether a run keeps achievements: asked for, not a run without mods (the engine's switch would leave
+/// our file out too), and what it loads allowed by the owner's rule (`modsx`): every folder it loads from
+/// (beside it, the one above its folder, `%LOCALAPPDATA%\leonida\mods`) and the proxy beside it. Palmline,
+/// the menu its own launcher offers, keeps them by `modsx::MANDY_PALMLINE_KEEPS`.
 pub fn achievements_kept(root: &Path, s: &Settings) -> bool {
     s.display.get("larp_achievements").map(String::as_str) == Some("1")
-        && mods_places(root).iter().all(|d| crate::succes::others(d).iter().all(|n| OWN_MODS.contains(&n.to_ascii_lowercase().as_str())))
+        && !crate::modsx::run_off(s)
+        && crate::modsx::achievements_with("mandy", &crate::modsx::loaded(root, "mandy", false, false)).0
 }
 
 fn game(root: &Path) -> Result<PathBuf, String> {
@@ -687,6 +680,10 @@ pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     // The controller options every engine shares, in Mandy's words (`pad_options.rs`).
     for (var, value) in crate::pad_options::env("mandy", &s.display) {
         cmd.env(var, value);
+    }
+    // A run asked without mods: the engine's own switch.
+    for (k, v) in crate::modsx::run_env("mandy", s) {
+        cmd.env(k, v);
     }
     // The achievements, when asked for: our file in its mods folder (the engine loads `.asi` files
     // itself) keeps them in the file the engines share; taken out of the folder otherwise.
