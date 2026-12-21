@@ -23,6 +23,7 @@ mod quick;
 mod stats;
 mod saves;
 mod session;
+mod settings_sync;
 mod storage;
 mod succes;
 mod toast;
@@ -1396,12 +1397,12 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "larp_settings" => {
             send(&proxy, settings_msg(&root));
         }
-        // The engine whose options come first in the one list of both (the one the
-        // next start uses). While a game runs it stays the running engine.
+        // The engine whose options the settings pages show (the one the next start uses).
+        // While a game runs it stays the running engine.
         "settings_engine" => {
             if GAME_PID.load(Ordering::SeqCst) == 0 {
                 backend::settings_engine_ask(v["engine"].as_str().unwrap_or(""));
-                backend::share_settings_once(&root);
+                backend::settings_join(&root);
             }
             send(&proxy, settings_msg(&root));
         }
@@ -1784,14 +1785,14 @@ fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
     capture::frames_stop();
     quick::set_log(None);
     send(proxy, quick::flush(root));
-    // What the engine's own menu (F10) changed during this run goes to the other engine's file too.
+    // What the engine's own menu (F10) changed during this run goes to the other engines' files too.
     if let Some((engine, before)) = RUN_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).take() {
         let changed: Vec<String> = backend::settings_values(root, engine).into_iter().filter(|(k, v)| before.get(k).is_some_and(|b| b != v)).map(|(k, _)| k).collect();
         if !changed.is_empty() {
-            backend::share_settings(root, engine, Some(&changed));
+            backend::sync_changed(root, engine, &changed);
         }
     }
-    backend::share_settings_once(root);
+    backend::settings_join(root);
     // The run's figures kept for the Benchmark page.
     bench::ended(root, { let p = proxy.clone(); move |m| send(&p, m) });
 }
@@ -1799,7 +1800,7 @@ fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
 /// The engine of the run and its settings file's values when it started.
 static RUN_SETTINGS: std::sync::Mutex<Option<(&'static str, std::collections::HashMap<String, String>)>> = std::sync::Mutex::new(None);
 
-/// A run of `engine` starts: its options are the first of the list, and its file's values are kept to tell what F10 changes.
+/// A run of `engine` starts: its options are the ones shown, and its file's values are kept to tell what its own menu changes.
 fn run_settings(root: &Path, engine: &'static str) {
     backend::settings_engine_ask(engine);
     *RUN_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some((engine, backend::settings_values(root, engine)));
@@ -1852,7 +1853,7 @@ fn run_mandy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     if let Some(t) = achievements::story(root) {
         discord::story(t);
     }
-    backend::settings_engine_ask("mandy");
+    run_settings(root, "mandy");
     quick::set_log(None);
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
@@ -1893,7 +1894,7 @@ fn run_bogdy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     if let Some(t) = achievements::story(root) {
         discord::story(t);
     }
-    backend::settings_engine_ask("bogdy");
+    run_settings(root, "bogdy");
     quick::set_log(None);
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);

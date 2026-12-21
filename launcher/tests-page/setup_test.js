@@ -131,6 +131,7 @@ for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"don
   ok(p.R(`T("grpStick")`)==="Sticks de la manette","group name "+p.R(`T("grpStick")`));}
 // Vodka's PS5 Pro profile: a row when Vodka is installed, asked before it is turned on, and the way back once on.
 {const p=page();p.start({tour:"done",news_seen:"0.6.0"},{installed:true,vodka:{installed:true,pro:[false,false]}});p.run();
+  p.host({type:"larp_settings",engine:"vodka",items:[],queued:{},live:false});
   const row=()=>p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='vpro')");ok(!!row(),"ps5 pro: row");
   ok(p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='vpro').val()")==="Désactivé","ps5 pro: off");
   p.sent.length=0;p.R("proGo()");ok(!p.sent.some(m=>m.cmd==="vodka_profile"),"ps5 pro: asked first");p.R("ASK.go()");

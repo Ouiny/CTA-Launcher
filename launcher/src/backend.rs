@@ -819,8 +819,8 @@ fn launch_larp_as(root: &Path, s: &Settings, preload: bool) -> Result<(Child, Pa
     // variable going before the file.
     let city = city_engine(root);
     let whole_screen = city && !city_display_chosen(&dir);
-    if !city && larp_settings(root).iter().any(|s| s.key == "borderless" && s.value == "default") {
-        let _ = set_larp_setting(root, "borderless", "on");
+    if !city && engine_settings(root, "larp").iter().any(|s| s.key == "borderless" && s.value == "default") {
+        let _ = set_engine_setting(root, "larp", "borderless", "on");
     }
     let log = logs.join("play.log");
     keep_logs(&logs);
@@ -1004,10 +1004,6 @@ pub struct LarpSetting {
     /// the comment does not say.
     #[serde(default)]
     pub when: String,
-    /// The one engine that has this option (`larp`, `vodka`) when both are
-    /// installed and the other does not know it; empty for one they share.
-    #[serde(default)]
-    pub only: String,
 }
 
 /// When a change takes effect, as the comment above a key says it.
@@ -1132,14 +1128,6 @@ fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
     Some(home.join("data").join("7952987A").join("settings.ini"))
 }
 
-/// The options of the file as it describes them itself: the comment above
-/// each key gives its label, what it does, and its values.
-///
-/// With both engines installed they are one list: Vodka is a Larp, most
-/// options are the same ones, and a change is written to both files
-/// ([`set_larp_setting`]). The list is the first engine's (the one that runs
-/// or will, [`settings_engine`]), then what only the other has, at the end of
-/// its section; an option only one of them has says whose it is (`only`).
 /// Settings Vodka has but does not write in its file: its own launcher passes them at the start
 /// (`launcher/src-tauri/src/process/environment.rs` and the `env` of `crates/larp-game/src/settings.rs`,
 /// Vodka 0.8.1). The key in Larp's file and the variable Vodka reads it from.
@@ -1190,7 +1178,7 @@ fn passed(from: &[LarpSetting], to: &[LarpSetting], table: &[(&'static str, &'st
 
 #[test]
 fn what_one_engine_keeps_in_its_file_is_passed_to_the_other_at_its_start() {
-    let set = |key: &str, value: &str| LarpSetting { key: key.into(), section: "picture".into(), label: String::new(), about: String::new(), values: vec![], value: value.into(), when: String::new(), only: String::new() };
+    let set = |key: &str, value: &str| LarpSetting { key: key.into(), section: "picture".into(), label: String::new(), about: String::new(), values: vec![], value: value.into(), when: String::new() };
     let larp = [set("resolution", "3440x1440"), set("ultrawide_interface", "on"), set("language", "fr"), set("weather_fix", "default"), set("hdr_paper_white", "203")];
     let got = passed(&larp, &[set("hdr_paper_white", "default")], VODKA_PASSED, vodka_word);
     assert_eq!(got, [("LARP_RESOLUTION", "3440x1440".to_string()), ("LARP_ULTRAWIDE", "1".to_string()), ("LARP_GAME_LANGUAGE", "fr-FR".to_string())]);
@@ -1198,87 +1186,129 @@ fn what_one_engine_keeps_in_its_file_is_passed_to_the_other_at_its_start() {
     assert_eq!(passed(&[set("display_mode", "windowed")], &larp, LARP_PASSED, |_, v| Some(v.to_string())), [("LARP_DISPLAY_MODE", "windowed".to_string())]);
 }
 
+/// The options of the engine whose settings are shown ([`settings_engine`]), as the page lists
+/// them: that engine's own, never another's ([`engine_list`]).
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
-    let first = settings_engine(root);
-    let mut out = engine_settings(root, first);
-    if first == "bogdy" || first == "mandy" {
+    engine_list(root, settings_engine(root))
+}
+
+/// Where an engine takes at its start options another engine's file holds: that engine and the
+/// keys ([`VODKA_PASSED`], [`LARP_PASSED`]).
+fn lender(engine: &str) -> Option<(&'static str, &'static [(&'static str, &'static str)])> {
+    match engine {
+        "vodka" => Some(("larp", VODKA_PASSED)),
+        "larp" => Some(("vodka", LARP_PASSED)),
+        _ => None,
+    }
+}
+
+/// `engine`'s options: its file's, as the file describes them itself (the comment above each
+/// key gives its label, what it does, and its values), and those it takes at its start from
+/// the other engine's file when its own does not hold them (Vodka's resolution is Larp's
+/// line), at the end of their section.
+pub fn engine_list(root: &Path, engine: &str) -> Vec<LarpSetting> {
+    let mut out = engine_settings(root, engine);
+    let Some((other, keys)) = lender(engine) else { return out };
+    if out.is_empty() || engine_settings_file(root, other).is_none() {
         return out;
     }
-    let second = other_engine(first);
-    if engine_settings_file(root, second).is_none() {
-        return out;
-    }
-    let more = engine_settings(root, second);
-    if more.is_empty() || out.is_empty() {
-        return if out.is_empty() { more } else { out };
-    }
-    let mine = out.clone();
-    // What Vodka takes at its start without keeping it in its file is both engines' all the same.
-    let passed = |key: &str| VODKA_PASSED.iter().chain(LARP_PASSED).any(|(k, _)| *k == key);
-    for s in out.iter_mut().filter(|s| twin(&s.key, &mine, &more).is_none() && !passed(&s.key)) {
-        s.only = first.into();
-    }
-    for mut s in more.clone() {
-        if twin(&s.key, &more, &mine).is_some() {
+    let theirs = engine_settings(root, other);
+    for (k, _) in keys {
+        if out.iter().any(|s| s.key == *k) {
             continue;
         }
-        if !passed(&s.key) {
-            s.only = second.into();
+        if let Some(s) = theirs.iter().find(|s| s.key == *k) {
+            let at = out.iter().rposition(|o| o.section == s.section).map_or(out.len(), |i| i + 1);
+            out.insert(at, s.clone());
         }
-        let at = out.iter().rposition(|o| o.section == s.section).map_or(out.len(), |i| i + 1);
-        out.insert(at, s);
     }
     out
 }
 
-/// The same option in the other engine's list (`theirs`): the one of that
-/// key, else the one the other engine renamed, told by the same label
-/// and values (the section may differ) where neither key exists on the other side (Vodka's
-/// `tex_lod_scale_global` is Larp's `texture_distance_all`).
-fn twin<'a>(key: &str, mine: &[LarpSetting], theirs: &'a [LarpSetting]) -> Option<&'a LarpSetting> {
-    if let Some(t) = theirs.iter().find(|t| t.key == key) {
-        return Some(t);
+/// The engine whose file holds `engine`'s option `key`: its own, or the one it takes it from.
+fn holder(root: &Path, engine: &'static str, key: &str) -> &'static str {
+    match lender(engine) {
+        Some((other, keys)) if keys.iter().any(|(k, _)| *k == key) && !engine_settings(root, engine).iter().any(|s| s.key == key) => other,
+        _ => engine,
     }
-    let s = mine.iter().find(|s| s.key == key).filter(|s| !s.label.is_empty() && !s.values.is_empty())?;
-    theirs.iter().find(|t| t.label == s.label && t.values == s.values && !mine.iter().any(|m| m.key == t.key))
 }
 
-fn other_engine(engine: &str) -> &'static str {
-    if engine == "vodka" { "larp" } else { "vodka" }
+/// The engines installed, each with its settings list (an engine without one yet is left out).
+fn engines_with_settings(root: &Path) -> Vec<&'static str> {
+    crate::settings_sync::ENGINES.into_iter().filter(|e| engine_settings_file(root, e).is_some() && !engine_settings(root, e).is_empty()).collect()
 }
 
-/// Copies into the other engine's file the options both have, from `from`'s
-/// file: all of them, or only `keys`. An option keeps its value where the
-/// other engine does not list `from`'s. The keys written.
-pub fn share_settings(root: &Path, from: &str, keys: Option<&[String]>) -> Vec<String> {
-    let (to, mut written) = (other_engine(from), Vec::new());
-    let (have, theirs) = (engine_settings(root, from), engine_settings(root, to));
-    for s in have.iter().filter(|s| keys.is_none_or(|k| k.contains(&s.key))) {
-        let Some(t) = twin(&s.key, &have, &theirs) else { continue };
-        if t.value != s.value && t.values.contains(&s.value) && set_engine_setting(root, to, &t.key, &s.value).is_ok() {
-            written.push(s.key.clone());
+/// `from`'s `key = value` given to every other installed engine that has the same option, in
+/// its key and its words ([`crate::settings_sync`]), when it lists that value and holds another.
+/// No question and no word: one option keeps one value for the player. The `(engine, key)` written.
+pub fn sync_setting(root: &Path, from: &str, key: &str, value: &str) -> Vec<(&'static str, String)> {
+    let others: Vec<&'static str> = engines_with_settings(root).into_iter().filter(|e| *e != from).collect();
+    let mut written = Vec::new();
+    for (e, k, v) in crate::settings_sync::fan_out(from, key, value, &others) {
+        let list = engine_settings(root, e);
+        let Some(s) = list.iter().find(|s| s.key == k) else { continue };
+        if s.value != v && s.values.contains(&v) && set_engine_setting(root, e, &k, &v).is_ok() {
+            written.push((e, k));
         }
     }
     written
 }
 
-/// The first time both engines have their settings file: the one already set
-/// up (more options off `default`; Larp when equal) gives its values to the
-/// other, whose file is kept beside as `settings.ini.avant_partage`. Noted in
-/// the launcher's folder, so it happens once. `(from, keys written)`.
-pub fn share_settings_once(root: &Path) -> Option<(&'static str, Vec<String>)> {
-    let note = store_dir(root).join("settings_shared.txt");
-    let files = ["larp", "vodka"].map(|e| engine_settings_file(root, e).filter(|p| p.is_file()));
-    if note.exists() || files.iter().any(Option::is_none) {
-        return None;
+/// What `engine`'s own menu changed during a run (`keys`, now in its file) given to the others.
+pub fn sync_changed(root: &Path, engine: &str, keys: &[String]) {
+    let now = engine_settings(root, engine);
+    for s in now.iter().filter(|s| keys.contains(&s.key)) {
+        sync_setting(root, engine, &s.key, &s.value);
     }
-    let set = |e: &str| engine_settings(root, e).iter().filter(|s| s.value != "default").count();
-    let from = if set("vodka") > set("larp") { "vodka" } else { "larp" };
-    let kept = files[usize::from(from == "larp")].clone()?;
-    let _ = fs::copy(&kept, kept.with_extension("ini.avant_partage"));
-    let written = share_settings(root, from, None);
-    let _ = fs::write(&note, format!("{from} {}\n", written.join(" ")));
-    Some((from, written))
+}
+
+/// Once per engine, the first time it has a settings list: it joins the others, noted in the
+/// launcher's folder (`settings_sync.txt`). The first one is the reference (the one with the most
+/// options off `default`, Larp when equal). One that joins later with nothing chosen yet (every
+/// option at `default`, as a new install writes it) takes the reference's values, in its own
+/// words, its file kept beside as `settings.ini.avant_partage`; one that holds the player's own
+/// choices already keeps them all. Larp and Vodka count as joined already when the list of both
+/// of earlier versions shared them (`settings_shared.txt`): their values are those it wrote to
+/// both. `(engine, keys it took)` for each that joined.
+pub fn settings_join(root: &Path) -> Vec<(&'static str, Vec<String>)> {
+    let note = store_dir(root).join("settings_sync.txt");
+    let text = fs::read_to_string(&note).unwrap_or_default();
+    let mut joined: Vec<String> = text.split_whitespace().map(String::from).collect();
+    let old = !note.exists() && store_dir(root).join("settings_shared.txt").is_file();
+    let have = engines_with_settings(root);
+    if old {
+        joined.extend(["larp", "vodka"].into_iter().filter(|e| have.contains(e)).map(String::from));
+    }
+    let set = |e: &str| engine_settings(root, e).iter().filter(|s| s.value != "default" && !s.value.is_empty()).count();
+    let mut out = Vec::new();
+    let waiting: Vec<&'static str> = have.iter().copied().filter(|e| !joined.iter().any(|j| j == e)).collect();
+    if waiting.is_empty() {
+        return out;
+    }
+    let reference = have.iter().copied().find(|e| *e == settings_engine(root) && joined.iter().any(|j| j == e)).or_else(|| have.iter().copied().find(|e| joined.iter().any(|j| j == e)));
+    let reference = reference.or_else(|| waiting.iter().copied().fold(None::<&str>, |best, e| if best.is_none_or(|b| set(e) > set(b)) { Some(e) } else { best }));
+    for e in waiting {
+        let mut took = Vec::new();
+        if let Some(r) = reference.filter(|r| *r != e && set(e) == 0) {
+            if let Some(file) = engine_settings_file(root, e).filter(|f| f.is_file()) {
+                let _ = fs::copy(&file, file.with_extension("ini.avant_partage"));
+            }
+            let mine = engine_list(root, e);
+            for s in engine_list(root, r) {
+                for (_, k, v) in crate::settings_sync::fan_out(r, &s.key, &s.value, &[e]) {
+                    let Some(t) = mine.iter().find(|t| t.key == k) else { continue };
+                    if t.value != v && t.values.contains(&v) && set_engine_setting(root, holder(root, e, &k), &k, &v).is_ok() {
+                        took.push(k);
+                    }
+                }
+            }
+        }
+        joined.push(e.to_string());
+        out.push((e, took));
+    }
+    let _ = fs::create_dir_all(store_dir(root));
+    let _ = fs::write(&note, joined.join("\n") + "\n");
+    out
 }
 
 /// The values of `engine`'s file by key: what a run starts from, to tell at
@@ -1489,7 +1519,6 @@ fn engine_more(out: &mut Vec<LarpSetting>, words: EngineWords) {
                 values: ["default", "off", "on"].map(String::from).to_vec(),
                 value: "default".into(),
                 when: "start".into(),
-                only: String::new(),
             };
             out.insert(after + 1, s);
         }
@@ -1521,7 +1550,7 @@ fn city_more(out: &mut Vec<LarpSetting>) {
     let section = out[at].section.clone();
     for (i, (key, label, about, values)) in CITY_KEYS.iter().enumerate() {
         if !out.iter().any(|s| s.key == *key) {
-            let s = LarpSetting { key: key.to_string(), section: section.clone(), label: label.to_string(), about: about.to_string(), values: values.iter().map(|v| v.to_string()).collect(), value: "default".into(), when: "start".into(), only: String::new() };
+            let s = LarpSetting { key: key.to_string(), section: section.clone(), label: label.to_string(), about: about.to_string(), values: values.iter().map(|v| v.to_string()).collect(), value: "default".into(), when: "start".into() };
             out.insert((at + 1 + i).min(out.len()), s);
         }
     }
@@ -1563,7 +1592,7 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
             let (label, about) = first.split_once(". ").map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((first.clone(), String::new()));
             let values = notes.get(at).map(|_| setting_values(notes[at..].join(" ").trim_start_matches("Values:"))).unwrap_or_default();
             let when = setting_when(&notes.join(" ")).to_string();
-            out.push(LarpSetting { key: k.trim().to_string(), section: section.clone(), label, about, values, value: v.trim().to_string(), when, only: String::new() });
+            out.push(LarpSetting { key: k.trim().to_string(), section: section.clone(), label, about, values, value: v.trim().to_string(), when });
             notes.clear();
         } else {
             notes.clear();
@@ -1572,23 +1601,16 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
     out
 }
 
-/// Sets one option in the file, its comments kept; only a value the file
-/// lists for that key is written.
-///
-/// With both engines installed, in both files: each engine that has the
-/// option and lists the value takes it; refused when neither does.
+/// Sets one option of the engine whose settings are shown, in the file that holds it (its own,
+/// or the other's for one it takes at its start), its comments kept; only a value that file lists
+/// for that key is written. Then every other engine with the same option takes it
+/// ([`sync_setting`]).
 pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
     let first = settings_engine(root);
-    if first == "bogdy" || first == "mandy" {
-        return set_engine_setting(root, first, key, value);
-    }
-    let second = other_engine(first);
-    let (mine, theirs) = (engine_settings(root, first), engine_settings(root, second));
-    // The page names an option by the first engine's key, or by the second's for one only it has.
-    let (a, b) = if mine.iter().any(|s| s.key == key) { (Some(key.to_string()), twin(key, &mine, &theirs).map(|t| t.key.clone())) } else { (twin(key, &theirs, &mine).map(|t| t.key.clone()), Some(key.to_string())) };
-    let one = a.map_or(Err("Réglage inconnu".to_string()), |k| set_engine_setting(root, first, &k, value));
-    let two = b.map_or(Err("Réglage inconnu".to_string()), |k| set_engine_setting(root, second, &k, value));
-    one.or_else(|e| two.map_err(|_| e))
+    let at = holder(root, first, key);
+    set_engine_setting(root, at, key, value)?;
+    sync_setting(root, at, key, value);
+    Ok(())
 }
 
 /// The same in `engine`'s file.
@@ -3080,9 +3102,12 @@ pub fn xess_remove(root: &Path) -> Result<Vec<String>, String> {
         fs::remove_dir_all(&dir).map_err(|e| format!("XeSS en cours d'utilisation, ferme le jeu : {e}"))?;
     }
     let mut back = Vec::new();
-    for s in larp_settings(root).into_iter().filter(|s| (s.key == "upscaler" || s.key == "frame_generator") && s.value == "xess") {
-        if set_larp_setting(root, &s.key, "default").is_ok() {
-            back.push(s.key);
+    // In each engine's file that takes them from this folder, whichever engine's settings are shown.
+    for engine in ["larp", "vodka"] {
+        for s in engine_settings(root, engine).into_iter().filter(|s| (s.key == "upscaler" || s.key == "frame_generator") && s.value == "xess") {
+            if set_engine_setting(root, engine, &s.key, "default").is_ok() && !back.contains(&s.key) {
+                back.push(s.key);
+            }
         }
     }
     Ok(back)
@@ -4126,9 +4151,14 @@ fn the_launcher_music_is_copied_under_its_type_replaced_and_removed() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// The engine whose settings are shown is one for the whole launcher: the tests that change it take turns.
+#[cfg(test)]
+static WISH_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 #[test]
 fn each_engine_keeps_its_own_settings_file() {
+    let _turn = WISH_TURN.lock().unwrap_or_else(|e| e.into_inner());
     let root = std::env::temp_dir().join(format!("cta-seteng-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     for (engine, exe) in [("larp", "larp.exe"), ("vodka", "vodka.exe")] {
@@ -4155,46 +4185,162 @@ fn each_engine_keeps_its_own_settings_file() {
     assert!(set_engine_setting(&root, "vodka", "crowd_density", "12%").is_err());
     // Whose file: the one asked for when it is installed, else Larp, else Vodka alone.
     assert_eq!([settings_engine_of(0, true, true), settings_engine_of(2, true, true), settings_engine_of(1, true, true)], ["larp", "vodka", "larp"]);
-    // One list of both: Larp's first, what only one has marked as its own; a change goes to both files.
+    // Each engine's own list, never the other's; a change goes to the other's file too, under its key.
     fs::write(file("larp"), "[picture]\n; Frame-rate cap. Frames a second.\n; Values: default, 30, 60. Takes effect at once.\nframe_rate = 30\n; Crowd density. People.\n; Values: default, 10%, 100%. Takes effect at once.\ncrowd_density = 100%\n").unwrap();
     settings_engine_ask("");
-    let all = larp_settings(&root);
-    assert_eq!(all.iter().map(|s| (s.key.as_str(), s.only.as_str(), s.value.as_str())).collect::<Vec<_>>(),
-        [("frame_rate", "larp", "30"), ("crowd_density", "", "100%"), ("first_person_fov", "vodka", "default"), ("reflection_quality", "vodka", "default")]);
+    let keys = |root: &Path| larp_settings(root).iter().map(|s| (s.key.clone(), s.value.clone())).collect::<Vec<_>>();
+    let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+    assert_eq!(keys(&root), [pair("frame_rate", "30"), pair("crowd_density", "100%")]);
+    settings_engine_ask("vodka");
+    assert_eq!(keys(&root), [pair("crowd_density", "10%"), pair("first_person_fov", "default"), pair("reflection_quality", "default")]);
+    settings_engine_ask("");
     set_larp_setting(&root, "crowd_density", "default").unwrap();
-    set_larp_setting(&root, "first_person_fov", "90").unwrap();
     set_larp_setting(&root, "frame_rate", "60").unwrap();
     assert!(set_larp_setting(&root, "crowd_density", "12%").is_err() && set_larp_setting(&root, "nothing", "on").is_err());
+    // Larp's own options are refused under Vodka, and the other way round.
+    assert_eq!(set_larp_setting(&root, "first_person_fov", "90"), Err("Réglage inconnu".into()));
+    settings_engine_ask("vodka");
+    set_larp_setting(&root, "first_person_fov", "90").unwrap();
     let (l, v) = (settings_values(&root, "larp"), settings_values(&root, "vodka"));
     assert_eq!((l["crowd_density"].as_str(), v["crowd_density"].as_str(), v["first_person_fov"].as_str(), l["frame_rate"].as_str()), ("default", "default", "90", "60"));
-    // An option one engine renamed is one line, written under each engine's own key.
+    // An option one engine renamed is written under each engine's own key.
     let add = |e: &str, key: &str| fs::write(file(e), fs::read_to_string(file(e)).unwrap() + &format!("; Texture distance, all. Scale.\n; Values: default, 0.5, 1, 2. Takes effect at once.\n{key} = default\n")).unwrap();
     add("larp", "texture_distance_all");
     add("vodka", "tex_lod_scale_global");
-    let all = larp_settings(&root);
-    assert_eq!(all.iter().filter(|s| s.label == "Texture distance, all").map(|s| (s.key.as_str(), s.only.as_str())).collect::<Vec<_>>(), [("texture_distance_all", "")]);
-    set_larp_setting(&root, "texture_distance_all", "2").unwrap();
-    assert_eq!((settings_values(&root, "larp")["texture_distance_all"].as_str(), settings_values(&root, "vodka")["tex_lod_scale_global"].as_str()), ("2", "2"));
-    settings_engine_ask("vodka");
-    assert!(larp_settings(&root).iter().any(|s| s.key == "tex_lod_scale_global" && s.only.is_empty()) && !larp_settings(&root).iter().any(|s| s.key == "texture_distance_all"));
+    assert!(larp_settings(&root).iter().any(|s| s.key == "tex_lod_scale_global") && !larp_settings(&root).iter().any(|s| s.key == "texture_distance_all"));
     set_larp_setting(&root, "tex_lod_scale_global", "0.5").unwrap();
-    settings_engine_ask("");
     assert_eq!((settings_values(&root, "larp")["texture_distance_all"].as_str(), settings_values(&root, "vodka")["tex_lod_scale_global"].as_str()), ("0.5", "0.5"));
-    set_engine_setting(&root, "vodka", "tex_lod_scale_global", "1").unwrap();
-    assert_eq!(share_settings(&root, "vodka", Some(&["tex_lod_scale_global".to_string()])), ["tex_lod_scale_global"]);
-    assert_eq!(settings_values(&root, "larp")["texture_distance_all"], "1");
-    // The first time, the engine already set up gives its values to the other, once, the other's file kept beside.
-    set_engine_setting(&root, "larp", "crowd_density", "10%").unwrap();
-    assert_eq!(share_settings_once(&root), Some(("larp", vec!["crowd_density".to_string()])));
-    assert_eq!(settings_values(&root, "vodka")["crowd_density"], "10%");
-    assert!(file("vodka").with_extension("ini.avant_partage").is_file() && share_settings_once(&root).is_none());
+    settings_engine_ask("larp");
+    set_larp_setting(&root, "texture_distance_all", "2").unwrap();
+    assert_eq!(settings_values(&root, "vodka")["tex_lod_scale_global"], "2");
     // What a run's own menu changed goes to the other: only those keys, and only a value the other lists.
     set_engine_setting(&root, "vodka", "crowd_density", "0%").unwrap();
-    assert!(share_settings(&root, "vodka", Some(&["crowd_density".to_string()])).is_empty());
+    sync_changed(&root, "vodka", &["crowd_density".to_string()]);
+    assert_eq!(settings_values(&root, "larp")["crowd_density"], "default");
     set_engine_setting(&root, "vodka", "crowd_density", "100%").unwrap();
-    assert_eq!(share_settings(&root, "vodka", Some(&["crowd_density".to_string()])), ["crowd_density"]);
-    assert_eq!(settings_values(&root, "larp")["crowd_density"], "100%");
+    set_engine_setting(&root, "vodka", "tex_lod_scale_global", "1").unwrap();
+    sync_changed(&root, "vodka", &["crowd_density".to_string()]);
+    assert_eq!((settings_values(&root, "larp")["crowd_density"].as_str(), settings_values(&root, "larp")["texture_distance_all"].as_str()), ("100%", "2"));
     assert_eq!([settings_engine_of(2, true, false), settings_engine_of(1, false, true), settings_engine_of(0, false, true), settings_engine_of(0, false, false)], ["larp", "vodka", "vodka", "larp"]);
+    settings_engine_ask("");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A root with the four engines, each with a settings file of its own kind: Larp's and Vodka's as
+/// they write them, VIctory Bogdy's schema beside its file, Mandy's table and `launch.ini`.
+#[cfg(test)]
+fn four_engines(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("cta-four-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    for (engine, exe) in [("larp", "larp.exe"), ("vodka", "vodka.exe"), ("bogdy", "victory-amd.exe"), ("mandy", "leonida.exe")] {
+        fs::create_dir_all(root.join(engine).join("bin")).unwrap();
+        fs::write(root.join(engine).join("bin").join(exe), b"x").unwrap();
+        fs::create_dir_all(root.join(engine).join("data").join("7952987A")).unwrap();
+    }
+    let opt = |label: &str, values: &str, key: &str, value: &str| format!("; {label}. What it does.\n; Values: {values}. Takes effect at once.\n{key} = {value}\n");
+    let larp = String::from("[picture]\n") + &opt("Resolution", "default, 1920x1080, 2560x1440", "resolution", "1920x1080")
+        + &opt("Frame generator", "default, dlss, fsr, mvfg, xess", "frame_generator", "fsr")
+        + &opt("Language", "default, en, fr, es", "language", "fr")
+        + &opt("Ultrawide interface", "default, off, on", "ultrawide_interface", "off")
+        + &opt("Exposure", "default, 0.0, +0.5", "exposure", "+0.5")
+        + "[untested]\n" + &opt("Texture distance, all", "default, 0.5, 1, 2", "texture_distance_all", "default");
+    fs::write(root.join("larp/data/7952987A/settings.ini"), larp).unwrap();
+    let vodka = String::from("[picture]\n") + &opt("Window mode", "default, borderless, windowed", "display_mode", "default")
+        + &opt("Frame generator", "default, dlss, fsr, xess", "frame_generator", "default")
+        + "[untested]\n" + &opt("Texture distance, all", "default, 0.5, 1, 2", "tex_lod_scale_global", "default");
+    fs::write(root.join("vodka/data/7952987A/settings.ini"), vodka).unwrap();
+    let schema = serde_json::json!({"settings": [
+        {"key": "resolution", "group": "display", "type": "choice", "values": ["2560x1440", "1920x1080"], "section": "picture"},
+        {"key": "language", "group": "display", "type": "choice", "values": ["en", "es"], "section": "picture"},
+        {"key": "frame_generator", "group": "upscaling", "type": "choice", "values": ["dlss", "fsr", "xess"], "section": "picture"},
+        {"key": "tex_lod_scale_global", "group": "untested", "type": "choice", "values": ["0.5", "1", "2"], "section": "untested"},
+        {"key": "ultrawide", "group": "game", "type": "choice", "values": ["auto", "on", "off"], "section": "picture"}]});
+    fs::write(root.join("bogdy/data/7952987A/settings.schema.json"), schema.to_string()).unwrap();
+    fs::write(root.join("bogdy/data/7952987A/settings.ini"), "[picture]\nlanguage = en\n").unwrap();
+    root
+}
+
+#[cfg(test)]
+#[test]
+fn one_change_is_written_in_every_engines_file_in_its_own_words() {
+    let _turn = WISH_TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let root = four_engines("fan");
+    let v = |e: &str, k: &str| settings_values(&root, e).get(k).cloned().unwrap_or_default();
+    // Vodka's page: its own options and what it takes from Larp's file at its start, nothing else.
+    settings_engine_ask("vodka");
+    let keys: Vec<String> = larp_settings(&root).into_iter().map(|s| s.key).collect();
+    assert!(keys.contains(&"display_mode".to_string()) && keys.contains(&"resolution".to_string()) && keys.contains(&"ultrawide_interface".to_string()), "{keys:?}");
+    assert!(!keys.contains(&"exposure".to_string()) && !keys.contains(&"texture_distance_all".to_string()), "{keys:?}");
+    // Intel's generator chosen under Vodka: Larp, VIctory Bogdy and Mandy (its word `xefg`) take it.
+    set_larp_setting(&root, "frame_generator", "xess").unwrap();
+    assert_eq!([v("vodka", "frame_generator"), v("larp", "frame_generator"), v("bogdy", "frame_generator"), v("mandy", "frame_generator")], ["xess", "xess", "xess", "xefg"]);
+    assert!(fs::read_to_string(root.join("mandy/data/7952987A/settings.ini")).unwrap().contains("frame_generator = xefg"));
+    // A renamed option: under each engine's key.
+    set_larp_setting(&root, "tex_lod_scale_global", "2").unwrap();
+    assert_eq!([v("larp", "texture_distance_all"), v("bogdy", "tex_lod_scale_global"), v("mandy", "texture_distance_all")], ["2", "2", "2"]);
+    // Larp's resolution changed from Vodka's page: Larp's file, then the others that list the value.
+    set_larp_setting(&root, "resolution", "2560x1440").unwrap();
+    assert_eq!([v("larp", "resolution"), v("bogdy", "resolution"), v("mandy", "resolution")], ["2560x1440", "2560x1440", "2560x1440"]);
+    assert!(!fs::read_to_string(root.join("vodka/data/7952987A/settings.ini")).unwrap().contains("resolution"));
+    // `default` goes between Larp and Vodka only; the others keep theirs.
+    settings_engine_ask("larp");
+    set_larp_setting(&root, "frame_generator", "default").unwrap();
+    assert_eq!([v("larp", "frame_generator"), v("vodka", "frame_generator"), v("bogdy", "frame_generator"), v("mandy", "frame_generator")], ["default", "default", "xess", "xefg"]);
+    // The game's language is not VIctory Bogdy's menus' language; Mandy takes it.
+    set_larp_setting(&root, "language", "es").unwrap();
+    assert_eq!([v("bogdy", "language"), v("mandy", "language")], ["en", "es"]);
+    // Larp's ultrawide interface is not VIctory Bogdy's ultrawide; Vodka still takes Larp's at its start.
+    set_larp_setting(&root, "ultrawide_interface", "on").unwrap();
+    assert_eq!(v("bogdy", "ultrawide"), "default");
+    assert!(vodka_passed(&root).contains(&("LARP_ULTRAWIDE", "1".to_string())));
+    // A value an engine does not list is left alone there: VIctory Bogdy and Vodka have no `mvfg`, Mandy has.
+    set_larp_setting(&root, "frame_generator", "mvfg").unwrap();
+    assert_eq!([v("vodka", "frame_generator"), v("bogdy", "frame_generator"), v("mandy", "frame_generator")], ["default", "xess", "mvfg"]);
+    // Switching engine shows the same value.
+    settings_engine_ask("mandy");
+    assert_eq!(larp_settings(&root).iter().find(|s| s.key == "language").map(|s| s.value.clone()).as_deref(), Some("es"));
+    settings_engine_ask("");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[cfg(test)]
+#[test]
+fn the_engines_join_once_and_nothing_the_player_chose_is_lost() {
+    let _turn = WISH_TURN.lock().unwrap_or_else(|e| e.into_inner());
+    // Before: the list of both had shared Larp's and Vodka's values (its note there), the others never.
+    let root = four_engines("join");
+    let v = |e: &str, k: &str| settings_values(&root, e).get(k).cloned().unwrap_or_default();
+    fs::create_dir_all(store_dir(&root)).unwrap();
+    fs::write(store_dir(&root).join("settings_shared.txt"), "larp \n").unwrap();
+    settings_engine_ask("larp");
+    let joined = settings_join(&root);
+    // VIctory Bogdy holds a choice of the player's (its language): it keeps everything. Mandy, untouched, takes Larp's.
+    let took = |e: &str| joined.iter().find(|(x, _)| *x == e).map(|(_, k)| k.clone());
+    assert_eq!(took("bogdy"), Some(vec![]));
+    assert_eq!(took("mandy").map(|mut k| { k.sort(); k }), Some(vec!["exposure".to_string(), "frame_generator".into(), "language".into(), "resolution".into()]));
+    assert_eq!((took("larp"), took("vodka")), (None, None));
+    assert_eq!([v("mandy", "resolution"), v("mandy", "language"), v("mandy", "exposure"), v("mandy", "frame_generator")], ["1920x1080", "fr", "+0.5", "fsr"]);
+    assert_eq!([v("bogdy", "language"), v("bogdy", "resolution"), v("vodka", "frame_generator")], ["en", "default", "default"]);
+    let note = fs::read_to_string(store_dir(&root).join("settings_sync.txt")).unwrap();
+    assert_eq!(note.split_whitespace().collect::<Vec<_>>(), ["larp", "vodka", "bogdy", "mandy"]);
+    // Once only.
+    set_engine_setting(&root, "mandy", "resolution", "default").unwrap();
+    assert!(settings_join(&root).is_empty());
+    assert_eq!(v("mandy", "resolution"), "default");
+    let _ = fs::remove_dir_all(&root);
+
+    // A first start of this version with no note at all: the most set-up engine is the reference; a new Vodka takes its values.
+    let root = four_engines("first");
+    let v = |e: &str, k: &str| settings_values(&root, e).get(k).cloned().unwrap_or_default();
+    fs::remove_dir_all(root.join("bogdy")).unwrap();
+    fs::remove_dir_all(root.join("mandy")).unwrap();
+    settings_engine_ask("vodka");
+    let joined = settings_join(&root);
+    assert_eq!(joined.iter().map(|(e, _)| *e).collect::<Vec<_>>(), ["larp", "vodka"]);
+    assert_eq!(joined[1].1, ["frame_generator"]);
+    assert_eq!(v("vodka", "frame_generator"), "fsr");
+    assert!(root.join("vodka/data/7952987A/settings.ini.avant_partage").is_file());
+    settings_engine_ask("");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -4211,17 +4357,23 @@ fn a_real_settings_file_is_read_whole() {
     assert!(all.len() > 20 && odd.is_empty());
 }
 
-/// Two real settings files (`CTA_TEST_SETTINGS_LARP`, `CTA_TEST_SETTINGS_VODKA`):
-/// how many options they share, renamed ones included, and what is left to each.
+/// Two real settings files (`CTA_TEST_SETTINGS_LARP`, `CTA_TEST_SETTINGS_VODKA`): each line of the
+/// table of renamed options names, in both files that hold it, an option of the same label; and no option of the same label and values is left out of the table.
 #[cfg(test)]
 #[test]
 #[ignore]
-fn two_real_settings_files_are_one_list() {
+fn two_real_settings_files_agree_with_the_table_of_renamed_options() {
     let read = |v: &str| parse_larp_settings(&fs::read_to_string(std::env::var(v).unwrap()).unwrap());
     let (l, v) = (read("CTA_TEST_SETTINGS_LARP"), read("CTA_TEST_SETTINGS_VODKA"));
-    let renamed: Vec<_> = l.iter().filter(|s| !v.iter().any(|t| t.key == s.key)).filter_map(|s| twin(&s.key, &l, &v).map(|t| format!("{}={}", s.key, t.key))).collect();
-    let back = v.iter().filter(|s| !l.iter().any(|t| t.key == s.key) && twin(&s.key, &v, &l).is_some()).count();
-    let own = |a: &[LarpSetting], b: &[LarpSetting]| a.iter().filter(|s| twin(&s.key, a, b).is_none()).map(|s| s.key.clone()).collect::<Vec<_>>();
-    println!("renamed {} (back {back}): {renamed:?}\nlarp only {:?}\nvodka only {:?}", renamed.len(), own(&l, &v), own(&v, &l));
-    assert_eq!(renamed.len(), back);
+    let mut both = 0;
+    for row in crate::settings_sync::RENAMED {
+        if let (Some(a), Some(b)) = (l.iter().find(|s| s.key == row[0]), v.iter().find(|s| s.key == row[1])) {
+            // The same words, one of them saying the unit (`HDR peak brightness (nits)`).
+            assert!(a.label.starts_with(&b.label) || b.label.starts_with(&a.label), "{row:?}: {} / {}", a.label, b.label);
+            both += 1;
+        }
+    }
+    let missed: Vec<_> = l.iter().filter(|s| !v.iter().any(|t| t.key == s.key)).filter(|s| v.iter().any(|t| t.label == s.label && t.values == s.values && !l.iter().any(|m| m.key == t.key))).filter(|s| crate::settings_sync::key_in("larp", &s.key, "vodka").is_none_or(|k| k == s.key)).map(|s| s.key.clone()).collect();
+    println!("{both} renamed options in both files; left out of the table: {missed:?}");
+    assert!(missed.is_empty());
 }

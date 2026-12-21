@@ -320,7 +320,6 @@ fn settings_of(schema: &Value, held: &str, amd: bool) -> Vec<backend::LarpSettin
             values,
             value,
             when: when.into(),
-            only: String::new(),
         });
     }
     out

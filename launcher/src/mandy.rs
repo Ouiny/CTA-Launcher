@@ -525,7 +525,7 @@ fn settings_of(held: &str, launch: &str) -> Vec<backend::LarpSetting> {
         if !values.contains(&value) {
             values.push(value.clone());
         }
-        backend::LarpSetting { key: key.into(), section: section.into(), label: words(key), about: String::new(), values, value, when: when.into(), only: String::new() }
+        backend::LarpSetting { key: key.into(), section: section.into(), label: words(key), about: String::new(), values, value, when: when.into() }
     };
     for s in table["settings"].as_array().map(|a| a.as_slice()).unwrap_or_default() {
         let Some(key) = s["key"].as_str() else { continue };

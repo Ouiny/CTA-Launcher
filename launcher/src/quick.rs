@@ -195,7 +195,7 @@ mod tests {
     }
 
     fn setting(key: &str, value: &str) -> backend::LarpSetting {
-        backend::LarpSetting { key: key.into(), section: "picture".into(), label: String::new(), about: String::new(), values: vec![], value: value.into(), when: String::new(), only: String::new() }
+        backend::LarpSetting { key: key.into(), section: "picture".into(), label: String::new(), about: String::new(), values: vec![], value: value.into(), when: String::new() }
     }
 
     #[test]

@@ -30,7 +30,7 @@ ok(R(`${kb()}.name`)==="Clavier, souris et manette"&&J(ids_())===J(["padtest","p
 host({type:"engine",source:"city-amd",tag:"v1.4",warm:true,installed:true,city:true,suggest:"city-amd",vodka:{installed:true,tag:"v0.8.1"},bogdy:{installed:true,tag:"v3.0.0"}});
 host({type:"larp_bindings",data:FIX.default});
 // LarpCity selected: its keys, its mouse, then every shared controller line; no line of its own.
-settings("larp",[item("frame_rate","60",["30","60"],"","picture"),item("left_stick_sensitivity","default",["50%","100%"],"vodka")]);
+settings("larp",[item("frame_rate","60",["30","60"],"","picture")]);
 const all=ids_();
 ok(all.indexOf("kbview")===0&&all.indexOf("kcmouse")>all.indexOf("kb_move_up")&&all.indexOf("padtest")>all.indexOf("kbreset"),"three parts in order: "+J(all));
 ok(shared()===SHARED.join()&&!all.includes("left_stick_sensitivity"),"Larp's controller lines: "+shared());
