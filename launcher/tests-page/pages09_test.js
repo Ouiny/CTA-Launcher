@@ -1,4 +1,4 @@
-// The pages of 0.9: seven tabs in their order; every line the page had before still reachable (the page as committed run
+// The pages of 0.9, regrouped by lot x-struct into the mockup's six (Jouer, Moteurs, Mods, Réglages, Ma partie, Outils); every line the page had before still reachable (the page as committed run
 // side by side with this one, fed the same messages); Réglages' three columns and their moves; Sauvegardes with one and two
 // engines and the transfer; Stockage's lines under their engine; the warm-up following the engine that will start the game
 // (Vodka's modes, full recommended and remembered); Vodka's removal; quitting from the home screen's B.
@@ -49,26 +49,29 @@ const reach=(p,lang,vodka)=>{const seen=new Set();for(const st of STATES){feed(p
 // 1. Every line the page had before (both engine setups, every language) is still a line now; quit alone became the home screen's B,
 // and with Vodka there Larp's install is on its card in Moteurs (elinst), no more on the home screen; Vodka's PS5 Pro profile is
 // among Vodka's settings only (settings_engine_test); the folder of an engine already there is shown from the search for them (edetect).
+// Lot x-struct retired the home screen's engine selector (engsel): the mockup (POURQUOI.md §4, « Sélecteur Moteur … → ◀ ▶ sur JOUER »)
+// puts the engine on L2 R2 on Jouer and on Moteurs, and « Demander à chaque fois » in Réglages › Jeu (engrun, still a line).
 for(const lang of ["fr","en","es"])for(const vodka of [false,true]){
-  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all");
+  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all"&&x!=="engsel");
   ok(before.size>60&&!lost.length,lang+(vodka?" with Vodka":"")+" lines lost: "+J(lost)+" of "+before.size);}
 
-// 2. The nine tabs, in their order and in each language; LB/RB and the tab bar step through them.
-const TABS={fr:["Accueil","Moteurs","Réglages","Sauvegardes","Succès","Captures","Mods","Benchmark","Stockage"],en:["Home","Engines","Settings","Saves","Achievements","Captures","Mods","Benchmark","Storage"],
-  es:["Inicio","Motores","Ajustes","Partidas","Logros","Capturas","Mods","Benchmark","Almacenamiento"]};
+// 2. The six pages, in their order and in each language; LB/RB and the tab bar step through them (lot x-struct: the nine tabs of
+// before became sections of these pages, reached by L2 R2).
+const TABS={fr:["Jouer","Moteurs","Mods","Réglages","Ma partie","Outils"],en:["Play","Engines","Mods","Settings","My game","Tools"],
+  es:["Jugar","Motores","Mods","Ajustes","Mi partida","Herramientas"]};
 for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);p.R("sec=0;zone='list';rcur=0;draw()");
   const tabs=p.ids.tabs.children.filter(c=>c.className==="tab").map(c=>c.textContent);ok(J(tabs)===J(TABS[lang]),lang+" tabs: "+J(tabs));
-  const walk=[];for(let i=0;i<9;i++){walk.push(p.R("SECS[sec].tab"));p.R("nav('rb')");}ok(walk.join()==="home,eng,set,saves,ach,shot,mods,bench,store",lang+" RB walks the tabs: "+walk);
-  ok(p.R("SECS[sec].tab")==="store",lang+" RB stops at the last");
-  p.R("zone='tabs';draw()");p.R("nav('left')");ok(p.R("SECS[sec].tab")==="bench"&&p.R("zone")==="tabs",lang+" the tab bar's ◀");
-  ok(p.ids.tabs.children.filter(c=>c.className==="tab"&&c.classList.contains("cur")).map(c=>c.textContent).join()===TABS[lang][7],lang+" the current tab marked");
+  const walk=[];for(let i=0;i<6;i++){walk.push(p.R("SECS[sec].tab"));p.R("nav('rb')");}ok(walk.join()==="home,eng,mods,set,part,tools",lang+" RB walks the pages: "+walk);
+  ok(p.R("SECS[sec].tab")==="tools",lang+" RB stops at the last");
+  p.R("zone='tabs';draw()");p.R("nav('left')");ok(p.R("SECS[sec].tab")==="part"&&p.R("zone")==="tabs",lang+" the tab bar's ◀");
+  ok(p.ids.tabs.children.filter(c=>c.className==="tab"&&c.classList.contains("cur")).map(c=>c.textContent).join()===TABS[lang][4],lang+" the current tab marked");
   // Réglages: its groups in their order, Launcher last (Moteurs is its own tab).
   const groups=p.R("SECS.filter(s=>s.tab==='set').map(s=>s.id).join()");ok(groups==="image,perf,rt,game,kb,adv,sys",lang+" groups: "+groups);
   ok(p.R("SECS.find(s=>s.id==='eng').name")===({fr:"Moteurs",en:"Engines",es:"Motores"})[lang]&&p.R("SECS.find(s=>s.id==='kb').name")===({fr:"Clavier, souris et manette",en:"Keyboard, mouse and controller",es:"Teclado, ratón y mando"})[lang],lang+" group names");}
 
 // 3. Réglages' columns: down from the tab bar to the groups, up/down between groups, right into the lines, left back, the panel
 // following the line in focus, its values on the right, B back to the groups then home.
-{const p=page(NOW);feed(p,"fr",true);p.R("sec=0;zone='tabs';draw()");p.R("nav('right');nav('right')");
+{const p=page(NOW);feed(p,"fr",true);p.R("sec=0;zone='tabs';draw()");p.R("nav('right');nav('right');nav('right')");
   ok(p.R("SECS[sec].id")==="image"&&p.R("zone")==="tabs",p.R("SECS[sec].id")+" Réglages opens on its first group");p.R("nav('down')");ok(p.R("zone")==="groups","down: the groups");
   ok(p.ids.page.className==="page set g3"&&p.ids.groups.children.length===7,"three columns: "+p.ids.page.className+" "+p.ids.groups.children.length);
   ok(p.ids.groups.children[0].classList.contains("on"),"the group in focus marked");
@@ -81,7 +84,7 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);p.R("sec
   p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='win');draw()");p.R("nav('right')");ok(p.R("zone")==="opts"&&p.ids.vals.children.length===2,"right on a line with values: its values in the panel");
   p.R("nav('b')");ok(p.R("zone")==="list","B closes the values");p.R("nav('left')");ok(p.R("zone")==="groups"&&p.R("SECS[sec].id")==="sys","left: back to the groups");
   p.R("nav('right');nav('b')");ok(p.R("zone")==="groups","B in the lines: the groups");p.R("nav('b')");ok(p.R("sec")===0,"B in the groups: home");
-  p.R("nav('rb');nav('rb')");ok(p.R("SECS[sec].id")==="sys"&&p.R("zone")==="groups","Réglages opens again on the group seen last");
+  p.R("nav('rb');nav('rb');nav('rb')");ok(p.R("SECS[sec].id")==="sys"&&p.R("zone")==="groups","Réglages opens again on the group seen last");
   // The key line says what A does there.
   ok(p.ids["h-a"].textContent==="Ouvrir","A on a group: "+p.ids["h-a"].textContent);p.R("nav('right')");p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='win');draw()");
   ok(p.ids["h-a"].textContent==="Changer","A on a line with values: "+p.ids["h-a"].textContent);

@@ -96,15 +96,16 @@ for(const lang of ["fr","en","es"]){
     ["v-lab","v-big","v-pct","v-last","v-dn","v-dd","v-ds","v-set","v-tiles"].forEach(k=>raw(p,p.ids[k],lang+" ach "+k));}
   {const p=page(CODE);feed(p,lang,{empty:true});go(p,"ach");ok(p.ids["v-big"].textContent==="0/55"&&p.ids["v-last"].textContent===T(p,"achNone"),lang+" no achievement yet: "+p.ids["v-last"].textContent);}
 
-  // Captures: the thumbnails, the one in focus large with its date and size, A opens it, X deletes it after asking, the folder.
+  // Captures: the thumbnails, the one in focus large with its date and size, A opens it, △ offers its removal (lot x-struct; X
+  // before), which asks first, the folder.
   {const p=page(CODE);feed(p,lang);go(p,"shot");const th=p.ids["v-thumbs"].children;
     ok(th.length===7&&th.every((t,i)=>t.className==="vthumb"&&t.children[0].src==="http://x/shot/cap"+i+"_key.jpg"),lang+" shots: a thumbnail each");
     ok(id(p)==="shot:cap0_key.jpg",lang+" focus on the first picture");p.R("nav('right');nav('down')");ok(id(p)==="shot:cap5_key.jpg",lang+" moves in the grid: "+id(p));
     ok(p.ids["v-sd"].textContent.toLowerCase()===p.R("shotLabel(SHOTS[5])").toLowerCase()&&p.ids["v-sz"].textContent.includes(p.R(`fsize(${7*MB})`)),lang+" the large one: "+p.ids["v-sd"].textContent+" / "+p.ids["v-sz"].textContent);
-    ok(p.ids["h-a"].textContent===T(p,"hOpen")&&p.ids["h-snd"].textContent===T(p,"askDelete"),lang+" the key line: open, delete");
+    ok(p.ids["h-a"].textContent===T(p,"hOpen")&&p.ids["h-y"].textContent===T(p,"xsActs")&&p.ids["h-min"].style.display!=="none",lang+" the key line: open, actions");
     p.R("nav('a')");ok(p.R("SHOTV")===5,lang+" A opens it");p.R("shotClose()");
-    p.sent.length=0;p.R("nav('mute')");ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="shot_delete"),lang+" X asks first");p.R("askNav('left');askNav('a')");
-    ok(J(p.sent.filter(m=>m.cmd==="shot_delete").map(m=>m.name))===J(["cap5_key.jpg"]),lang+" X deletes the one in focus");
+    p.sent.length=0;p.R("nav('min')");ok(p.R("XS.kind")==="acts"&&p.R("XS.items.map(x=>x.id).join()")==="xs_del",lang+" △: its removal");p.R("nav('a')");ok(p.R("!!ASK")&&!p.sent.some(m=>m.cmd==="shot_delete"),lang+" asked first");p.R("askNav('left');askNav('a')");
+    ok(J(p.sent.filter(m=>m.cmd==="shot_delete").map(m=>m.name))===J(["cap5_key.jpg"]),lang+" deletes the one in focus");
     p.R("nav('right');nav('right');nav('right')");ok(id(p)==="shot_ach",lang+" ▶ past the last column: the settings "+id(p));p.R("nav('down');nav('down')");ok(id(p)==="shot_dir",lang+" down to the folder");
     p.sent.length=0;p.R("nav('a')");ok(p.sent.some(m=>m.cmd==="shot_open"&&m.name===""),lang+" the folder opened");}
   {const p=page(CODE);feed(p,lang,{empty:true});go(p,"shot");const th=p.ids["v-thumbs"].children;ok(th.length===1&&th[0].textContent===T(p,"vShotEmpty"),lang+" no capture: "+(th[0]||{}).textContent);
@@ -147,3 +148,4 @@ for(const lang of ["fr","en","es"]){
     ok(!heads.includes(T(p,"grpVodka"))&&!p.ids["v-bar"].children.some(u=>u.cat==="vodka"),lang+" Larp alone: no Vodka part or heading "+J(heads));
     p.R("STORE=null;STASK=true;rebuild()");go(p,"store");ok(p.ids["v-rows"].children[0].textContent===T(p,"stScan"),lang+" the space being measured");}}
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");
+
