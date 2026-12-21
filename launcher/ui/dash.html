@@ -4262,7 +4262,7 @@ EACTS.mandy=["ech:mandy","mginst","mgwarm","mgrm"];ESETS.mandy=[];
 // (the history it keeps in logs\launcher\bench.json); its "bench_live" messages tell the benchmark under way.
 Object.assign(I18N.fr,{bnTab:"Benchmark",bnEng:"Moteur",bnEngAbout:"Le moteur mesuré. Il démarre le jeu comme le bouton Jouer.",bnDur:"Durée",
   bnDurAbout:"Le temps mesuré à partir du premier instant en jeu (les menus et chargements ne comptent pas). Le jeu continue ensuite.",bnMin:"{0} min",bnSec:"{0} s",bnMinSec:"{0} min {1} s",
-  bnGo:"Lancer le benchmark",bnGoAbout:"Démarre le jeu avec ce moteur. Un message en jeu dit quand la mesure commence et quand elle finit.",
+  bnGo:"Mesurer pendant que je joue",bnGoAbout:"Démarre le jeu avec ce moteur. Un message en jeu dit quand la mesure commence et quand elle finit.",
   bnFair:"Pour comparer équitablement, joue le même endroit ou le même trajet sur chaque moteur.",bnCmp:"Comparaison",bnPicks:"Mesures comparées",
   bnPickAbout:"La mesure de ce moteur dans la comparaison. Par défaut le dernier benchmark, sinon la dernière partie d'au moins 2 min en jeu.",bnPickNone:"Aucune choisie",
   bnKBench:"Benchmark",bnKSession:"Partie",bnCut:"interrompu",bnHFps:"Images/s du jeu",bnHShown:"Images affichées/s",bnHGap:"Plus long trou",bnHLoad:"Scène",
@@ -4276,7 +4276,7 @@ Object.assign(I18N.fr,{bnTab:"Benchmark",bnEng:"Moteur",bnEngAbout:"Le moteur me
   bnToastOn:"Benchmark lancé",bnToastOnSub:"Mesure sur {0}",bnToastDone:"Benchmark terminé",bnToastDoneSub:"Le jeu continue",bnEmpty:"Benchmark : rien mesuré en jeu."});
 Object.assign(I18N.en,{bnTab:"Benchmark",bnEng:"Engine",bnEngAbout:"The engine measured. It starts the game as Play does.",bnDur:"Length",
   bnDurAbout:"The time measured from the first moment in the game (menus and loading do not count). The game goes on afterwards.",bnMin:"{0} min",bnSec:"{0} s",bnMinSec:"{0} min {1} s",
-  bnGo:"Start the benchmark",bnGoAbout:"Starts the game with this engine. A message in the game says when the measure starts and when it ends.",
+  bnGo:"Measure while I play",bnGoAbout:"Starts the game with this engine. A message in the game says when the measure starts and when it ends.",
   bnFair:"For a fair comparison, play the same place or route on each engine.",bnCmp:"Comparison",bnPicks:"Runs compared",
   bnPickAbout:"This engine's run in the comparison. By default the latest benchmark, else the latest game with 2 min or more in the game.",bnPickNone:"None chosen",
   bnKBench:"Benchmark",bnKSession:"Game",bnCut:"cut short",bnHFps:"Game fps",bnHShown:"Pictures shown/s",bnHGap:"Longest gap",bnHLoad:"Scene",
@@ -4290,7 +4290,7 @@ Object.assign(I18N.en,{bnTab:"Benchmark",bnEng:"Engine",bnEngAbout:"The engine m
   bnToastOn:"Benchmark started",bnToastOnSub:"Measuring for {0}",bnToastDone:"Benchmark done",bnToastDoneSub:"The game goes on",bnEmpty:"Benchmark: nothing measured in the game."});
 Object.assign(I18N.es,{bnTab:"Benchmark",bnEng:"Motor",bnEngAbout:"El motor medido. Inicia el juego como el botón Jugar.",bnDur:"Duración",
   bnDurAbout:"El tiempo medido desde el primer momento en el juego (los menús y las cargas no cuentan). Después el juego sigue.",bnMin:"{0} min",bnSec:"{0} s",bnMinSec:"{0} min {1} s",
-  bnGo:"Iniciar el benchmark",bnGoAbout:"Inicia el juego con este motor. Un mensaje en el juego dice cuándo empieza la medida y cuándo termina.",
+  bnGo:"Medir mientras juego",bnGoAbout:"Inicia el juego con este motor. Un mensaje en el juego dice cuándo empieza la medida y cuándo termina.",
   bnFair:"Para comparar con justicia, juega el mismo lugar o recorrido en cada motor.",bnCmp:"Comparación",bnPicks:"Medidas comparadas",
   bnPickAbout:"La medida de este motor en la comparación. Por defecto el último benchmark, si no la última partida con 2 min o más en el juego.",bnPickNone:"Ninguna elegida",
   bnKBench:"Benchmark",bnKSession:"Partida",bnCut:"interrumpido",bnHFps:"Imágenes/s del juego",bnHShown:"Imágenes mostradas/s",bnHGap:"Mayor pausa",bnHLoad:"Escena",
@@ -4366,7 +4366,7 @@ function bnCompare(box,note){const E=bnEngines().map(e=>[e,bnPicked(e)]),R=E.fil
 function vBench(s,pg){pg.innerHTML='<div class="vp" id="v-left"><div class="vhead"><h3 id="v-vhead"></h3></div><div class="vscroll"><div id="v-vcmp"></div><div class="vnote" id="v-vnote"></div>'+
     '<div class="vhead vrsub"><h3 id="v-bhead"></h3></div><div id="v-bcmp"></div><div class="vnote" id="v-bnote"></div></div></div>'+
     '<div class="vp" id="v-side"><h2 id="v-bt"></h2><div class="vmuted" id="v-bfair"></div><div class="bnctl" id="v-bctl"></div><div class="vgrp" id="v-bph"></div><div class="vscroll" id="v-bpick"></div></div>';
-  const ctl=["bn_eng","vr_tool","vr_go","vr_all","vr_track","bn_dur","bn_go","bn_none"].map(vIdx).filter(i=>i>=0),picks=s.rows.map((r,i)=>/^bn_pick:/.test(r.id)?i:-1).filter(i=>i>=0);
+  const ctl=["bn_eng","vr_tool","vr_go","vr_stats","vr_all","vr_track","bn_dur","bn_go","bn_none"].map(vIdx).filter(i=>i>=0),picks=s.rows.map((r,i)=>/^bn_pick:/.test(r.id)?i:-1).filter(i=>i>=0);
   ctl.forEach(i=>vLine(i,$("v-bctl")));picks.forEach(i=>vLine(i,$("v-bpick")));
   vBlock("ctl",ctl,1,{down:"pick"});vBlock("pick",picks,1,{up:"ctl"});V.start="ctl";
   if(BENCH===null&&!BNASK){BNASK=true;post("bench");}if(!VR.asked){VR.asked=true;post("virage_check");}
