@@ -1,0 +1,183 @@
+{
+  "schema": 2,
+  "id": "20261221T120843Z-335b5937",
+  "status": "complete",
+  "requested_seconds": 449,
+  "build": {
+    "executable_sha256": "22072bff8d96e9673f2c4935dc790e4d0285a6a257fe6389dce9b2d687b13da3",
+    "victory_sha256": "22072bff8d96e9673f2c4935dc790e4d0285a6a257fe6389dce9b2d687b13da3",
+    "virage_dll_sha256": "d056ef20bbcfb06b089aa4f17c70968a00d643c44bde067cbc28a6250576cca5"
+  },
+  "limits": {
+    "background_cpu_percent": 15,
+    "background_gpu_engine_percent": 20
+  },
+  "frame_source": "virage.dll DXGI Present/Present1 vtable, dominant swap chain",
+  "launch": {
+    "launcher": "victory",
+    "args": [
+      "--console",
+      "series-x"
+    ],
+    "victory_args": [
+      "--console",
+      "series-x"
+    ],
+    "title_args": [],
+    "environment_keys": [],
+    "load_dlls_env": [
+      "LEONIDA_BENCHMARK_DLL"
+    ],
+    "env_prefix": [
+      "LEONIDA_"
+    ],
+    "subcommand": "run",
+    "inject": false
+  },
+  "save_mode": "direct",
+  "metrics": {
+    "schema": 1,
+    "directory": "metrics",
+    "clock": "qpc_ns"
+  },
+  "track": {
+    "name": "virage-reference",
+    "sha256": "2bac4a4037b3751c0e63d00b4e2539532c882459bea67dd40f024c6a37cb428c"
+  },
+  "passes": [
+    {
+      "index": 1,
+      "name": "day-night",
+      "id": "camera-flyover-v1",
+      "requested_seconds": 60,
+      "part": "abismo-key-road",
+      "part_sha256": "29acd913e95417a970691f7dcf025bed1f1ec50eff81cdbf42896ecb2672bbd2",
+      "camera_nudge_s": 25,
+      "status": "complete",
+      "capture_start_qpc_ns": 7296523615300,
+      "capture_end_qpc_ns": 7356581763500,
+      "summary": {
+        "swap_chain": "000001E7C48B2530",
+        "samples": 3950,
+        "fps_mean": 65.78745743670171,
+        "frametime_p50_ms": 15.2439,
+        "frametime_p95_ms": 16.554,
+        "frametime_p99_ms": 17.3615
+      }
+    },
+    {
+      "index": 2,
+      "name": "day-night",
+      "id": "camera-flyover-v1",
+      "requested_seconds": 60,
+      "part": "vice-city-downtown-1",
+      "part_sha256": "03d5bcfa74f676be5eec11c37a2630d56249d3331020cfa10785e8890a4bafa2",
+      "camera_nudge_s": 25,
+      "status": "complete",
+      "capture_start_qpc_ns": 7371901337600,
+      "capture_end_qpc_ns": 7431926525000,
+      "summary": {
+        "swap_chain": "000001E7C48B2530",
+        "samples": 3131,
+        "fps_mean": 52.17722042411251,
+        "frametime_p50_ms": 19.1651,
+        "frametime_p95_ms": 20.9905,
+        "frametime_p99_ms": 22.5848
+      }
+    },
+    {
+      "index": 3,
+      "name": "day-night",
+      "id": "camera-flyover-v1",
+      "requested_seconds": 60,
+      "part": "atlantic-coast",
+      "part_sha256": "31b683d8ea8afb2f1df7ae4ae89439ea0c1805d4baee4d5e4a14216fb7d8d62d",
+      "camera_nudge_s": 25,
+      "status": "complete",
+      "capture_start_qpc_ns": 7447805082200,
+      "capture_end_qpc_ns": 7507886434600,
+      "summary": {
+        "swap_chain": "000001E7C48B2530",
+        "samples": 3332,
+        "fps_mean": 55.471670746772865,
+        "frametime_p50_ms": 18.0836,
+        "frametime_p95_ms": 19.8246,
+        "frametime_p99_ms": 21.257
+      }
+    },
+    {
+      "index": 4,
+      "name": "day-night",
+      "id": "camera-flyover-v1",
+      "requested_seconds": 51,
+      "part": "port-gellhorn-road",
+      "part_sha256": "a6febc8bfa4f2c6d64e376b5e01eff2294e462bfcdc25ccd8882787cb86c60d0",
+      "camera_nudge_s": 25,
+      "status": "complete",
+      "capture_start_qpc_ns": 7523247176800,
+      "capture_end_qpc_ns": 7574272444200,
+      "summary": {
+        "swap_chain": "000001E7C48B2530",
+        "samples": 2864,
+        "fps_mean": 56.14564858755349,
+        "frametime_p50_ms": 17.8809,
+        "frametime_p95_ms": 19.2765,
+        "frametime_p99_ms": 20.5895
+      }
+    },
+    {
+      "index": 5,
+      "name": "day-night",
+      "id": "camera-path-v1",
+      "requested_seconds": 46,
+      "part": "jason-house",
+      "part_sha256": "45dd403550e1e24c12b4b2466358a3dc40fc8b0e20568bb4bf22f30b395c67fa",
+      "camera_nudge_s": 25,
+      "status": "complete",
+      "capture_start_qpc_ns": 7590098631700,
+      "capture_end_qpc_ns": 7636123330000,
+      "summary": {
+        "swap_chain": "000001E7C48B2530",
+        "samples": 2543,
+        "fps_mean": 55.27692550670671,
+        "frametime_p50_ms": 17.819,
+        "frametime_p95_ms": 20.4763,
+        "frametime_p99_ms": 22.7692
+      }
+    },
+    {
+      "index": 6,
+      "name": "day-night",
+      "id": "camera-path-v1",
+      "requested_seconds": 172,
+      "part": "fast-drive",
+      "part_sha256": "126c20ebe6871e66eebaac5c8042ee76e2023e636a2e8bba0ca957d44698e958",
+      "camera_nudge_s": 25,
+      "status": "complete",
+      "capture_start_qpc_ns": 7651562935500,
+      "capture_end_qpc_ns": 7823601859200,
+      "summary": {
+        "swap_chain": "000001E7C48B2530",
+        "samples": 8097,
+        "fps_mean": 47.06890122363959,
+        "frametime_p50_ms": 21.0482,
+        "frametime_p95_ms": 26.4251,
+        "frametime_p99_ms": 29.7723
+      }
+    }
+  ],
+  "title_settings_sha256": "c8ae85f349ab58649794f3001516b2b377e355587512c77e3c68df7da2ebc69c",
+  "boot_dll_sha256": "d056ef20bbcfb06b089aa4f17c70968a00d643c44bde067cbc28a6250576cca5",
+  "capture_start_qpc_ns": 7296523615300,
+  "capture_end_qpc_ns": 7823601859200,
+  "summary": {
+    "swap_chain": "000001E7C48B2530",
+    "samples": 23917,
+    "fps_mean": 53.24889120588815,
+    "frametime_p50_ms": 18.3453,
+    "frametime_p95_ms": 24.3735,
+    "frametime_p99_ms": 27.5098,
+    "fps_mean_of_passes": 55.32130398758115
+  },
+  "finished_utc": "2026-12-21T13:18:29.615791+01:00"
+}

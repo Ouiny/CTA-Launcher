@@ -484,6 +484,11 @@ fn cache_dir(home: &Path, theirs: Option<&Path>) -> PathBuf {
     theirs.map(|t| t.join("bogdy-cache")).filter(|c| fs::read_dir(c.join("shaders")).is_ok_and(|mut d| d.next().is_some())).unwrap_or_else(|| home.join("cache"))
 }
 
+/// The shader cache a run of ours reads ([`cache_dir`]), for a start made by another program (`virage.rs`).
+pub(crate) fn run_cache(root: &Path) -> Option<PathBuf> {
+    dir(root).map(|home| cache_dir(&home, their_home().as_deref()))
+}
+
 /// The shader cache a run reads when it is the one its own launcher filled, outside the game's
 /// folder: where it is and what it takes. None when the engine is not here or reads ours.
 pub fn cache_outside(root: &Path) -> Option<(PathBuf, u64)> {
