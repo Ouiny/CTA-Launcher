@@ -645,7 +645,8 @@ mod tests {
 
     /// A junction, made as Windows' own `mklink /J` does (no rights needed).
     fn junction(at: &Path, to: &Path) -> bool {
-        std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).output().is_ok_and(|o| o.status.success())
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).creation_flags(0x0800_0000).output().is_ok_and(|o| o.status.success())
     }
 
     #[test]

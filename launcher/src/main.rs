@@ -1576,9 +1576,27 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 bench::arm(&engine, minutes);
             }
             bench::launching(&root, { let p = proxy.clone(); move |m| send(&p, m) });
+            // The player's answer to the shared save's question, when this start follows one.
+            let choice = v["share"].as_str().unwrap_or("").to_string();
+            let timed = v["bench"].is_u64();
             std::thread::spawn(move || {
                 let after = s.clone();
+                // The shared save before the game (not for a timed benchmark); asked first, the start is not made.
+                let which = run_engine(&root, &s, &engine);
+                if !timed && !share_before_start(&root, &proxy, &s, which, &choice) {
+                    RUNNING.store(false, Ordering::SeqCst);
+                    return send(&proxy, json!({"type": "idle"}));
+                }
+                let safety = s.display.get("save_safety").map(String::as_str) == Some("1");
+                let began = saves::share::begin(&root, which);
                 run_game(&root, &proxy, s, &engine);
+                // The game recorded for the next start's shared save, and its safety copy after a long one.
+                match saves::share::end(&root, began, safety) {
+                    Some(Ok(id)) => send(&proxy, json!({"type": "safety_done", "id": id})),
+                    Some(Err(e)) => send(&proxy, json!({"type": "safety_done", "error": e})),
+                    None => {}
+                }
+                send(&proxy, saves_info(&root));
                 // A start that failed before the game ended: its benchmark, if any, no longer watched.
                 bench::ended(&root, { let p = proxy.clone(); move |m| send(&p, m) });
                 RUNNING.store(false, Ordering::SeqCst);
@@ -1771,11 +1789,45 @@ fn warm_told(root: &Path, proxy: &EventLoopProxy<UserEvent>, cap: &backend::Capt
     }
 }
 
-/// The saves and the copies as the page shows them.
+/// The saves and the copies as the page shows them, with the shared save's state.
 fn saves_info(root: &Path) -> Value {
     let mut v = serde_json::to_value(saves::scan(root)).unwrap_or_default();
     v["type"] = json!("saves");
+    let s = backend::load_settings(root, &backend::profiles(root));
+    let on = |k: &str| s.display.get(k).map(String::as_str) == Some("1");
+    v["share"] = saves::share::state(root, on("save_share"), on("save_safety"));
     v
+}
+
+/// The engine a start runs, as [`run_game`] picks it.
+fn run_engine(root: &Path, s: &Settings, engine: &str) -> &'static str {
+    let (larp, vodka, bogdy, mandy) = (backend::larp_dir(root).is_some(), vodka::dir(root).is_some(), bogdy::dir(root).is_some(), mandy::dir(root).is_some());
+    if mandy_for_run(engine, s, larp || vodka || bogdy, mandy) {
+        "mandy"
+    } else if bogdy_for_run(engine, s, larp, vodka, bogdy) {
+        "bogdy"
+    } else {
+        engine_for_run(engine, s, larp, vodka)
+    }
+}
+
+/// Before a start (`RUNNING` held): the shared save (`display.save_share`), the saves of the last
+/// game with another engine taken when plainly newer ([`saves::share::decide`]). False when the
+/// player is asked first: the start is not made, the page starts again with the answer (`choice`).
+fn share_before_start(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str, choice: &str) -> bool {
+    let on = s.display.get("save_share").map(String::as_str) == Some("1");
+    match saves::share::before_start(root, engine, on, choice) {
+        saves::share::Before::Go(said) => {
+            if let Some(m) = said {
+                send(proxy, m);
+            }
+            true
+        }
+        saves::share::Before::Ask(m) => {
+            send(proxy, m);
+            false
+        }
+    }
 }
 
 /// How many automatic copies of the saves are kept (`display.save_keep`).
@@ -2095,16 +2147,16 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
     if !ensure_game(root, proxy) {
         return;
     }
-    let others = backend::larp_dir(root).is_some() || vodka::dir(root).is_some() || bogdy::dir(root).is_some();
-    if mandy_for_run(engine, &s, others, mandy::dir(root).is_some()) {
+    let which = run_engine(root, &s, engine);
+    if which == "mandy" {
         saves_before_start_of(root, proxy, &s, "mandy");
         return run_mandy(root, proxy, &s);
     }
-    if bogdy_for_run(engine, &s, backend::larp_dir(root).is_some(), vodka::dir(root).is_some(), bogdy::dir(root).is_some()) {
+    if which == "bogdy" {
         saves_before_start_of(root, proxy, &s, "bogdy");
         return run_bogdy(root, proxy, &s);
     }
-    if engine_for_run(engine, &s, backend::larp_dir(root).is_some(), vodka::dir(root).is_some()) == "vodka" {
+    if which == "vodka" {
         saves_before_start_of(root, proxy, &s, "vodka");
         return run_vodka(root, proxy, &s);
     }

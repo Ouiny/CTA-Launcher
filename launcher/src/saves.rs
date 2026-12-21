@@ -31,6 +31,8 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub mod share;
+
 /// The title the launcher runs (Larp names its data folder after it).
 pub const TITLE: &str = "7952987A";
 /// The copies' folder under the game's folder.
@@ -201,6 +203,10 @@ pub struct Meta {
     /// When the saves copied were last written, ms since 1970.
     #[serde(default)]
     pub saved: u64,
+    /// Whose saves these are, for the copies that say it (`share`, `safety`, a copy put aside by a
+    /// repair); empty for the others (Larp's, or the engine the label names).
+    #[serde(default)]
+    pub engine: String,
 }
 
 impl Meta {
@@ -305,9 +311,10 @@ pub fn scan(root: &Path) -> Saves {
     Saves { there: larp.there, current: larp.current.clone(), backups: backups(root), engines }
 }
 
-/// A copy's folder name: the date and time, and a number when two are made in the same second.
+/// A copy's folder name: the date and time, a number when two are made in the same second, and for
+/// the copies that say whose saves they hold, the engine and why (`..._vodka_share`).
 fn valid_id(id: &str) -> bool {
-    id.len() >= 19 && id.chars().all(|c| c.is_ascii_digit() || c == '-' || c == '_')
+    id.len() >= 19 && id.starts_with(|c: char| c.is_ascii_digit()) && id.chars().all(|c| c.is_ascii_digit() || c == '-' || c == '_' || c.is_ascii_lowercase())
 }
 
 /// The copies, newest first: folders of plain names holding `backup.json`
@@ -347,7 +354,11 @@ fn recover(root: &Path) {
             if !saves.exists() {
                 let _ = fs::rename(&old, &saves);
             } else {
-                let _ = fs::remove_dir_all(&old);
+                // The new saves went in: the old ones go, once a copy holds them (kept aside when it cannot be made).
+                let print = measure(&old).2;
+                if print.is_empty() || backups(root).iter().any(|b| b.meta.print == print) || store_as(root, &old, "restore", engine_name(engine), engine).is_ok() {
+                    let _ = fs::remove_dir_all(&old);
+                }
             }
         }
         if new.is_dir() && inside(root, &new).is_ok() {
@@ -366,11 +377,19 @@ fn recover(root: &Path) {
 
 /// Copies the saves folder `from` into a new copy of this kind and label; its id.
 fn store(root: &Path, from: &Path, kind: &str, label: &str) -> Result<String, String> {
+    store_as(root, from, kind, label, "")
+}
+
+/// [`store`] saying whose saves they are (`engine`, when not empty): its folder named after it and the kind too.
+fn store_as(root: &Path, from: &Path, kind: &str, label: &str, engine: &str) -> Result<String, String> {
     let dir = backups_dir(root);
     fs::create_dir_all(&dir).map_err(|e| format!("Copie non faite : {e}"))?;
     inside(root, &dir)?;
     let now = chrono::Local::now();
-    let base = now.format("%Y-%m-%d_%H-%M-%S").to_string();
+    let mut base = now.format("%Y-%m-%d_%H-%M-%S").to_string();
+    if ENGINES.contains(&engine) {
+        base = format!("{base}_{engine}_{kind}");
+    }
     let id = (1..)
         .map(|n| if n == 1 { base.clone() } else { format!("{base}_{n}") })
         .find(|id| !dir.join(id).exists() && !dir.join(format!(".tmp-{id}")).exists())
@@ -384,7 +403,7 @@ fn store(root: &Path, from: &Path, kind: &str, label: &str) -> Result<String, St
         if reached.metadata().is_ok_and(|m| m.is_file() && !link(&m)) {
             fs::copy(&reached, tmp.join(crate::achievements::FILE))?;
         }
-        let meta = Meta { made: ms(SystemTime::now()), kind: kind.into(), label: label.chars().take(60).collect(), title: TITLE.into(), print, saved };
+        let meta = Meta { made: ms(SystemTime::now()), kind: kind.into(), label: label.chars().take(60).collect(), title: TITLE.into(), print, saved, engine: engine.into() };
         fs::write(tmp.join(META), serde_json::to_string_pretty(&meta).unwrap_or_default())?;
         fs::rename(&tmp, dir.join(&id))
     })();
@@ -483,18 +502,24 @@ fn backup_path(root: &Path, id: &str) -> Result<PathBuf, String> {
     inside(root, &backups_dir(root).join(id))
 }
 
-/// Puts the copy `id` back as the game's saves. The saves there are first
-/// copied (kind `restore`) unless a copy already holds them as they are;
-/// only `saves` is replaced, the engine's settings beside it are not touched.
-/// The id of that copy, if one was made.
+/// Puts the copy `id` back as the game's saves: Larp's, or those of the
+/// engine the copy says it holds. The saves there are first copied (kind
+/// `restore`) unless a copy already holds them as they are; only `saves` is
+/// replaced, the engine's settings beside it are not touched. The id of that
+/// copy, if one was made.
 pub fn restore(root: &Path, id: &str, keep: usize) -> Result<Option<String>, String> {
     recover(root);
     let from = backup_path(root, id)?.join("saves");
-    let t = inside(root, &title_dir(root))?;
-    let saves = inside(root, &saves_dir(root))?;
+    let whose = backups(root).into_iter().find(|b| b.id == id).map(|b| b.meta.engine).filter(|e| ENGINES.contains(&e.as_str()));
+    let engine = whose.as_deref().unwrap_or(ENGINES[0]);
+    let t = inside(root, &title_dir_of(root, engine))?;
+    let saves = inside(root, &t.join("saves"))?;
     let print = measure(&saves).2;
     let undo = if !print.is_empty() && !backups(root).iter().any(|b| b.meta.print == print) {
-        Some(store(root, &saves, "restore", "")?)
+        Some(match whose {
+            Some(_) => store_as(root, &saves, "restore", engine_name(engine), engine)?,
+            None => store(root, &saves, "restore", "")?,
+        })
     } else {
         None
     };
@@ -896,7 +921,7 @@ mod tests {
 
     /// A junction, made as Windows' own `mklink /J` does (no rights needed).
     fn junction(at: &Path, to: &Path) -> bool {
-        Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).output().is_ok_and(|o| o.status.success())
+        Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).creation_flags(0x0800_0000).output().is_ok_and(|o| o.status.success())
     }
 
     #[test]

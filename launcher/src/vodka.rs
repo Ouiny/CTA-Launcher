@@ -1181,7 +1181,7 @@ function After { }
 
     /// A junction, made as Windows' own `mklink /J` does (no rights needed).
     fn junction(at: &Path, to: &Path) -> bool {
-        Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).output().is_ok_and(|o| o.status.success())
+        Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).creation_flags(0x0800_0000).output().is_ok_and(|o| o.status.success())
     }
 
     #[test]
