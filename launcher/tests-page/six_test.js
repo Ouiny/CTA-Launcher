@@ -23,7 +23,7 @@ const items=[{key:"frame_rate",section:"picture",value:"default",values:["defaul
 host({type:"larp_settings",items});host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});
 
 // 5. The Ray tracing section, between Performance and Game; nothing of it left in Performance or Advanced.
-ok(R("SECS.map(s=>s.id).join()")==="home,image,perf,rt,game,kb,adv,eng,sys,saves,shot,mods,bench,store","sections order: "+R("SECS.map(s=>s.id).join()"));
+ok(R("SECS.map(s=>s.id).join()")==="home,image,perf,rt,game,kb,adv,eng,sys,saves,shot,mods,bench,store,diag,reco","sections order: "+R("SECS.map(s=>s.id).join()"));
 const rti=R("SECS.findIndex(s=>s.id==='rt')");R(`sec=${rti};zone="list";rcur=0;draw();`);
 ok(rows()==="rton,rts,rt_directional_shadows,rt_local_shadows,rt_lod_light_shadows,rt_dynamic_shadows,bvh_quality","rt rows: "+rows());
 ok(!R("SECS.find(s=>s.id==='perf').rows.some(r=>r.id==='rts')"),"rts still in perf");
@@ -72,13 +72,15 @@ ok(R("ROWEL[0].note.querySelector('i').style.width")==="25.0%","bar width");
 ok(R("SECS.find(s=>s.id==='eng').rows.find(r=>r.id==='warm').val()")==="2,500 / 10,000","sys warm row");
 clear();R("rcur=2;nav('a')");ok(sent.length===0&&ids.status.textContent==="Warm-up running: stop it before you play.","play during warm: "+JSON.stringify(sent)+ids.status.textContent);
 host({type:"larp_warm_check",missing:5000,of:9000});ok(home()==="min,wstop,play,news","proposal during warm");
-// 1. Minimise: the row, Y on the pad, R on the keyboard; nothing while unfocused or while the game runs.
+// 1. Minimise: the row, and the launcher's menu (lot x-struct: Y / R open the actions of the focus, no more minimise); nothing
+// while unfocused or while the game runs.
 clear();R("rcur=0;nav('a')");ok(cmds().join()==="minimize","min row");
-clear();on.keydown({key:"r",preventDefault(){}});on.keydown({key:"R",preventDefault(){}});ok(cmds().join()==="minimize,minimize","R key: "+cmds());
+clear();on.keydown({key:"r",preventDefault(){}});ok(!cmds().length&&R("XS.kind")==="acts","R key: the actions "+cmds()+" "+R("XS.kind"));on.keydown({key:"R",preventDefault(){}});ok(!R("XS.kind"),"R again closes them");
+clear();R("xsMenu();XS.cur=XS.items.findIndex(x=>x.id==='xs_min');nav('a')");ok(cmds().join()==="minimize","the menu's minimise: "+cmds());
 const btn=i=>({id:"Xbox 360 Controller (XInput STANDARD GAMEPAD)",connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},(_,j)=>({pressed:j===i}))});
 clear();pad=btn(3);focus=false;R("pads()");ok(!cmds().includes("minimize"),"pad drove the page unfocused");
-focus=true;R("pads()");ok(cmds().filter(c=>c==="minimize").length===1,"pad Y: "+cmds());R("pads()");ok(cmds().filter(c=>c==="minimize").length===1,"Y repeated while held");
-pad=btn(-1);R("pads()");pad=null;
+focus=true;R("pads()");ok(!cmds().includes("minimize")&&R("XS.kind")==="acts","pad Y: the actions "+cmds());R("pads()");ok(R("XS.kind")==="acts","Y held: not again");
+pad=btn(-1);R("pads()");pad=null;R("xsClose()");
 console.log("hint:",ids["k-y"].textContent,ids["h-min"].style.display===""?"shown":"hidden");
 R("hints('ps')");console.log("ps hint:",ids["k-y"].textContent);R("hints('key')");console.log("key hint:",ids["k-y"].textContent);
 clear();R("rcur=1;nav('a')");ok(cmds().join()==="larp_warm_stop","stop from home");

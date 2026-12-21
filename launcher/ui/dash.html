@@ -987,7 +987,7 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
    only position, size, opacity and brightness move. Rows slide a touch and their name lights up; tabs rise a hair; buttons
    grow a little and brighten; Play grows less; the engines' cards rise, grow a little and glow; the home screen's cards,
    tiles and pictures rise a little. Less motion: the colours change at once and nothing moves. */
-.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok{
+.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate{
   transition:transform var(--t-hov) var(--e-hov),filter var(--t-hov) var(--e-hov),opacity var(--t-hov) var(--e-hov),background .15s linear,color .15s linear}
 .row>.l,.vline>span:first-child{display:inline-block}
 .list>.row:not(.on)>.l{opacity:.88}
@@ -1003,12 +1003,116 @@ html.xfr .vtile.on,html.xfr .vthumb.on{box-shadow:none}
   box-shadow:0 0 0 .18rem var(--e-a1),0 1.4rem 3.6rem -.6rem rgba(var(--e-glow),.65);transition:opacity var(--t-hov) var(--e-hov)}
 .ecard.on{transform:translateY(-.6rem) scale(1.025)}.ecard.on::after{opacity:1}
 .ecard:not(.on) .efacts{opacity:.86;transition:opacity var(--t-hov) var(--e-hov)}.ecard.on .efacts{opacity:1}
-html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok),
-html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok){transform:none!important;transition:none}
+html[data-motion="reduced"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate),
+html[data-motion="none"] :is(.row>.l,.vline>span:first-child,.gitem,.tab,.btn,.vbtn,.vtrf,.ecard,.vtile,.vthumb,.ask .ok,.xsi,.xst,.xplate){transform:none!important;transition:none}
 /* A page drawn again in place (a value changed, an engine chosen, news from the host): it shows its state, it does not move
    into it again. The class is on for two frames after such a drawing (the page's script). */
 .page.notr,.page.notr *,.page.notr *::before,.page.notr *::after{transition:none!important}
 /* end lot x-fond */
+</style>
+<style>
+/* lot x-struct */
+/* --- The structure of the mockup (lot 2): under the top bar the page's title and its sections (L2 R2), the Jouer page (the
+   verdict, the plate, the setup in one line, the cards on the right, the pills), the current engine on Moteurs, the windows of
+   the gestures (actions, the launcher's menu, the quick settings, the friends) and the key bar in the mockup's order. --- */
+.xsub{flex:none;display:flex;align-items:center;gap:2rem;margin-top:3.2vh;min-height:3.8rem;min-width:0}
+.xsub.gone{display:none}
+.xsub h1{font:700 var(--fs-h1)/1 var(--display);color:var(--tx1);letter-spacing:.005em;white-space:nowrap;flex:none}
+.xsst{display:flex;align-items:center;gap:.25rem;padding:.32rem;border-radius:.62rem;background:rgba(10,12,16,.55);box-shadow:inset 0 0 0 1px var(--line2);flex:none}
+.xsst:empty{display:none}
+.xsst .xst{padding:.55rem 1.15rem;border-radius:.42rem;font:600 1.12rem var(--display);color:var(--tx2);cursor:pointer;white-space:nowrap}
+.xsst .xst.cur{background:var(--tx1);color:#10131a}
+.xsst kbd.xg{font-size:.92rem;margin:0 .35rem}
+.xsub p{font:500 1.12rem/1.3 var(--display);color:var(--tx2);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xsub p kbd.xg{font-size:.92rem}
+.xsub:not(.gone)~.page{margin-top:2.4vh}
+/* Jouer: the verdict over the plate, the setup under it, the cards and the friends on the right. */
+.page.home .xverd{display:flex;flex-direction:column;align-items:flex-start;gap:.7rem;margin-bottom:2.2rem;max-width:62rem}
+.page.home .xverd h1{font:800 var(--fs-verdict)/.84 var(--display);letter-spacing:-.012em;text-transform:uppercase;color:var(--tx1);text-shadow:0 .5rem 2.6rem rgba(0,0,0,.45);white-space:nowrap}
+.page.home .xverd>p{font:500 1.38rem/1.35 var(--display);color:var(--tx2)}
+.page.home .xvtop:empty{display:none}
+.page.home .btn.hnews.xpill{display:inline-flex;align-items:center;width:auto;max-width:none;margin:0;padding:.42rem 1rem .42rem .45rem;border-radius:var(--r-pill);
+  background:rgba(10,12,16,.55);border:0;box-shadow:inset 0 0 0 1px var(--line2);color:var(--tx2)}
+.page.home .btn.hnews.xpill .cards{display:none}
+.page.home .btn.hnews.xpill h2{margin:0;padding:0;border:0;gap:.8rem;align-items:center;font:500 1.02rem/1 var(--display);text-transform:none;letter-spacing:0;color:var(--tx2)}
+.page.home .btn.hnews.xpill h2 .l{padding:.28rem .55rem;border-radius:.32rem;background:var(--a1);color:var(--ink);font:700 .9rem/1 var(--display)}
+.page.home .btn.hnews.xpill h2 small{color:var(--tx2);font:500 1.02rem/1 var(--display)}
+.page.home .playline{display:flex;align-items:stretch;gap:0;filter:drop-shadow(0 1.2rem 2.6rem rgba(0,0,0,.35))}
+.page.home .playline .btn.main{width:27rem;height:7.4rem;border-radius:var(--r-plate) 0 0 var(--r-plate);font-size:var(--fs-plate)}
+.page.home .playline .btn.main small{display:none}
+.xplate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:13rem;padding:0 1.6rem;border-radius:0 var(--r-plate) var(--r-plate) 0;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--flamingo) 86%,#fff),color-mix(in srgb,var(--flamingo) 66%,#fff));box-shadow:inset 1px 0 0 rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.28);cursor:pointer}
+.xplate b{font:700 2rem/1.05 var(--display);color:var(--on-grad);white-space:nowrap}.xplate small{font:600 1rem var(--display);color:var(--on-grad);opacity:.78;margin-top:.35rem}
+.xplate.gone{display:none}.page.home .playline .btn.main:only-child,.page.home .playline .btn.main:has(+.xplate.gone){border-radius:var(--r-plate)}
+.page.home .hstate{border:0;padding:0;margin-top:1.4rem}
+.page.home .hstate .st,.page.home .hstate .pc{display:none}
+.page.home .hstate .sum{display:flex;flex-wrap:nowrap;white-space:nowrap;align-items:center;gap:0;font:600 1.12rem var(--display);color:var(--tx2)}
+.page.home .hstate .sum>span{padding:0 1.05rem;border-left:1px solid var(--line2);line-height:1.3}
+.page.home .hstate .sum>span:first-child{padding-left:0;border-left:0}
+.page.home .hstate .sum .xsq{display:inline-flex;align-items:center;gap:.55rem;color:var(--tx1);cursor:pointer}
+.page.home .hstate .sum .xsq kbd.xg{font-size:.9rem}
+.page.home .hside{justify-content:flex-end;align-items:flex-end}
+.xcards{display:flex;flex-direction:column;gap:1.1rem;width:min(36rem,100%)}
+.xcard{padding:1.3rem 1.4rem;border-radius:var(--r-card);background:rgba(12,14,20,.72);box-shadow:inset 0 0 0 1px var(--line2),0 1.2rem 3rem -1rem rgba(0,0,0,.6);backdrop-filter:blur(14px)}
+.xcard .note{width:auto;margin:0;padding:0;border:0;background:none;backdrop-filter:none}
+.xcard .note b{font:700 1.32rem var(--display);color:var(--tx1)}.xcard .note span{color:var(--tx2)}
+.xcbtns{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}
+.page.home .xcard .btn.xcb{width:auto;margin:0;padding:.6rem 1.1rem;border-radius:var(--r-ctl);font:600 1.02rem var(--display);backdrop-filter:none}
+.page.home .xcard .btn.xcb svg,.page.home .xcard .btn.xcb small{display:none}
+.page.home .xcard .btn.xcb:first-child:not(.on){background:color-mix(in srgb,var(--a1) 80%,transparent);color:var(--ink);border-color:transparent}
+.xpills{display:flex;gap:.7rem;justify-content:flex-end}
+.page.home .btn.xpill:not(.hnews){width:auto;margin:0;padding:.5rem 1.05rem;border-radius:var(--r-pill);font:600 1rem var(--display);background:rgba(10,12,16,.55);border:0;box-shadow:inset 0 0 0 1px var(--line2)}
+.page.home .btn.xpill:not(.hnews) small{display:inline;margin:0 0 0 .5rem;color:var(--tx2);font:500 .95rem var(--display)}
+.page.home .btn.xpill:not(.hnews)>div{display:flex;align-items:baseline}
+/* A backdrop of the player's own (a picture, a video): a shade under the left side, the engine's name in Bahnschrift. */
+html.xcustom body.onhome .frame::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(5,6,10,.78),rgba(5,6,10,.35) 46%,transparent 70%)}
+html.xcustom .emotif .ew{font-family:Bahnschrift,var(--display);font-weight:700}
+/* Moteurs: the current engine's card wears its band, its header lit, and stands a little higher; the focus stays its own sign. */
+.ecard.chosen{transform:translateY(-.45rem)}
+.ecard.chosen::before{content:attr(data-cur);position:absolute;inset:0 0 auto 0;opacity:1;z-index:2;-webkit-mask:none;mask:none;mix-blend-mode:normal;padding:.55rem 1.2rem;border-radius:var(--r-card) var(--r-card) 0 0;
+  background:linear-gradient(100deg,var(--e-a1),color-mix(in srgb,var(--e-a1) 70%,#fff));
+  font:700 .95rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#0b0d12}
+.ecard.chosen{padding-top:3.5rem}
+.ecard.chosen{box-shadow:0 0 0 .14rem var(--e-a1),0 1.6rem 4rem -1rem rgba(var(--e-glow),.55)}
+/* The windows of the gestures: actions near what has the focus, the launcher's menu at the left, the quick settings and the
+   friends at the right, over a light veil. */
+.xso{position:fixed;inset:0;z-index:58;display:none;background:rgba(4,5,8,.38)}
+.xso.show{display:block}
+.xsbox{position:absolute;display:flex;flex-direction:column;min-width:26rem;max-width:34rem;max-height:84vh;padding:1rem;border-radius:var(--r-card);
+  background:rgba(16,19,26,.97);box-shadow:inset 0 0 0 1px var(--line2),0 2rem 5rem -1rem rgba(0,0,0,.8)}
+.xso.acts .xsbox,.xso.menu .xsbox{left:var(--padx);bottom:12rem}
+.xso.quick,.xso.friends{background:rgba(4,5,8,.62);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.xso.quick .xsbox,.xso.friends .xsbox{right:0;top:0;bottom:0;max-height:none;border-radius:0;width:min(30vw,36rem);max-width:none;padding:3.2rem 2rem 2rem;
+  background:rgba(16,18,24,.97);box-shadow:-1px 0 0 var(--line2),-2rem 0 5rem rgba(0,0,0,.45)}
+.xso.quick .xsbox{width:min(42vw,56rem)}
+.xsseg{display:inline-flex;gap:.2rem;padding:.25rem;border-radius:var(--r-ctl);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line2)}
+.xsseg i{font:600 1rem var(--display);font-style:normal;padding:.45rem .9rem;border-radius:calc(var(--r-ctl) - .2rem);color:var(--tx2);white-space:nowrap;cursor:pointer}
+.xsseg i.cur{background:var(--tx1);color:#0b0d12}.xsseg i.off{opacity:.35;text-decoration:line-through;cursor:default}
+.xsi.on .xsseg{box-shadow:inset 0 0 0 1px var(--line1,rgba(255,255,255,.3))}
+.xsbox h2{padding:.3rem .9rem .2rem;font:600 1.05rem var(--display);color:var(--tx2)}
+.xso.quick .xsbox h2,.xso.friends .xsbox h2{font:700 1.9rem/1.1 var(--display);color:var(--tx1);padding:0 .6rem}
+.xsbox>p{padding:0 .9rem .6rem;font:500 1rem var(--display);color:var(--tx3)}.xsbox>p:empty{display:none}
+.xso.quick .xsbox>p,.xso.friends .xsbox>p{padding:.4rem .6rem 1rem}
+.xslist{display:flex;flex-direction:column;gap:.15rem;min-height:0;overflow:hidden auto;scrollbar-width:none}
+.xsi{display:flex;align-items:center;justify-content:space-between;gap:1.4rem;padding:.85rem .9rem;border-radius:var(--r-ctl);cursor:pointer;color:var(--tx1)}
+.xsi .xsl{font:600 1.15rem var(--display);white-space:nowrap}.xsi .xsv{font:500 .98rem var(--display);color:var(--tx3);white-space:nowrap}
+.xsi.on{background:var(--fill2)}.xsi.on .xsv{color:var(--tx1)}
+.xsi.sep{margin-top:.5rem;position:relative}.xsi.sep::before{content:"";position:absolute;left:.9rem;right:.9rem;top:-.32rem;border-top:1px solid var(--line2)}
+.xsi.bad .xsl{color:var(--bad)}
+.xso.quick .xsi{padding:1rem .9rem}.xso.quick .xsi .xsv{color:var(--tx1);font-weight:600}
+.xsfoot{display:flex;gap:1.4rem;padding:.8rem .6rem 0;color:var(--tx2);font:500 1rem var(--display)}.xsfoot:empty{display:none}
+.xsfoot span{display:inline-flex;align-items:center;gap:.5rem}
+.xso.friends .flist{max-height:none;margin:0}.xso.friends .fl.cur{background:rgba(255,255,255,.09)}
+.xso.friends .fbtn{cursor:pointer}
+/* The friends in the top bar. */
+.xsfchip{display:none;align-items:center;gap:.55rem;padding:.4rem .9rem;border-radius:var(--r-pill);background:rgba(10,12,16,.45);box-shadow:inset 0 0 0 1px var(--line2);
+  font:600 .98rem var(--display);color:var(--tx2);cursor:pointer;white-space:nowrap}
+.xsfchip.on{display:inline-flex}.xsfchip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--tx3)}.xsfchip.live i{background:var(--ok);box-shadow:0 0 .6rem var(--ok)}
+/* The key bar in the mockup's order: ✕, ○, △, □, L1 R1, L2 R2. */
+.hints>#h-min{order:3}.hints>#h-sq{order:4}.hints>#h-pg{order:5}.hints>#h-l2{order:6}.hints>.fkh{order:7}.hints>.sp{order:8}.hints>#status{order:9}
+.hints #h-l2 kbd.xg+kbd.xg{margin-left:-.15em}
+.page.home .btn.eng{display:none}
+/* end lot x-struct */
 </style>
 </head>
 <body>
@@ -5090,6 +5194,284 @@ function xfSoon(snap){if(XF.q)return;XF.q=true;xfFrame(()=>{XF.q=false;try{const
 // The windows over the page take the frame away and give it back when they close.
 {const h=window.host;window.host=m=>{h(m);xfSoon();};}
 /* end lot x-fond */
+/* lot x-struct */
+// --- The structure of the mockup (lot 2): six pages in the top bar, each page's sections under its title (L2 R2), the same
+// gestures on every page (□ quick settings, △ the actions of what has the focus, Create / View / P the friends), the new
+// Jouer page and the current engine shown on Moteurs. The pages of before are regrouped here, not written again: each
+// section keeps its id, its lines and its drawing; what moves is which page it belongs to.
+// The six pages, in the mockup's order, and the page each section belongs to (a settings' group: Réglages).
+TABS.splice(0,TABS.length,"home","eng","mods","set","part","tools");
+Object.assign(TABOF,{saves:"part",ach:"part",shot:"part",bench:"tools",store:"tools",diag:"tools",mods:"mods",reco:"mods"});
+Object.assign(TABN,{home:"xsPlay",eng:"xsEng",mods:"xsMods",set:"xsSet",part:"xsPart",tools:"xsTools"});
+// The sections of a page in their order (Réglages: its groups in theirs), and their names in the strip under the title.
+const XSUBORD={mods:["mods","reco"],part:["saves","ach","shot"],tools:["bench","store","diag"]},
+  XSUBN={mods:"xsInst",reco:"xsReco",saves:"tabSaves",ach:"tabAch",shot:"tabShot",bench:"bnTab",store:"tabStore",diag:"xsDiag"};
+function xsSubs(t){t=t||tabNow();const L=SECS.map((s,i)=>s.tab===t?i:-1).filter(i=>i>=0),o=XSUBORD[t];
+  return o?L.sort((a,b)=>o.indexOf(SECS[a].id)-o.indexOf(SECS[b].id)):L;}
+const xsSubName=s=>XSUBN[s.id]?T(XSUBN[s.id]):s.name;
+// The section seen last on each page, where the page opens again (Réglages keeps its own, LASTSET).
+let XSLAST={},XSDIR=0;
+{const t0=tabSec;tabSec=function(t){if(t==="set")return t0(t);const L=xsSubs(t),i=SECS.findIndex(s=>s.id===XSLAST[t]&&s.tab===t);return i>=0?i:L.length?L[0]:t0(t);};}
+// The sections regrouped: Diagnostic made of the lines that tell about the PC and the pad and that prepare a report (they were in
+// Launcher), Recommandés beside Installés in Mods (the list is not published yet: said so, nothing invented), the engine at
+// start in Réglages › Jeu (the mockup's place for « Demander à chaque fois »), every section given its page.
+{const f=sections;sections=function(){const a=f(),sys=a.find(s=>s.id==="sys"),take=(s,ids)=>{const out=[];if(s)ids.forEach(id=>{const i=s.rows.findIndex(r=>r.id===id);if(i>=0)out.push(s.rows.splice(i,1)[0]);});return out;};
+  const diag=take(sys,["report","sysinfo","padinfo"]);diag.forEach(r=>{delete r.grp;});
+  const eng=a.find(s=>s.id==="eng"),game=a.find(s=>s.id==="game"),run=take(eng,["engrun"]);if(game)game.rows.unshift(...run);
+  // The launcher's sound line, also in the quick settings: its own toggle (the pad's □ opens the quick settings now).
+  const snd=sys&&sys.rows.find(r=>r.id==="snd");if(snd)snd.set=v=>{if((v==="1")!==MUTE){gMute();draw();}};
+  if(diag.length)a.push({id:"diag",name:T("xsDiag"),rows:diag});
+  a.push({id:"reco",name:T("xsReco"),rows:[{id:"reco_soon",info:true,label:T("xsRecoL"),about:T("xsRecoAbout"),val:()=>T("xsSoon")}]});
+  const out=a.filter(s=>s.rows.length);out.forEach(s=>{s.tab=TABOF[s.id]||"set";});return out;};}
+// L2 R2: the page's previous or next section, the page sliding once from that side; on Réglages its groups.
+function xsStep(d){const L=xsSubs(),j=L.indexOf(sec)+d;if(L.length<2||j<0||j>=L.length)return SND.no();POP=null;
+  const g=SECS[sec].tab==="set"&&zone==="groups";XSDIR=d;sec=L[j];rcur=0;zone=g?"groups":"list";SND.move();draw();}
+// L2 R2 on Jouer: the previous or next engine installed, written as Moteurs and Réglages write it; the engine's wipe follows.
+function xsEngStep(d){if(RUN||!manyEng())return SND.no();const ids=engIds(),i=ids.indexOf(engChosen()),n=i<0?(d>0?0:ids.length-1):(i+d+ids.length)%ids.length;
+  EDIR=[d<0?-1:1,Date.now()];engRunSet(ids[n]);SND.move();rebuild();}
+const xsBusy=()=>!S||!SECS.length||INTRO||!!ASK||NEWS||!!TOUR||SETUP||!!CAP||SHOTV>=0||OVER==="guide"||($("stage").classList&&$("stage").classList.contains("on"));
+// What L2 R2 do on the page shown ("" where they do nothing): the engine on Jouer, the groups on Réglages, the sections elsewhere.
+function xsL2(){const s=SECS[sec];if(!s)return "";if(s.id==="home")return manyEng()&&!RUN?"xsEngine":"";if(s.tab==="eng")return "";
+  return xsSubs().length>1?(s.tab==="set"?"xsGroup":"xsSection"):"";}
+
+// --- The windows of the gestures: the actions of what has the focus (△), the launcher's menu (○ on Jouer, the logo), the
+// quick settings (□) and the friends (Create, View, P). One at a time, over the page; ○ or the same button closes it.
+let XS={kind:"",cur:0,title:"",sub:"",items:[],at:null,back:null};
+(function(){if(typeof document.createElement!=="function"||!document.body)return;const o=document.createElement("div");o.id="xso";o.className="xso";
+  o.innerHTML='<div class="xsbox" id="xs-box"><h2 id="xs-h"></h2><p id="xs-s"></p><div class="xslist" id="xs-l"></div><div class="xsfoot" id="xs-f"></div></div>';
+  o.onmousedown=e=>{const b=$("xs-box");if(XS.kind&&b&&b.contains&&!b.contains(e.target))xsClose();};document.body.appendChild(o);})();
+// An engine's lines of the Moteurs page as actions: its own (install, update, warm-up, removal...), its settings, the test versions.
+function xsEngItems(e){const s=SECS.find(x=>x.id==="eng");if(!s)return [];const inst=engIds().includes(e),
+    ids=[...(EACTS[e]||[]).filter(i=>!/^ech:/.test(i)),...(ESETS[e]||[]),...(e==="vodka"?s.rows.filter(r=>/^vrt_/.test(r.id)).map(r=>r.id):[]),...(inst&&warmEng()===e?["warm"]:[]),"engbeta"];
+  return [...new Set(ids)].map(id=>s.rows.findIndex(r=>r.id===id)).filter(i=>i>=0&&!(s.rows[i].id==="engup"&&!ENG.installed)&&!s.rows[i].info).map(i=>{const r=s.rows[i];
+    return {id:r.id,label:()=>txt(r.label),val:()=>r.val?r.val():"",bad:/^(vodkarm|bgrm|mgrm)$/.test(r.id),act:()=>xsRowGo("eng",r.id)};})
+    // The removal last, apart.
+    .sort((a,b)=>a.bad-b.bad).map((x,i,a)=>(x.bad&&(i===0||!a[i-1].bad)?Object.assign(x,{sep:true}):x));}
+// A line of a page acted on from a window: its action at once, or its values opened where it is drawn.
+function xsRowGo(sid,id){const i=SECS.findIndex(s=>s.id===sid),r=i>=0&&SECS[i].rows.find(x=>x.id===id);if(!r)return SND.no();
+  if(!r.opts&&r.act)return r.act();if(sec!==i){sec=i;POP=null;}zone="list";rcur=SECS[i].rows.indexOf(r);draw();enter();}
+// △: the actions of what has the focus. On Jouer, the engine that starts (another engine for this time, and its own actions);
+// on Moteurs, the engine of the card or line in focus; on a capture, its removal. Nowhere else yet.
+function xsActs(){const s=SECS[sec],r=s&&s.rows[rcur]||{};if(!s||zone==="tabs"&&s.id!=="home")return null;
+  if(s.id==="home"){if(RUN||!engIds().length)return null;const e=engChosen(),items=[];
+    if(manyEng())items.push({id:"xs_other",label:()=>T("xsOther"),val:()=>T("xsNInst",engIds().length),act:xsOther,keep:true});
+    if(e)items.push(...xsEngItems(e).map((x,i)=>i===0&&items.length?Object.assign(x,{sep:true}):x));return items.length?{title:e?engName(e):T("xsPlay"),items}:null;}
+  if(s.id==="eng"){const e=r.ecard||Object.keys(EACTS).concat(Object.keys(ESETS)).find(k=>(EACTS[k]||[]).concat(ESETS[k]||[]).includes(r.id))||(/^vrt_/.test(r.id||"")?"vodka":"");
+    const items=e?xsEngItems(e):[];return items.length?{title:engName(e),items}:null;}
+  if(s.id==="shot"&&zone==="list"&&shotAt()>=0){const i=shotAt();return {title:txt(r.label),items:[{id:"xs_del",label:()=>T("askDelete"),bad:true,act:()=>shotDel(i)}]}}
+  return null;}
+// "Jouer avec un autre moteur…": the engines installed, the game started with the one chosen, this time only.
+function xsOther(){const ids=engIds();xsShow("acts",{title:T("xsOther"),sub:T("xsOtherSub"),items:ids.map(id=>({id:"xs_p:"+id,label:()=>engName(id),val:()=>id===engChosen()?T("xsCur"):"",act:()=>play(id)})),back:xsAct});}
+function xsAct(){const a=xsActs();if(!a)return SND.no();xsShow("acts",{title:a.title,sub:"",items:a.items});}
+// ○ on Jouer and the logo: the launcher itself (put down, its sounds, what is new, the tour, quit).
+function xsMenu(){xsShow("menu",{title:T("grpLauncher"),sub:"",items:[{id:"xs_min",label:()=>T("hMin"),act:mini},
+  {id:"xs_snd",label:()=>T(MUTE?"hUnmute":"hMute"),act:()=>{gMute();draw();}},{id:"xs_news",label:()=>T("news"),act:()=>{SND.open();newsOpen();}},
+  {id:"xs_help",label:()=>T("xsHelp"),act:()=>{if(RUN)return SND.no();tourStart(false);}},{id:"xs_quit",sep:true,bad:true,label:()=>T(RUN?"gClose":"xsQuit"),act:homeQuit}]});}
+// □: the quick settings, the same lines as Réglages (their own values and their own writing), for the engine that starts.
+const XSQ=["console","vpro","resolution","upscaler","upscaler_mode","frame_generation","frame_generator","frame_rate","snd"];
+function xsQuickItems(){const all=SECS.flatMap(s=>s.rows);return XSQ.map(id=>all.find(r=>r.id===id)).filter(r=>r&&r.opts&&r.get).map(r=>({id:"xq:"+r.id,row:r,label:()=>txt(r.label),
+    val:()=>r.val?r.val():"",opts:true})).concat([{id:"xs_all",label:()=>T("xsAll"),act:()=>goTab("set"),sep:true}]);}
+function xsQuick(){const e=engChosen();xsShow("quick",{title:T("xsQuick"),sub:e?T("xsQFor",engName(e)):T("xsQNext"),items:xsQuickItems()});}
+// One value further (left: one back), the line's own way of writing it; a value that cannot be chosen is stepped over.
+function xsQStep(it,d){const r=it.row;if(r.closed&&r.closed()){SND.no();return setStatus("larpRun");}const o=r.opts().filter(v=>!v[3]),i=o.findIndex(v=>v[0]===r.get()),n=i+d;
+  if(!o.length)return SND.no();const to=n<0||n>=o.length?(d>0?0:o.length-1):n;if(o[to][0]===r.get())return SND.no();r.set(o[to][0]);SND.move();draw();}
+// The friends: the panel of before, over any page.
+function xsFriends(){xsShow("friends",{title:T("frTitle"),sub:T("xsOnDiscord"),items:[]});}
+function xsShow(kind,o){const was=XS.kind;XS={kind,cur:0,title:o.title||"",sub:o.sub||"",items:o.items||[],back:o.back||null,at:XS.at};
+  if(kind==="acts"&&!was){const el=ROWEL[rcur];XS.at=el&&el.getBoundingClientRect?el.getBoundingClientRect():null;}if(kind!=="acts")XS.at=null;
+  XS.cur=0;if(kind==="friends")FRC=0;const box=$("xs-box");if(box&&box.animate&&!was&&motionLevel()==="full")try{box.animate([{opacity:0,transform:"translateY(.6rem)"},{opacity:1,transform:"none"}],{duration:200,easing:"cubic-bezier(.2,.8,.2,1)"});}catch(e){}
+  SND.open();xsRender();xfSoon(true);keyLine();}
+function xsClose(quiet){if(!XS.kind)return;XS={kind:"",cur:0,title:"",sub:"",items:[],at:null,back:null};const o=$("xso");if(o&&o.classList)o.className="xso";if(!quiet)SND.back();draw();}
+function xsRender(){const o=$("xso");if(!o||!o.classList)return;o.className="xso"+(XS.kind?" show "+XS.kind:"");if(!XS.kind)return;
+  $("xs-h").textContent=XS.title;$("xs-s").textContent=XS.sub;const l=$("xs-l");
+  if(XS.kind==="friends"){FRC=Math.max(0,Math.min(FRC,frN()-1));const h=FR.state==="off"?'<p class="fsay">'+kesc(T("xsFrOff"))+'</p>':frBody();if(l._h!==h){l.innerHTML=h;l._h=h;}
+    const b=l.querySelector&&l.querySelector(".fbtn");if(b)b.onclick=()=>frAct();const c=l.querySelector&&l.querySelector(".fl.cur");if(c&&c.scrollIntoView)c.scrollIntoView({block:"nearest"});}
+  else{l._h="";l.innerHTML="";XS.items.forEach((it,i)=>{const d=vEl("div","xsi"+(it.sep?" sep":"")+(it.bad?" bad":"")+(i===XS.cur?" on":""),null,l);
+    if(it.opts){vEl("b","xsl",txt(it.label),d);const r=it.row,o=r.opts(),g=r.get();
+      // A few short values: all of them, the one in use lit (the mockup's segments); a long list: the value between ‹ ›.
+      if(o.length<=6&&o.reduce((n,v)=>n+String(v[1]).length+3,0)<=48){const sg=vEl("span","xsseg",null,d);o.forEach(v=>{const b=vEl("i",(v[0]===g?"cur":"")+(v[3]?" off":""),v[1],sg);
+          b.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();XS.cur=i;if(v[3]||v[0]===g||(r.closed&&r.closed()))return SND.no();r.set(v[0]);SND.move();draw();};});}
+      else vEl("span","xsv",(i===XS.cur?"‹ ":"")+it.val()+(i===XS.cur?" ›":""),d);}
+    else{vEl("b","xsl",txt(it.label),d);const v=it.val?it.val():"";if(v)vEl("span","xsv",v,d);}
+    d.onmouseenter=()=>{if(XS.cur!==i){XS.cur=i;SND.move();xsRender();xfSoon();}};d.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();XS.cur=i;xsGo();};});}
+  const f=$("xs-f");if(f)f.innerHTML=XS.kind==="quick"?'<span><kbd class="xg">'+xg("lr")+'</kbd>'+kesc(T("xsChange"))+'</span>':"";
+  const bx=$("xs-box");if(bx&&bx.style){if(XS.kind==="acts"&&XS.at){const H=typeof innerHeight==="number"?innerHeight:1080,W=typeof innerWidth==="number"?innerWidth:1920,h=bx.offsetHeight||300,w=bx.offsetWidth||400;
+      bx.style.left=Math.round(Math.max(16,Math.min(W-w-16,XS.at.left)))+"px";bx.style.top=Math.round(Math.max(16,Math.min(H-h-16,XS.at.top+XS.at.height/2-h/2)))+"px";bx.style.bottom="auto";}
+    else{bx.style.left="";bx.style.top="";bx.style.bottom="";}}}
+function xsGo(){const it=XS.items[XS.cur];if(XS.kind==="friends")return frAct();if(!it)return SND.no();if(it.opts)return xsQStep(it,1);
+  if(it.keep)return it.act();const k=XS.kind;xsClose(true);SND.pick();if(k)it.act();}
+function xsNav(k){const n=XS.items.length;
+  if(k==="b"){if(XS.back){const b=XS.back;XS.kind="";SND.back();return b();}return xsClose();}
+  if((k==="mute"&&XS.kind==="quick")||(k==="min"&&XS.kind==="acts")||(k==="share"&&XS.kind==="friends"))return xsClose();
+  if(k==="mute")return (xsClose(true),xsQuick());if(k==="share")return (xsClose(true),xsFriends());if(k==="min"&&XS.kind!=="acts"){xsClose(true);return xsAct();}
+  if(XS.kind==="friends"){if((k==="down"&&FRC<frN()-1)||(k==="up"&&FRC>0)){FRC+=k==="down"?1:-1;SND.move();xsRender();return xfSoon();}if(k==="a")return frAct();return SND.no();}
+  if(k==="up"||k==="down"){if(!n)return SND.no();const c=XS.cur+(k==="down"?1:-1);if(c<0||c>=n)return SND.no();XS.cur=c;SND.move();xsRender();return xfSoon();}
+  if((k==="left"||k==="right")&&XS.kind==="quick"){const it=XS.items[XS.cur];return it&&it.opts?xsQStep(it,k==="right"?1:-1):SND.no();}
+  if(k==="a")return xsGo();
+  if(["lb","rb","l2","r2"].includes(k)){xsClose(true);return nav(k);}return SND.no();}
+// The friends' times counted again each minute in the window too.
+{const f0=frFill;frFill=function(){f0.apply(this,arguments);if(XS.kind==="friends")xsRender();};}
+// The window's own answers redraw it (the friends told again by the host, a value changed).
+{const h=window.host;window.host=m=>{h(m);if(XS.kind&&m&&m.type==="friends")xsRender();};}
+// The focus frame goes to the window's line in focus while one is open.
+{const t0=xfTarget;xfTarget=function(){if(XS.kind){if(INTRO||ASK||NEWS||TOUR)return null;const l=$("xs-l");if(!l||!l.querySelectorAll)return null;
+  return XS.kind==="friends"?l.querySelector(".fl.cur"):l.querySelectorAll(".xsi")[XS.cur]||null;}return t0.apply(this,arguments);};}
+{const d0=draw;draw=function(){const r=d0.apply(this,arguments);try{if(XS.kind)xsRender();}catch(e){}return r;};}
+
+// --- The gestures: the pad's L2 R2 and Create / View, the keyboard's PgUp PgDn and P; □ △ ○ given their meaning of the mockup.
+{const n0=nav;nav=function(k){if(XS.kind&&!ASK&&!NEWS&&!TOUR)return xsNav(k);
+  const nw=["l2","r2","share"].includes(k);if(xsBusy()){if(nw)return SND.no();return n0.apply(this,arguments);}
+  const s=SECS[sec];
+  if(k==="l2"||k==="r2"){const d=k==="r2"?1:-1;if(zone==="opts")zone="list";if(s.id==="home")return xsEngStep(d);if(s.tab==="eng")return SND.no();return xsStep(d);}
+  if(k==="share")return xsFriends();
+  if(k==="mute")return xsQuick();
+  if(k==="min")return xsAct();
+  // ○ on Jouer opens the launcher's menu (over a running game it goes back to the game, as before).
+  if(k==="b"&&s.id==="home"&&OVER!=="home"&&(zone==="list"||zone==="tabs"))return xsMenu();
+  // ✕ on the current engine's card goes to Jouer; on another installed one it makes it the current engine.
+  if(k==="a"&&s.id==="eng"&&zone==="list"){const r=s.rows[rcur]||{};if(r.ecard&&engIds().includes(r.ecard)&&engChosen()===r.ecard&&manyEng()){SND.move();return goTab("home");}}
+  return n0.apply(this,arguments);};}
+{const p0=padLook;padLook=function(){p0();try{const p=PAD;if(!p||!padFocus()||INTRO)return;const b=i=>p.buttons[i]&&p.buttons[i].pressed,st={l2:b(6),r2:b(7),share:b(8)};
+  for(const k in st){if(!st[k]){delete held[k];continue;}if(!held[k]){held[k]={next:Infinity};nav(k);}}}catch(e){}};}
+// On the document, so it is heard before the page's own keys on the window (which take PageUp PageDown for the pages).
+if(typeof document.addEventListener==="function")document.addEventListener("keydown",e=>{if(CAP||e.ctrlKey||e.altKey||e.metaKey)return;
+  const k=({PageUp:"l2",PageDown:"r2",p:"share",P:"share"})[e.key];if(!k)return;if(e.key.length===1&&e.keyCode)LEARN[e.keyCode]=e.key.toUpperCase();
+  e.preventDefault();if(e.stopPropagation)e.stopPropagation();USED="key";ptrAway();nav(k);},true);
+// The engine made current from Moteurs: told, as the mockup's toast.
+{const c0=engChoose;engChoose=function(id){const was=engChosen(),r=c0.apply(this,arguments);if(engChosen()!==was&&engChosen()===id){STK=null;$("status").textContent=T("xsNowEng",engName(id));}return r;};}
+
+// --- Jouer: the verdict (the home screen's state in one word, its reason under it), the plate (JOUER, the engine and its
+// place among those installed), the setup in one line, what waits for the player as cards on the right (an update, the
+// shaders, the last run that ended with an error), what is new as a pill above, the friends as a pill. The engine's own
+// selector and its line under Play go: L2 R2 and Moteurs choose it now.
+const XSVERD={hsReady:"xsVReady",hsRun:"xsVRun",hsWarm:"xsVWarm",hsShaders:"xsVPrep",vwNeed:"xsVPrep",hsUpdate:"xsVUpd",hsNoEngine:"xsVInst",hsNoGame:"xsVGame"};
+let XCRASH=null;
+{const h=window.host;window.host=m=>{if(m&&m.type==="finished")XCRASH=m.code&&!m.asked&&m.code!==0?{code:m.code,eng:PLAYENG||engChosen()}:null;if(m&&m.type==="launch")XCRASH=null;h(m);};}
+{const hr=homeRows;homeRows=function(){let r=hr().filter(x=>x.id!=="engsel"&&x.id!=="friends");
+  const main=r.findIndex(x=>x.main),ach=r.findIndex(x=>x.id==="achnext");if(main>=0&&ach>main+1){const [a]=r.splice(ach,1);r.splice(main+1,0,a);}
+  const news=r.findIndex(x=>x.id==="news"),add=[];
+  const xc=XCRASH;if(xc&&!RUN&&!WARMING)add.push({id:"xcrash",icon:"stop",label:()=>T("logs"),sub:()=>"",head:()=>[T("xsCrash",engName(xc.eng)||"Larp"),T("xsCrashSub",xc.code)],
+    act:()=>xsRowGo("eng","logs")},{id:"xcrashok",icon:"later",label:()=>T("xsOk"),sub:()=>"",act:()=>{SND.back();XCRASH=null;rebuild();}});
+  if(!RUN&&!WARMING&&LATEST&&!LATEST.error&&ENG.installed&&!eSame()&&!r.some(x=>x.id==="selfnow"))add.push({id:"xeupd",icon:"warm",label:()=>T("xsSeeEng"),sub:()=>"",
+    head:()=>[T("xsEUpd","Larp "+LATEST.tag),T("xsEUpdSub")],act:()=>{const i=SECS.findIndex(s=>s.id==="eng");if(i<0)return SND.no();sec=i;zone="list";rcur=Math.max(0,SECS[i].rows.findIndex(x=>x.id==="ec:larp"));SND.move();draw();}});
+  r.splice(news<0?r.length:news,0,...add);
+  if(!RUN&&frOn())r.push({id:"frpill",icon:"trophy",label:()=>T("frTitle"),sub:()=>FR.state==="ok"?T("frPlaying",FR.items.filter(x=>x.playing).length):"",act:xsFriends});
+  return r;};}
+// The home screen drawn as the mockup: the cards moved to the right, the pills set, the plate and the verdict added.
+function xsHome(){const s=SECS[sec],st=$("rows"),hs=$("hside");if(!st||!hs||!st.insertAdjacentHTML)return;
+  st.insertAdjacentHTML("afterbegin",'<div class="xverd" id="xverd"><div class="xvtop" id="xv-top"></div><h1 id="xv-w"></h1><p id="xv-r"></p></div>');
+  const pills=vEl("div","xpills",null,hs),cards=vEl("div","xcards",null,null);hs.insertBefore(cards,pills);
+  let card=null;s.rows.forEach((r,i)=>{const d=ROWEL[i];if(!d)return;
+    if(r.id==="news"){d.classList.add("xpill");$("xv-top").appendChild(d);card=null;return;}
+    if(r.id==="frpill"){d.classList.add("xpill");pills.appendChild(d);card=null;return;}
+    if(r.main||HSMALL.includes(r.id)||r.id==="eatt"){card=null;return;}
+    if(r.head){card=vEl("div","xcard",null,cards);if(d.note)card.appendChild(d.note);card._b=vEl("div","xcbtns",null,card);}
+    if(card){d.classList.add("xcb");card._b.appendChild(d);}});
+  const pl=st.querySelector(".playline");if(pl){const p=vEl("div","xplate",null,pl);p.id="xplate";p.innerHTML='<b id="xp-n"></b><small id="xp-c"></small>';p.onclick=()=>{SND.move();goTab("eng");};
+    const hst=pl.querySelector(".hstate");if(hst)st.insertBefore(hst,pl.nextSibling);}}
+function xsHomeDraw(){const s=SECS[sec];if(!s||s.id!=="home")return;const [hk]=homeState(),w=$("xv-w"),r=$("xv-r");if(!w)return;
+  w.textContent=T(XSVERD[hk]||"xsVReady");r.textContent=T(hk,PROPOSE?num(PROPOSE[0]):"");
+  const e=engChosen(),ids=engIds(),pn=$("xp-n"),pc=$("xp-c"),p=$("xplate");
+  if(p&&p.classList)p.classList.toggle("gone",!ids.length||!s.rows.some(x=>x.id==="play"));
+  if(pn)pn.textContent=e?engName(e):T("engRunAsk");if(pc)pc.textContent=e?T("xsOneOf",ids.indexOf(e)+1,ids.length):T("xsNInst",ids.length);
+  const sm=$("sum");if(sm&&sm.appendChild){sm.innerHTML="";const res=lget("resolution"),m=xsModsOn(e),it=summary();
+    if(res&&res.value!=="default")it.splice(1,0,lv(res.value));if(m!=null)it.push(T("xsModsOn",m));
+    it.forEach(x=>vEl("span","",x,sm));const q=vEl("span","xsq",null,sm);q.innerHTML='<kbd class="xg">'+xg("x")+'</kbd>'+kesc(T("xsTune"));q.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();xsQuick();};}
+  const H=document.documentElement;if(H&&H.classList)H.classList.toggle("xcustom",!!(COVOWN||VID));}
+// The mods turned on for the engine that starts (Larp's when its mods are loaded; the others' own folders).
+function xsModsOn(e){if(!e)return null;if(e==="larp")return S.display.larp_mods==="off"?0:MODS.length?MODS.filter(m=>m[1]).length:null;const l=OMODS[e];return l&&l.length?l.filter(m=>m[1]).length:null;}
+// Moteurs: the current engine's card marked (its band), the strip's line saying which one it is.
+function xsEngPage(){(ROWEL||[]).forEach(c=>{if(c&&c._f&&c.setAttribute)c.setAttribute("data-cur","✓ "+T("xsCurEng"));});}
+{const p0=page;page=function(still){const d=XSDIR;XSDIR=0;const r=p0.apply(this,arguments);const s=SECS[sec],pg=$("page");
+  try{if(s.id==="home")xsHome();if(s.id==="eng")xsEngPage();}catch(e){}
+  // A section of the same page: one short slide from its side, nothing else coming in again.
+  if(d&&!still&&pg&&pg.classList){pg.classList.remove("swap");xfQuiet(pg);if(motionLevel()==="full"&&typeof pg.animate==="function")try{
+    pg.animate([{opacity:.2,transform:"translateX("+(d>0?"3rem":"-3rem")+")"},{opacity:1,transform:"none"}],{duration:260,easing:"cubic-bezier(.2,.8,.2,1)"});}catch(e){}}
+  return r;};}
+
+// --- Under the top bar: the page's title, its sections (L2 R2) or its line, kept from one drawing to the next.
+(function(){const tb=$("tabs");if(!tb||typeof tb.insertAdjacentElement!=="function"||$("xsub"))return;const d=document.createElement("div");d.id="xsub";d.className="xsub";
+  d.innerHTML='<h1 id="xs-t"></h1><div class="xsst" id="xs-st"></div><p id="xs-d"></p>';tb.insertAdjacentElement("afterend",d);})();
+function xsSubDraw(){const b=$("xsub");if(!b||!b.classList||!S||!SECS.length)return;const s=SECS[sec],t=s.tab;b.classList.toggle("gone",t==="home");if(t==="home")return;
+  const L=xsSubs(t),strip=$("xs-st"),k=t+"|"+L.map(i=>SECS[i].id).join()+"|"+lang()+"|"+xgPad();
+  $("xs-t").textContent=T(TABN[t]);
+  if(strip._k!==k){strip._k=k;strip.innerHTML="";if(L.length>1&&t!=="set"){vEl("kbd","xg",null,strip).innerHTML=xg("l2");
+      L.forEach(i=>{const p=vEl("span","xst",xsSubName(SECS[i]),strip);p._i=i;p.onclick=()=>{if(sec===i)return SND.no();XSDIR=i>sec?1:-1;sec=i;rcur=0;zone="list";SND.move();draw();};});
+      vEl("kbd","xg",null,strip).innerHTML=xg("r2");}}
+  [...(strip.children||[])].forEach(p=>{if(p._i!=null)p.classList.toggle("cur",p._i===sec);});
+  const e=engChosen(),n=engIds().length,all=engList().length,line=t==="eng"?(e?T("xsEngLine",engName(e),n,all):T("xsEngLine0",n,all)):t==="set"?T("xsSetLine",e?engName(e):"Larp"):"",dd=$("xs-d");
+  if(t==="set"){const h=kesc(line)+' <kbd class="xg">'+xg("l2")+'</kbd><kbd class="xg">'+xg("r2")+'</kbd> '+kesc(T("xsGroupW"));if(dd._h!==h){dd.innerHTML=h;dd._h=h;}}
+  else if(t==="eng"){const h=kesc(line).replace("{x}",'<kbd class="xg">'+xg("a")+'</kbd>');if(dd._h!==h){dd.innerHTML=h;dd._h=h;}}else{dd.textContent="";dd._h="";}}
+{const d0=draw;draw=function(){const r=d0.apply(this,arguments);try{if(S&&SECS.length){const s=SECS[sec];if(s.tab!=="set")XSLAST[s.tab]=s.id;xsSubDraw();xsHomeDraw();}}catch(e){}return r;};}
+// The friends in the top bar: who plays, a click opens the panel. The logo opens the launcher's menu.
+(function(){const pad=$("pad");if(!pad||!pad.parentNode||typeof pad.insertAdjacentElement!=="function"||$("xsfchip"))return;const c=document.createElement("span");c.id="xsfchip";c.className="xsfchip";
+  pad.insertAdjacentElement("beforebegin",c);c.onclick=()=>{if(!xsBusy()){POP=null;xsFriends();}};
+  const br=document.querySelector&&document.querySelector(".top .brand");if(br)br.onclick=()=>{if(!xsBusy()&&!XS.kind)xsMenu();};})();
+function xsChip(){const c=$("xsfchip");if(!c||!c.classList)return;const on=FR.state!=="off"&&!RUN;c.classList.toggle("on",on);if(!on)return;
+  const n=FR.state==="ok"?FR.items.filter(x=>x.playing).length:0,t=n?T("xsFrIn",n):T("frTitle");if(c._t!==t){c._t=t;c.innerHTML='<i></i>'+kesc(t);}c.classList.toggle("live",n>0);}
+{const d0=draw;draw=function(){const r=d0.apply(this,arguments);try{xsChip();}catch(e){}return r;};}
+
+// --- The key bar: ✕, ○, △ Actions where there are some, □ Réglages rapides, L1 R1 Pages, L2 R2 where they do something.
+(function(){const x=$("k-x"),y=$("h-min"),pg=$("h-pg");if(x&&x.parentNode){const p=x.parentNode;if(p.classList){p.classList.remove("xold","xsep");}p.id="h-sq";}if(y&&y.classList)y.classList.remove("xold","xsep");
+  if(pg&&typeof pg.insertAdjacentElement==="function"&&!$("h-l2")){const s=document.createElement("span");s.id="h-l2";s.innerHTML='<kbd class="lr xg" id="xk-l2"></kbd><kbd class="lr xg" id="xk-r2"></kbd><span id="h-l2t"></span>';pg.insertAdjacentElement("afterend",s);}
+  XGIDS.push(["xk-l2","l2"],["xk-r2","r2"]);xgPaint();})();
+{const kl=keyLine;keyLine=function(){kl.apply(this,arguments);try{const s=S&&SECS[sec],set=(id,t)=>{const e=$(id);if(e)e.textContent=t;},show=(id,on)=>{const e=$(id);if(e&&e.style)e.style.display=on?"":"none";};
+  if(!s)return;const r=s.rows[rcur]||{};
+  if(s.id==="home"&&OVER!=="home"&&!RUN&&zone!=="opts")set("h-b",T("xsMenu"));
+  if(s.id==="eng"&&zone==="list"&&r.ecard&&engIds().includes(r.ecard)&&manyEng())set("h-a",T(engChosen()===r.ecard?"xsGoPlay":"xsPlayWith"));
+  if(XS.kind&&XS.kind!=="friends"){const it=XS.items[XS.cur];set("h-a",T(it&&it.opts?"hChange":"hChoose"));set("h-b",T("hBack"));const ka=$("k-a"),p=ka&&ka.parentNode;if(p&&p.style)p.style.display="";show("h-bk",true);}
+  if(XS.kind==="friends"){const ka=$("k-a"),p=ka&&ka.parentNode;if(FR.state==="unlinked")set("h-a",T("frLink"));if(p&&p.style)p.style.display=FR.state==="unlinked"?"":"none";set("h-b",T("hBack"));}
+  set("h-y",T("xsActs"));show("h-min",!XS.kind&&!!xsActs());set("h-snd",T("xsQuick"));
+  const l2=xsL2();show("h-l2",!!l2&&!XS.kind);set("h-l2t",l2?T(l2):"");}catch(e){}};}
+xfBar=function(){const out=[],shown=id=>{const e=$(id);return !!e&&!(e.style&&e.style.display==="none");},ka=$("k-a"),pa=ka&&ka.parentNode;
+  if(!(pa&&pa.style&&pa.style.display==="none"))out.push(["a",$("h-a").textContent]);
+  if(shown("h-bk"))out.push(["b",$("h-b").textContent]);
+  if(shown("h-min"))out.push(["y",$("h-y").textContent]);
+  out.push(["x",$("h-snd").textContent]);
+  if(S&&SECS.length&&tabsShown().length>1&&!CAP)out.push(["lr",T("xfPages")]);
+  if(shown("h-l2"))out.push(["l2",$("h-l2t").textContent]);
+  return out;};
+
+Object.assign(I18N.fr,{xsPlay:"Jouer",xsEng:"Moteurs",xsMods:"Mods",xsSet:"Réglages",xsPart:"Ma partie",xsTools:"Outils",
+  xsInst:"Installés",xsReco:"Recommandés",xsDiag:"Diagnostic",xsRecoL:"La liste n'est pas encore publiée",xsSoon:"Bientôt",
+  xsRecoAbout:"Les mods recommandés seront choisis par l'auteur du launcher, chacun avec sa source vérifiée. La liste n'est pas encore publiée : rien n'est proposé ici pour l'instant. Tes mods sont dans Installés.",
+  xsQuick:"Réglages rapides",xsActs:"Actions",xsMenu:"Menu",xsEngine:"Moteur",xsSection:"Section",xsGroup:"Groupe",xsGroupW:"groupe",xsChange:"Changer la valeur",
+  xsOther:"Jouer avec un autre moteur…",xsOtherSub:"Pour cette partie seulement",xsNInst:"{0} installés",xsOneOf:"{0} sur {1}",xsCur:"Moteur actuel",
+  xsHelp:"Aide et premiers pas",xsQuit:"Quitter le launcher",xsAll:"Tous les réglages",xsQFor:"Pour {0} · au prochain lancement",xsQNext:"Au prochain lancement",
+  xsOnDiscord:"Sur Discord",xsFrOff:"L'activité Discord est coupée : Réglages › Launcher › Activité Discord la met en marche.",xsFrIn:"{0} en jeu",
+  xsVReady:"Prêt",xsVRun:"En jeu",xsVWarm:"Préparation",xsVPrep:"À préparer",xsVUpd:"À mettre à jour",xsVInst:"À installer",xsVGame:"Jeu introuvable",
+  xsCrash:"{0} s'est fermé sur une erreur",xsCrashSub:"La dernière partie s'est arrêtée avec le code {0}. Le journal du moteur dit pourquoi.",xsOk:"Compris",
+  xsEUpd:"{0} est disponible",xsEUpdSub:"Le moteur se met à jour depuis Moteurs. Tes réglages et tes sauvegardes restent.",xsSeeEng:"Voir le moteur",
+  xsModsOn:"{0} mods actifs",xsTune:"Régler",xsCurEng:"Moteur actuel",xsNowEng:"{0} est maintenant le moteur actuel.",xsGoPlay:"Aller sur Jouer",xsPlayWith:"Jouer avec ce moteur",
+  xsEngLine:"{0} est le moteur actuel · {x} sur le nom d'une carte pour le choisir · {1} installés sur {2}",xsEngLine0:"Aucun moteur choisi · {x} sur le nom d'une carte pour le choisir · {0} installés sur {1}",
+  xsSetLine:"Pour {0} (le moteur se change sur Jouer) ·"});
+Object.assign(I18N.en,{xsPlay:"Play",xsEng:"Engines",xsMods:"Mods",xsSet:"Settings",xsPart:"My game",xsTools:"Tools",
+  xsInst:"Installed",xsReco:"Recommended",xsDiag:"Diagnostics",xsRecoL:"The list is not published yet",xsSoon:"Soon",
+  xsRecoAbout:"The recommended mods will be chosen by the launcher's author, each with a verified source. The list is not published yet: nothing is offered here for now. Your mods are in Installed.",
+  xsQuick:"Quick settings",xsActs:"Actions",xsMenu:"Menu",xsEngine:"Engine",xsSection:"Section",xsGroup:"Group",xsGroupW:"group",xsChange:"Change the value",
+  xsOther:"Play with another engine…",xsOtherSub:"For this session only",xsNInst:"{0} installed",xsOneOf:"{0} of {1}",xsCur:"Current engine",
+  xsHelp:"Help and first steps",xsQuit:"Quit the launcher",xsAll:"All settings",xsQFor:"For {0} · at the next start",xsQNext:"At the next start",
+  xsOnDiscord:"On Discord",xsFrOff:"Discord activity is off: Settings › Launcher › Discord activity turns it on.",xsFrIn:"{0} in game",
+  xsVReady:"Ready",xsVRun:"In game",xsVWarm:"Preparing",xsVPrep:"To prepare",xsVUpd:"To update",xsVInst:"To install",xsVGame:"Game not found",
+  xsCrash:"{0} closed on an error",xsCrashSub:"The last session stopped with code {0}. The engine's log tells why.",xsOk:"Got it",
+  xsEUpd:"{0} is available",xsEUpdSub:"The engine updates from Engines. Your settings and saves stay.",xsSeeEng:"See the engine",
+  xsModsOn:"{0} mods on",xsTune:"Adjust",xsCurEng:"Current engine",xsNowEng:"{0} is now the current engine.",xsGoPlay:"Go to Play",xsPlayWith:"Play with this engine",
+  xsEngLine:"{0} is the current engine · {x} on a card's name to choose it · {1} installed of {2}",xsEngLine0:"No engine chosen · {x} on a card's name to choose it · {0} installed of {1}",
+  xsSetLine:"For {0} (the engine is changed on Play) ·"});
+Object.assign(I18N.es,{xsPlay:"Jugar",xsEng:"Motores",xsMods:"Mods",xsSet:"Ajustes",xsPart:"Mi partida",xsTools:"Herramientas",
+  xsInst:"Instalados",xsReco:"Recomendados",xsDiag:"Diagnóstico",xsRecoL:"La lista aún no está publicada",xsSoon:"Pronto",
+  xsRecoAbout:"Los mods recomendados los elegirá el autor del launcher, cada uno con su fuente verificada. La lista aún no está publicada: por ahora no se propone nada aquí. Tus mods están en Instalados.",
+  xsQuick:"Ajustes rápidos",xsActs:"Acciones",xsMenu:"Menú",xsEngine:"Motor",xsSection:"Sección",xsGroup:"Grupo",xsGroupW:"grupo",xsChange:"Cambiar el valor",
+  xsOther:"Jugar con otro motor…",xsOtherSub:"Solo para esta partida",xsNInst:"{0} instalados",xsOneOf:"{0} de {1}",xsCur:"Motor actual",
+  xsHelp:"Ayuda y primeros pasos",xsQuit:"Salir del launcher",xsAll:"Todos los ajustes",xsQFor:"Para {0} · en el próximo inicio",xsQNext:"En el próximo inicio",
+  xsOnDiscord:"En Discord",xsFrOff:"La actividad de Discord está desactivada: Ajustes › Launcher › Actividad en Discord la activa.",xsFrIn:"{0} jugando",
+  xsVReady:"Listo",xsVRun:"Jugando",xsVWarm:"Preparando",xsVPrep:"Por preparar",xsVUpd:"Por actualizar",xsVInst:"Por instalar",xsVGame:"Juego no encontrado",
+  xsCrash:"{0} se cerró con un error",xsCrashSub:"La última partida se detuvo con el código {0}. El registro del motor dice por qué.",xsOk:"Entendido",
+  xsEUpd:"{0} está disponible",xsEUpdSub:"El motor se actualiza desde Motores. Tus ajustes y partidas se conservan.",xsSeeEng:"Ver el motor",
+  xsModsOn:"{0} mods activos",xsTune:"Ajustar",xsCurEng:"Motor actual",xsNowEng:"{0} es ahora el motor actual.",xsGoPlay:"Ir a Jugar",xsPlayWith:"Jugar con este motor",
+  xsEngLine:"{0} es el motor actual · {x} en el nombre de una tarjeta para elegirlo · {1} instalados de {2}",xsEngLine0:"Ningún motor elegido · {x} en el nombre de una tarjeta para elegirlo · {0} instalados de {1}",
+  xsSetLine:"Para {0} (el motor se cambia en Jugar) ·"});
+/* end lot x-struct */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

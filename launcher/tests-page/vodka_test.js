@@ -73,8 +73,9 @@ for(const lang of ["fr","en","es"]){
   host({type:"discord",status:"on",user:"Kaylan"});ok(dval().endsWith("Kaylan"),lang+" discord linked "+dval());
   R(`${drow}.set("0")`);ok(last().cmd==="discord_set"&&last().on===false&&dval()===R(`T("dscOff")`),lang+" discord off again");}
   // Both engines: the three rows, and a start asks which one. B leaves the question without starting.
-  ok(["engrun"].every(i=>ids_().includes(i))&&["trflv","trfvl"].every(i=>R(`sections().find(s=>s.id==="saves").rows.some(r=>r.id==="${i}")`)),lang+" rows with both "+J(ids_()));
-  ok(val("engrun")===WANT[lang][3],lang+" asks by default: "+val("engrun"));
+  // The engine at the start: in Réglages › Jeu since lot x-struct (Moteurs before).
+  ok(R(`sections().find(s=>s.id==="game").rows.some(r=>r.id==="engrun")`)&&["trflv","trfvl"].every(i=>R(`sections().find(s=>s.id==="saves").rows.some(r=>r.id==="${i}")`)),lang+" rows with both "+J(ids_()));
+  ok(R(`sections().flatMap(s=>s.rows).find(r=>r.id==="engrun").val()`)===WANT[lang][3],lang+" asks by default: "+R(`sections().flatMap(s=>s.rows).find(r=>r.id==="engrun").val()`));
   clear();R(`play()`);ok(R(`!!ASK`)&&ids["a-title"].textContent===WANT[lang][2]&&!sent.some(m=>m.cmd==="launch"),lang+" asked which engine "+ids["a-title"].textContent);
   ok(ids["a-yes"].textContent==="Vodka"&&ids["a-no"].textContent==="Larp",lang+" the two answers");
   R(`askNav("b")`);ok(!R(`!!ASK`)&&!sent.some(m=>m.cmd==="launch")&&!R(`RUN`),lang+" B starts nothing");
@@ -85,9 +86,9 @@ for(const lang of ["fr","en","es"]){
   R(`RESTART=true`);clear();R(`RUN=false`);host({type:"idle"});ok(!R(`!!ASK`)&&last().cmd==="launch"&&last().engine==="vodka",lang+" restart keeps the engine "+J(last()));
   host({type:"idle"});R(`RUN=false`);
   // The engine fixed in the settings: no question.
-  R(`${row("engrun")}.set("vodka")`);ok(R(`S.display.engine_run`)==="vodka"&&last().cmd==="save",lang+" fixed");
+  R(`sections().flatMap(s=>s.rows).find(r=>r.id==="engrun").set("vodka")`);ok(R(`S.display.engine_run`)==="vodka"&&last().cmd==="save",lang+" fixed");
   clear();R(`play()`);ok(!R(`!!ASK`)&&last().cmd==="launch",lang+" fixed: no question");
-  host({type:"idle"});R(`RUN=false`);R(`${row("engrun")}.set("")`);
+  host({type:"idle"});R(`RUN=false`);R(`sections().flatMap(s=>s.rows).find(r=>r.id==="engrun").set("")`);
   // Saves: carried only from an engine that has some, after the question, never while the game runs.
   clear();R(`${anyRow("trfvl")}.act()`);ok(!R(`!!ASK`)&&!sent.length,lang+" vodka has no saves yet");
   R(`${anyRow("trflv")}.act()`);ok(R(`!!ASK`),lang+" larp to vodka asked");R(`askEnd(true,true)`);

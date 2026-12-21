@@ -33,24 +33,24 @@ ok(R(`padKind="ps";tk("a")`).includes("M8.1 8.1")&&R(`padKind="key";tk("a")`).in
 R(`padKind="ps";hints(padKind);signs();`);
 ok(ids["k-a"].classList.contains("xg")&&ids["k-b"].classList.contains("xg"),"the key bar's signs marked as glyphs");
 
-// 2. The key bar on each page: ✕ naming the focused action, ○ where it does something, L1 R1 for the pages; the two other
-// buttons' present meanings apart (xfBar's "~").
+// 2. The key bar on each page: ✕ naming the focused action, ○ where it does something, △ where there are actions, □ the quick
+// settings, L1 R1 for the pages (lot x-struct gave △ and □ their meaning: they are no longer shown apart).
 const bar=()=>R("xfBar()").map(([b,w])=>b+":"+w);
 const go=(t,r)=>{R(`sec=tabSec(${J(t)});zone="list";rcur=${r||0};shown="";draw();`);return bar();};
 let b=go("home");
-ok(b[0]==="a:"+ids["h-a"].textContent&&b.some(x=>x==="lr:Pages")&&b.some(x=>x.startsWith("x~:"))&&b.indexOf("lr:Pages")<b.findIndex(x=>x.startsWith("x~")),"home: "+J(b));
+ok(b[0]==="a:"+ids["h-a"].textContent&&b.some(x=>x==="lr:Pages")&&b.some(x=>x.startsWith("x:"))&&b.findIndex(x=>x.startsWith("x:"))<b.indexOf("lr:Pages"),"home: "+J(b));
 ok(ids["h-pg"]&&ids["h-pg"].style.display===""&&ids["h-pgt"].textContent==="Pages","home: the pages' gesture shown");
 for(const t of ["eng","set","saves"]){const i=R(`tabSec(${J(t)})`);if(i<0)continue;b=go(t);
   ok(b[0]==="a:"+ids["h-a"].textContent&&b.includes("b:"+ids["h-b"].textContent)&&b.includes("lr:Pages"),t+": "+J(b));}
 // In a line's values the ✕ words change with the zone, the bar keeps its order.
 R(`sec=tabSec("set");zone="list";rcur=0;shown="";draw();`);const a0=ids["h-a"].textContent;
-ok(J(bar().map(x=>x.split(":")[0]).slice(0,3))===J(["a","b","lr"]),"settings: ✕ ○ L1R1 in order: "+J(bar()));
+ok(J(bar().map(x=>x.split(":")[0]))===J(["a","b","x","lr","l2"]),"settings: ✕ ○ □ L1R1 L2R2 in order: "+J(bar()));
 // The pages' gesture leaves when the game runs over the launcher with a single page shown (or none): only where it does something.
 R(`const s0=SECS;SECS=SECS.filter(s=>s.tab==="home");sec=0;shown="";draw();`);
 ok(!bar().some(x=>x.startsWith("lr:"))&&ids["h-pg"].style.display==="none","one page: no Pages gesture: "+J(bar()));
 R(`SECS=s0;rebuild();`);
 host({type:"running"});R(`sec=0;zone="list";draw();`);b=bar();
-ok(!b.some(x=>x.startsWith("y~:")),"running: no minimise (Y) shown: "+J(b));
+ok(!b.some(x=>x.startsWith("y:")),"running: no actions (△) shown on Jouer: "+J(b));
 host({type:"exited",code:0});
 
 // 3. The top bar kept: drawing again, choosing a value, news from the host keep its very nodes; the language changes them.
@@ -60,7 +60,7 @@ ok(k0.length>3&&k0.filter(c=>c.className==="tab").length===R("tabsShown().length
 R("rebuild()");R("draw()");host({type:"engine",source:"city-amd",tag:"v1.4",warm:true,installed:true,city:true,suggest:"city-amd"});
 const k1=kids();ok(k1.length===k0.length&&k1.every((c,i)=>c===k0[i]),"same nodes after rebuild and host news");
 R(`goTab("set")`);const k2=kids();ok(k2.every((c,i)=>c===k0[i]),"same nodes after a change of page");
-R(`S.display.lang="en";relang();`);const k3=kids();ok(k3[0]!==k0[0]&&k3[0].textContent==="Home","new nodes for another language: "+k3[0].textContent);
+R(`S.display.lang="en";relang();`);const k3=kids();ok(k3[0]!==k0[0]&&k3[0].textContent==="Play","new nodes for another language: "+k3[0].textContent);
 R(`S.display.lang="fr";relang();`);
 
 // 4. Notices: a plain line goes after a while; an error's stays (marked) until it is clicked or another page is opened.

@@ -1,4 +1,5 @@
-// The Friends panel of the home screen, in the three languages: each state the host can say (off: no panel; unlinked: a
+// The Friends panel, in the three languages (lot x-struct: over any page, opened by Create / View / P or the top bar's chip, and
+// told on Jouer by a pill, in place of the home screen's column): each state the host can say (off: no panel; unlinked: a
 // sentence and the button posting `friends_link`, whose steps the host answers on the status line; unavailable; ok, empty or
 // with friends in the host's order), the time in game counted from `since` and again each minute, "N playing", the way in and
 // out of it with the pad, the panel hidden while the game runs, and the settings' "Discord account" row that unlinks after a
@@ -19,7 +20,7 @@ const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const KA=el("ka-span");document.getElementById("k-a").parentNode=KA;const aShown=()=>KA.style.display!=="none";
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const J=x=>JSON.stringify(x),rows=()=>R(`SECS[0].rows.map(r=>r.id).join()`),at=id=>R(`SECS[0].rows.findIndex(r=>r.id==="${id}")`);
-const panel=()=>R(`ROWEL[SECS[0].rows.findIndex(r=>r.id==="friends")]`),body=()=>panel().querySelector(".fbody").innerHTML;
+const open=()=>{if(R("XS.kind")!=="friends")R("xsFriends()");},panel=()=>ids["xs-box"],body=()=>{open();return ids["xs-l"].innerHTML;};
 const lines=()=>[...body().matchAll(/<div class="fl[^"]*" data-i="\d+"><i class="fav">([^<]*)(?:<img [^>]*>)?<\/i><div><b><span>([^<]*)<\/span><i class="fd( off)?"><\/i><\/b><p>([^<]*)<\/p>(?:<div class="fbar"><u style="width:([\d.]+)%"><\/u><\/div><p class="fnum">([^<]*)<\/p>)?/g)]
   .map(m=>({init:m[1],name:m[2],off:!!m[3],line:m[4],bar:m[5],ach:m[6]}));
 const cur=()=>(/class="fl[^"]* cur" data-i="(\d+)"/.exec(body())||[])[1];
@@ -40,7 +41,7 @@ const W={fr:{title:"Amis",n:"2 en jeu",unl:"Relie ton compte Discord pour voir t
 
 // The markup: the panel's look in the styles, drawn in the right column, its line just before what is new.
 ok(/\.btn\.hfr\{[^}]*width:23rem/.test(html)&&/\.flist\{max-height:24\.4rem;min-height:0;overflow:hidden auto/.test(html)&&/\.page\.home\{grid-template-rows:minmax\(0,1fr\)\}/.test(html)&&/\.fl\{[^}]*height:6\.1rem/.test(html),"styles: 4 lines of 6.1rem seen, the rest scrolled, the list shrinking on a small window");
-ok(/if\(news\|\|fr\)at=\$\("hside"\)/.test(code),"drawn in the right column");
+ok(/function xsFriends\(\)/.test(code)&&/k==="share"/.test(code),"drawn in its window, opened by Share");
 
 for(const lang of ["fr","en","es"]){const w=W[lang];
   host({type:"init",settings:{console:"series-x",display:{lang,discord:"0"},overrides:{}},root:"C:\\g",running:false});
@@ -48,15 +49,14 @@ for(const lang of ["fr","en","es"]){const w=W[lang];
   R(`sec=0;rcur=0;zone="list";draw()`);
   ok(sent.some(m=>m.cmd==="friends"),lang+" asked at the start");
   // Off: no panel, the home screen as before.
-  host({type:"friends",state:"off",items:[]});ok(rows()==="play,news",lang+" off: "+rows());
+  host({type:"friends",state:"off",items:[]});ok(!rows().includes("frpill"),lang+" off: "+rows());
   // A state it does not know, or friends sent with another state, show nothing invented.
-  host({type:"friends",state:"weird",items:LIST});ok(rows()==="play,news"&&R("FR.items.length")===0,lang+" unknown state: off");
+  host({type:"friends",state:"weird",items:LIST});ok(!rows().includes("frpill")&&R("FR.items.length")===0,lang+" unknown state: off");
   // Unlinked: the sentence and the button; A (or a click) posts friends_link and says it comes later.
   host({type:"friends",state:"unlinked",items:LIST});
-  ok(rows()==="play,friends,news",lang+" unlinked: "+rows());ok(panel().className.includes("hfr")&&ids["hside"].children.includes(panel()),lang+" in the right column");
+  ok(rows().endsWith(",frpill"),lang+" unlinked: the pill "+rows());R("xsFriends()");ok(R("XS.kind")==="friends"&&ids["xs-h"].textContent===w.title,lang+" its window");
   ok(R("FR.items.length")===0&&body().includes(w.unl)&&body().includes('<span class="fbtn">'+w.link+"</span>")&&!/class="fl/.test(body()),lang+" unlinked text: "+body());
-  ok(panel().querySelector(".l").textContent===w.title&&panel().querySelector("small").textContent==="",lang+" title, no count: "+panel().querySelector(".l").textContent);
-  R(`rcur=${at("friends")};draw()`);ok(ids["h-a"].textContent===w.link&&aShown(),lang+" A says link: "+ids["h-a"].textContent);
+  R(`draw()`);ok(ids["h-a"].textContent===w.link&&aShown(),lang+" A says link: "+ids["h-a"].textContent);
   sent.length=0;R(`nav("a")`);ok(sent.some(m=>m.cmd==="friends_link"),lang+" A posts friends_link: "+J(sent.map(m=>m.cmd)));
   // The host's steps of the linking on the status line, in the player's language; an error the host says in French translated.
   const st=()=>ids["status"].textContent;
@@ -70,21 +70,21 @@ for(const lang of ["fr","en","es"]){const w=W[lang];
   const arow=`sections().flatMap(s=>s.rows).find(r=>r.id==="dacc")`,aval=()=>R(`${arow}.val()`);
   ok(aval()===w.notLinked,lang+" account row unlinked: "+aval());
   sent.length=0;R(`${arow}.act()`);ok(!sent.length&&!R("ASK"),lang+" nothing to unlink");
-  host({type:"friends",state:"unlinked",items:[]});ok(R(`SECS[0].rows[rcur].id`)==="friends",lang+" the same answer keeps the focus");
+  host({type:"friends",state:"unlinked",items:[]});ok(R("XS.kind")==="friends",lang+" the same answer keeps the window");
   // Unavailable; ok with no one.
   host({type:"friends",state:"unavailable",items:[]});ok(aval()===w.linked,lang+" account row linked while Discord is not reached: "+aval());
   R(`${arow}.act()`);ok(R("ASK")&&ids["a-text"].textContent===R(`T("askUnlink")`)&&ids["a-yes"].textContent===R(`T("daccUnlink")`),lang+" unlinking asked first");
   sent.length=0;R(`askEnd(false)`);ok(!sent.some(m=>m.cmd==="friends_unlink"),lang+" a no unlinks nothing");
   R(`${arow}.act()`);R(`askEnd(true,true)`);ok(sent.some(m=>m.cmd==="friends_unlink"),lang+" a yes posts friends_unlink: "+J(sent.map(m=>m.cmd)));
-  ok(body()===`<p class="fsay">${R(`kesc(T("frUnavail"))`)}</p>`&&R(`I18N.${lang}.frUnavail`).length>20,lang+" unavailable: "+body());
+  ok(body()===`<p class="fsay">${R(`kesc(T("frUnavail"))`)}</p>`&&R(`I18N.${lang}.frUnavail`).length>20,lang+" unavailable: "+body());R("xsClose();xsFriends()");
   sent.length=0;R(`nav("a")`);ok(!sent.some(m=>m.cmd==="friends_link"),lang+" no link while unavailable");
-  host({type:"friends",state:"ok",items:[]});ok(aval()===w.linked,lang+" account row linked: "+aval());ok(body()===`<p class="fsay">${R(`kesc(T("frNone"))`)}</p>`&&panel().querySelector("small").textContent==="",lang+" nobody: "+body());
+  host({type:"friends",state:"ok",items:[]});ok(aval()===w.linked,lang+" account row linked: "+aval());ok(body()===`<p class="fsay">${R(`kesc(T("frNone"))`)}</p>`,lang+" nobody: "+body());
   // The list, in the host's order.
   host({type:"friends",state:"ok",items:LIST});const L=lines();
   ok(J(L.map(x=>x.name))===J(["Mathis","kaylan","Léa","Sofiane","Zoé","&lt;b&gt;Ugo&lt;/b&gt;"]),lang+" order kept, names escaped: "+J(L.map(x=>x.name)));
   ok(J(L.map(x=>x.init))===J(["M","K","L","S","Z","&lt;"]),lang+" initials: "+J(L.map(x=>x.init)));
   ok((body().match(/<img/g)||[]).length===1&&body().includes('<img src="https://cdn.discordapp.com/avatars/6/x.png"'),lang+" only a friend with a Discord picture gets one");
-  ok(panel().querySelector("small").textContent===w.n,lang+" count: "+panel().querySelector("small").textContent);
+  R("xsClose()");R(`sec=0;rcur=0;zone="list";draw()`);const pill=R(`SECS[0].rows.find(r=>r.id==="frpill").sub()`);ok(pill.includes(w.n),lang+" count on the pill: "+pill);R("xsFriends()");
   ok(L[0].line===w.l1&&L[1].line===w.l2,lang+" since: "+L[0].line+" | "+L[1].line);
   ok(L[2].line==="En el launcher"&&!L[2].off,lang+" online, his own launcher's words: "+L[2].line);
   ok(L[3].line===w.seen&&L[3].off&&L[4].line===w.off&&L[4].off,lang+" offline: "+L[3].line+" | "+L[4].line);
@@ -98,25 +98,23 @@ for(const lang of ["fr","en","es"]){const w=W[lang];
   // The time ticks each minute without the host.
   clock(NOW+9*60);ticks.forEach(f=>f());ok(lines()[0].line===w.l1.replace("10","19")&&lines()[1].line===w.l2.replace("5","14"),lang+" ticked: "+lines()[0].line+" | "+lines()[1].line);
   clock(NOW);ticks.forEach(f=>f());
-  // The way in and out: ▶ from Play, up and down through the lines, down past the last to what is new, up from it back to the last line,
-  // ◀ to Play.
-  R(`rcur=0;zone="list";FRC=0;draw()`);R(`nav("right")`);ok(R(`SECS[0].rows[rcur].id`)==="friends"&&cur()==="0",lang+" ▶ from Play: "+R(`SECS[0].rows[rcur].id`)+" "+cur());
-  ok(!aShown()&&ids["h-a"].textContent!==w.link,lang+" no link on the list");
-  for(let i=1;i<6;i++){R(`nav("down")`);ok(cur()===String(i)&&R(`SECS[0].rows[rcur].id`)==="friends",lang+" down "+i+": "+cur());}
-  R(`nav("down")`);ok(R(`SECS[0].rows[rcur].id`)==="news",lang+" down past the last: what is new");
-  R(`nav("up")`);ok(R(`SECS[0].rows[rcur].id`)==="friends"&&cur()==="5",lang+" up from what is new: the last line "+cur());
+  // The way in and out: Share from any page opens it on the first line, up and down through the lines (stopping at the ends),
+  // B or Share again closes it where the page was.
+  R("xsClose()");for(const t of ["home","eng","set","part","tools"]){R(`sec=tabSec("${t}");zone="list";rcur=0;draw();nav("share")`);ok(R("XS.kind")==="friends"&&cur()==="0",lang+" Share on "+t+": the friends, first line "+cur());R(`nav("share")`);ok(!R("XS.kind")&&R("SECS[sec].tab")===t,lang+" Share again closes it on "+t);}
+  R(`sec=0;rcur=0;zone="list";draw();nav("share")`);ok(!aShown()&&ids["h-a"].textContent!==w.link,lang+" no link on the list");
+  for(let i=1;i<6;i++){R(`nav("down")`);ok(cur()===String(i),lang+" down "+i+": "+cur());}
+  R(`nav("down")`);ok(cur()==="5",lang+" down past the last: stays");
   R(`nav("up")`);ok(cur()==="4",lang+" up: "+cur());
-  R(`nav("left")`);ok(R(`SECS[0].rows[rcur].id`)==="play",lang+" ◀ to Play");
-  R(`rcur=${at("friends")};FRC=0;draw()`);R(`nav("up")`);ok(R(`SECS[0].rows[rcur].id`)==="play",lang+" up from the first line: the line before");
-  sent.length=0;R(`rcur=${at("friends")};draw()`);R(`nav("a")`);ok(!sent.some(m=>m.cmd==="friends_link"),lang+" A on the list does nothing");
+  sent.length=0;R(`nav("a")`);ok(!sent.some(m=>m.cmd==="friends_link"),lang+" A on the list does nothing");
+  R(`nav("b")`);ok(!R("XS.kind")&&R("sec")===0,lang+" B closes it");R("xsFriends()");
   // A list shrinking keeps the focus on a line that is there.
-  R(`FRC=5`);host({type:"friends",state:"ok",items:LIST.slice(0,2)});ok(cur()==="1"&&lines().length===2,lang+" focus kept in the list: "+cur());
+  R(`FRC=5`);host({type:"friends",state:"ok",items:LIST.slice(0,2)});ok(cur()==="1"&&lines().length===2,lang+" focus kept in the list: "+cur());R("xsClose()");
   // While the game runs: no panel; back after it.
-  host({type:"running"});R(`rebuild()`);ok(!rows().includes("friends"),lang+" hidden while the game runs: "+rows());
-  host({type:"overlay",mode:"home"});ok(!rows().includes("friends"),lang+" hidden over the running game");host({type:"overlay",mode:"none"});
-  host({type:"finished",code:0,seconds:10});R(`RUN=false;rebuild()`);ok(rows()==="play,friends,news",lang+" back after the game: "+rows());
+  host({type:"running"});R(`rebuild()`);ok(!rows().includes("frpill"),lang+" no pill while the game runs: "+rows());
+  host({type:"overlay",mode:"home"});ok(!rows().includes("frpill"),lang+" none over the running game");host({type:"overlay",mode:"none"});
+  host({type:"finished",code:0,seconds:10});R(`RUN=false;rebuild()`);ok(rows().endsWith(",frpill"),lang+" back after the game: "+rows());
   // Turned off: gone, the focus back on a line there.
-  R(`rcur=${at("news")};draw()`);host({type:"friends",state:"off",items:[]});ok(rows()==="play,news"&&R(`SECS[0].rows[rcur].id`)==="news",lang+" off again: "+rows()+" focus "+R(`SECS[0].rows[rcur].id`));
+  R(`rcur=${at("frpill")};draw()`);host({type:"friends",state:"off",items:[]});ok(!rows().includes("frpill")&&R(`SECS[0].rows[rcur]`)!=null,lang+" off again: "+rows()+" focus "+R(`SECS[0].rows[rcur].id`));
   ok(aShown(),lang+" A shown again away from it");
   ok(aval()===w.noAct,lang+" account row with the activity off: "+aval());
   for(const k of ["frTitle","frPlaying","frUnlinked","frLink","frlOpen","frlWait","frlDone","frlErr","dacc","daccAbout","daccOn","daccOff","daccNoAct","daccUnlink","askUnlink","frUnavail","frNone","frOnline","frOff","frOffSeen","frSince","frAch","frLess","frDay1","frDays"])

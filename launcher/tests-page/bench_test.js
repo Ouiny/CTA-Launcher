@@ -32,7 +32,7 @@ const cells=row=>row.children.filter(c=>/^bncell/.test(c.className));
 for(const lang of ["fr","en","es"]){
   // 1. Asked once when the page opens, read meanwhile; nothing kept yet: what to do.
   {const p=page();feed(p,lang);p.sent.length=0;open(p);
-    ok(p.R("SECS[sec].tab")==="bench"&&p.ids.page.classList.contains("vbench"),lang+" the Benchmark tab and its page");
+    ok(p.R("SECS[sec].id")==="bench"&&p.R("SECS[sec].tab")==="tools"&&p.ids.page.classList.contains("vbench"),lang+" Benchmark (in Outils since lot x-struct) and its page");
     ok(p.sent.filter(m=>m.cmd==="bench").length===1,lang+" the runs asked once "+J(p.sent.map(m=>m.cmd)));
     ok(p.ids["v-bcmp"].children[0].textContent===T(p,"bnLoad"),lang+" reading");p.R("draw()");ok(p.sent.filter(m=>m.cmd==="bench").length===1,lang+" not asked again");
     p.host({type:"bench",runs:[]});open(p);ok(p.ids["v-bcmp"].children[0].textContent===T(p,"bnNone"),lang+" no run: "+p.ids["v-bcmp"].children[0].textContent);

@@ -15,7 +15,8 @@ ctx.window.document=document;vm.createContext(ctx);ctx.globalThis=ctx;vm.runInCo
 const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const INFO={cpu:"AMD Ryzen 7 7700X 8-Core Processor",cores:8,threads:16,gpus:[{name:"AMD Radeon RX 7800 XT",vram_mb:16368},{name:"NVIDIA GeForce GTX 1050 Ti",vram_mb:4096},{name:"Microsoft Basic Display Adapter",vram_mb:null}],ram_mb:32768,os:"Windows 11 Pro 26H2",build:"26300.1",screen:{w:3440,h:1440,hz:100}};
-const row=id=>`sections().find(s=>s.id==="sys").rows.find(r=>r.id==="${id}")`,V=x=>R(`(v=>typeof v==="function"?v():v)(${x})`);
+// The PC row moved from Système to Outils › Diagnostic (lot x-struct).
+const row=id=>`sections().find(s=>s.id==="diag").rows.find(r=>r.id==="${id}")`,V=x=>R(`(v=>typeof v==="function"?v():v)(${x})`);
 for(const lang of ["fr","en","es"]){
   sent.length=0;R("SYSINFO=null");
   host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false,played:45240});

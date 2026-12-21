@@ -45,7 +45,7 @@ for(const lang of ["fr","en","es"]){
   R("nav('left');nav('a')");ok(sent.some(m=>m.cmd==="report"),lang+" the report asked");
   host({type:"report",path:"C:\\g\\logs\\reports\\CTA rapport.zip"});ok(st().includes("CTA rapport.zip"),lang+" told where: "+st());
   host({type:"report",error:"Aucun journal à mettre dans le rapport."});ok(st().length>5&&(lang==="fr"||!/journal/.test(st())),lang+" its refusal: "+st());
-  sent.length=0;R(row("sys","report")+".act()");ok(sent.some(m=>m.cmd==="report"),lang+" the report from the System section");
+  sent.length=0;R(row("diag","report")+".act()");ok(sent.some(m=>m.cmd==="report"),lang+" the report from Outils › Diagnostic (lot x-struct; Système before)");
   R(row("sys","sum")+'.set("")');
   // With the achievements on, the summary waits for the list read again and counts those earned.
   R(`S.display.larp_achievements="1"`);host({type:"achievements",items:[{id:"7",percent:100,at:5}]});

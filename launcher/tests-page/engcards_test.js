@@ -48,7 +48,7 @@ for(const lang of ["fr","en","es"]){
   host({type:"larp_warm_check",missing:700,of:20000});ok(/700/.test(cardEl("larp")._f[2][2].textContent),lang+" Larp's shaders to prepare "+cardEl("larp")._f[2][2].textContent);
   // The pad: from the cards down to the actions of the engine in view, right to what is common; up back to the cards.
   R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:vodka");zone="list";draw();nav("down")`);ok(/^ech:vodka|^vodka$/.test(R("SECS[sec].rows[rcur].id")),lang+" down from Vodka's card: its actions "+R("SECS[sec].rows[rcur].id"));
-  R(`nav("right");nav("right");nav("right");nav("right")`);ok(["engrun","warm","engbeta","edetect"].includes(R("SECS[sec].rows[rcur].id")),lang+" right: what is common "+R("SECS[sec].rows[rcur].id"));
+  R(`nav("right");nav("right");nav("right");nav("right")`);ok(["warm","engbeta","edetect"].includes(R("SECS[sec].rows[rcur].id")),lang+" right: what is common "+R("SECS[sec].rows[rcur].id"));
   R(`nav("up");nav("up");nav("up");nav("up");nav("up")`);ok(R("zone")==="tabs"||!!R("SECS[sec].rows[rcur].ecard"),lang+" up: the cards then the tabs");
   // VIctory Bogdy named by the host: a third card; before its install, where it already is asked first (lot m-detect).
   host(E({bogdy:BOG()}));ok(J(cards())===J(["larp","vodka","bogdy"])&&R("BCHK"),lang+" a third card "+J(cards()));
@@ -94,7 +94,8 @@ for(const lang of ["fr","en","es"]){
   clear();R("play()");ok(!sent.some(m=>m.cmd==="launch")&&R("SECS[sec].id")==="eng",lang+" three engines, asked: to Moteurs "+R("SECS[sec].id"));
   goEng();ok(cardEl("bogdy")._warn.textContent===R(`T("eNotAmd")`),lang+" not an AMD card: said");
   R(`engChoose("bogdy")`);ok(eng()==="bogdy"&&ids["echip-t"].textContent==="VIctory Bogdy",lang+" Bogdy chosen: its identity");
-  ok(R(`SECS[0].rows.find(r=>r.id==="engsel").sub()`)==="VIctory Bogdy",lang+" named under Play");
+  // Named on Jouer's plate (lot x-struct: the plate took the place of the selector under Play), its place among those installed beside it.
+  R(`sec=0;rcur=0;zone="list";shown="";draw()`);ok(ids["xp-n"].textContent==="VIctory Bogdy"&&ids["xp-c"].textContent===R(`T("xsOneOf",3,3)`),lang+" named on the plate: "+ids["xp-n"].textContent+" "+ids["xp-c"].textContent);
   clear();R("play()");ok(last().cmd==="launch"&&last().engine==="",lang+" starts (the host reads engine_run) "+J(last()));host({type:"finished",code:0,seconds:1});host({type:"idle"});R("RUN=false");
   clear();R(`SECS.find(s=>s.id==="eng").rows.find(r=>r.id==="bgwarm").act()`);ok(last().cmd==="bogdy_warm"&&R("WARMING&&BWARM"),lang+" its warm-up");
   host({type:"bogdy_warm_progress",done:5,of:10});ok(R(`SECS[0].rows[0].head()[1]`).includes("5"),lang+" its count on the home screen");

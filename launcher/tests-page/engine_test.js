@@ -54,14 +54,16 @@ host({type:"self",version:"0.8.1",tag:"v0.8.1"});ok(T(sysRow("news")+".val")==="
 // quit row over a running game
 host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-amd-cta",tag:"t",warm:true,installed:true,city:true,suggest:"city-amd"});host({type:"game",ok:true,exe:"C:\\g\\x.exe"});
-// quitting: no line on the home screen any more; its B (and the key line's entry) asks first, then quits
+// quitting: no line on the home screen any more; its B (and the key line's entry) opens the launcher's menu (lot x-struct, the
+// mockup's ○ Menu), whose last entry asks first, then quits
 ok(!R('SECS[0].rows.some(r=>r.id==="quit")'),lang+" no quit line");
-const hb=()=>ids["h-b"].textContent,qt={fr:"Quitter",en:"Quit",es:"Salir"}[lang],qa={fr:"Quitter le launcher ?",en:"Quit the launcher?",es:"¿Salir del launcher?"}[lang];
+const hb=()=>ids["h-b"].textContent,qt={fr:"Menu",en:"Menu",es:"Menú"}[lang],quitAt=()=>R('XS.items.findIndex(x=>x.id==="xs_quit")'),qa={fr:"Quitter le launcher ?",en:"Quit the launcher?",es:"¿Salir del launcher?"}[lang];
 clear();R('sec=0;zone="list";rcur=0;draw()');ok(hb()===qt,lang+" key line says quit: "+hb());
-R('nav("b")');ok(R("!!ASK")&&R('$("a-title").textContent')===qa&&!J(sent).includes('"quit"'),lang+" B asks first: "+R('$("a-title").textContent'));
+R('nav("b")');ok(R("XS.kind")==="menu"&&!R("!!ASK"),lang+" B opens the launcher's menu");R(`XS.cur=${quitAt()};nav("a")`);
+ok(R("!!ASK")&&R('$("a-title").textContent')===qa&&!J(sent).includes('"quit"'),lang+" its Quit asks first: "+R('$("a-title").textContent'));
 R("nav('a')");ok(R("!ASK")&&!J(sent).includes('"quit"'),lang+" the default answer cancels "+J(sent));
-R('nav("b");nav("left");nav("a")');ok(last().cmd==="quit",lang+" confirmed quits "+J(last()));
-clear();R('$("h-bk").onclick()');ok(R("!!ASK")&&R('$("a-title").textContent')===qa,lang+" the key line's entry asks too");R("nav('b')");ok(R("!ASK")&&!J(sent).includes('"quit"'),lang+" B closes the question");
+R(`nav("b");XS.cur=XS.items.findIndex(x=>x.id==="xs_quit");nav("a");nav("left");nav("a")`);ok(last().cmd==="quit",lang+" confirmed quits "+J(last()));
+clear();R('$("h-bk").onclick()');ok(R("XS.kind")==="menu",lang+" the key line's entry opens the menu too");R("nav('b')");ok(R("!XS.kind")&&!J(sent).includes('"quit"'),lang+" B closes the menu");
 R('sec=1;zone="list";rcur=0;draw()');ok(hb()==={fr:"Retour",en:"Back",es:"Atrás"}[lang],lang+" B is back elsewhere");clear();R('nav("b")');ok(R("sec")===1&&R("zone")==="groups"&&R("!ASK"),lang+" B goes to the groups");R('nav("b")');ok(R("sec")===0&&R("!ASK"),lang+" B goes home");
 host({type:"running"});host({type:"overlay",mode:"home"});R('sec=0;zone="list";draw()');
 ok(hb()===R('T("resume")'),lang+" over the quick menu B resumes: "+hb());clear();R('nav("b")');ok(R("!ASK")&&J(sent).includes('"overlay"')&&!J(sent).includes('"quit"'),lang+" resumes "+J(sent));
