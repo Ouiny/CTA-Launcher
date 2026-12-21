@@ -221,7 +221,7 @@ pub fn installed(root: &Path) -> String {
 
 /// The version a changelog starts with, as a release's tag: its first `## ` title that begins with
 /// a version number (digits and dots, at most 20 characters).
-fn changelog_tag(text: &str) -> Option<String> {
+pub(crate) fn changelog_tag(text: &str) -> Option<String> {
     let first = text.lines().filter_map(|l| l.strip_prefix("## ")).map(|l| l.trim_start_matches('v').split_whitespace().next().unwrap_or("")).next()?;
     let ok = first.len() <= 20 && first.contains('.') && first.starts_with(|c: char| c.is_ascii_digit()) && first.chars().all(|c| c.is_ascii_digit() || c == '.');
     ok.then(|| format!("v{first}"))

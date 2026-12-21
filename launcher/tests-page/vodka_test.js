@@ -32,10 +32,13 @@ for(const lang of ["fr","en","es"]){
   host({type:"idle"});R(`RUN=false`);
   // Its newest release known: installed only after the question, which names the version, the size and where it comes from.
   host({type:"vodka_latest",tag:"v0.7.5",size:20217387});
-  clear();R(`${row("vodka")}.act()`);ok(R(`!!ASK`)&&!sent.some(m=>m.cmd==="vodka_install"),lang+" asked first");
+  // Where it already is asked first (lot m-detect): nothing found, then its download.
+  clear();R(`${row("vodka")}.act()`);ok(last().cmd==="detect"&&last().engine==="vodka",lang+" looked for first "+J(last()));
+  host({type:"detected",engine:"vodka",finds:[],capped:false});ok(R(`!!ASK`),lang+" nothing found: asked");R(`askEnd(true)`);
+  ok(R(`!!ASK`)&&!sent.some(m=>m.cmd==="vodka_install"),lang+" asked first");
   const q=ids["a-text"].textContent;ok(q.includes("v0.7.5")&&q.includes("19")&&q.includes("skuza-oss/vodka"),lang+" question "+q);
   R(`askEnd(false)`);ok(!sent.some(m=>m.cmd==="vodka_install"),lang+" refused: nothing asked of the host");
-  R(`${row("vodka")}.act()`);R(`askEnd(true,true)`);ok(last().cmd==="vodka_install",lang+" accepted "+J(last().cmd));
+  R(`${row("vodka")}.act()`);host({type:"detected",engine:"vodka",finds:[],capped:false});R(`askEnd(true)`);R(`askEnd(true,true)`);ok(last().cmd==="vodka_install",lang+" accepted "+J(last().cmd));
   host({type:"vodka_step",step:"runtime"});ok(val("vodka").includes("Direct3D"),lang+" step "+val("vodka"));
   clear();R(`${row("vodka")}.act()`);ok(!sent.length&&!R(`!!ASK`),lang+" not twice at once");
   host({type:"vodka_done",tag:"v0.7.5"});ok(ids["status"].textContent.includes("v0.7.5"),lang+" done "+ids["status"].textContent);

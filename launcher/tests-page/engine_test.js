@@ -29,7 +29,7 @@ host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root
 host({type:"engine",source:"",tag:"",warm:false,installed:false,suggest:"city-nv"});
 let e=R(`(r=>({sub:r.sub(),label:r.label()}))(SECS[0].rows.find(r=>r.id==="einst"))`);if(lang==="fr")console.log("home:",J(e));
 ok(e.sub.startsWith("CTA Larp fork")&&!/Arc/.test(e.sub),lang+" install sub nv "+e.sub);
-clear();R(`EST=""`);R(`SECS[0].rows.find(r=>r.id==="einst").act()`);ok(J(last())===J({cmd:"engine_update",source:"city-nv-cta"})||last().source==="city-nv-cta",lang+" install posts fork "+J(last()));
+clear();R(`EST=""`);R(`SECS[0].rows.find(r=>r.id==="einst").act()`);ok(last().cmd==="detect"&&last().engine==="larp",lang+" looked for first");host({type:"detected",engine:"larp",finds:[],capped:false});R(`askEnd(true)`);ok(J(last())===J({cmd:"engine_update",source:"city-nv-cta"})||last().source==="city-nv-cta",lang+" install posts fork "+J(last()));
 // installed AMD fork
 host({type:"init",settings:{console:"series-s",display:{lang,larp_source:"city-amd-cta"},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-amd-cta",tag:"city-1.3.0-2",warm:true,installed:true,city:true,suggest:"city-amd"});

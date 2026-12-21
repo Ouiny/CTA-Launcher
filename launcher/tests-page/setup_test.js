@@ -30,6 +30,8 @@ const open=p=>p.R(`SETUP&&$("setup").classList.contains("show")`),items=p=>p.R("
 const all=e=>[e.textContent||"",e._h||""].concat((e.children||[]).map(all)).join(" "),text=p=>all(p.ids["su-list"])+" "+all(p.ids["su-foot"]);
 const steps=p=>p.ids["su-list"].children.map(s=>s.className.replace("su-step ","")).join();
 const cmds=p=>p.sent.map(m=>m.cmd);
+// The host's answer to a look (lot m-detect): nothing found; an install asked, nothing found, then its download chosen.
+const none=p=>p.host({type:"detected",finds:[],capped:false}),want=p=>{none(p);p.R("ASK&&askEnd(true)");};
 const GPU={type:"sysinfo",info:{cpu:"x",gpus:[{name:"Intel(R) UHD Graphics 770",vram_mb:128},{name:"NVIDIA GeForce RTX 4070",vram_mb:12282}],ram_mb:32768}};
 
 ok(/<div class="setup" id="setup">/.test(html)&&/id="su-list"/.test(html)&&/id="su-foot"/.test(html),"the window's block");
@@ -43,25 +45,26 @@ ok(/\.setup\{[^}]*rgba\(var\(--shade\)/.test(html)&&/\.setup \.box\{[^}]*var\(--
 
 // A start with no engine (a player who has used the launcher): by itself, once; Plus tard closes it; next start again.
 {const p=page();p.host(GPU);p.start({tour:"done",news_seen:"0.6.0"});p.run();ok(!p.R("TOUR")&&open(p),"no engine: opened by itself");
+  ok(p.sent.filter(m=>m.cmd==="detect"&&!m.engine).length===1,"the four engines looked for once");none(p);ok(open(p)&&!p.R("DET.show"),"nothing found: the window as it was");
   ok(steps(p)==="done,todo,pick"&&focus(p)==="install","steps "+steps(p)+", focus "+focus(p));
   const t=text(p);ok(/Carte graphique détectée : NVIDIA GeForce RTX 4070/.test(t)&&/Version préparée pour elle : LarpCity NVIDIA/.test(t),"the card with the most memory and its build: "+t.slice(0,400));
   ok(/Installer CTA Larp fork/.test(t)&&/Conseillé pour ta carte/.test(t)&&/LarpCity d'origine/.test(t)&&/game_scarlett_master/.test(t),"the install and the choice");
   ok(/Dossier : C:\\g/.test(t),"the game's folder shown");
-  ok(items(p)==="game,install,attach,src:city-nv,src:city-nv-cta,later,end","items "+items(p));
+  ok(items(p)==="game,install,vinstall,detect,attach,src:city-nv,src:city-nv-cta,later,end","items "+items(p));
   // Terminer before it is ready: refused, the focus on what is to do.
   p.R(`SUF=SUI.findIndex(x=>x.id==="end")`);p.R(`nav("a")`);ok(open(p)&&focus(p)==="install","Terminer refused while the engine is missing");
   // The choice: the original, saved as the engine line of Système does, then installed by step 2.
   p.R(`SUF=SUI.findIndex(x=>x.id==="src:city-nv")`);p.sent.length=0;p.R(`nav("a")`);
   ok(p.R("S.display.larp_source")==="city-nv"&&cmds(p).includes("save")&&p.sent.some(m=>m.cmd==="engine_check"&&m.source==="city-nv"),"original chosen and saved "+J(cmds(p)));
   ok(/Installer LarpCity d.origine/.test(text(p))&&focus(p)==="src:city-nv","install line follows the choice "+focus(p)+" "+text(p).slice(0,900));
-  p.R(`SUF=SUI.findIndex(x=>x.id==="install")`);p.sent.length=0;p.R(`nav("a")`);
+  p.R(`SUF=SUI.findIndex(x=>x.id==="install")`);p.sent.length=0;p.R(`nav("a")`);ok(p.sent.some(m=>m.cmd==="detect"&&m.engine==="larp"),"where it already is asked first");want(p);
   ok(p.sent.some(m=>m.cmd==="engine_update"&&m.source==="city-nv"),"install asks the host "+J(p.sent.map(m=>m.cmd+":"+(m.source||""))));
   ok(steps(p)==="done,busy,busy"&&/Téléchargement/.test(text(p))&&!items(p).includes("install"),"progress shown "+steps(p));
   p.sent.length=0;p.R(`nav("a")`);ok(!p.sent.some(m=>m.cmd==="engine_update"),"no second install meanwhile");
   p.host({type:"engine_step",step:"unpack"});ok(/su-prog/.test(J(p.ids["su-list"].children.map(s=>s.children[1].children.map(c=>c.className)))),"steps row");
   ok(p.R(`SUI.length`)>0&&/Décompression/.test(text(p)),"live step: unpack");
   p.host({type:"engine_done",error:"Téléchargement interrompu (connexion coupée ou trop lente)."});ok(/Téléchargement interrompu/.test(text(p))&&steps(p)==="done,todo,pick","a refusal said in the window");
-  p.R(`SUF=SUI.findIndex(x=>x.id==="install")`);p.R(`nav("a")`);p.host({type:"engine_step",step:"install"});
+  p.R(`SUF=SUI.findIndex(x=>x.id==="install")`);p.R(`nav("a")`);want(p);p.host({type:"engine_step",step:"install"});
   p.host({type:"engine_done",tag:"v1.3.0"});p.host({type:"engine",installed:true,source:"city-nv",tag:"v1.3.0",city:true,suggest:"city-nv"});
   ok(steps(p)==="done,done,done"&&/Installé : LarpCity d'origine v1.3.0/.test(text(p))&&focus(p)==="end","installed: all done "+steps(p)+" "+focus(p));
   // Chosen again: our fork, not the one installed: step 3 to do, with its own install.
@@ -94,28 +97,46 @@ for(const l of ["en","es"]){const p=page();p.host(GPU);p.start({lang:l,tour:"don
   ok(open(p)&&!/undefined|\{\d\}|\bsu[A-Z0-9]/.test(t+p.ids["su-title"].textContent+p.ids["su-sub"].textContent),l+" texts: "+t.slice(0,300));
   ok(p.ids["su-title"].textContent===(l==="en"?"First setup":"Primera configuración"),l+" title");}
 // Our Larp build not offered for download: Vodka or an engine already there, no choice of a source, no update line.
-{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{offer:false});p.run();
-  ok(open(p)&&items(p)==="game,vinstall,attach,later,end"&&focus(p)==="vinstall","not offered: items "+items(p)+" focus "+focus(p));
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{offer:false});p.run();none(p);
+  ok(open(p)&&items(p)==="game,vinstall,detect,attach,later,end"&&focus(p)==="vinstall","not offered: items "+items(p)+" focus "+focus(p));
   ok(/Installer Vodka/.test(text(p))&&!/LarpCity d'origine/.test(text(p)),"not offered: texts");
   p.R(`nav("b")`);const home=p.R("SECS[0].rows.map(r=>r.id).join()");ok(/vinst/.test(home)&&/eatt/.test(home)&&!/einst/.test(home),"not offered: home "+home);
-  const sys=','+p.R("SECS.flatMap(s=>s.rows.map(r=>r.id)).join()")+',';ok(/engatt/.test(sys)&&!/engup|engbeta|,engine,/.test(sys)&&/vodka/.test(sys),"not offered: system "+sys);
+  const sys=','+p.R("SECS.flatMap(s=>s.rows.map(r=>r.id)).join()")+',';ok(/edetect/.test(sys)&&!/engup|engbeta|,engine,/.test(sys)&&/vodka/.test(sys),"not offered: system "+sys);
   p.sent.length=0;p.R("SECS[0].rows.find(r=>r.id==='vinst').act()");p.R("ASK&&ASK.yes&&ASK.yes()");
   // With Vodka there, nothing more to install.
   p.host({type:"engine",installed:false,offer:false,source:"",tag:"",suggest:"city-nv",vodka:{installed:true,tag:"v0.7",saves:false}});
   const h2=p.R("SECS[0].rows.map(r=>r.id).join()");ok(!/vinst|eatt|einst/.test(h2),"Vodka there: home "+h2);}
-// An engine found where its installer puts it: offered by name, taken on a yes, the file window on a no.
-{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{offer:false});p.run();p.R(`nav("b")`);p.sent.length=0;
-  const last=()=>{const m=p.sent.pop()||{};return [m.cmd,m.look,m.path].join("|");};
-  p.R("engAttach()");ok(last()==="engine_attach|true|","looks first");
-  p.host({type:"engine_found",engine:"vodka",path:"C:\\x\\VODKA"});ok(p.R("!!ASK")&&/Vodka/.test(p.ids["a-text"].textContent)&&/VODKA/.test(p.ids["a-text"].textContent),"found: asked "+p.ids["a-text"].textContent);
-  p.R("ASK.go()");ok(last()==="engine_attach||C:\\x\\VODKA","yes: that folder");
-  p.host({type:"engine_found",engine:"vodka",path:"C:\\x\\VODKA"});p.R("ASK.nogo()");ok(last()==="engine_attach||","no: the file window");}
+// At the first start, the engines already on this PC listed in the window, ticked (not the one the launcher already has),
+// imported one after the other, then the window as it was; Plus tard leaves them; the search from the window finding none.
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"});p.run();ok(open(p),"opened");
+  const F=(engine,folder,version,saves,same)=>({engine,folder,short:folder,version,saves,settings:true,keys:false,cache:0,same:!!same,from:"theirs"});
+  p.host({type:"detected",capped:true,finds:[F("vodka","~\\AppData\\Local\\VODKA","v0.8.1",true),F("mandy","C:\\Mandy","v2.1.2",false),F("vodka","D:\\VODKA","v0.5.5",false),F("bogdy","E:\\b","v3.0.0",true,true)]});
+  ok(p.R("DET.show")&&items(p)==="f:0,f:1,f:2,pick,later,go"&&focus(p)==="go","the finds listed, the same one left out "+items(p));
+  ok(J(p.R("DET.tick"))===J([true,true,false]),"ticked: the first of each engine "+J(p.R("DET.tick")));
+  ok(/v0\.8\.1/.test(text(p))&&/C:\\Mandy/.test(text(p))&&/pas de sauvegardes/.test(text(p))&&/s'est arrêtée avant la fin/.test(text(p)),"names, places, saves, the search cut short "+text(p).slice(0,500));
+  p.R(`SUF=SUI.findIndex(x=>x.id==="f:1")`);p.R(`nav("a")`);ok(J(p.R("DET.tick"))===J([true,false,false])&&focus(p)==="f:1","unticked");
+  p.R(`SUF=SUI.findIndex(x=>x.id==="f:2")`);p.R(`nav("a")`);p.sent.length=0;p.R(`SUF=SUI.findIndex(x=>x.id==="go")`);p.R(`nav("a")`);
+  const imp=()=>p.sent.filter(m=>m.cmd==="engine_import");
+  ok(imp().length===1&&imp()[0].engine==="vodka"&&imp()[0].from==="~\\AppData\\Local\\VODKA"&&imp()[0].saves===""&&open(p)&&!p.R("DET.show"),"the first imported, the window back "+J(imp()));
+  p.host({type:"engine_imported",engine:"vodka",tag:"v0.8.1",brought:["saves"]});ok(imp().length===2&&imp()[1].from==="D:\\VODKA","then the next "+J(imp()));
+  p.host({type:"engine_imported",engine:"vodka",tag:"v0.5.5",brought:[]});ok(imp().length===2&&!p.R("DET.queue.length")&&open(p)&&steps(p)==="done,todo,pick","all done, the first run goes on "+steps(p));
+  // Plus tard: nothing taken, the window as it was; the search again from it, finding nothing.
+  p.R(`SUF=SUI.findIndex(x=>x.id==="detect")`);p.sent.length=0;p.R(`nav("a")`);ok(p.sent.some(m=>m.cmd==="detect"&&!m.engine),"the search from the window");
+  p.host({type:"detected",capped:false,finds:[F("mandy","C:\\Mandy","v2.1.2",false)]});ok(p.R("DET.show")&&items(p)==="f:0,pick,later,go","found again");
+  p.sent.length=0;p.R(`nav("b")`);ok(open(p)&&!p.R("DET.show")&&!cmds(p).includes("engine_import"),"B: later, the window back");
+  p.R(`SUF=SUI.findIndex(x=>x.id==="detect")`);p.R(`nav("a")`);none(p);ok(/Aucun autre moteur/.test(p.ids.status.textContent)&&open(p),"none found: said "+p.ids.status.textContent);
+  // A folder shown by hand.
+  p.sent.length=0;p.R(`SUF=SUI.findIndex(x=>x.id==="attach")`);p.R(`nav("a")`);ok(J(p.sent.filter(m=>m.cmd==="engine_import").map(m=>[m.engine,m.from,m.saves]))===J([[null,"pick",""]])&&p.R("ATT"),"the file dialog "+J(p.sent));
+  p.host({type:"engine_imported",engine:null,cancelled:true});ok(!p.R("ATT"),"dialog closed");}
+// Not again once looked at this start, and not when engines are installed (not the first start).
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{installed:true,source:"city-nv",tag:"t",city:true});p.host({type:"game",exe:null,ok:false});p.run();
+  ok(open(p)&&!p.sent.some(m=>m.cmd==="detect"),"an engine there: no look by itself");}
 // Our build not published, LarpCity's is: the home screen and the window install the official engine for the card, with no choice of a build.
-{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{fork:false});p.run();
-  ok(items(p)==="game,install,attach,later,end"&&!/src:/.test(items(p)),"official only: items "+items(p));
+{const p=page();p.start({tour:"done",news_seen:"0.6.0"},{fork:false});p.run();none(p);
+  ok(items(p)==="game,install,vinstall,detect,attach,later,end"&&!/src:/.test(items(p)),"official only: items "+items(p));
   ok(p.R("esrc()")==="city-nv"&&/LarpCity/.test(text(p)),"official only: source "+p.R("esrc()")+" "+text(p).slice(0,200));
   p.R(`nav("b")`);const home=p.R("SECS[0].rows.map(r=>r.id).join()");ok(/einst/.test(home)&&/eatt/.test(home)&&!/vinst/.test(home),"official only: home "+home);
-  p.sent.length=0;p.R("SECS[0].rows.find(r=>r.id==='einst').act()");const m=p.sent.find(m=>m.cmd==="engine_update")||{};ok(m.source==="city-nv","official only: installs "+m.source);
+  p.sent.length=0;p.R("SECS[0].rows.find(r=>r.id==='einst').act()");want(p);const m=p.sent.find(m=>m.cmd==="engine_update")||{};ok(m.source==="city-nv","official only: installs "+m.source);
   const o=p.R("SECS.flatMap(s=>s.rows).find(r=>r.id==='engine').opts().map(o=>o[0]).join()");ok(o==="city-nv","official only: choices "+o);
   // The player who has our build keeps it shown.
   p.R("S.display.larp_source=''");p.host({type:"engine",installed:true,fork:false,source:"city-nv-cta",tag:"city-1.4-1",suggest:"city-nv"});

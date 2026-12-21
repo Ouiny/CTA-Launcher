@@ -135,7 +135,7 @@ pub struct Theirs {
 /// Its install from its own launcher's settings (`config`, under `home`): the engine it names
 /// (`paths.leonidaExe`, else `installDir`), else the place it installs to by default
 /// (`<system drive>\Mandy`); its data and cache folders as named, else where it puts them.
-fn theirs_of(config: &Value, home: &Path, system_drive: Option<&Path>) -> Option<Theirs> {
+pub(crate) fn theirs_of(config: &Value, home: &Path, system_drive: Option<&Path>) -> Option<Theirs> {
     let named = |v: &Value| v.as_str().filter(|s| !s.trim().is_empty()).map(PathBuf::from);
     let bin = named(&config["paths"]["leonidaExe"]).and_then(|e| e.parent().map(Path::to_path_buf))
         .into_iter()
@@ -156,7 +156,7 @@ pub fn theirs() -> Option<Theirs> {
 }
 
 /// The version of an install: what its own launcher's program names itself, else what its log last said.
-fn version_of(bin: &Path, home: Option<&Path>) -> String {
+pub(crate) fn version_of(bin: &Path, home: Option<&Path>) -> String {
     launcher_version(&bin.join(LAUNCHER))
         .or_else(|| home.and_then(|h| fs::read(h.join("logs").join("launcher.log")).ok()).and_then(|b| build_in(&String::from_utf8_lossy(&b))))
         .unwrap_or_default()
@@ -178,13 +178,6 @@ fn launcher_version(exe: &Path) -> Option<String> {
     let v = fs::read(exe).ok().and_then(|b| file_version(&b));
     *seen = Some((exe.to_path_buf(), size, at, v.clone()));
     v
-}
-
-/// The engine already on this PC, installed by its own launcher: its version (`?` when it names none), when there is one to import.
-pub fn elsewhere() -> Option<String> {
-    let t = theirs()?;
-    let v = version_of(&t.bin, their_home().as_deref());
-    Some(if v.is_empty() { "?".into() } else { v })
 }
 
 /// What an engine folder must hold to be started.
@@ -259,22 +252,11 @@ fn same(a: &Path, b: &Path) -> bool {
     matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
-/// Takes the engine its own launcher installed on this PC: a copy, that launcher's files left as
-/// they are; its saves and settings once ([`adopt`]), and its shader cache ([`cache_take`]). The version.
-pub fn import(root: &Path) -> Result<String, String> {
-    let t = theirs().ok_or("Mandy n'est pas installé sur ce PC.")?;
-    let tag = take(root, &t.bin)?;
-    let home = root.join("mandy");
-    adopt(&home, Some(&t));
-    cache_take(&home, &t.cache);
-    Ok(tag)
-}
-
 /// The cache of its own launcher, at an import: copied into ours when it is small, else noted to be
 /// used where it is (`cache.txt`: its path, then its size), so that nothing is prepared twice and
 /// nothing large is copied. What `dstorage` holds (the game's files as DirectStorage reads them,
 /// remade by the engine) is neither counted nor copied.
-fn cache_take(home: &Path, theirs: &Path) {
+pub(crate) fn cache_take(home: &Path, theirs: &Path) {
     let has = |d: &str| fs::read_dir(theirs.join(d)).is_ok_and(|mut r| r.next().is_some());
     if !has("pipelines") && !has("shaders") {
         return;
@@ -866,7 +848,7 @@ mod tests {
     fn the_version_of_a_real_launcher_program_is_read() {
         let exe = PathBuf::from(std::env::var_os("CTA_MANDY_LAUNCHER").expect("CTA_MANDY_LAUNCHER"));
         let v = launcher_version(&exe);
-        println!("{v:?} {:?} {:?}", theirs(), elsewhere());
+        println!("{v:?} {:?}", theirs());
         assert!(v.is_some_and(|v| tag_ok(&v)));
     }
 

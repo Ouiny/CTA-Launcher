@@ -31,6 +31,7 @@ mod virage;
 mod vodka;
 mod vodka_keys;
 mod attach;
+mod detect;
 use analyze::RunResult;
 use backend::Settings;
 use serde::{Deserialize, Serialize};
@@ -365,11 +366,11 @@ fn engine_info(root: &Path) -> Value {
     let preload = !own_warm && backend::engine_words(root).preload;
     json!({"type": "engine", "source": source, "tag": tag, "warm": own_warm || preload, "preload": preload, "installed": backend::larp_dir(root).is_some(), "fork": backend::FORK_OFFERED, "city": backend::city_engine(root), "mem": backend::last_run_memory(root), "suggest": backend::engine_for_gpu(), "before": backend::engine_before(root).0, "before_tag": backend::engine_before(root).1, "xess": backend::xess_state(root),
         "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root), "pro": backend::ps5_pro_state(root)}, "larp_saves": saves::held(root, "larp"),
-        // VIctory Bogdy, the third engine: made for AMD Radeon cards (`amd`: this PC's is one), and the one its own launcher already installed on this PC, to import (`elsewhere`).
+        // VIctory Bogdy, the third engine: made for AMD Radeon cards (`amd`: this PC's is one).
         "bogdy": {"adopted": bogdy::adopt_theirs(root), "installed": bogdy::dir(root).is_some(), "tag": bogdy::installed(root), "saves": saves::held(root, "bogdy"), "prepared": bogdy::prepared(root),
-            "amd": vodka::card_of(backend::engine_for_gpu()) == "amd", "elsewhere": bogdy::elsewhere()},
-        // Mandy, the fourth engine, and the one its own launcher already installed on this PC, to import (`elsewhere`).
-        "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root), "elsewhere": mandy::elsewhere()}})
+            "amd": vodka::card_of(backend::engine_for_gpu()) == "amd"},
+        // Mandy, the fourth engine. The engines already on this PC are told apart (`detect`).
+        "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root)}})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -701,32 +702,56 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, engine_info(&root));
             });
         }
-        // An engine the player already has: the folder they name, its program files copied as the launcher's.
-        "engine_attach" => {
+        // The engines already on this PC, outside the launcher (`engine`: one of them), told to the page;
+        // only a folder told this way is taken back from it (`engine_import`).
+        "detect" => {
+            let only = v["engine"].as_str().filter(|e| detect::ENGINES.iter().any(|x| x.0 == *e)).map(str::to_string);
+            std::thread::spawn(move || {
+                let look = detect::look(&root, only.as_deref());
+                detect::remember(&look.finds);
+                send(&proxy, json!({"type": "detected", "engine": only, "finds": look.finds, "capped": look.capped}));
+            });
+        }
+        // The one import of every engine: a folder detection told (`from`), or the file dialog's choice
+        // (`from`: `pick`). `saves`: the player's choice when both hold saves (`keep`, `take`), asked of
+        // the page first (`engine_import_ask`). Its steps told, then what it did.
+        "engine_import" => {
+            let want = v["engine"].as_str().map(str::to_string);
+            let from = v["from"].as_str().unwrap_or("").to_string();
+            let choice = v["saves"].as_str().unwrap_or("").to_string();
             if RUNNING.swap(true, Ordering::SeqCst) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
-                // An install the launcher knows where to find is offered first; the page then names it back, or asks for the dialog.
-                let known = attach::known(&root);
-                let asked = v["path"].as_str().map(PathBuf::from);
-                if let (true, None, Some(f)) = (v["look"] == true, &asked, known.first()) {
-                    RUNNING.store(false, Ordering::SeqCst);
-                    return send(&proxy, json!({"type": "engine_found", "engine": f.engine, "path": f.home.display().to_string()}));
-                }
-                let res = match asked {
-                    // Only a place the launcher itself offered is taken from the page.
-                    Some(p) if known.iter().any(|f| f.home == p) => attach::attach(&root, &p).map(Some),
-                    Some(_) => Err("Ce dossier n'est pas un de ceux proposés.".to_string()),
-                    None => match backend::pick_engine_exe() {
-                        Some(named) => attach::attach(&root, &named).map(Some),
+                let found = match from.as_str() {
+                    "pick" => match backend::pick_engine_exe() {
+                        Some(named) => detect::of_named(&root, &named).map(Some),
                         None => Ok(None),
                     },
+                    folder => detect::remembered(want.as_deref(), folder).map(Some).ok_or_else(|| "Ce dossier n'est pas un de ceux proposés.".to_string()),
                 };
+                let f = match found {
+                    Ok(Some(f)) => f,
+                    Ok(None) => {
+                        RUNNING.store(false, Ordering::SeqCst);
+                        return send(&proxy, json!({"type": "engine_imported", "engine": want, "cancelled": true}));
+                    }
+                    Err(e) => {
+                        RUNNING.store(false, Ordering::SeqCst);
+                        return send(&proxy, json!({"type": "engine_imported", "engine": want, "error": e}));
+                    }
+                };
+                if detect::needs_choice(&root, &f) && !["keep", "take"].contains(&choice.as_str()) {
+                    detect::remember(std::slice::from_ref(&f));
+                    RUNNING.store(false, Ordering::SeqCst);
+                    return send(&proxy, json!({"type": "engine_import_ask", "find": f}));
+                }
+                let engine = f.engine;
+                let res = detect::import(&root, &f, &choice, |step| send(&proxy, json!({"type": "engine_import_step", "engine": engine, "step": step})));
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
-                    Ok(engine) => send(&proxy, json!({"type": "engine_attached", "engine": engine})),
-                    Err(e) => send(&proxy, json!({"type": "engine_attached", "error": e})),
+                    Ok(done) => send(&proxy, json!({"type": "engine_imported", "engine": engine, "tag": done.tag, "brought": done.brought, "kept": done.kept})),
+                    Err(e) => send(&proxy, json!({"type": "engine_imported", "engine": engine, "error": e})),
                 }
                 send(&proxy, engine_info(&root));
             });
@@ -829,29 +854,28 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, engine_info(&root));
             });
         }
-        // VIctory Bogdy, the third engine: its newest release, its install or update, or the import of
-        // the one its own launcher installed on this PC, on the player's click.
+        // VIctory Bogdy, the third engine: its newest release, its install or update on the player's
+        // click (the one already on this PC is taken by `engine_import`).
         "bogdy_check" => {
             std::thread::spawn(move || match bogdy::latest() {
                 Ok((tag, size)) => send(&proxy, json!({"type": "bogdy_latest", "tag": tag, "size": size})),
                 Err(e) => send(&proxy, json!({"type": "bogdy_latest", "error": e})),
             });
         }
-        "bogdy_install" | "bogdy_import" => {
-            let import = cmd == "bogdy_import";
+        "bogdy_install" => {
             if RUNNING.swap(true, Ordering::SeqCst) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
                 // A step is told once, and the download again each time its hundredth changes.
                 let mut last = (String::new(), u64::MAX);
-                let res = if import { bogdy::import(&root) } else { bogdy::install(&root, |step, done, of| {
+                let res = bogdy::install(&root, |step, done, of| {
                     let now = (step.to_string(), if of > 0 { done * 100 / of } else { 0 });
                     if now != last {
                         send(&proxy, json!({"type": "bogdy_step", "step": step, "percent": now.1}));
                         last = now;
                     }
-                }) };
+                });
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok(tag) => send(&proxy, json!({"type": "bogdy_done", "tag": tag})),
@@ -905,8 +929,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, engine_info(&root));
             });
         }
-        // Mandy, the fourth engine: its newest release, its install or update, or the import of the one
-        // its own launcher installed on this PC, on the player's click; as VIctory Bogdy's.
+        // Mandy, the fourth engine: its newest release, its install or update on the player's click, as
+        // VIctory Bogdy's (the one already on this PC is taken by `engine_import`).
         "mandy_check" => {
             std::thread::spawn(move || match mandy::latest() {
                 // `newer`: an update to offer, by version, over the one installed.
@@ -914,21 +938,20 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 Err(e) => send(&proxy, json!({"type": "mandy_latest", "error": e})),
             });
         }
-        "mandy_install" | "mandy_import" => {
-            let import = cmd == "mandy_import";
+        "mandy_install" => {
             if RUNNING.swap(true, Ordering::SeqCst) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
             std::thread::spawn(move || {
                 // A step is told once, and the download again each time its hundredth changes.
                 let mut last = (String::new(), u64::MAX);
-                let res = if import { mandy::import(&root) } else { mandy::install(&root, |step, done, of| {
+                let res = mandy::install(&root, |step, done, of| {
                     let now = (step.to_string(), if of > 0 { done * 100 / of } else { 0 });
                     if now != last {
                         send(&proxy, json!({"type": "mandy_step", "step": step, "percent": now.1}));
                         last = now;
                     }
-                }) };
+                });
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok(tag) => send(&proxy, json!({"type": "mandy_done", "tag": tag})),
