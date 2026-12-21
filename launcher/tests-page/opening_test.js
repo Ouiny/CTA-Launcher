@@ -98,7 +98,11 @@ const lfx=p=>p.body.children.find(c=>c.className==="lfx");
   ok(/movements/.test(p.R("launchSeek(600)"))&&A.every(a=>a.state==="paused"&&a.currentTime===600),"held at a moment for a look");}
 {const p=lpage(),n0=p.anims().length;p.R("play()");const b=lfx(p),A=p.anims().slice(n0);
   ok(p.tick(p.R("LBEAT.end")*1000+20)&&b.removed&&p.R("LFX")===null&&A.every(a=>a.state==="cancelled"),"ends by itself: removed, every movement cancelled");}
-for(const type of ["error","finished","running"]){const p=lpage(),n0=p.anims().length;p.R("play()");const b=lfx(p),A=p.anims().slice(n0);
+// The host says the game runs as soon as the engine is started: the moment plays on to its own end.
+{const p=lpage(),n0=p.anims().length;p.R("play()");const b=lfx(p),A=p.anims().slice(n0);p.host({type:"running"});
+  ok(!b.removed&&p.R("LFX")!==null&&A.every(a=>a.state==="running"),"the game said running: not cut");
+  ok(p.tick(p.R("LBEAT.end")*1000+20)&&b.removed&&p.R("LFX")===null,"and it ends by itself");}
+for(const type of ["error","finished"]){const p=lpage(),n0=p.anims().length;p.R("play()");const b=lfx(p),A=p.anims().slice(n0);
   p.host(type==="error"?{type,message:"Exe introuvable : x"}:type==="finished"?{type,code:1,seconds:1}:{type});
   const q=p.anims().slice(n0+A.length);ok(A.every(a=>a.state==="paused")&&q.length>=4&&q.every(a=>a.o.duration<=250),type+": cut short at once");
   ok(!p.timers.some(t=>t.f&&t.ms===p.R("LBEAT.end")*1000+20)&&p.tick(250)&&b.removed&&p.R("LFX")===null&&p.anims().every(a=>a.state==="cancelled"),type+": gone within a quarter of a second, nothing left");}

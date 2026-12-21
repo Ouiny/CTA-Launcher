@@ -34,6 +34,9 @@ for(const lang of ["fr","en","es"]){
   ok(J(cards())===J(["larp","vodka","mandy"])&&sent.some(m=>m.cmd==="mandy_check"),lang+" Mandy's card and its release asked "+J(cards()));
   clear();host(E({mandy:MAN({elsewhere:"v2.1.2"})}));ok(!sent.some(m=>m.cmd==="mandy_check"),lang+" its release asked once");
   host({type:"mandy_latest",tag:"v2.1.3",size:52428800,newer:true});goEng();
+  // Already on this PC by its own launcher: the import is the only offer, wherever it is asked (no download).
+  ok(R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="mgimp")`)&&!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="mginst")`),lang+" the import alone when it is already on this PC");
+  clear();R("mInstall()");ok(R("!!ASK")&&ids["a-title"].textContent===R(`T("mImport")`)&&!sent.some(m=>m.cmd==="mandy_install"),lang+" asking to install asks the import");R("ASK=null");
   ok(cardEl("mandy")._a["data-engine"]==="mandy"&&cardEl("mandy").classList.contains("off"),lang+" its card in its identity, not installed");
   ok(R(`engAbout("mandy")`)===R(`T("mandyAbout")`)&&R(`T("eWhoMandy")`)!=="eWhoMandy",lang+" its texts");
   clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:mandy");draw();nav("a")`);

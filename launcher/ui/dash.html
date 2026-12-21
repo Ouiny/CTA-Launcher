@@ -4116,7 +4116,7 @@ const MTXT={"fr":{"dlss_rr":["DLSS Ray Reconstruction","DLSS en mode Ray Reconst
 {const f=engCardAct;engCardAct=function(id){if(id!=="mandy")return f(id);const m=man();if(!m)return SND.no();if(m.installed)return f(id);
   if(engBusy())return SND.no();return m.elsewhere?mImport():mInstall();};}
 function mStep(){return T(MST)+(MST==="engDl"&&MPCT?" "+MPCT+" %":"");}
-function mInstall(){const m=man();if(!m||engBusy())return SND.no();if(RUN||WARMING)return busyNo();const l=MLATEST&&!MLATEST.error?MLATEST:null;
+function mInstall(){const m=man();if(!m||engBusy())return SND.no();if(!m.installed&&m.elsewhere)return mImport();if(RUN||WARMING)return busyNo();const l=MLATEST&&!MLATEST.error?MLATEST:null;
   if(m.installed&&!(l&&(l.newer===undefined?l.tag!==m.tag:l.newer))){SND.no();if(!MLATEST){MLATEST=null;post("mandy_check");}return;}
   ask(T("mandy"),(l?T("askMandy",l.tag,Math.max(1,Math.round((l.size||0)/1048576))):T("askMandyAny"))+(m.installed?"":"\n\n"+T("askMandyRt")),"",
     ()=>{MST="engDl";MPCT=0;SND.pick();post("mandy_install");rebuild();});}
@@ -4132,7 +4132,7 @@ function mRmGo(keep){SND.pick();MRMB=true;post("mandy_remove",{keep_saves:keep})
 EACTS.mandy=["ech:mandy","mginst","mgimp","mgwarm","mgrm"];ESETS.mandy=[];
 // Its lines of the Engines page, after VIctory Bogdy's (or after the cards).
 {const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="eng"),m=man();if(!s||!m)return a;const e1=()=>engList().find(x=>x.id==="mandy")||{},rows=[];
-  rows.push({id:"mginst",label:()=>MST?mStep():T(m.installed?"eUpdBtn":"mInstall"),about:T("mandyAbout"),isSet:()=>!!e1().isNew,
+  if(m.installed||!m.elsewhere)rows.push({id:"mginst",label:()=>MST?mStep():T(m.installed?"eUpdBtn":"mInstall"),about:T("mandyAbout"),isSet:()=>!!e1().isNew,
     val:()=>{const x=e1();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.installed?(x.latest?T("eUpToDate"):x.tag):x.latest;},act:mInstall});
   if(!m.installed&&m.elsewhere)rows.push({id:"mgimp",label:T("mImport"),about:T("mImportAbout"),val:()=>m.elsewhere==="?"?"":m.elsewhere,act:mImport});
   if(m.installed)rows.push({id:"mgwarm",label:()=>T(MWARM?"warmStop":"warm"),about:T("mwAbout"),isSet:()=>MWARM,
@@ -4281,8 +4281,8 @@ function bnToast(head,name,left){const css=getComputedStyle(document.documentEle
 // --- Play pressed: a moment over the page, 1.3 s, while the game starts underneath ---
 // The launch is sent to the host first, exactly as before (play() is called untouched): this only plays over it. Shown when
 // the startup animation is on (Système) and motion is full (the page's own setting, then Windows'); made when Play is
-// pressed and removed at its end, or at once (a quarter of a second) when the launch fails or comes back, or the game
-// runs: nothing of it stays while the game runs.
+// pressed and removed at its end, or at once (a quarter of a second) when the launch fails or comes back. The host says
+// the game runs as soon as the engine is started, well before its window: that does not cut it.
 let LFX=null,LFXA=[],LFXT=[];
 const LBEAT={shut:.34,out:.95,end:1.3};
 function lseq(e,steps,o){if(!e||typeof e.animate!=="function")return null;const at=steps[0][0],dur=Math.max(.001,steps[steps.length-1][0]-at);
@@ -4317,7 +4317,7 @@ function launchEnd(quick){const b=LFX;if(!b)return;lclear();
 function launchSeek(ms){if(!LFX)return "not playing";lclear();LFXA.forEach(a=>{try{a.pause();a.currentTime=ms;}catch(e){}});return LFXA.length+" movements at "+ms+" ms";}
 window.__launchSeek=launchSeek;
 {const p0=play;play=function(){const was=RUN,r=p0.apply(this,arguments);if(!was&&RUN)launchFx(PLAYENG||engChosen());return r;};}
-{const h=window.host;window.host=m=>{h(m);if(LFX&&m&&["error","finished","running"].includes(m.type))launchEnd(true);};}
+{const h=window.host;window.host=m=>{h(m);if(LFX&&m&&["error","finished"].includes(m.type))launchEnd(true);};}
 // end lot m-anim: the launch moment
 /* lot refonte */
 // --- The change of engine: the wipe ---
