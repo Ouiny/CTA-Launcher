@@ -409,9 +409,6 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
             // Not the engine's Safe Mode after a crash (its marker is in the cache, shared with the player's games):
             // it changes the window and the mods, and the measure would not be the engine's as it plays.
             env.extend([("LARP_NO_MODS".into(), "1".into()), ("LARP_FRAME_GENERATION".into(), "off".into()), ("LARP_SAFE_MODE".into(), "0".into())]);
-            // Larp adds its settings to the game's pause menu by patching it; with VIrage's own patches the card was lost the moment
-            // that menu opened (three runs of 2026-12-21). Not for a benchmark.
-            env.push(("LARP_PAUSE_SETTINGS".into(), "0".into()));
             // Its panel (F9): `medium` is the whole one (`mini` the one line), as the launcher's own start names them.
             Ok(Plan { engine: "larp", exe: bin.join("larp.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: None, needs: None, panel: Some(("LARP_PERF_OVERLAY", "medium")), confidence: "named" })
         }
@@ -1046,6 +1043,11 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     if let Some((k, v)) = panel_env(&plan, opts.panel) {
         plan.env.push((k.to_string(), v.to_string()));
         rec.panel = true;
+    }
+    // A Larp run after one that lost the card: the engine records where each command list stopped (its own switch), so the next
+    // log says what the card was doing. Only then: the record costs a little.
+    if engine == "larp" && history(root).iter().find(|r| r.engine == "larp").is_some_and(|r| r.failure.as_deref() == Some("gpu_lost")) {
+        plan.env.push(("LARP_D3D12_DRED".into(), "1".into()));
     }
     let marker = safe_marker(&plan);
     let marker_before = marker.as_deref().and_then(|m| fs::read(m).ok());
