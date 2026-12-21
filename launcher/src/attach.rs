@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The engines by the launcher's folder for each and the program inside `bin`.
-const ENGINES: [(&str, &str); 3] = [("larp", "larp.exe"), ("vodka", "vodka.exe"), ("bogdy", "victory-amd.exe")];
+const ENGINES: [(&str, &str); 4] = [("larp", "larp.exe"), ("vodka", "vodka.exe"), ("bogdy", "victory-amd.exe"), ("mandy", "leonida.exe")];
 
 /// An engine found: which one, the folder of its program files, and the folder that may hold `engine.txt`.
 #[derive(Debug, PartialEq, Clone)]
@@ -37,7 +37,8 @@ pub fn find(named: &Path) -> Option<Found> {
 pub fn known(root: &Path) -> Vec<Found> {
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
     // VIctory Bogdy's own launcher keeps each version in a folder of its own: the one it has selected.
-    known_in(root, local.iter().flat_map(|l| [l.join("VODKA"), l.join("Programs").join("VODKA")]).chain(crate::bogdy::their_dir()).collect())
+    // Mandy's own launcher names the folder it installed its engine in, in its settings.
+    known_in(root, local.iter().flat_map(|l| [l.join("VODKA"), l.join("Programs").join("VODKA")]).chain(crate::bogdy::their_dir()).chain(crate::mandy::theirs().map(|t| t.bin)).collect())
 }
 
 fn known_in(root: &Path, places: Vec<PathBuf>) -> Vec<Found> {
@@ -48,10 +49,15 @@ fn known_in(root: &Path, places: Vec<PathBuf>) -> Vec<Found> {
 /// that were there kept beside as `bin.bak_<date>`, and `engine.txt` (which build it is) copied when
 /// there is one, removed otherwise: the launcher then shows an engine put there by hand. Which engine.
 pub fn attach(root: &Path, named: &Path) -> Result<&'static str, String> {
-    let Found { engine, bin: from, home } = find(named).ok_or("Aucun moteur ici : il faut larp.exe, vodka.exe ou victory-amd.exe, ou le dossier qui le contient.")?;
+    let Found { engine, bin: from, home } = find(named).ok_or("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe ou leonida.exe, ou le dossier qui le contient.")?;
     // VIctory Bogdy is a package kept whole, with its scripts: laid as an install of it is.
     if engine == "bogdy" {
         return crate::bogdy::take(root, &from).map(|_| engine);
+    }
+    // Mandy is taken without its own launcher; from that launcher's install, its saves, settings and cache come along.
+    if engine == "mandy" {
+        let theirs = crate::mandy::theirs().is_some_and(|t| matches!((t.bin.canonicalize(), from.canonicalize()), (Ok(a), Ok(b)) if a == b));
+        return if theirs { crate::mandy::import(root) } else { crate::mandy::take(root, &from) }.map(|_| engine);
     }
     let to = root.join(engine);
     let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);

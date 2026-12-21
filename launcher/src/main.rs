@@ -6,6 +6,8 @@ mod achievements;
 mod analyze;
 mod backend;
 mod bogdy;
+mod mandy;
+mod mandy_keys;
 mod capture;
 mod discord;
 mod discord_sdk;
@@ -361,7 +363,9 @@ fn engine_info(root: &Path) -> Value {
         "vodka": {"installed": vodka::dir(root).is_some(), "tag": vodka::installed(root), "saves": saves::held(root, "vodka"), "prepared": vodka::prepared(root), "pro": backend::ps5_pro_state(root)}, "larp_saves": saves::held(root, "larp"),
         // VIctory Bogdy, the third engine: made for AMD Radeon cards (`amd`: this PC's is one), and the one its own launcher already installed on this PC, to import (`elsewhere`).
         "bogdy": {"adopted": bogdy::adopt_theirs(root), "installed": bogdy::dir(root).is_some(), "tag": bogdy::installed(root), "saves": saves::held(root, "bogdy"), "prepared": bogdy::prepared(root),
-            "amd": vodka::card_of(backend::engine_for_gpu()) == "amd", "elsewhere": bogdy::elsewhere()}})
+            "amd": vodka::card_of(backend::engine_for_gpu()) == "amd", "elsewhere": bogdy::elsewhere()},
+        // Mandy, the fourth engine, and the one its own launcher already installed on this PC, to import (`elsewhere`).
+        "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root), "elsewhere": mandy::elsewhere()}})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -369,7 +373,9 @@ fn storage_info(root: &Path) -> Value {
     let found = storage::scan(root, std::env::current_exe().ok().as_deref());
     // VIctory Bogdy's cache, when it reads the one its own launcher filled: outside the game's folder, shown only.
     let outside = bogdy::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}));
-    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "bogdy": found.bogdy, "bogdy_cache": outside, "items": found.items})
+    // Mandy's, the same way.
+    let mandy_outside = mandy::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}));
+    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "bogdy": found.bogdy, "bogdy_cache": outside, "mandy": found.mandy, "mandy_cache": mandy_outside, "items": found.items})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -895,6 +901,83 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, engine_info(&root));
             });
         }
+        // Mandy, the fourth engine: its newest release, its install or update, or the import of the one
+        // its own launcher installed on this PC, on the player's click; as VIctory Bogdy's.
+        "mandy_check" => {
+            std::thread::spawn(move || match mandy::latest() {
+                // `newer`: an update to offer, by version, over the one installed.
+                Ok((tag, size)) => send(&proxy, json!({"type": "mandy_latest", "newer": mandy::newer(&tag, &mandy::installed(&root)), "tag": tag, "size": size})),
+                Err(e) => send(&proxy, json!({"type": "mandy_latest", "error": e})),
+            });
+        }
+        "mandy_install" | "mandy_import" => {
+            let import = v["type"] == "mandy_import";
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                // A step is told once, and the download again each time its hundredth changes.
+                let mut last = (String::new(), u64::MAX);
+                let res = if import { mandy::import(&root) } else { mandy::install(&root, |step, done, of| {
+                    let now = (step.to_string(), if of > 0 { done * 100 / of } else { 0 });
+                    if now != last {
+                        send(&proxy, json!({"type": "mandy_step", "step": step, "percent": now.1}));
+                        last = now;
+                    }
+                }) };
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(tag) => send(&proxy, json!({"type": "mandy_done", "tag": tag})),
+                    Err(e) => send(&proxy, json!({"type": "mandy_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // Its shaders and pipelines prepared ahead of a run (`leonida.exe first-start`), its count told as
+        // it goes from its `@progress` lines; held and stopped as Vodka's is (`vodka_warm_stop`).
+        "mandy_warm" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let mut did = None;
+                discord::warming(true);
+                let res = mandy::prepare(&root, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| {
+                    if let Some((done, total)) = mandy::progress(line) {
+                        send(&proxy, json!({"type": "mandy_warm_progress", "done": done, "of": total}));
+                        did = Some(total);
+                    }
+                });
+                if let (Ok(Some(0)), Some(did)) = (&res, did) {
+                    mandy::prepared_keep(&root, did);
+                }
+                let stopped = VODKA_WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                discord::warming(false);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(code) => send(&proxy, json!({"type": "mandy_warm_done", "code": code, "error": Value::Null, "stopped": stopped})),
+                    Err(e) => send(&proxy, json!({"type": "mandy_warm_done", "code": Value::Null, "error": e, "stopped": false})),
+                }
+                send(&proxy, engine_info(&root));
+                let _ = proxy.send_event(UserEvent::Attention);
+            });
+        }
+        // Taken off the game's folder, its saves first kept as a copy when asked (`keep_saves`).
+        "mandy_remove" => {
+            let keep = v["keep_saves"].as_bool().unwrap_or(true);
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = mandy::remove(&root, keep);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(kept) => send(&proxy, json!({"type": "mandy_removed", "error": Value::Null, "kept": kept})),
+                    Err(e) => send(&proxy, json!({"type": "mandy_removed", "error": e, "kept": Value::Null})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
         // The saves of one engine put in place of the other's (what was there is copied first).
         "save_transfer" => {
             let (from, to) = (v["from"].as_str().unwrap_or("").to_string(), v["to"].as_str().unwrap_or("").to_string());
@@ -1373,6 +1456,25 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // engine reads the file once a run (LarpCity's menu then writes back what it read), so a change is
         // refused while the game runs: it would only count at the next start, if it survived.
         "larp_bindings" | "larp_bind" | "larp_bind_reset" => {
+            // Mandy's keys when Mandy is the engine whose options are shown (or the page names it): its own
+            // file, of LarpCity's kind, under the same actions; no other engine's file follows it.
+            if v["engine"] == "mandy" || (v["engine"].is_null() && backend::settings_engine(&root) == "mandy") {
+                let res = match cmd.as_str() {
+                    "larp_bindings" => Ok(()),
+                    _ if GAME_PID.load(Ordering::SeqCst) != 0 => Err("Ferme le jeu avant de changer les touches.".to_string()),
+                    "larp_bind_reset" => mandy_keys::reset(&root, v["profile"].as_str().unwrap_or("classic")),
+                    _ if v["driving"].is_boolean() => mandy_keys::set_driving(&root, v["driving"] == true),
+                    _ => {
+                        let changes: Vec<(String, Vec<String>)> = v["changes"]
+                            .as_array()
+                            .map(|a| a.iter().map(|c| (c["control"].as_str().unwrap_or("").to_string(), serde_json::from_value(c["keys"].clone()).unwrap_or_default())).collect())
+                            .unwrap_or_default();
+                        mandy_keys::set(&root, &changes)
+                    }
+                };
+                return send(&proxy, json!({"type": "larp_bindings", "data": mandy_keys::bindings(&root), "done": cmd != "larp_bindings" && res.is_ok(), "both": false, "alone": false,
+                                    "reset": cmd == "larp_bind_reset", "error": res.err(), "engine": "mandy"}));
+            }
             // One list for both engines: LarpCity's actions. With both installed, a change goes to Larp's file
             // and Vodka's follows it; Vodka's own controls go to its file alone. With Vodka alone, its file is
             // shown and changed under the same actions.
@@ -1649,6 +1751,7 @@ fn saves_before_start_of(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Set
     let there = match engine {
         "vodka" => vodka::dir(root).is_some(),
         "bogdy" => bogdy::dir(root).is_some(),
+        "mandy" => mandy::dir(root).is_some(),
         _ => backend::larp_dir(root).is_some(),
     };
     if s.display.get("save_auto").map(String::as_str) == Some("0") || !there {
@@ -1705,6 +1808,54 @@ fn engine_for_run(asked: &str, s: &Settings, larp: bool, vodka: bool) -> &'stati
 fn bogdy_for_run(asked: &str, s: &Settings, larp: bool, vodka: bool, bogdy: bool) -> bool {
     let named = [asked, s.display.get("engine_run").map_or("", String::as_str)].into_iter().find(|e| !e.is_empty()).unwrap_or("");
     bogdy && (named == "bogdy" || (!larp && !vodka))
+}
+
+/// Whether a start uses Mandy: asked for (by the page for this start, else named by the settings)
+/// and installed, or the only engine installed.
+fn mandy_for_run(asked: &str, s: &Settings, others: bool, mandy: bool) -> bool {
+    let named = [asked, s.display.get("engine_run").map_or("", String::as_str)].into_iter().find(|e| !e.is_empty()).unwrap_or("");
+    mandy && (named == "mandy" || !others)
+}
+
+/// A run with Mandy: its engine started (the process is the game's own), waited for, and its end
+/// told to the page, with why it ended when it ended by itself. The launcher's menu over the game
+/// reads what our Larp build writes: not here. The achievements are kept by our file in its mods
+/// folder, which the engine loads itself.
+fn run_mandy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
+    let (mut child, log) = match mandy::launch(root, s) {
+        Ok(c) => c,
+        Err(e) => return error(proxy, e),
+    };
+    send(proxy, json!({
+        "type": "running",
+        "exe": "leonida.exe",
+        "variant": "Mandy",
+        "started": chrono::Local::now().to_rfc3339(),
+    }));
+    let counted = mandy::achievements_kept(root, s);
+    discord::playing("Mandy", &s.console, counted.then(|| achievements_unlocked(root)));
+    if let Some(t) = achievements::story(root) {
+        discord::story(t);
+    }
+    backend::settings_engine_ask("mandy");
+    quick::set_log(None);
+    LIVE_SET.store(false, Ordering::SeqCst);
+    RUN_BEHIND.store(false, Ordering::SeqCst);
+    GAME_PID.store(child.id(), Ordering::SeqCst);
+    STOP_ASKED.store(false, Ordering::SeqCst);
+    // The pictures: the engine's frames on demand, for the launcher's and (asked by our file) the game's own photos.
+    let wants = |k: &str| s.display.get(k).map_or(false, |v| v == "1");
+    watch_shots(root, proxy, succes::log(root), counted && wants("shot_ach"), None, counted && s.display.get("shot_game").map(String::as_str) != Some("0"));
+    let began = std::time::Instant::now();
+    let code = child.wait().ok().and_then(|s| s.code());
+    GAME_PID.store(0, Ordering::SeqCst);
+    game_ended(root, proxy);
+    let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+    let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
+    let seconds = began.elapsed().as_secs();
+    mandy::note_version(root, &log);
+    send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": log.display().to_string(),
+        "summary": Value::Null, "why": mandy::why(code, stopped), "engine": "mandy"}));
 }
 
 /// A run with VIctory Bogdy: its script started, waited for (it ends with the game), and its end
@@ -1815,6 +1966,11 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
     let _ = backend::save_settings(root, &s);
     if !ensure_game(root, proxy) {
         return;
+    }
+    let others = backend::larp_dir(root).is_some() || vodka::dir(root).is_some() || bogdy::dir(root).is_some();
+    if mandy_for_run(engine, &s, others, mandy::dir(root).is_some()) {
+        saves_before_start_of(root, proxy, &s, "mandy");
+        return run_mandy(root, proxy, &s);
     }
     if bogdy_for_run(engine, &s, backend::larp_dir(root).is_some(), vodka::dir(root).is_some(), bogdy::dir(root).is_some()) {
         saves_before_start_of(root, proxy, &s, "bogdy");
@@ -2366,7 +2522,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
 mod tests {
     #[test]
     fn the_engine_of_a_start_is_the_one_asked_then_the_one_fixed_among_those_installed() {
-        use super::{bogdy_for_run, engine_for_run, BTreeMap, Settings};
+        use super::{bogdy_for_run, engine_for_run, mandy_for_run, BTreeMap, Settings};
         let s = |fixed: &str| Settings {
             profile: String::new(),
             framegen: false,
@@ -2382,6 +2538,9 @@ mod tests {
         assert_eq!(engine_for_run("", &s(""), false, true), "vodka");
         assert!(bogdy_for_run("bogdy", &s(""), true, true, true) && bogdy_for_run("", &s("bogdy"), true, false, true) && bogdy_for_run("", &s(""), false, false, true));
         assert!(!bogdy_for_run("bogdy", &s(""), true, true, false) && !bogdy_for_run("", &s(""), true, false, true) && !bogdy_for_run("larp", &s("bogdy"), true, false, true));
+        // Mandy the same way: asked for and installed, or the only engine there.
+        assert!(mandy_for_run("mandy", &s(""), true, true) && mandy_for_run("", &s("mandy"), true, true) && mandy_for_run("", &s(""), false, true));
+        assert!(!mandy_for_run("mandy", &s(""), true, false) && !mandy_for_run("", &s(""), true, true) && !mandy_for_run("bogdy", &s("mandy"), true, true));
         // Fixed in the settings, and the answer to the question going before it.
         assert_eq!(engine_for_run("", &s("vodka"), true, true), "vodka");
         assert_eq!(engine_for_run("larp", &s("vodka"), true, true), "larp");

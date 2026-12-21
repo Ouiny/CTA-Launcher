@@ -42,8 +42,8 @@ pub fn pick_engine_exe() -> Option<PathBuf> {
     let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; \
          $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; \
          $d=New-Object System.Windows.Forms.OpenFileDialog; \
-         $d.Title='Claude Theft Auto : choisis larp.exe, vodka.exe ou victory-amd.exe, dans le dossier du moteur'; \
-         $d.Filter='Moteur (larp.exe, vodka.exe, victory-amd.exe)|larp.exe;vodka.exe;victory-amd.exe'; \
+         $d.Title='Claude Theft Auto : choisis larp.exe, vodka.exe, victory-amd.exe ou leonida.exe, dans le dossier du moteur'; \
+         $d.Filter='Moteur (larp.exe, vodka.exe, victory-amd.exe, leonida.exe)|larp.exe;vodka.exe;victory-amd.exe;leonida.exe'; \
          if($d.ShowDialog($o) -eq 'OK'){$d.FileName}";
     let out = Command::new("powershell").args(["-NoProfile", "-STA", "-Command", script]).creation_flags(CREATE_NO_WINDOW).output().ok()?;
     let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -673,12 +673,13 @@ fn mod_name(file: &str) -> Option<(&str, bool)> {
     (lower.ends_with(".dll") || lower.ends_with(".asi")).then_some((name, on))
 }
 
-/// The mods folder of an engine by its word (`larp`, `vodka`, `bogdy`): Larp's always, another's when it is installed.
+/// The mods folder of an engine by its word (`larp`, `vodka`, `bogdy`, `mandy`): Larp's always, another's when it is installed.
 pub fn engine_mods_dir(root: &Path, engine: &str) -> Option<PathBuf> {
     match engine {
         "" | "larp" => Some(mods_dir(root)),
         "vodka" => crate::vodka::dir(root).map(|d| d.join("mods")),
         "bogdy" => crate::bogdy::dir(root).map(|_| crate::bogdy::mods_dir(root)),
+        "mandy" => crate::mandy::dir(root).map(|_| crate::mandy::mods_dir(root)),
         _ => None,
     }
 }
@@ -689,7 +690,7 @@ const BOGDY_HOST: &str = "vicehook.dll";
 
 /// The mods of the other engines installed, each by its word, listed as Larp's are.
 pub fn other_mods(root: &Path) -> BTreeMap<&'static str, Vec<(String, bool)>> {
-    ["vodka", "bogdy"]
+    ["vodka", "bogdy", "mandy"]
         .into_iter()
         .filter_map(|e| Some((e, mods_in(&engine_mods_dir(root, e)?).into_iter().filter(|(n, _)| e != "bogdy" || !n.eq_ignore_ascii_case(BOGDY_HOST)).collect())))
         .collect()
@@ -736,7 +737,7 @@ fn no_achievements_with_a_mod_loaded() {
 /// notes; a file is not run.
 pub fn mods_about(root: &Path) -> BTreeMap<String, serde_json::Value> {
     let mut all = mods_about_in(&mods_dir(root));
-    for engine in ["vodka", "bogdy"] {
+    for engine in ["vodka", "bogdy", "mandy"] {
         if let Some(dir) = engine_mods_dir(root, engine) {
             all.extend(mods_about_in(&dir).into_iter().map(|(name, about)| (format!("{engine}/{name}"), about)));
         }
@@ -1079,12 +1080,12 @@ pub fn engine_words(root: &Path) -> EngineWords {
 }
 
 /// The engine whose settings file the page asked for (0 none asked, 1 Larp,
-/// 2 Vodka): the one that runs while a game runs, else the one chosen there.
+/// 2 Vodka, 3 VIctory Bogdy, 4 Mandy): the one that runs while a game runs, else the one chosen there.
 static SETTINGS_WISH: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// Asks for `engine`'s settings file from now on (anything else: no wish).
 pub fn settings_engine_ask(engine: &str) {
-    SETTINGS_WISH.store(match engine { "larp" => 1, "vodka" => 2, "bogdy" => 3, _ => 0 }, std::sync::atomic::Ordering::SeqCst);
+    SETTINGS_WISH.store(match engine { "larp" => 1, "vodka" => 2, "bogdy" => 3, "mandy" => 4, _ => 0 }, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// The engine whose settings file is read and written: the one asked for when
@@ -1092,7 +1093,12 @@ pub fn settings_engine_ask(engine: &str) {
 pub fn settings_engine(root: &Path) -> &'static str {
     // VIctory Bogdy's options are its own list, never mixed with the two others': when it is asked for, or the only engine there.
     let (wish, larp, vodka) = (SETTINGS_WISH.load(std::sync::atomic::Ordering::SeqCst), larp_dir(root).is_some(), crate::vodka::dir(root).is_some());
-    if crate::bogdy::dir(root).is_some() && (wish == 3 || (!larp && !vodka)) {
+    // Mandy's are its own list too, the same way.
+    let bogdy = crate::bogdy::dir(root).is_some();
+    if crate::mandy::dir(root).is_some() && (wish == 4 || (!larp && !vodka && !bogdy)) {
+        return "mandy";
+    }
+    if bogdy && (wish == 3 || (!larp && !vodka)) {
         return "bogdy";
     }
     settings_engine_of(SETTINGS_WISH.load(std::sync::atomic::Ordering::SeqCst), larp_dir(root).is_some(), crate::vodka::dir(root).is_some())
@@ -1113,6 +1119,7 @@ fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
     let home = match engine {
         "vodka" => crate::vodka::dir(root)?,
         "bogdy" => crate::bogdy::dir(root)?,
+        "mandy" => crate::mandy::dir(root)?,
         _ => larp_dir(root)?,
     };
     Some(home.join("data").join("7952987A").join("settings.ini"))
@@ -1187,7 +1194,7 @@ fn what_one_engine_keeps_in_its_file_is_passed_to_the_other_at_its_start() {
 pub fn larp_settings(root: &Path) -> Vec<LarpSetting> {
     let first = settings_engine(root);
     let mut out = engine_settings(root, first);
-    if first == "bogdy" {
+    if first == "bogdy" || first == "mandy" {
         return out;
     }
     let second = other_engine(first);
@@ -1428,6 +1435,9 @@ pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
         }
         crate::bogdy::settings_ready(root);
     }
+    if engine == "mandy" {
+        return crate::mandy::settings(root).unwrap_or_default();
+    }
     let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
     if engine == "vodka" || engine == "bogdy" {
         return out;
@@ -1562,7 +1572,7 @@ fn parse_larp_settings(text: &str) -> Vec<LarpSetting> {
 /// option and lists the value takes it; refused when neither does.
 pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
     let first = settings_engine(root);
-    if first == "bogdy" {
+    if first == "bogdy" || first == "mandy" {
         return set_engine_setting(root, first, key, value);
     }
     let second = other_engine(first);
@@ -1695,6 +1705,9 @@ fn vodkas_ps5_pro_profile_goes_on_and_back_to_the_players_own_settings() {
 }
 
 pub fn set_engine_setting(root: &Path, engine: &str, key: &str, value: &str) -> Result<(), String> {
+    if engine == "mandy" {
+        return crate::mandy::set_setting(root, key, value);
+    }
     if engine == "bogdy" {
         let amd = crate::vodka::card_of(engine_for_gpu()) == "amd";
         if crate::bogdy::settings(root, amd).is_some() {
@@ -2051,11 +2064,11 @@ pub fn reset_larp_bindings(root: &Path, profile: &str) -> Result<(), String> {
 /// One action of `controls.ini`: its name, the names the engine looks it up by, in its order (older
 /// spellings first for some), its built-in keys (virtual keys) when the file names none, and whether the
 /// engine takes only the first key.
-struct CityControl {
-    key: &'static str,
-    names: &'static [&'static str],
+pub(crate) struct CityControl {
+    pub(crate) key: &'static str,
+    pub(crate) names: &'static [&'static str],
     default: &'static [u8],
-    single: bool,
+    pub(crate) single: bool,
 }
 
 const fn cc(key: &'static str, names: &'static [&'static str], default: &'static [u8], single: bool) -> CityControl {
@@ -2063,7 +2076,7 @@ const fn cc(key: &'static str, names: &'static [&'static str], default: &'static
 }
 
 /// The actions `build_bindings` reads, in its order. `melee` adds keys to `jump`'s (both press X).
-const CITY_CONTROLS: [CityControl; 45] = [
+pub(crate) const CITY_CONTROLS: [CityControl; 45] = [
     cc("menu", &["menu", "start"], &[0x1B], false),
     cc("pause", &["pause"], b"P", false),
     cc("view", &["view", "back", "select"], b"V", false),
@@ -2141,7 +2154,7 @@ fn city_default_text() -> String {
 }
 
 /// A key name as the engine reads it (`parse_vk`): its virtual key, mouse buttons 1, 2, 4, 5, 6.
-fn city_vk(name: &str) -> Option<u8> {
+pub(crate) fn city_vk(name: &str) -> Option<u8> {
     let s = name.trim().to_ascii_uppercase();
     if s.len() == 1 && s.as_bytes()[0].is_ascii_alphanumeric() {
         return Some(s.as_bytes()[0]);
@@ -2207,7 +2220,7 @@ fn city_vk(name: &str) -> Option<u8> {
 }
 
 /// A virtual key in the engine's own spelling (`vk_name`), as its menu writes the file.
-fn city_name(vk: u8) -> String {
+pub(crate) fn city_name(vk: u8) -> String {
     let named = match vk {
         b'0'..=b'9' | b'A'..=b'Z' => return (vk as char).to_string(),
         0x70..=0x7B => return format!("F{}", vk - 0x6F),
@@ -2226,7 +2239,7 @@ fn city_name(vk: u8) -> String {
 }
 
 /// A virtual key in the page's spelling, the one `bindings.ini` uses (a letter or digit, a few names, `0x` and the key).
-fn city_page_name(vk: u8) -> String {
+pub(crate) fn city_page_name(vk: u8) -> String {
     let named = match vk {
         b'0'..=b'9' | b'A'..=b'Z' => return (vk as char).to_string(),
         0x01 => "Mouse1", 0x02 => "Mouse2", 0x04 => "Mouse3", 0x05 => "Mouse4", 0x06 => "Mouse5",
@@ -2253,12 +2266,12 @@ fn city_key_ok(vk: u8) -> bool {
 
 /// The file's values by key, as the engine reads them (`parse_ini_text`): text before `;` or `#`, keys in
 /// lower case, sections skipped, an empty value ignored, the last line of a key counting.
-fn city_entries(text: &str) -> HashMap<String, String> {
+pub(crate) fn city_entries(text: &str) -> HashMap<String, String> {
     text.trim_start_matches('\u{feff}').lines().filter_map(city_line).filter(|(_, v)| !v.is_empty()).collect()
 }
 
 /// A line's key (lower case) and value, when it sets one.
-fn city_line(line: &str) -> Option<(String, String)> {
+pub(crate) fn city_line(line: &str) -> Option<(String, String)> {
     let code = line.split([';', '#']).next().unwrap_or("").trim();
     if code.starts_with('[') {
         return None;
@@ -2268,13 +2281,13 @@ fn city_line(line: &str) -> Option<(String, String)> {
     (!k.is_empty()).then(|| (k, v.trim().to_string()))
 }
 
-fn city_none(v: &str) -> bool {
+pub(crate) fn city_none(v: &str) -> bool {
     v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("unbound")
 }
 
 /// The keys an action presses with these values (`build_bindings`): the first of its names with a key the
 /// engine knows, none for `none`, else its built-in keys; the first only for a one-key action.
-fn city_resolve(entries: &HashMap<String, String>, c: &CityControl) -> Vec<u8> {
+pub(crate) fn city_resolve(entries: &HashMap<String, String>, c: &CityControl) -> Vec<u8> {
     let mut keys = c.default.to_vec();
     for name in c.names {
         let Some(v) = entries.get(*name) else { continue };
@@ -2296,7 +2309,7 @@ fn city_resolve(entries: &HashMap<String, String>, c: &CityControl) -> Vec<u8> {
 }
 
 /// Every action's keys: what decides whether two files press the same keys.
-fn city_layout(entries: &HashMap<String, String>) -> Vec<Vec<u8>> {
+pub(crate) fn city_layout(entries: &HashMap<String, String>) -> Vec<Vec<u8>> {
     CITY_CONTROLS.iter().map(|c| city_resolve(entries, c)).collect()
 }
 
@@ -2385,7 +2398,7 @@ pub fn city_controls_file(larp: &Path) -> PathBuf {
 
 /// `text` (without its byte order mark) with `key = value`: the first line setting it or one of `aliases`
 /// rewritten in place, its indent and comment kept; the others dropped; a line added at the end when none.
-fn city_upsert(text: &str, key: &str, aliases: &[&str], value: &str) -> String {
+pub(crate) fn city_upsert(text: &str, key: &str, aliases: &[&str], value: &str) -> String {
     let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let (mut out, mut done) = (String::new(), false);
     for line in text.split_inclusive('\n') {
@@ -2413,7 +2426,7 @@ fn city_upsert(text: &str, key: &str, aliases: &[&str], value: &str) -> String {
 }
 
 /// `text` without the lines setting any of `names`.
-fn city_remove(text: &str, names: &[&str]) -> String {
+pub(crate) fn city_remove(text: &str, names: &[&str]) -> String {
     text.split_inclusive('\n').filter(|l| !city_line(l).is_some_and(|(k, _)| names.contains(&k.as_str()))).collect()
 }
 
@@ -2512,7 +2525,7 @@ fn city_bindings(larp: &Path) -> LarpBindings {
 }
 
 /// Writes `controls.ini` in place (through a new file, as the engine does).
-fn city_write(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn city_write(path: &Path, text: &str) -> Result<(), String> {
     let tmp = path.with_extension("ini.new");
     fs::write(&tmp, text).and_then(|_| fs::rename(&tmp, path)).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -4049,6 +4062,24 @@ fn mods_are_listed_and_put_aside() {
     mod_toggle(&root, "vodka", "v.dll").unwrap();
     assert!(root.join("bogdy\\bin\\mods\\BogdyMenu.asi.off").is_file() && root.join("vodka\\mods\\v.dll.off").is_file() && on("Trainer.asi") == Some(true));
     assert!(mod_toggle(&root, "bogdy", "ViceHook.dll").is_err() && mod_toggle(&root, "other", "v.dll").is_err());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn mandys_mods_are_listed_and_switched_beside_its_engine() {
+    let root = std::env::temp_dir().join(format!("cta-mods-mandy-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let dir = root.join("mandy\\bin\\mods");
+    fs::create_dir_all(dir.join("palmline")).unwrap();
+    for f in ["palmline.dll", "launcher-mods.json", "palmline\\palmline_core.dll"] {
+        fs::write(dir.join(f), b"x").unwrap();
+    }
+    assert!(!other_mods(&root).contains_key("mandy"), "not installed: not listed");
+    fs::write(root.join("mandy\\bin\\leonida.exe"), b"x").unwrap();
+    assert_eq!(other_mods(&root)["mandy"], vec![("palmline.dll".to_string(), true)]);
+    mod_toggle(&root, "mandy", "palmline.dll").unwrap();
+    assert!(dir.join("palmline.dll.off").is_file() && other_mods(&root)["mandy"] == vec![("palmline.dll".to_string(), false)]);
+    assert!(mod_toggle(&root, "mandy", "launcher-mods.json").is_err());
     let _ = fs::remove_dir_all(&root);
 }
 
