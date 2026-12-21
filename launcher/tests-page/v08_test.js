@@ -34,9 +34,9 @@ for(const lang of ["fr","en","es"]){
   host({type:"running"});host({type:"finished",code:0,asked:true,seconds:1500,summary:sum,log:"play.log"});
   let a=ask();ok(a&&a[4]&&a[1].includes("48")&&a[1].includes("31")&&a[1].includes("92")&&a[1].includes("25 min")&&a[1].split("\n").length===4,lang+" the summary: "+JSON.stringify(a));
   R("nav('left')");ok(ask(),lang+" one answer only");R("nav('a')");ok(!ask()&&R(`$("a-yes").style.display`)==="",lang+" closed, the two answers back");
-  // Too short a run, or the option off: nothing shown.
+  // Too short a run, or the option off (its line in Réglages › Jeu since lot x-regl): nothing shown.
   host({type:"running"});host({type:"finished",code:0,asked:true,seconds:40,summary:sum});ok(!ask(),lang+" not for a run under a minute");
-  R(row("sys","sum")+'.set("0")');ok(sent.some(m=>m.cmd==="save"&&m.settings.display.run_summary==="0"),lang+" the option saved");
+  R(row("game","sum")+'.set("0")');ok(sent.some(m=>m.cmd==="save"&&m.settings.display.run_summary==="0"),lang+" the option saved");
   host({type:"running"});host({type:"finished",code:0,asked:true,seconds:1500,summary:sum});ok(!ask(),lang+" not when turned off");
   // --- a run that stopped by itself: why, and the report offered (also with the summary off) ---
   host({type:"mods",items:[["palmline.dll",true]]});
@@ -46,7 +46,7 @@ for(const lang of ["fr","en","es"]){
   host({type:"report",path:"C:\\g\\logs\\reports\\CTA rapport.zip"});ok(st().includes("CTA rapport.zip"),lang+" told where: "+st());
   host({type:"report",error:"Aucun journal à mettre dans le rapport."});ok(st().length>5&&(lang==="fr"||!/journal/.test(st())),lang+" its refusal: "+st());
   sent.length=0;R(row("diag","report")+".act()");ok(sent.some(m=>m.cmd==="report"),lang+" the report from Outils › Diagnostic (lot x-struct; Système before)");
-  R(row("sys","sum")+'.set("")');
+  R(row("game","sum")+'.set("")');
   // With the achievements on, the summary waits for the list read again and counts those earned.
   R(`S.display.larp_achievements="1"`);host({type:"achievements",items:[{id:"7",percent:100,at:5}]});
   host({type:"running"});host({type:"finished",code:0,asked:true,seconds:600,summary:sum});ok(!ask(),lang+" waits for the achievements");

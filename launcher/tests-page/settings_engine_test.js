@@ -34,12 +34,14 @@ R(`S.display.lang="en";relang();rebuild()`);ok(label("crowd_density")==="crowd_d
 // Mandy: its own texts, no engine's name either.
 H({type:"larp_settings",engine:"mandy",items:[item("dlss_rr","default",["default","off","on"]),item("trainer","default",["default","off","on"])],queued:{},live:false});
 ok(label("dlss_rr")==="DLSS Ray Reconstruction"&&!/\(Mandy\)/.test(label("trainer")),"Mandy: "+label("dlss_rr")+" | "+label("trainer"));
-// The options under headings: each page's own, an option of either engine under the same one.
+// The options under headings: each group's own, an option of either engine under the same one.
 R(`S.display.lang="fr";relang()`);
 H({type:"larp_settings",engine:"larp",items:[item("resolution","default",["default","1280x720"]),item("upscaler","fsr",["default","fsr"]),item("motion_blur","on",["default","on"]),item("frame_rate","60",["default","60"]),item("crowd_density","default",["default","10%"]),
   item("shadow_soft_shadows","default",["default","low"],"untested"),item("water_quality","default",["default","low"],"untested"),item("tex_lod_scale_global","default",["default","1"],"untested"),item("lod_scale","default",["default","1"],"untested"),item("vrs_enabled","default",["default","on"],"untested")],queued:{},live:false});
 const heads=id=>R(`SECS.find(s=>s.id==="${id}").rows.filter(r=>r.grp).map(r=>T(r.grp)+":"+r.id)`).join(" | ");
-ok(heads("image")==="Écran:resolution | Mise à l'échelle et netteté:upscaler | Effets d'image:motion_blur","image: "+heads("image"));
-ok(heads("perf")==="Fluidité:frame_rate | Charge du PC:crowd_density | Panneau de performances:ovl","perf: "+heads("perf"));
-ok(heads("adv")==="Ombres:shadow_soft_shadows | Eau:water_quality | Textures:tex_lod_scale_global | Distance et détail:lod_scale | Technique:vrs_enabled","adv: "+heads("adv"));
+// Lot x-regl: the six groups by task; Avancé's headings inside Monde et détails' fold, after the ray tracing's details.
+ok(heads("perf")==="Mise à l'échelle:upscaler | Génération d'images:frame_rate","Image et fluidité: "+heads("perf"));
+ok(heads("image")==="Effets de caméra:motion_blur","Affichage: "+heads("image"));
+ok(heads("rt")==="Panneau de performances:ovl | Ray tracing:rton | Ombres:shadow_soft_shadows | Eau:water_quality | Textures:tex_lod_scale_global | Distance et détail:lod_scale | Technique:vrs_enabled","Monde et détails: "+heads("rt"));
+ok(R(`SECS.find(s=>s.id==="rt").rows.filter(r=>r.fine).map(r=>r.id).join()`)==="rton,shadow_soft_shadows,water_quality,tex_lod_scale_global,lod_scale,vrs_enabled","the fine ones behind the fold");
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");

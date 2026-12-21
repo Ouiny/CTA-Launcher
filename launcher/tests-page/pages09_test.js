@@ -52,8 +52,11 @@ const reach=(p,lang,vodka)=>{const seen=new Set();for(const st of STATES){feed(p
 // Lot x-struct retired the home screen's engine selector (engsel): the mockup (POURQUOI.md §4, « Sélecteur Moteur … → ◀ ▶ sur JOUER »)
 // puts the engine on L2 R2 on Jouer and on Moteurs, and « Demander à chaque fois » in Réglages › Jeu (engrun, still a line).
 // Lot x-pages retires the line per mod file (mod:<file>): POURQUOI.md §4, « Mods › Installés : un interrupteur par mod »; its mod's line (mx:file:<file>) stands for it.
+// Lot x-regl regroups Réglages by task: Avancé's lines go into Monde et détails' fold (POURQUOI.md §4, « Avancé (80 lignes) → Monde
+// et détails › Réglages fins du moteur »), so no section adv; Affichage is shown when it has lines (in these messages none: the
+// upscaler is in Image et fluidité). Their lines are all counted here.
 for(const lang of ["fr","en","es"])for(const vodka of [false,true]){
-  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all"&&x!=="engsel"&&!(/^mod:/.test(x)&&now.has("mx:file:"+x.slice(4).split("/").pop())));
+  const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&x!=="vpro"&&!(vodka&&x==="einst"&&now.has("elinst"))&&!(x==="engatt"&&now.has("edetect"))&&x!=="vr_all"&&x!=="engsel"&&x!=="section adv"&&x!=="section image"&&!(/^mod:/.test(x)&&now.has("mx:file:"+x.slice(4).split("/").pop())));
   ok(before.size>60&&!lost.length,lang+(vodka?" with Vodka":"")+" lines lost: "+J(lost)+" of "+before.size);}
 
 // 2. The six pages, in their order and in each language; LB/RB and the tab bar step through them (lot x-struct: the nine tabs of
@@ -66,24 +69,26 @@ for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);p.R("sec
   ok(p.R("SECS[sec].tab")==="tools",lang+" RB stops at the last");
   p.R("zone='tabs';draw()");p.R("nav('left')");ok(p.R("SECS[sec].tab")==="part"&&p.R("zone")==="tabs",lang+" the tab bar's ◀");
   ok(p.ids.tabs.children.filter(c=>c.className==="tab"&&c.classList.contains("cur")).map(c=>c.textContent).join()===TABS[lang][4],lang+" the current tab marked");
-  // Réglages: its groups in their order, Launcher last (Moteurs is its own tab).
-  const groups=p.R("SECS.filter(s=>s.tab==='set').map(s=>s.id).join()");ok(groups==="image,perf,rt,game,kb,adv,sys",lang+" groups: "+groups);
-  ok(p.R("SECS.find(s=>s.id==='eng').name")===({fr:"Moteurs",en:"Engines",es:"Motores"})[lang]&&p.R("SECS.find(s=>s.id==='kb').name")===({fr:"Clavier, souris et manette",en:"Keyboard, mouse and controller",es:"Teclado, ratón y mando"})[lang],lang+" group names");}
+  // Réglages: its groups in their order, Launcher last (Moteurs is its own tab), the search after them (lot x-regl: the six groups
+  // by task; Affichage, with none of its options in these messages, not shown).
+  const groups=p.R("SECS.filter(s=>s.tab==='set').map(s=>s.id).join()");ok(groups==="perf,rt,game,kb,sys,xrfind",lang+" groups: "+groups);
+  ok(p.R("SECS.find(s=>s.id==='eng').name")===({fr:"Moteurs",en:"Engines",es:"Motores"})[lang]&&p.R("SECS.find(s=>s.id==='kb').name")===({fr:"Commandes",en:"Controls",es:"Controles"})[lang],lang+" group names");}
 
 // 3. Réglages' columns: down from the tab bar to the groups, up/down between groups, right into the lines, left back, the panel
 // following the line in focus, its values on the right, B back to the groups then home.
 {const p=page(NOW);feed(p,"fr",true);p.R("sec=0;zone='tabs';draw()");p.R("nav('right');nav('right');nav('right')");
-  ok(p.R("SECS[sec].id")==="image"&&p.R("zone")==="tabs",p.R("SECS[sec].id")+" Réglages opens on its first group");p.R("nav('down')");ok(p.R("zone")==="groups","down: the groups");
-  ok(p.ids.page.className==="page set g3"&&p.ids.groups.children.length===7,"three columns: "+p.ids.page.className+" "+p.ids.groups.children.length);
+  ok(p.R("SECS[sec].id")==="perf"&&p.R("zone")==="tabs",p.R("SECS[sec].id")+" Réglages opens on its first group");p.R("nav('down')");ok(p.R("zone")==="groups","down: the groups");
+  ok(p.ids.page.className==="page set g3"&&p.ids.groups.children.length===6,"three columns: "+p.ids.page.className+" "+p.ids.groups.children.length);
   ok(p.ids.groups.children[0].classList.contains("on"),"the group in focus marked");
-  p.R("nav('down')");ok(p.R("SECS[sec].id")==="perf"&&p.R("zone")==="groups","down: the next group");p.R("nav('up');nav('up')");ok(p.R("zone")==="tabs","up from the first group: the tabs");
-  p.R("nav('down');nav('down');nav('down');nav('down');nav('down');nav('down');nav('down')");ok(p.R("SECS[sec].id")==="sys","to Launcher: "+p.R("SECS[sec].id"));
+  p.R("nav('down')");ok(p.R("SECS[sec].id")==="rt"&&p.R("zone")==="groups","down: the next group");p.R("nav('up');nav('up')");ok(p.R("zone")==="tabs","up from the first group: the tabs");
+  p.R("nav('down');nav('down');nav('down');nav('down');nav('down')");ok(p.R("SECS[sec].id")==="sys","to Launcher: "+p.R("SECS[sec].id"));
   p.R("nav('right')");ok(p.R("zone")==="list"&&p.R("rcur")===0,"right: its lines");
   const title=()=>p.ids["p-title"].textContent,text=()=>p.ids["p-text"].textContent;
   const r0=p.R("txt(SECS[sec].rows[0].label)");ok(title()===r0,"the panel says the line in focus: "+title());
   p.R("nav('down')");const r1=p.R("txt(SECS[sec].rows[1].label)");ok(title()===r1&&text()===p.R("txt(SECS[sec].rows[1].about)")+p.R("costLine(SECS[sec].rows[1])+recLine(SECS[sec].rows[1])"),"the panel follows: "+title());
-  p.R("rcur=SECS[sec].rows.findIndex(r=>r.id==='win');draw()");p.R("nav('right')");ok(p.R("zone")==="opts"&&p.ids.vals.children.length===2,"right on a line with values: its values in the panel");
-  p.R("nav('b')");ok(p.R("zone")==="list","B closes the values");p.R("nav('left')");ok(p.R("zone")==="groups"&&p.R("SECS[sec].id")==="sys","left: back to the groups");
+  // lot x-regl: ◀ ▶ change a segmented line's value on the line; a list opens in the panel with ✕.
+  p.R("rcur=SECS[sec].rows.findIndex(r=>xrKind(r)==='list');draw()");p.R("nav('a')");ok(p.R("zone")==="opts"&&p.ids.vals.children.length===p.R("SECS[sec].rows[rcur].opts().length"),"A on a list: its values in the panel");
+  p.R("nav('b')");ok(p.R("zone")==="list","B closes the values");p.R("rcur=SECS[sec].rows.findIndex(r=>!r.opts);draw()");p.R("nav('left')"); // ◀ on a line without values (on one with values it changes it)ok(p.R("zone")==="groups"&&p.R("SECS[sec].id")==="sys","left: back to the groups");
   p.R("nav('right');nav('b')");ok(p.R("zone")==="groups","B in the lines: the groups");p.R("nav('b')");ok(p.R("sec")===0,"B in the groups: home");
   p.R("nav('rb');nav('rb');nav('rb')");ok(p.R("SECS[sec].id")==="sys"&&p.R("zone")==="groups","Réglages opens again on the group seen last");
   // The key line says what A does there.

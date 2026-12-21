@@ -1249,6 +1249,28 @@ fn engines_with_settings(root: &Path) -> Vec<&'static str> {
     crate::settings_sync::ENGINES.into_iter().filter(|e| engine_settings_file(root, e).is_some() && !engine_settings(root, e).is_empty()).collect()
 }
 
+/// Which engines keep each option of the page's engine at one value for the player: that engine,
+/// then every other one with settings whose own list has the same option ([`sync_setting`]
+/// writes to them). With the engines that have settings at all, so the page can mark an option
+/// fewer of them have.
+pub fn settings_shared(root: &Path) -> (Vec<&'static str>, BTreeMap<String, Vec<&'static str>>) {
+    let shown = settings_engine(root);
+    let have = engines_with_settings(root);
+    let others: Vec<(&'static str, Vec<String>)> = have.iter().copied().filter(|e| *e != shown).map(|e| (e, engine_settings(root, e).into_iter().map(|s| s.key).collect())).collect();
+    let keys: Vec<String> = larp_settings(root).into_iter().map(|s| s.key).collect();
+    (have, shared_of(shown, &keys, &others))
+}
+
+/// Each of `keys` (the options of `shown`) with `shown` and the engines of `others` whose list
+/// holds the same option under their own key.
+fn shared_of(shown: &'static str, keys: &[String], others: &[(&'static str, Vec<String>)]) -> BTreeMap<String, Vec<&'static str>> {
+    keys.iter().map(|k| {
+        let mut with = vec![shown];
+        with.extend(others.iter().filter(|(e, list)| crate::settings_sync::key_in(shown, k, e).is_some_and(|t| list.contains(&t))).map(|(e, _)| *e));
+        (k.clone(), with)
+    }).collect()
+}
+
 /// `from`'s `key = value` given to every other installed engine that has the same option, in
 /// its key and its words ([`crate::settings_sync`]), when it lists that value and holds another.
 /// No question and no word: one option keeps one value for the player. The `(engine, key)` written.
@@ -4387,4 +4409,19 @@ fn two_real_settings_files_agree_with_the_table_of_renamed_options() {
     let missed: Vec<_> = l.iter().filter(|s| !v.iter().any(|t| t.key == s.key)).filter(|s| v.iter().any(|t| t.label == s.label && t.values == s.values && !l.iter().any(|m| m.key == t.key))).filter(|s| crate::settings_sync::key_in("larp", &s.key, "vodka").is_none_or(|k| k == s.key)).map(|s| s.key.clone()).collect();
     println!("{both} renamed options in both files; left out of the table: {missed:?}");
     assert!(missed.is_empty());
+}
+
+#[cfg(test)]
+#[test]
+fn an_option_is_shared_with_the_engines_whose_list_has_it_under_their_key() {
+    let keys: Vec<String> = ["resolution", "texture_distance_all", "pad_a", "language", "trainer"].iter().map(|k| k.to_string()).collect();
+    let others = vec![("vodka", vec!["resolution".to_string(), "tex_lod_scale_global".to_string(), "pad_a".to_string()]),
+        ("bogdy", vec!["language".to_string(), "tex_lod_scale_global".to_string()]), ("mandy", vec!["resolution".to_string(), "language".to_string()])];
+    let got = shared_of("larp", &keys, &others);
+    // Same key, a renamed key, a pad key never carried, VIctory Bogdy's own `language`, an option no other engine has.
+    assert_eq!(got["resolution"], ["larp", "vodka", "mandy"]);
+    assert_eq!(got["texture_distance_all"], ["larp", "vodka", "bogdy"]);
+    assert_eq!(got["pad_a"], ["larp"]);
+    assert_eq!(got["language"], ["larp", "mandy"]);
+    assert_eq!(got["trainer"], ["larp"]);
 }

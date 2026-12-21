@@ -6,9 +6,10 @@ function el(id){const e={id,_t:"",children:[],_q:{},classList:{_s:new Set(),togg
   appendChild(c){this.children.push(c);return c},querySelector(s){return this._q[s]||(this._q[s]=el(s))},querySelectorAll(){return this.children},insertAdjacentHTML(){},setAttribute(){},scrollIntoView(){},
   nextSibling:{nodeValue:"?"}};return e;}
 const ids={};let focus=true;const document={getElementById:id=>ids[id]||(ids[id]=el(id)),createElement:()=>el(""),body:el("body"),documentElement:{lang:""},hasFocus:()=>focus};
+// `on`: the page's own keys, the last listener of each kind (lot x-regl's search listens in the capture, before them, and is left out).
 const sent=[],on={};let pad=null;
 const ctx={document,navigator:{language:"fr-FR",getGamepads:()=>[pad]},window:{ipc:{postMessage:m=>sent.push(JSON.parse(m))}},
-  addEventListener(t,f){on[t]=f;},requestAnimationFrame(){},setInterval(){},setTimeout(){},performance:{now:()=>0},AudioContext:function(){throw 0},console};
+  addEventListener(t,f,o){if(!o)on[t]=f;},requestAnimationFrame(){},setInterval(){},setTimeout(){},performance:{now:()=>0},AudioContext:function(){throw 0},console};
 ctx.window.document=document;vm.createContext(ctx);ctx.globalThis=ctx;vm.runInContext(code,ctx);
 const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
@@ -22,20 +23,22 @@ const items=[{key:"frame_rate",section:"picture",value:"default",values:["defaul
   .concat(RB.map(k=>({key:k,label:"Raw "+k,section:"untested",value:"default",values:["default","off","on"]})));
 host({type:"larp_settings",items});host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});
 
-// 5. The Ray tracing section, between Performance and Game; nothing of it left in Performance or Advanced.
-ok(R("SECS.map(s=>s.id).join()")==="home,image,perf,rt,game,kb,adv,eng,sys,saves,shot,mods,bench,store,diag,reco","sections order: "+R("SECS.map(s=>s.id).join()"));
+// 5. Ray tracing in Monde et détails (lot x-regl): its preset on the group's top, its details in the group's fold; nothing of it
+// left elsewhere.
+ok(R("SECS.map(s=>s.id).join()")==="home,perf,image,rt,game,kb,sys,xrfind,eng,saves,shot,mods,bench,store,diag,reco","sections order: "+R("SECS.map(s=>s.id).join()"));
 const rti=R("SECS.findIndex(s=>s.id==='rt')");R(`sec=${rti};zone="list";rcur=0;draw();`);
-ok(rows()==="rton,rts,rt_directional_shadows,rt_local_shadows,rt_lod_light_shadows,rt_dynamic_shadows,bvh_quality","rt rows: "+rows());
+ok(rows()==="rts,ovl,xrfold:rt,rton,rt_directional_shadows,rt_local_shadows,rt_lod_light_shadows,rt_dynamic_shadows,bvh_quality,some_untested","rt rows: "+rows());
+ok(R("SECS[sec].rows.filter(r=>r.fine).map(r=>r.id).join()")==="rton,"+RT.slice(0,2).concat(RB,RT.slice(2)).join()+",some_untested","the details behind the fold");
 ok(!R("SECS.find(s=>s.id==='perf').rows.some(r=>r.id==='rts')"),"rts still in perf");
-ok(R("SECS.find(s=>s.id==='adv').rows.map(r=>r.id).join()")==="some_untested","adv rows: "+R("SECS.find(s=>s.id==='adv').rows.map(r=>r.id).join()"));
-console.log("rt info:",R("SECS[sec].rows[0].val()"),"|",ids["p-text"].textContent);
-R(`rcur=1;enter();ocur=3;choose();`); // preset ultra
+ok(!R("SECS.some(s=>s.id==='adv')"),"Avancé's lines in Monde et détails' fold");
+console.log("rt info:",R("SECS[sec].rows.find(r=>r.id==='rton').val()"),"|",ids["p-text"].textContent);
+R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="rts");enter();ocur=3;choose();`); // preset ultra
 ok(RT.concat(RB).map(k=>R(`lget("${k}").value`)).join()==="ultra,ultra,ultra,on,on","preset not applied");
 console.log("after Ultra:",R("SECS[sec].rows.map(r=>r.val()).join(' | ')"));
 ok(sent.filter(m=>m.cmd==="larp_set").length===5,"larp_set count");
-R(`rcur=6;enter();ocur=R2=2;choose();`); // bvh medium
-ok(R("SECS[sec].rows[1].val()")==="Custom","preset not custom after one change: "+R("SECS[sec].rows[1].val()"));
-R(`rcur=6;draw();`);console.log("bvh panel:",ids["p-title"].textContent,"|",ids["p-text"].textContent,"|",ids["p-cur"].textContent);
+R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="bvh_quality");enter();ocur=R2=2;choose();`); // bvh medium
+ok(R("SECS[sec].rows.find(r=>r.id==='rts').val()")==="Custom","preset not custom after one change: "+R("SECS[sec].rows.find(r=>r.id==='rts').val()"));
+R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="bvh_quality");draw();`);console.log("bvh panel:",ids["p-title"].textContent,"|",ids["p-text"].textContent,"|",ids["p-cur"].textContent);
 
 // 6. Engine: the fork refused, nothing sent, still choosing.
 const sysi=R("SECS.findIndex(s=>s.id==='eng')");R(`sec=${sysi};zone="list";rcur=SECS[sec].rows.findIndex(r=>r.id==="engine");draw();enter();`);

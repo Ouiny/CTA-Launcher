@@ -26,7 +26,7 @@ const shared=()=>ids_().filter(i=>SHARED.includes(i)).join();
 
 host({type:"init",settings:{console:"series-s",display:{lang:"fr"},overrides:{}},root:"C:\\g",running:false});
 // Before any engine or key file: the section is there for the controller alone, no drawing.
-ok(R(`${kb()}.name`)==="Clavier, souris et manette"&&J(ids_())===J(["padtest","pad_buzz"])&&!R("kbBoardOk()"),"controller alone: "+J(ids_()));
+ok(R(`${kb()}.name`)==="Commandes"&&J(ids_())===J(["padtest","pad_buzz"])&&!R("kbBoardOk()"),"controller alone: "+J(ids_()));
 host({type:"engine",source:"city-amd",tag:"v1.4",warm:true,installed:true,city:true,suggest:"city-amd",vodka:{installed:true,tag:"v0.8.1"},bogdy:{installed:true,tag:"v3.0.0"}});
 host({type:"larp_bindings",data:FIX.default});
 // LarpCity selected: its keys, its mouse, then every shared controller line; no line of its own.
@@ -79,7 +79,7 @@ R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="pad_buzz");draw();`);ok(live.style.d
 R(`nav("b")`);ok(R("kbBoard()"),"B back to the drawing");
 // Every line of the controller part in the three languages: no hole, no key, no {0}.
 for(const lg of ["fr","en","es"]){R(`S.display.lang="${lg}";relang();`);
-  ok(R(`${kb()}.name`)===({fr:"Clavier, souris et manette",en:"Keyboard, mouse and controller",es:"Teclado, ratón y mando"})[lg],lg+" name");
+  ok(R(`${kb()}.name`)===({fr:"Commandes",en:"Controls",es:"Controles"})[lg],lg+" name"); // lot x-regl: the group named as the mockup's
   for(const e of ["larp","vodka","bogdy"]){settings(e,e==="vodka"?[item("left_stick_curve","default",["linear"],"vodka")]:[]);
     R(`${kb()}.rows.slice(${kb()}.rows.findIndex(r=>r.id==="padtest"))`).forEach((r,i)=>{const id=R(`${kb()}.rows.slice(${kb()}.rows.findIndex(r=>r.id==="padtest"))[${i}].id`);
       const tx=R(`(r=>{const t=x=>typeof x==="function"?x():x;return [t(r.label),t(r.about),r.val(),...(r.opts?r.opts().flatMap(o=>[o[1],o[2]===undefined?"-":o[2]]):[]),r.grp?T(r.grp):"-",r.part?T(r.part):"-"];})(${kb()}.rows.slice(${kb()}.rows.findIndex(r=>r.id==="padtest"))[${i}])`);
