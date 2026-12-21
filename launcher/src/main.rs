@@ -837,7 +837,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             });
         }
         "bogdy_install" | "bogdy_import" => {
-            let import = v["type"] == "bogdy_import";
+            let import = cmd == "bogdy_import";
             if RUNNING.swap(true, Ordering::SeqCst) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
@@ -914,7 +914,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             });
         }
         "mandy_install" | "mandy_import" => {
-            let import = v["type"] == "mandy_import";
+            let import = cmd == "mandy_import";
             if RUNNING.swap(true, Ordering::SeqCst) {
                 return error(&proxy, "Le jeu tourne déjà.");
             }
