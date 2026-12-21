@@ -5,6 +5,7 @@
 mod achievements;
 mod analyze;
 mod backend;
+mod bench;
 mod bogdy;
 mod mandy;
 mod mandy_keys;
@@ -1302,6 +1303,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, json!({"type": "larp_recommend", "can": rec.is_some(), "rec": rec.unwrap_or_default()}));
             });
         }
+        // The Benchmark page: the runs kept (read off the interface's thread), and the timed benchmark the next start runs.
+        "bench" => {
+            std::thread::spawn(move || send(&proxy, json!({"type": "bench", "runs": bench::history(&root)})));
+        }
         // What the engine, its caches and what updates left take on disk, measured off the interface's thread.
         "storage" => {
             std::thread::spawn(move || send(&proxy, storage_info(&root)));
@@ -1520,9 +1525,16 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 return;
             }
             let engine = v["engine"].as_str().unwrap_or("").to_string();
+            // A start asked as a timed benchmark (its minutes in `bench`) is measured from its log from now on.
+            if let Some(minutes) = v["bench"].as_u64() {
+                bench::arm(&engine, minutes);
+            }
+            bench::launching(&root, { let p = proxy.clone(); move |m| send(&p, m) });
             std::thread::spawn(move || {
                 let after = s.clone();
                 run_game(&root, &proxy, s, &engine);
+                // A start that failed before the game ended: its benchmark, if any, no longer watched.
+                bench::ended(&root, { let p = proxy.clone(); move |m| send(&p, m) });
                 RUNNING.store(false, Ordering::SeqCst);
                 // The run is over however it ended (a start that failed sends no "finished").
                 send(&proxy, json!({"type": "idle"}));
@@ -1780,6 +1792,8 @@ fn game_ended(root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         }
     }
     backend::share_settings_once(root);
+    // The run's figures kept for the Benchmark page.
+    bench::ended(root, { let p = proxy.clone(); move |m| send(&p, m) });
 }
 
 /// The engine of the run and its settings file's values when it started.

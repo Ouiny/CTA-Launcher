@@ -52,15 +52,15 @@ for(const lang of ["fr","en","es"])for(const vodka of [false,true]){
   const before=reach(page(OLD),lang,vodka),now=reach(page(NOW),lang,vodka),lost=[...before].filter(x=>!now.has(x)&&x!=="quit"&&!(vodka&&x==="einst"&&now.has("elinst")));
   ok(before.size>60&&!lost.length,lang+(vodka?" with Vodka":"")+" lines lost: "+J(lost)+" of "+before.size);}
 
-// 2. The eight tabs, in their order and in each language; LB/RB and the tab bar step through them.
-const TABS={fr:["Accueil","Moteurs","Réglages","Sauvegardes","Succès","Captures","Mods","Stockage"],en:["Home","Engines","Settings","Saves","Achievements","Captures","Mods","Storage"],
-  es:["Inicio","Motores","Ajustes","Partidas","Logros","Capturas","Mods","Almacenamiento"]};
+// 2. The nine tabs, in their order and in each language; LB/RB and the tab bar step through them.
+const TABS={fr:["Accueil","Moteurs","Réglages","Sauvegardes","Succès","Captures","Mods","Benchmark","Stockage"],en:["Home","Engines","Settings","Saves","Achievements","Captures","Mods","Benchmark","Storage"],
+  es:["Inicio","Motores","Ajustes","Partidas","Logros","Capturas","Mods","Benchmark","Almacenamiento"]};
 for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);p.R("sec=0;zone='list';rcur=0;draw()");
   const tabs=p.ids.tabs.children.filter(c=>c.className==="tab").map(c=>c.textContent);ok(J(tabs)===J(TABS[lang]),lang+" tabs: "+J(tabs));
-  const walk=[];for(let i=0;i<8;i++){walk.push(p.R("SECS[sec].tab"));p.R("nav('rb')");}ok(walk.join()==="home,eng,set,saves,ach,shot,mods,store",lang+" RB walks the tabs: "+walk);
+  const walk=[];for(let i=0;i<9;i++){walk.push(p.R("SECS[sec].tab"));p.R("nav('rb')");}ok(walk.join()==="home,eng,set,saves,ach,shot,mods,bench,store",lang+" RB walks the tabs: "+walk);
   ok(p.R("SECS[sec].tab")==="store",lang+" RB stops at the last");
-  p.R("zone='tabs';draw()");p.R("nav('left')");ok(p.R("SECS[sec].tab")==="mods"&&p.R("zone")==="tabs",lang+" the tab bar's ◀");
-  ok(p.ids.tabs.children.filter(c=>c.className==="tab"&&c.classList.contains("cur")).map(c=>c.textContent).join()===TABS[lang][6],lang+" the current tab marked");
+  p.R("zone='tabs';draw()");p.R("nav('left')");ok(p.R("SECS[sec].tab")==="bench"&&p.R("zone")==="tabs",lang+" the tab bar's ◀");
+  ok(p.ids.tabs.children.filter(c=>c.className==="tab"&&c.classList.contains("cur")).map(c=>c.textContent).join()===TABS[lang][7],lang+" the current tab marked");
   // Réglages: its groups in their order, Launcher last (Moteurs is its own tab).
   const groups=p.R("SECS.filter(s=>s.tab==='set').map(s=>s.id).join()");ok(groups==="image,perf,rt,game,kb,adv,sys",lang+" groups: "+groups);
   ok(p.R("SECS.find(s=>s.id==='eng').name")===({fr:"Moteurs",en:"Engines",es:"Motores"})[lang]&&p.R("SECS.find(s=>s.id==='kb').name")===({fr:"Clavier, souris et manette",en:"Keyboard, mouse and controller",es:"Teclado, ratón y mando"})[lang],lang+" group names");}
