@@ -686,6 +686,10 @@ pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     // (`capture.rs`); the engine saves them at half size.
     let frames = crate::capture::frames_start(root);
     cmd.env("LEONIDA_CAPTURE", &frames);
+    // The controller options every engine shares, in Mandy's words (`pad_options.rs`).
+    for (var, value) in crate::pad_options::env("mandy", &s.display) {
+        cmd.env(var, value);
+    }
     // The achievements, when asked for: our file in its mods folder (the engine loads `.asi` files
     // itself) keeps them in the file the engines share; taken out of the folder otherwise.
     if let Some(file) = crate::succes::ready_in(&mods_dir(root), achievements_kept(root, s), root)? {
