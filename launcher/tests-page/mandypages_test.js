@@ -28,7 +28,7 @@ const ITEMS=TABLE.map(s=>({key:s.key,section:s.page,label:s.key,about:"",values:
 const src=["mandy.rs","mandy_keys.rs"].map(f=>fs.readFileSync(path.join(process.argv[2]||path.join(__dirname,"..","src"),f),"utf8")).join("\n");
 const FR=[...src.matchAll(/(?:Err\(|ok_or\(|ok_or_else\(\|\| |map_err\(\|e\| )(?:format!\()?"((?:[^"\\]|\\.)*)"/g)].map(m=>m[1].replace(/\\\\/g,"\\")).filter(s=>/[a-zà-ü]{4}/i.test(s)&&!/^\{\}|\.bak: /.test(s));
 for(const lang of ["fr","en","es"]){
-  host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});root.classList.remove("eswap");R('ETHEME="";MCHK=false;MLATEST=null');
+  host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});root.classList.remove("ewipe");R('ETHEME="";MCHK=false;MLATEST=null');
   // Named by the host: a card, its release asked once; already on this PC by its own launcher: its import.
   clear();host(E({mandy:MAN({elsewhere:"v2.1.2"})}));
   ok(J(cards())===J(["larp","vodka","mandy"])&&sent.some(m=>m.cmd==="mandy_check"),lang+" Mandy's card and its release asked "+J(cards()));

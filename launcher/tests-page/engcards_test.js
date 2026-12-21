@@ -21,11 +21,11 @@ const BOG=(b)=>Object.assign({installed:false,tag:"",saves:false,prepared:null,a
 const cards=()=>R(`SECS.find(s=>s.id==="eng").rows.filter(r=>r.ecard).map(r=>r.ecard)`),goEng=()=>R(`sec=SECS.findIndex(s=>s.id==="eng");zone="list";rcur=0;shown="";draw()`);
 const cardEl=id=>R(`ROWEL.find(d=>d&&d.engine==="${id}")`);
 for(const lang of ["fr","en","es"]){
-  host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});root.classList.remove("eswap");R('ETHEME=""');
+  host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});root.classList.remove("ewipe");R('ETHEME=""');
   // Larp alone: one card, chosen, the theme its own at once (no movement at the start).
   host(E({vodka:{installed:false,tag:"",saves:false}}));R("draw()");
   ok(J(cards())===J(["larp","vodka"]),lang+" cards without VIctory Bogdy: "+J(cards()));
-  ok(eng()==="larp"&&!root.classList.contains("eswap"),lang+" Larp alone: its identity at once "+eng());
+  ok(eng()==="larp"&&!root.classList.contains("ewipe"),lang+" Larp alone: its identity at once "+eng());
   ok(ids["echip-t"].textContent==="Larp"&&ids.echip.classList.contains("on"),lang+" the engine named at the top");
   ok(R(`SECS.find(s=>s.tab==="eng").id`)==="eng"&&R(`tabsShown()[1]`)==="eng",lang+" Moteurs is the second tab");
   // Both installed, asked at each start: no engine chosen, the neutral identity; choosing one on its card changes it, played.
@@ -34,7 +34,7 @@ for(const lang of ["fr","en","es"]){
   const cl=cardEl("vodka");ok(cl&&cl._a["data-engine"]==="vodka",lang+" the card wears its engine's identity");
   clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:vodka");draw();nav("a")`);
   ok(R("S.display.engine_run")==="vodka"&&sent.some(m=>m.cmd==="save")&&sent.some(m=>m.cmd==="settings_engine"&&m.engine==="vodka"),lang+" A on a card chooses it "+J(sent.map(m=>m.cmd)));
-  ok(eng()==="vodka"&&root.classList.contains("eswap")&&ids.eflip.classList.contains("go"),lang+" the change plays: "+eng());
+  ok(eng()==="vodka"&&!root.classList.contains("ewipe")&&!R("EW"),lang+" the change, without the browser's transitions: at once "+eng());
   ok(cardEl("vodka").classList.contains("chosen")&&!cardEl("larp").classList.contains("chosen"),lang+" the chosen card marked");
   ok(ids["ew-now"].textContent==="VODKA"&&ids["ew-was"].textContent==="",lang+" the name behind the page");
   // Two rapid changes: the root ends on the last one.
@@ -100,10 +100,10 @@ for(const lang of ["fr","en","es"]){
   host(E());R("draw()");ok(eng()==="none",lang+" gone: none");
   R(`S.display.engine_run="larp"`);R("draw()");}
 // Fewer animations: the attribute changes, nothing plays.
-R(`S.display.dash_motion="none";motionApply()`);root.classList.remove("eswap");ids.eflip.classList.remove("go");R(`engChoose("vodka")`);
-ok(eng()==="vodka"&&!root.classList.contains("eswap")&&!ids.eflip.classList.contains("go"),"no animations: at once");
+R(`S.display.dash_motion="none";motionApply()`);root.classList.remove("ewipe");R(`engChoose("vodka")`);
+ok(eng()==="vodka"&&!root.classList.contains("ewipe")&&!R("EW"),"no animations: at once");
 // The styles: an identity block per known engine, and the theme mapping on the root.
 const html=fs.readFileSync(__dirname+"/../ui/dash.html","utf8");
 for(const e of ["larp","vodka","bogdy","other"])ok(html.includes(`[data-engine="${e}"]{--e-night:`),"identity block "+e);
-ok(/@property --flamingo\{syntax:"<color>"/.test(html)&&/prefers-reduced-motion|data-motion="reduced"\] \.eflip/.test(html),"registered colours and fewer animations");
+ok(/@property --flamingo\{syntax:"<color>"/.test(html)&&/html\[data-motion="reduced"\] \.emotif\.go/.test(html),"registered colours and fewer animations");
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");
