@@ -51,7 +51,7 @@ for(const lang of ["fr","en","es"]){
   {const p=page();feed(p,lang);p.host(tool());open(p);
     p.host({type:"virage_done",run:rec("larp","2026-12-21T10:00:00+01:00",{status:"failed",failure:"gpu_lost",fps:null,safe_mode:"cleared"}),n:1,of:1,next:null});
     const st=p.ids.status.textContent;ok(st.includes(T(p,"vrX_gpu_lost"))&&st.includes(T(p,"vsMarkCleared")),lang+" card lost and marker cleared: "+st);
-    ok(/carte graphique a décroché|graphics card dropped out|tarjeta gráfica se desconectó/.test(st),lang+" in plain words");
+    ok(/carte graphique a décroché|graphics card dropped out|tarjeta gráfica dejó de responder/.test(st),lang+" in plain words");
     p.host({type:"virage_done",run:rec("larp","2026-12-21T11:00:00+01:00",{status:"failed",failure:"game_exited",safe_mode:"kept"}),n:1,of:1,next:null});
     ok(p.ids.status.textContent.includes(T(p,"vsMarkKept")),lang+" his marker kept, told");
     p.host({type:"virage_done",run:rec("vodka","2026-12-21T12:00:00+01:00",{status:"stopped",closed:true}),n:1,of:1,next:null});
