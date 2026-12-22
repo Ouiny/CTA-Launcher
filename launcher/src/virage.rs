@@ -150,7 +150,6 @@ impl Sha256 {
 }
 
 /// The SHA-256 of `bytes`, in lower-case hexadecimal.
-#[cfg(test)]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let mut s = Sha256::new();
     s.update(bytes);

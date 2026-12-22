@@ -22,8 +22,8 @@ const K=c=>R(`KEYS.findIndex(k=>k.code==="${c}")`),kk=c=>R(`(k=>({leg:k.leg,smal
 const at=c=>R(`KCH=-1;KC=${K(c)};zone="list";draw();`),N=k=>R(`nav("${k}")`),info=()=>[ids["ki-t"].textContent,ids["ki-x"].textContent];
 const st=()=>ids["status"].textContent;
 // every French message of the host has its English and Spanish
-const fs2=require("fs"),path=require("path"),src=["backend.rs","main.rs"].map(f=>fs2.readFileSync(path.join(process.argv[2],f),"utf8")).join("\n");
-const fr=[...src.matchAll(/(?:error\(&proxy, |Err\(|ok_or\(|ok_or_else\(\|\| |map_err\(\|_\| |map_err\(\|e\| )(?:format!\()?"((?:[^"\\]|\\.)*)"/g)].map(m=>m[1].replace(/\\\\/g,"\\")).filter(s=>/[a-zà-ü]{4}/i.test(s)&&!/^\{\}|^curl|\.bak: /.test(s));
+const fs2=require("fs"),path=require("path"),src=["backend.rs","main.rs","modsreco.rs"].map(f=>fs2.readFileSync(path.join(process.argv[2],f),"utf8")).join("\n");
+const fr=[...src.matchAll(/(?:error\(&proxy, |Err\(|ok_or\(|ok_or_else\(\|\| |map_err\(\|_\| |map_err\(\|e\| )(?:format!\()?"((?:[^"\\]|\\.)*)"/g)].concat([...fs2.readFileSync(path.join(process.argv[2],"modsreco.rs"),"utf8").matchAll(/^(?:pub )?const [A-Z_]+: &str = "((?:[^"\\]|\\.)* (?:[^"\\]|\\.)*)";/gm)]).map(m=>m[1].replace(/\\\\/g,"\\")).filter(s=>/[a-zà-ü]{4}/i.test(s)&&!/^\{\}|^(\{[^}]*\})+$|^curl|\.bak: /.test(s));
 console.log("host messages:",fr.length);
 for(const lang of ["en","es"]){host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
   for(const m of fr){const lit=m.replace(/\{[^}]*\}/g,"X");const out=R(`said(${J(lit)})`);ok(out!==lit,lang+" not translated: "+lit);}
