@@ -1537,6 +1537,23 @@ html[data-motion="reduced"] .setup.xw *,html[data-motion="none"] .setup.xw *,htm
 /* C. Motion. While the engine's wipe plays, nothing fades its colours on its own: the new side is the new engine's at once. */
 html.ewipe *,html.ewipe *::before,html.ewipe *::after{transition:none!important}
 /* end lot x-fin */
+/* lot x-close */
+/* --- What closes goes out the way it came in: a window, a menu, a panel no longer open (its state is closed at once, the
+   page has the keys and the pointer) stays drawn while it fades and moves back, then is put away. The movements are the page's
+   script's; here, what keeps a closing one drawn and out of the pointer's way. --- */
+.news.xcl,.setup.xcl{display:flex}.xso.xcl,.tour.xcl{display:block}
+.xcl,.xcl *,.xcg,.xcg *{pointer-events:none!important}
+.xcl,.xcg{will-change:opacity}
+/* A window with one answer keeps one while it goes. */
+.ask.xcl.xcone #a-yes{display:none!important}
+/* The picture of a panel of the page (a line's values, the drawn keyboard's choices, the benchmark's history) that has closed:
+   the page under it is already the one without it. */
+.page.xcg{position:absolute;z-index:4;margin:0!important;display:block;overflow:visible}
+.page.xcg>*{position:absolute!important;inset:0 auto auto 0!important;margin:0!important;max-width:none!important;max-height:none!important;box-sizing:border-box!important}
+.xcg .xcpt{white-space:pre-line}
+.xcg .vpop .xcpt{margin:.6rem 0 1rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.xcg>.vals{display:block}
+/* end lot x-close */
 </style>
 </head>
 <body>
@@ -7462,6 +7479,87 @@ function xfWipeRun(run,dir){const h=document.documentElement;
   k.forEach((e,i)=>{if(!e.style||!was[i]||e.style.transform===was[i])return;const a=n(was[i]),b=n(e.style.transform);
     if(a.length===b.length&&a.every((x,j)=>Math.abs(x-b[j])<.5))e.style.transform=was[i];});return r;};}
 /* end lot x-fin */
+/* lot x-close */
+// --- Closing: every window, menu and panel goes out by the reverse of its coming in. What closes one is left as it was: the
+// state changes and the class goes at once, so the keys, the pad and the pointer are the page's from that moment; the element
+// is only kept drawn (xcl) for the time of its movement. One observer sees the classes change, whatever changed them, once
+// all that a press does is done: a window replaced by another in the same press is a cross-fade, one drawn again is not closed.
+// Not here: the quick menu over the game (its window itself is resized or leaves at that moment), the game's screen, the
+// opening, the notices (they have their own ways out).
+// XCD: the time of a closing; XCE: its easing. XCO: each window's box, and where the box comes in from (its opening's first frame).
+const XCD={full:190,reduced:110},XCE="cubic-bezier(.4,0,.8,.6)",
+  XCO={ask:[".box","translateY(1.2rem) scale(.985)"],news:[".box","translateY(1.2rem) scale(.985)"],shotv:["",""],xso:[".xsbox","translateY(.6rem)"],
+    setup:[".box",o=>o.classList.contains("xwd")?"translateY(1rem) scale(.97)":"translateY(1.2rem)"],tour:["",""]};
+// XC.w: each window's state ({open, cls: its classes while open, at, over, end: the closing under way}); XC.g: the panels'
+// pictures under way; XC.snap: the focus frame's next place is taken at once.
+const XC={w:{},g:{},snap:false,mo:null,in:0};
+const xcNow=()=>typeof performance==="object"&&performance&&performance.now?performance.now():Date.now(),
+  xcRoot=()=>document.documentElement,
+  // The time a closing takes now: 0 (at once) with no motion, when Windows asks for less, during the engines' wipe, unseen.
+  xcTime=()=>{const m=motionLevel();if(!XC.mo||m==="none"||typeof setTimeout!=="function"||(typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion:reduce)").matches))return 0;
+    if(EW||!SHOWN||document.hidden||(xcRoot()&&xcRoot().classList.contains("ewipe")))return 0;return XCD[m]||0;},
+  xcPlay=(el,to,ms,ease)=>{if(!el||typeof el.animate!=="function")return null;try{return el.animate([to.opacity!=null?{opacity:1}:{transform:"none"},to],{duration:ms,easing:ease,fill:"forwards"});}catch(e){return null;}},
+  xcStop=l=>l.forEach(a=>{if(a)try{a.cancel();}catch(e){}}),
+  xcSnap=()=>{XC.snap=true;xfSoon(true);};
+// What a window still held for its closing, let go once it is out of sight.
+const XCEND={shotv:()=>{if(SHOTV<0)$("sv-img").src="";}};
+function xcBox(id,o){const s=XCO[id][0];return s&&o.querySelector?o.querySelector(s):null;}
+function xcClose(id,o,w){const ms=w.over===OVER?xcTime():0,box=xcBox(id,o),still=()=>{[o,box].forEach(e=>{if(e&&e.style)e.style.animation="";});if(XCEND[id])XCEND[id]();};
+  xcSnap();if(!ms)return still();
+  // Its look while open is kept (which menu, a window or a full screen), but "show", which says it is open.
+  const back=w.cls.filter(c=>c!=="show"&&c!=="xcl"&&!o.classList.contains(c));back.concat("xcl").forEach(c=>o.classList.add(c));
+  const from=XCO[id][1],mv=typeof from==="function"?from(o):from,an=[xcPlay(o,{opacity:0},ms,"linear"),motionLevel()==="full"&&mv&&box?xcPlay(box,{transform:mv},ms,XCE):null];
+  // Closed while it was still coming in: it leaves from about where it was.
+  const p=Math.min(1,(xcNow()-w.at)/200);if(p<1)an.forEach(a=>{if(a)try{a.currentTime=ms*(1-p);}catch(e){}});
+  const e=w.end={an,box,cls:w.cls,t:0,done:()=>{if(w.end!==e)return;w.end=null;xfOff(e.t);back.concat("xcl").forEach(c=>o.classList.remove(c));xcStop(an);still();}};
+  e.t=xfLater(e.done,Math.round(ms*Math.max(p,.2))+20);}
+// Opened again while it closes: the closing is played back from where it stands (no jump, no second dim); another menu in the
+// same window comes in by its own movement over the dim that comes back.
+function xcReopen(o,w){const e=w.end;w.end=null;xfOff(e.t);o.classList.remove("xcl");[o,e.box].forEach(x=>{if(x&&x.style)x.style.animation="none";});
+  const kind=l=>l.filter(c=>c!=="xcl").sort().join(" "),same=kind(w.cls)===kind(e.cls),[dim,mv]=e.an;if(same&&e.box&&typeof e.box.getAnimations==="function")xcStop(e.box.getAnimations().filter(a=>a!==mv));
+  if(!same)xcStop([mv]);[dim,same?mv:null].forEach(a=>{if(a)try{a.reverse();}catch(x){a.cancel();}});}
+function xcSync(){Object.keys(XCO).forEach(id=>{const o=$(id);if(!o||!o.classList)return;const w=XC.w[id]||(XC.w[id]={open:false,cls:[],at:0,over:OVER,end:null}),on=o.classList.contains("show");
+    if(on){w.cls=String(o.className).split(/\s+/).filter(Boolean);if(!w.open){w.open=true;w.at=xcNow();w.over=OVER;if(w.end)xcReopen(o,w);}}
+    else if(w.open){w.open=false;xcClose(id,o,w);}});
+  // The engines' wipe starts: what was still going is put away, the new side has none of it.
+  if(xcRoot()&&xcRoot().classList.contains("ewipe"))xcFlush();}
+function xcFlush(){Object.keys(XC.w).forEach(id=>{const e=XC.w[id].end;if(e)e.done();});Object.keys(XC.g).forEach(xcGone);}
+if(typeof MutationObserver==="function")try{XC.mo=new MutationObserver(xcSync);
+  Object.keys(XCO).map($).concat(xcRoot()).forEach(o=>{if(o)XC.mo.observe(o,{attributes:true,attributeFilter:["class"]});});xcSync();}catch(e){XC.mo=null;}
+// The picture shown whole keeps its image until it is out of sight.
+shotClose=function(){if(SHOTV<0)return;SHOTV=-1;$("shotv").classList.remove("show");if(!xcTime())$("sv-img").src="";SND.back();};
+// A window that only tells has one answer; the other comes back for the next question, not while this one goes.
+{const e0=askEnd;askEnd=function(){const o=$("ask");if(ASK&&o&&o.classList)o.classList.toggle("xcone",!!ASK.one);return e0.apply(this,arguments);};}
+
+// --- The panels of the page: a line's values, the drawn keyboard's choices, the benchmark's history. A drawing empties them
+// and gives their room back, so a picture of each, taken just before, goes out over the page already drawn. Another page
+// opened at the same moment brings its own movement: no picture then.
+function xcGone(k){const g=XC.g[k];if(!g)return;delete XC.g[k];xfOff(g.t);xcStop(g.an);if(g.el.remove)g.el.remove();else if(g.el.parentNode)g.el.parentNode.removeChild(g.el);}
+function xcShot(k,el){if(!el||typeof el.cloneNode!=="function")return null;const r=el.getBoundingClientRect();if(!r.width||!r.height)return null;const c=el.cloneNode(true);
+  const strip=e=>{if(e.id==="p-text")e.classList.add("xcpt");e.removeAttribute("id");};if(c.querySelectorAll)c.querySelectorAll("[id]").forEach(strip);strip(c);
+  return {k,el:c,r,top:[...(el.querySelectorAll?el.querySelectorAll(".vals"):[]),el].map(e=>e.scrollTop||0),page:$("page").className};}
+function xcTake(){const p=$("panel"),s=SECS[sec],L=[],has=(e,c)=>!!e&&!!e.classList&&e.classList.contains(c);if(!s||shown!==sid()||!xcTime())return L;
+  if(has(p,"open")&&zone!=="opts")L.push(xcShot("panel",p),xcShot("vals",$("vals")));
+  if(has($("kpop"),"on")&&!POP)L.push(xcShot("kpop",$("kpop")));
+  if(s.id==="bench"&&has($("xp-more"),"show")&&(XP.bview!=="more"||VR.live))L.push(xcShot("more",$("xp-more")));return L.filter(Boolean);}
+function xcLeave(g){const pg=$("page"),ms=xcTime(),at=pg&&pg.parentNode;if(!ms||!at||typeof at.appendChild!=="function"||!at.getBoundingClientRect)return;xcGone(g.k);
+  const f=at.getBoundingClientRect(),d=document.createElement("div");d.className=g.page.replace(/\b(notr|swap)\b/g,"")+" xcg";d.setAttribute("aria-hidden","true");
+  Object.assign(d.style,{left:g.r.left-f.left+"px",top:g.r.top-f.top+"px",width:g.r.width+"px",height:g.r.height+"px"});Object.assign(g.el.style,{width:"100%",height:"100%"});
+  d.appendChild(g.el);at.appendChild(d);const v=[...(g.el.querySelectorAll?g.el.querySelectorAll(".vals"):[]),g.el];v.forEach((e,i)=>{if(e.style)e.style.scrollBehavior="auto";e.scrollTop=g.top[i]||0;});
+  const full=motionLevel()==="full",an=[xcPlay(d,{opacity:0},ms,"linear"),full&&(g.k==="panel"||g.k==="vals")?xcPlay(v[0],{transform:"translateX(-1.6rem)"},ms,XCE):null];
+  if(g.k==="more")fade($("xp-vr"),[{opacity:0},{opacity:1}],ms);
+  XC.g[g.k]={el:d,an,t:xfLater(()=>xcGone(g.k),ms+20)};}
+{const d0=draw;draw=function(){if(XC.in)return d0.apply(this,arguments);let L=[];XC.in++;try{try{L=S?xcTake():[];}catch(e){}
+    const r=d0.apply(this,arguments);
+    try{const p=$("panel"),open=zone==="opts",seen=L.length>0&&!!p&&!!p.getBoundingClientRect&&p.getBoundingClientRect().width>0;if(open){xcGone("panel");xcGone("vals");}if(POP)xcGone("kpop");
+      // Where the panel stays (a wide screen), only its values go.
+      L.filter(g=>g.k==="panel"?!seen&&!open:g.k==="vals"?seen&&!open:true).forEach(xcLeave);if(L.length)xcSnap();}catch(e){}
+    return r;}finally{XC.in--;}};}
+// The page left while a panel's picture goes: the picture goes with it.
+{const p0=page;page=function(still){if(!still)Object.keys(XC.g).forEach(xcGone);return p0.apply(this,arguments);};}
+// The focus frame, after a closing: put at once on what has the focus again, never gliding out of what goes.
+{const p0=xfPlace;xfPlace=function(snap){const s=snap||XC.snap;XC.snap=false;return p0.call(this,s);};}
+/* end lot x-close */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>
