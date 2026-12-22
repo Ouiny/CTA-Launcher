@@ -96,6 +96,6 @@ ok(/prefers-reduced-motion:reduce\)\{\.tspot,\.tcard\{transition:none\}\.tspot::
   p.host({type:"larp_bindings",data:{model:"larp",items:[{code:"KEY_W",keys:["W"],group:"move",note:""}],problem:null}});own(p);
   const ids=p.R("TOUR.steps.map(s=>s.id).join()");ok(/perf,kb,mods,up/.test(ids),"steps with an engine: "+ids);console.log("with an engine:",ids);
   ok(p.R("TOUR.steps.find(s=>s.id==='rows').sec")==="image","settings shown on Image");}
-for(const l of ["en","es"]){const p=page();p.start({lang:l});own(p);ok(p.ids["t-title"].textContent===(l==="en"?"Welcome":"Bienvenido")&&!/undefined|\{\d\}/.test(p.ids["t-text"].innerHTML),l+" texts");
+for(const l of ["en","es"]){const p=page();p.start({lang:l});own(p);ok(p.ids["t-title"].textContent===(l==="en"?"Welcome":"Te damos la bienvenida")&&!/undefined|\{\d\}/.test(p.ids["t-text"].innerHTML),l+" texts");
   for(let i=0;i<12&&p.R("TOUR");i++){ok(!/undefined|\{\d\}|^tr/.test(p.ids["t-title"].textContent+p.ids["t-text"].innerHTML+p.ids["t-do"].innerHTML),l+" step "+step(p));p.R("tourStep(1)");}}
 console.log(bad.length?"FAILED:\n"+bad.join("\n"):"NO PROBLEMS");

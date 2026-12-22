@@ -68,7 +68,7 @@ for(const lang of ["fr","en","es"])for(const four of [false,true]){const before=
 const PAGES={fr:["Jouer","Moteurs","Mods","Réglages","Ma partie","Outils"],en:["Play","Engines","Mods","Settings","My game","Tools"],es:["Jugar","Motores","Mods","Ajustes","Mi partida","Herramientas"]};
 const SUBS={fr:{mods:["Installés","Recommandés"],part:["Sauvegardes","Succès","Captures"],tools:["Benchmark","Stockage","Diagnostic"]},
   en:{mods:["Installed","Recommended"],part:["Saves","Achievements","Captures"],tools:["Benchmark","Storage","Diagnostics"]},
-  es:{mods:["Instalados","Recomendados"],part:["Partidas","Logros","Capturas"],tools:["Benchmark","Almacenamiento","Diagnóstico"]}};
+  es:{mods:["Instalados","Recomendados"],part:["Partidas guardadas","Logros","Capturas"],tools:["Benchmark","Almacenamiento","Diagnóstico"]}};
 for(const lang of ["fr","en","es"]){const p=page(NOW);feed(p,lang,true);
   const tabs=p.ids.tabs.children.filter(c=>c.className==="tab").map(c=>c.textContent);ok(J(tabs)===J(PAGES[lang]),lang+" pages: "+J(tabs));
   for(const t of ["mods","part","tools"]){const s=p.R(`xsSubs.call(null)`)&&p.R(`(sec=tabSec(${J(t)}),zone="list",rcur=0,draw(),xsSubs().map(i=>XSUBN[SECS[i].id]?T(XSUBN[SECS[i].id]):txt(SECS[i].name)))`);
