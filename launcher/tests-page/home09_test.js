@@ -27,8 +27,8 @@ ok(/\.row\.on\{background:linear-gradient\(100deg,rgba\(var\(--warm\),\.92\),rgb
 ok(/html\[data-theme="neon"\],[^{]*\{--dim:/.test(html)&&/--night:#0c0716;/.test(html)&&/--flamingo:#ff4fa3;--mango:#ffa34d;--lagoon:#3fe0c5;--foam:#f4eefc;--red:#ff5468;/.test(html),"the first theme's colours");
 ok(/\.hside\{[^}]*flex-direction:column;justify-content:flex-end/.test(html),"the right column is a stack from the bottom, room left over what is new");
 
-const WANT={fr:["Jouer","Changer de moteur","Couper le son","Prêt à jouer","Demander","VIctory Bogdy, un troisième moteur","Reprendre"],
-  en:["Play","Change engine","Mute","Ready to play","Ask","VIctory Bogdy, a third engine","Resume"],es:["Jugar","Cambiar de motor","Silenciar","Listo para jugar","Preguntar","VIctory Bogdy, un tercer motor","Continuar"]};
+const WANT={fr:["Jouer","Changer de moteur","Couper le son","Prêt à jouer","Demander","Nouvelle interface","Reprendre"],
+  en:["Play","Change engine","Mute","Ready to play","Ask","New interface","Resume"],es:["Jugar","Cambiar de motor","Silenciar","Listo para jugar","Preguntar","Nueva interfaz","Continuar"]};
 for(const lang of ["fr","en","es"]){const W=WANT[lang];
   host({type:"init",settings:{console:"series-x",display:{lang},overrides:{}},root:"C:\\g",running:false});
   host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});host(E({installed:false,tag:"",saves:false}));R(`sec=0;rcur=0;zone="list";draw()`);

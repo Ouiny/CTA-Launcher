@@ -174,7 +174,7 @@ pub const LIST: &[Reco] = &[
         images: &["https://git.gtahub.st/seven/homestead/raw/branch/main/assets/homes.jpg", "https://git.gtahub.st/seven/homestead/raw/branch/main/assets/homestead-dark.png"],
         flags: &["licence", "warp", "saves"], source: Source::Gitea("https://git.gtahub.st", "seven/homestead"), assets: &[("Homestead-", ".zip", "pengvin")], size: 80_355_809,
         // Its author played it on LarpCity 1.3.1, "not yet on 1.4".
-        engines: &[("larp", Unknown), ("vodka", Yes), ("bogdy", Yes), ("mandy", Unknown)], vise: &[],
+        engines: &[("larp", Unknown), ("vodka", Yes), ("bogdy", Yes), ("mandy", Seen)], vise: &[],
         rules: &[r("homestead.dll", "{mods}/homestead.dll", Own), r("Homestead/", "{mods}/Homestead/", Own)], skip: &[],
     },
     Reco {
@@ -188,14 +188,14 @@ pub const LIST: &[Reco] = &[
         id: "modmee", kind: "experience", author: "Modmee", repo: "https://github.com/Modmee/modmee-character-editor", licence: "GPL-3.0",
         images: &["https://raw.githubusercontent.com/Modmee/modmee-character-editor/main/assets/editor.jpg", "https://raw.githubusercontent.com/Modmee/modmee-character-editor/main/assets/banner.png"],
         flags: &["saves"], source: Source::GitHub("Modmee/modmee-character-editor"), assets: &[("ModmeeCharacterEditor-", "-Universal.zip", "")], size: 19_082_675,
-        engines: &[("larp", Unknown), ("vodka", Yes), ("bogdy", Unknown), ("mandy", Unknown)], vise: ALL,
+        engines: &[("larp", Unknown), ("vodka", Yes), ("bogdy", Unknown), ("mandy", Seen)], vise: ALL,
         rules: &[r("payload/editor/plugins/modmee.asi", "{bin}/plugins/modmee.asi", Own), r("payload/editor/plugins/", "{bin}/plugins/", Own)], skip: &[],
     },
     Reco {
         id: "no-honor", kind: "experience", author: "noburuboer", repo: "https://github.com/noburuboer/gta6-no-honor", licence: "MIT",
         images: &["https://raw.githubusercontent.com/noburuboer/gta6-no-honor/main/assets/banner-16x9.png", "https://raw.githubusercontent.com/noburuboer/gta6-no-honor/main/assets/banner.png"],
         flags: &["always_on"], source: Source::GitHub("noburuboer/gta6-no-honor"), assets: &[("NoHonor-", ".zip", "EasySetup")], size: 10_050,
-        engines: &[("larp", Yes), ("vodka", Yes), ("bogdy", Yes), ("mandy", Unknown)], vise: ALL,
+        engines: &[("larp", Yes), ("vodka", Yes), ("bogdy", Yes), ("mandy", Seen)], vise: ALL,
         rules: &[r("scripts/no_honor.luau", "{bin}/scripts/no_honor.luau", Own)], skip: &[],
     },
     Reco {
@@ -223,7 +223,7 @@ pub const LIST: &[Reco] = &[
 pub const VISE: Reco = Reco {
     id: "vise", kind: "loader", author: "letilav0", repo: "https://github.com/letilav0/VISE", licence: "MIT", images: &[], flags: &[],
     source: Source::GitHub("letilav0/VISE"), assets: &[("VISE-Runner-Bundle-", "-windows-x64.zip", "")], size: 16_076_139,
-    engines: &[("larp", Yes), ("vodka", Yes), ("bogdy", Yes), ("mandy", Unknown)], vise: &[],
+    engines: &[("larp", Yes), ("vodka", Yes), ("bogdy", Yes), ("mandy", Seen)], vise: &[],
     rules: &[
         r("*/xinput1_4.dll", "{bin}/xinput1_4.dll", Own),
         r("*/vise_core.dll", "{bin}/vise_core.dll", Own),

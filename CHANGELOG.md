@@ -1,5 +1,17 @@
 # Changelog
 
+## Launcher 1.0.0
+
+- **A new interface.** Six pages (Play, Engines, Mods, Settings, My game, Tools) in place of the former tabs, all of it usable with a controller: L1/R1 change page, L2/R2 change section (the engine on Play), Square opens the quick settings, Triangle the actions, Share the friends. One row style for every setting, six settings groups with a search, a mark on what was changed and what only some engines have. Menus close as they open, in reverse. Used on a real install with a controller.
+- **Mandy, a fourth engine.** Mandy (leonida) is taken from where it already is on the PC, or from a folder you name; its settings, saves, achievements and captures are in the same pages as the other engines. Seen on a real install: the import, several runs, a 26-minute run with mods.
+- **Recommended mods.** A list in Mods: each mod is downloaded from its author's own repository when you ask (nothing is carried in the launcher), checked, then put in for the engines you pick, all of an engine's files or none. The launcher notes each file it puts in and removes only those. Kerosene and VISE are not put on the same engine together; VISE comes without its menu. Mods of the experience kind keep the achievements, menus do not. Seen in a real run on Mandy: Homestead 0.2.0-rc.25, Modmee 0.42.0, No Honor 1.1.0 and VISE 0.9.7 downloaded, installed and loaded. The other mods and the other engines were only tested.
+- **One switch per mod, and a start without mods.** Mods › Installed shows each mod with one switch; "Start without mods" is in the actions beside Play.
+- **VIrage benchmark.** One engine alone or several compared, with the frame rate and the PC's readings during the run. Not offered with Larp for now. A whole compared run was only tested.
+- **First start and engines already there.** The launcher looks in the known places for engines already installed and offers, engine by engine, to take them and their saves. The same search is in Engines.
+- **One save shared between the engines** (off at first): after a game of ten minutes or more, the last save is copied to the other engines, a safety copy kept. Only tested.
+- **Home backdrop of your choice**: our city, a picture or a video. The video was only tested.
+- Spanish reviewed throughout.
+
 ## Launcher 0.9.10
 
 - **Achievements with VIctory Bogdy.** Our achievements file goes in that engine's mods folder when achievements are on, as with Vodka: they are kept in the file the engines share, with the story's progress and the game's photos. The two mods the engine's package carries (ViceHook and the Bogdy Menu) do not count as mods of yours, so achievements stay on with them; any other mod in the folder turns them off. Tried in a real run with v3.0.0: the file loaded, one achievement unlocked and seven noted, a picture at the unlock and a game photo kept.
