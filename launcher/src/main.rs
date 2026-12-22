@@ -9,6 +9,7 @@ mod bench;
 mod bogdy;
 mod mandy;
 mod mandy_keys;
+mod modsreco;
 mod modsx;
 mod capture;
 mod discord;
@@ -609,6 +610,11 @@ fn warm_check(root: &Path, s: Settings, proxy: &EventLoopProxy<UserEvent>) {
         }
         CHECKING.store(false, Ordering::SeqCst);
     });
+}
+
+/// Whether the game runs, as the Mods pages tell it: a mod being installed also holds `RUNNING`, and is no game.
+fn game_runs() -> bool {
+    GAME_PID.load(Ordering::SeqCst) != 0 || (RUNNING.load(Ordering::SeqCst) && !modsreco::BUSY.load(Ordering::SeqCst))
 }
 
 fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
@@ -1669,7 +1675,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         }
         // The Mods page: one entry per mod of the four engines (`modsx`).
         "modsx" => {
-            let running = GAME_PID.load(Ordering::SeqCst) != 0 || RUNNING.load(Ordering::SeqCst);
+            let running = game_runs();
             std::thread::spawn(move || send(&proxy, modsx::list_json(&root, running)));
         }
         // One switch per mod, on every engine that has it; not while a game runs (it holds the files it loaded).
@@ -1680,6 +1686,62 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 Err(e) => send(&proxy, json!({"type": "modsx_done", "report": Value::Null, "error": e})),
             }
             send(&proxy, modsx::list_json(&root, running));
+        }
+        // The recommended mods (`modsreco`): the list, the authors asked, one installed, brought up to date or removed.
+        "reco" => {
+            let running = game_runs();
+            std::thread::spawn(move || send(&proxy, modsreco::list_json(&root, running)));
+        }
+        "reco_check" => {
+            let force = v["force"] == true;
+            std::thread::spawn(move || {
+                let told = std::sync::Mutex::new(proxy.clone());
+                modsreco::check(&root, &modsreco::Curl, force, &|m| send(&told.lock().unwrap_or_else(|e| e.into_inner()), m));
+                let running = game_runs();
+                send(&proxy, modsreco::list_json(&root, running));
+            });
+        }
+        // Its author's page in the browser: an address of the launcher's own list, never one the page sends.
+        "reco_page" => {
+            if let Some(url) = modsreco::page(v["id"].as_str().unwrap_or("")) {
+                backend::open_page(url);
+            }
+        }
+        "reco_stop" => modsreco::STOP.store(true, Ordering::SeqCst),
+        "reco_install" | "reco_update" | "reco_remove" => {
+            let id = v["id"].as_str().unwrap_or("").to_string();
+            let op = cmd.trim_start_matches("reco_").to_string();
+            let mut engines: Vec<String> = v["engines"].as_array().into_iter().flatten().filter_map(|e| e.as_str().map(str::to_string)).collect();
+            let busy = RUNNING.swap(true, Ordering::SeqCst);
+            let running = busy || GAME_PID.load(Ordering::SeqCst) != 0;
+            let (turn_off, adopt, steps) = (v["turn_off"] == true, v["adopt"] == true, v["steps"] == true);
+            if !busy {
+                modsreco::STOP.store(false, Ordering::SeqCst);
+                modsreco::BUSY.store(true, Ordering::SeqCst);
+            }
+            std::thread::spawn(move || {
+                let res = if op == "remove" {
+                    modsreco::remove(&root, &id, &engines, steps, running)
+                } else {
+                    if op == "update" {
+                        engines = modsreco::ours_on(&root, &id);
+                    }
+                    let ask = modsreco::Ask { id: &id, engines, turn_off, adopt };
+                    modsreco::install(&root, &ask, running, &modsreco::Curl, &modsreco::STOP, &mut |m| send(&proxy, m))
+                };
+                if !busy {
+                    modsreco::BUSY.store(false, Ordering::SeqCst);
+                    RUNNING.store(false, Ordering::SeqCst);
+                }
+                let (report, error) = match res {
+                    Ok(r) => (json!(r), Value::Null),
+                    Err(e) => (Value::Null, json!(e)),
+                };
+                send(&proxy, json!({"type": "reco_done", "id": id, "op": op, "report": report, "error": error}));
+                let running = game_runs();
+                send(&proxy, modsreco::list_json(&root, running));
+                send(&proxy, modsx::list_json(&root, running));
+            });
         }
         // Not while the game runs: it holds the files of the mods it loaded.
         "mod_toggle" => {

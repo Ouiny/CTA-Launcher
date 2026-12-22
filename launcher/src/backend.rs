@@ -599,6 +599,13 @@ pub fn open_in_explorer(path: &Path) {
     let _ = cmd.spawn();
 }
 
+/// A web address in the player's own browser.
+pub fn open_page(url: &str) {
+    if url.starts_with("https://") {
+        let _ = Command::new("explorer").arg(url).creation_flags(0x0800_0000).spawn();
+    }
+}
+
 #[derive(Serialize, Default, Clone)]
 pub struct Hardware {
     pub cpu: String,
@@ -2922,7 +2929,12 @@ fn curl() -> Command {
 
 /// The text a short address answers with (a list, a catalogue), a megabyte at most.
 pub(crate) fn text_at(url: &str) -> Result<String, String> {
-    let out = curl().args(["--max-filesize", "1048576", url]).output().map_err(|e| format!("curl : {e}"))?;
+    text_within(url, 1 << 20)
+}
+
+/// [`text_at`] with another limit, in bytes.
+pub(crate) fn text_within(url: &str, most: u32) -> Result<String, String> {
+    let out = curl().args(["--max-filesize", &most.to_string(), url]).output().map_err(|e| format!("curl : {e}"))?;
     if !out.status.success() {
         return Err("Aucune version publiée à cette adresse (ou pas de connexion).".into());
     }
@@ -2939,9 +2951,15 @@ pub(crate) fn fetch(url: &str, to: &Path, sha256: &str) -> Result<(), String> {
 /// [`fetch`], telling `got` the bytes already written about four times a
 /// second, and given up (the part written removed) once `stop` is set.
 pub(crate) fn fetch_watched(url: &str, to: &Path, sha256: &str, got: &mut dyn FnMut(u64), stop: Option<&AtomicBool>) -> Result<(), String> {
+    fetch_with(url, to, sha256, &[], got, stop)
+}
+
+/// [`fetch_watched`] with more of curl's own arguments (a header, a size it must not pass).
+pub(crate) fn fetch_with(url: &str, to: &Path, sha256: &str, more: &[&str], got: &mut dyn FnMut(u64), stop: Option<&AtomicBool>) -> Result<(), String> {
     let lost = || "Téléchargement interrompu (connexion coupée ou trop lente).".to_string();
     let mut child = Command::new(system32("curl.exe"))
         .args(["-sSL", "--fail", "-A", "cta-launcher", "--connect-timeout", "15", "--speed-limit", "2000", "--speed-time", "30", "--retry", "2"])
+        .args(more)
         .arg("-o")
         .arg(to)
         .arg(url)
@@ -3255,7 +3273,7 @@ fn releases_url(repo: &str, page: u32) -> String {
 }
 
 /// The SHA-256 of `name` in a `SHA256SUMS.txt` (`<sum>  <name>` a line, the name sometimes after `*`).
-fn sum_of(sums: &str, name: &str) -> Option<String> {
+pub(crate) fn sum_of(sums: &str, name: &str) -> Option<String> {
     sums.lines().find_map(|l| {
         let (sum, file) = l.trim().split_once(char::is_whitespace)?;
         (file.trim().trim_start_matches('*') == name && sum.len() == 64 && sum.bytes().all(|b| b.is_ascii_hexdigit())).then(|| sum.to_ascii_lowercase())

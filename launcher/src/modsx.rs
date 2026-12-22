@@ -64,11 +64,16 @@ use crate::backend::Settings;
 
 pub const ENGINES: [&str; 4] = ["larp", "vodka", "bogdy", "mandy"];
 /// A mod's file turned off.
-const OFF: &str = ".off";
+pub(crate) const OFF: &str = ".off";
+/// What a loader or a mod is refused with when the other loader is the one in use on that engine.
+pub const ONE_LOADER: &str = "Kerosene et VISE ne vont pas ensemble sur un même moteur : coupe l'autre d'abord.";
 /// A proxy put aside for one run.
 const ASIDE: &str = ".cta-aside";
 /// The names a proxy goes by beside an engine's program: Windows loads them with it.
 pub const PROXIES: [&str; 2] = ["xinput1_4.dll", "winmm.dll"];
+/// The owners a proxy turned off may carry in its name (`xinput1_4.dll.vise.off`), when `.off` is
+/// already the other one's.
+const OWNERS: [&str; 5] = ["vise", "vicehook", "vicky-love", "mandy-love", "love-swap"];
 /// The settings' word for a run without any mod: put in the run's settings only, never saved.
 pub const RUN_KEY: &str = "mods_run";
 
@@ -127,7 +132,7 @@ const KNOWN: &[Known] = &[
     // VIctory Bogdy's own menu, in its package.
     Known { id: "bogdymenu", name: "BogdyMenu", kind: Kind::Menu, files: &["bogdymenu.asi"], needs: &["vicehook"], keys: &["F4", "Insert"] },
     Known { id: "vicehook", name: "ViceHook", kind: Kind::Loader, files: &["vicehook.dll"], needs: &[], keys: &[] },
-    Known { id: "vise", name: "VISE", kind: Kind::Loader, files: &["vise-luau.asi"], needs: &[], keys: &[] },
+    Known { id: "vise", name: "VISE", kind: Kind::Loader, files: &["vise-luau.asi", "vise-mnk.asi", "vise-textures.asi", "vise-vfs.asi"], needs: &[], keys: &[] },
 ];
 
 /// The engines' own keys a mod's may fall on (research of 2026-12-21).
@@ -156,7 +161,7 @@ fn holds(b: &[u8], mark: &str) -> bool {
     [mark.as_bytes(), &wide[..]].iter().any(|m| b.windows(m.len()).any(|w| w == *m))
 }
 
-/// What a proxy file is, by its content: `vise` (its core's name, not seen in a real file yet),
+/// What a proxy file is, by its content: `vise` (its core's name, seen in the file of VISE 0.9.7),
 /// `vicehook` (ViceHook's loader: its name, seen in two-byte letters in the real file), `vicky-love` /
 /// `mandy-love` (the exact published file), `love-swap` (their ini's name, not seen in a real file yet).
 /// `None` for anything else: a file of that name that is no mod is never touched.
@@ -177,7 +182,7 @@ pub fn loader_of(b: &[u8]) -> Option<&'static str> {
 }
 
 /// The SHA-1 git gives a file's content (`blob <size>\0` then the bytes), in lower-case hexadecimal.
-fn git_blob_sha1(b: &[u8]) -> String {
+pub(crate) fn git_blob_sha1(b: &[u8]) -> String {
     let mut data = format!("blob {}\0", b.len()).into_bytes();
     data.extend_from_slice(b);
     sha1_hex(&data)
@@ -318,7 +323,9 @@ fn found_in(engine: &'static str, dir: &Dir) -> Vec<Found> {
     let mut out = Vec::new();
     if dir.place == Place::Proxy {
         for name in PROXIES {
-            for (file, on, aside) in [(name.to_string(), true, false), (format!("{name}{OFF}"), false, false), (format!("{name}{ASIDE}"), true, true)] {
+            let mut names = vec![(name.to_string(), true, false), (format!("{name}{OFF}"), false, false), (format!("{name}{ASIDE}"), true, true)];
+            names.extend(OWNERS.iter().map(|o| (format!("{name}.{o}{OFF}"), false, false)));
+            for (file, on, aside) in names {
                 let p = dir.path.join(&file);
                 let Ok(b) = fs::read(&p) else { continue };
                 if let Some(owner) = loader_of(&b) {
@@ -375,17 +382,23 @@ fn shown(root: &Path, p: &Path) -> String {
 fn path_key(p: &str) -> String {
     let l = p.replace('/', "\\").to_ascii_lowercase();
     let l = l.strip_suffix(ASIDE).unwrap_or(&l).to_string();
-    l.strip_suffix(OFF).map(str::to_string).unwrap_or(l)
+    let Some(l) = l.strip_suffix(OFF) else { return l };
+    OWNERS.iter().filter(|_| l.contains(".dll.")).find_map(|o| l.strip_suffix(&format!(".{o}"))).unwrap_or(l).to_string()
 }
 
 /// The mod a file is: the launcher's record first (a recorded file is that mod whatever its name),
 /// a proxy's content, the known names, else its own name.
 fn id_of(root: &Path, f: &Found, rec: &BTreeMap<String, String>) -> String {
-    if let Some(id) = rec.get(&path_key(&shown(root, &f.path()))) {
-        return id.clone();
+    // A loader is itself whoever brought it: the record says which mod it came with, not whose it is.
+    if let Some(l) = ["vicehook", "vise"].into_iter().find(|l| is_loader_file(l, f)) {
+        return l.to_string();
     }
+    // One place, two files turned off (`.off`, `.vise.off`): each proxy is what it says it is.
     if let Some(owner) = f.owner {
         return owner.to_string();
+    }
+    if let Some(id) = rec.get(&path_key(&shown(root, &f.path()))) {
+        return id.clone();
     }
     match known_by_file(&f.name) {
         Some(k) => k.id.to_string(),
@@ -573,7 +586,8 @@ fn conflicts(mods: &[Mod], record: &Installed) -> Vec<Conflict> {
         // One xinput1_4.dll beside the engine: VISE's and ViceHook's loader cannot both be it.
         let proxy_owner = mods.iter().find(|m| m.kind == "loader" && m.engines.get(engine).is_some_and(|e| e.files.iter().any(|f| f.place == "proxy" && f.path.to_ascii_lowercase().contains("xinput1_4.dll")))).map(|m| m.id.clone());
         let wants = |l: &str| -> Vec<String> { here.iter().filter(|m| m.engines[engine].needs.iter().any(|n| n == l)).map(|m| m.id.clone()).collect() };
-        if proxy_owner.as_deref() == Some("vicehook") {
+        // Kerosene never runs beside VISE, whichever of the two holds the file now (the owner's rule).
+        if proxy_owner.as_deref() == Some("vicehook") || here.iter().any(|m| m.id == "kerosene") {
             let vise = wants("vise");
             if !vise.is_empty() {
                 let mut ids = vise;
@@ -665,13 +679,14 @@ fn loaded_with(root: &Path, engine: &str, native_off: bool, proxies_off: bool, l
     let vh_proxy = !proxies_off && all.iter().any(|f| f.on && f.owner == Some("vicehook"));
     let vise = !proxies_off && loader_on("vise", &all);
     let bin_mods = bin(root, engine).join("mods");
-    let vh_in_bin_mods = all.iter().any(|f| f.on && f.dir == bin_mods && f.name.eq_ignore_ascii_case("vicehook.dll"));
+    // Kerosene's own guide puts the proxy in `larp\bin` for the ViceHook of `larp\mods`: it reads that folder too.
+    let vh_in = |d: &Path| (d == bin_mods || (engine == "larp" && d == root.join("larp").join("mods"))) && all.iter().any(|f| f.on && f.dir == d && f.name.eq_ignore_ascii_case("vicehook.dll"));
     let mut out: Vec<(String, Kind)> = Vec::new();
     for f in all.iter().filter(|f| f.on) {
         let loads = match f.place {
             Place::Proxy => !proxies_off,
             Place::Plugins | Place::Scripts => vise,
-            Place::Mods => !native_off || (vh_proxy && vh_in_bin_mods && f.dir == bin_mods && f.name.to_ascii_lowercase().ends_with(".asi")),
+            Place::Mods => !native_off || (vh_proxy && vh_in(&f.dir) && f.name.to_ascii_lowercase().ends_with(".asi")),
         };
         if loads {
             let id = id_of(root, f, &rec);
@@ -813,7 +828,10 @@ fn switch(root: &Path, f: &Found, on: bool, report: &mut Report) {
         return;
     }
     let from = f.path();
-    let to = f.dir.join(if on { f.name.clone() } else { format!("{}{OFF}", f.name) });
+    let mut to = f.dir.join(if on { f.name.clone() } else { format!("{}{OFF}", f.name) });
+    if let (false, true, Some(owner)) = (on, to.exists(), f.owner) {
+        to = f.dir.join(format!("{}.{owner}{OFF}", f.name));
+    }
     if to.exists() {
         if on || f.place == Place::Proxy {
             report.failed.push(json!({"path": shown(root, &from), "error": format!("{} est déjà là", shown(root, &to))}));
@@ -833,7 +851,16 @@ pub fn set(root: &Path, id: &str, on: bool, running: bool) -> Result<Report, Str
     set_with(root, id, on, running, local_leonida().as_deref())
 }
 
+/// [`set`] on one engine only: what makes room there for a mod being installed.
+pub(crate) fn set_on(root: &Path, id: &str, on: bool, engine: &str) -> Result<Report, String> {
+    set_where(root, id, on, false, None, Some(engine))
+}
+
 fn set_with(root: &Path, id: &str, on: bool, running: bool, local: Option<&Path>) -> Result<Report, String> {
+    set_where(root, id, on, running, local, None)
+}
+
+fn set_where(root: &Path, id: &str, on: bool, running: bool, local: Option<&Path>, only: Option<&str>) -> Result<Report, String> {
     if running {
         return Err("Ferme le jeu avant de changer les mods.".into());
     }
@@ -843,10 +870,15 @@ fn set_with(root: &Path, id: &str, on: bool, running: bool, local: Option<&Path>
     }
     let rec = record_index(root);
     let mut report = Report { id: id.to_string(), on, ..Default::default() };
-    for engine in ENGINES.iter().filter(|e| m.engines.contains_key(**e)) {
+    for engine in ENGINES.iter().filter(|e| m.engines.contains_key(**e) && only.is_none_or(|o| o == **e)) {
         let all = found_of(root, engine, local);
         let mine: Vec<&Found> = all.iter().filter(|f| !f.fixed && id_of(root, f, &rec) == id).collect();
         let needs: BTreeSet<&str> = mine.iter().flat_map(|f| needs_of(id, f)).collect();
+        // Kerosene and VISE never on together on one engine: the one in use is turned off first, by the player.
+        if on && other_loader(id, &needs, &all) {
+            report.failed.extend(mine.iter().filter(|f| !f.on).map(|f| json!({"path": shown(root, &f.path()), "error": ONE_LOADER})));
+            continue;
+        }
         for f in &mine {
             switch(root, f, on, &mut report);
         }
@@ -878,6 +910,79 @@ fn set_with(root: &Path, id: &str, on: bool, running: bool, local: Option<&Path>
         }
     }
     Ok(report)
+}
+
+/// Whether turning on mod `id`, which needs these loaders, would put Kerosene and VISE together.
+fn other_loader(id: &str, needs: &BTreeSet<&str>, all: &[Found]) -> bool {
+    (id == "kerosene" && loader_on("vise", all)) || (needs.contains("vise") && kerosene_on(all))
+}
+
+/// Kerosene on, or the loader it comes with holding `xinput1_4.dll`.
+fn kerosene_on(all: &[Found]) -> bool {
+    all.iter().any(|f| f.on && (f.owner == Some("vicehook") || (f.place == Place::Mods && f.name.eq_ignore_ascii_case("kerosene.asi"))))
+}
+
+/// The two loaders that exclude each other as they are on an engine: (Kerosene's side on, VISE on).
+pub(crate) fn loaders_on(root: &Path, engine: &str) -> (bool, bool) {
+    let all = found_of(root, engine, None);
+    (kerosene_on(&all), loader_on("vise", &all))
+}
+
+/// The mods on that load through VISE on an engine, by id, and VISE itself turned off when none is left.
+pub(crate) fn vise_users(root: &Path, engine: &str, even_off: bool) -> Vec<String> {
+    let rec = record_index(root);
+    let ids: BTreeSet<String> = found_of(root, engine, None).iter().filter(|f| (f.on || even_off) && matches!(f.place, Place::Plugins | Place::Scripts)).map(|f| id_of(root, f, &rec)).filter(|i| i != "vise").collect();
+    ids.into_iter().collect()
+}
+
+/// A loader's own files (`vise`, `vicehook`) turned on or off on one engine.
+pub(crate) fn loader_set(root: &Path, engine: &str, loader: &str, on: bool) -> Report {
+    let mut report = Report { id: loader.into(), on, ..Default::default() };
+    for f in found_of(root, engine, None).iter().filter(|f| !f.fixed && is_loader_file(loader, f)) {
+        switch(root, f, on, &mut report);
+    }
+    report
+}
+
+/// The files of the mods folders beside `ViceHook.dll` that may be its plugins, `but` one mod's.
+pub(crate) fn vicehook_users(root: &Path, engine: &str, but: &str) -> Vec<String> {
+    let rec = record_index(root);
+    let ids: BTreeSet<String> = found_of(root, engine, None).iter().filter(|f| f.place == Place::Mods).filter_map(|f| {
+        let id = id_of(root, f, &rec);
+        let k = known(&id);
+        let user = k.is_some_and(|k| k.needs.contains(&"vicehook")) || (k.is_none() && f.name.to_ascii_lowercase().ends_with(".asi"));
+        (user && id != but).then_some(id)
+    }).collect();
+    ids.into_iter().collect()
+}
+
+/// A mod's name for the page.
+pub(crate) fn name_of(id: &str) -> String {
+    known(id).map(|k| k.name.to_string()).unwrap_or_else(|| id.strip_prefix("file:").unwrap_or(id).to_string())
+}
+
+/// Whether an engine is there.
+pub(crate) fn has_engine(root: &Path, engine: &str) -> bool {
+    installed(root, engine)
+}
+
+/// How mod `id` is on an engine now: `None` when it is not there, else whether it is on.
+pub(crate) fn state_on(root: &Path, engine: &str, id: &str) -> Option<bool> {
+    let rec = record_index(root);
+    let mine: Vec<bool> = found_of(root, engine, None).iter().filter(|f| id_of(root, f, &rec) == id).map(|f| f.on).collect();
+    (!mine.is_empty()).then(|| mine.contains(&true))
+}
+
+/// Where a file a mod is loaded by is now: under its name, or turned off, or put aside for a run. For
+/// a proxy only the one of `owner`: two loaders may share its name.
+pub(crate) fn current(p: &Path, owner: Option<&str>) -> Option<PathBuf> {
+    let name = p.file_name()?.to_string_lossy().into_owned();
+    let proxy = PROXIES.iter().any(|x| name.eq_ignore_ascii_case(x)) && owner.is_some();
+    let mut names = vec![name.clone(), format!("{name}{OFF}"), format!("{name}{ASIDE}")];
+    if proxy {
+        names.extend(OWNERS.iter().map(|o| format!("{name}.{o}{OFF}")));
+    }
+    names.into_iter().map(|n| p.with_file_name(n)).find(|q| q.is_file() && (!proxy || fs::read(q).is_ok_and(|b| loader_of(&b) == owner)))
 }
 
 /// Whether a file is part of a loader: ViceHook's `ViceHook.dll` in a mods folder and its proxy, VISE's proxy.
@@ -924,6 +1029,9 @@ pub struct Rec {
     pub version: Option<String>,
     #[serde(default)]
     pub engines: BTreeMap<String, Vec<RecFile>>,
+    /// The version on each engine: one engine may have been left out of an update.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub versions: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -964,10 +1072,9 @@ fn write(root: &Path, all: &Installed) -> Result<(), String> {
 
 /// Notes that the launcher installed catalogue mod `id` (its `version`) on `engine`, as these files.
 /// Only a mod of the launcher's table, an engine of the four and paths inside that engine's folder.
-/// For the recommended mods' install, a later lot (none is downloaded or installed yet).
-#[allow(dead_code)]
+/// VISE is the one loader with an entry of its own: it is installed for the mods that need it.
 pub fn record(root: &Path, id: &str, version: Option<&str>, engine: &str, files: Vec<RecFile>) -> Result<(), String> {
-    let k = known(id).filter(|k| k.kind != Kind::Loader).ok_or("Mod inconnu")?;
+    let k = known(id).filter(|k| k.kind != Kind::Loader || k.id == "vise").ok_or("Mod inconnu")?;
     let engine = engine_word(engine).ok_or("Mod inconnu")?;
     for f in &files {
         let p = f.path.replace('/', "\\");
@@ -981,18 +1088,22 @@ pub fn record(root: &Path, id: &str, version: Option<&str>, engine: &str, files:
     if version.is_some() {
         r.version = version.map(str::to_string);
     }
+    match version {
+        Some(v) => r.versions.insert(engine.to_string(), v.to_string()),
+        None => r.versions.remove(engine),
+    };
     r.engines.insert(engine.to_string(), files.into_iter().map(|f| RecFile { path: f.path.replace('/', "\\"), sha256: f.sha256.to_ascii_lowercase() }).collect());
     write(root, &all)
 }
 
-/// Forgets mod `id` on `engine`, or everywhere with `None`. For the same later lot.
-#[allow(dead_code)]
+/// Forgets mod `id` on `engine`, or everywhere with `None`.
 pub fn forget(root: &Path, id: &str, engine: Option<&str>) -> Result<(), String> {
     let mut all = read(root);
     match engine {
         Some(e) => {
             if let Some(r) = all.mods.get_mut(id) {
                 r.engines.remove(e);
+                r.versions.remove(e);
                 if r.engines.is_empty() {
                     all.mods.remove(id);
                 }
