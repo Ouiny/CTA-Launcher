@@ -1,5 +1,9 @@
 # Changelog
 
+## Launcher 1.0.1
+
+- **Importing Vodka or Larp: the shader cache comes whole.** The import copied the engine's shader cache only when it was under 1 GB, and skipped every folder the launcher already had (`shaders`, `pipelines`), so most of the time nothing came and the engine compiled everything again. It is now copied whatever its size, added to what the launcher already holds, none of the launcher's own files replaced. A large cache takes some minutes. Tested on made-up folders, not yet on a real import.
+
 ## Launcher 1.0.0
 
 - **A new interface.** Six pages (Play, Engines, Mods, Settings, My game, Tools) in place of the former tabs, all of it usable with a controller: L1/R1 change page, L2/R2 change section (the engine on Play), Square opens the quick settings, Triangle the actions, Share the friends. One row style for every setting, six settings groups with a search, a mark on what was changed and what only some engines have. Menus close as they open, in reverse. Used on a real install with a controller.

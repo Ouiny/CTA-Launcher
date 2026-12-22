@@ -29,8 +29,6 @@ pub const ENGINES: [(&str, &str); 4] = [("larp", "larp.exe"), ("vodka", "vodka.e
 /// How long the look at the common folders may take, and how many folders it opens at most.
 const BUDGET: Duration = Duration::from_millis(1500);
 const MOST_DIRS: usize = 800;
-/// Above this, a shader cache is not copied (Mandy's is then used where it is, as its own rule says).
-const COPY_MOST: u64 = 1024 * 1024 * 1024;
 
 /// Vodka's own launcher (its Tauri identifier, under `%APPDATA%`) and the folder its installer uses (under `%LOCALAPPDATA%`).
 const VODKA_HOME: &str = "app.skuza.vodka";
@@ -487,6 +485,23 @@ fn put_saves(from: &Path, ours: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The files of `from` that `to` lacks, copied under it (none of `to`'s replaced); how many came.
+fn add_missing(from: &Path, to: &Path) -> u64 {
+    if fs::create_dir_all(to).is_err() {
+        return 0;
+    }
+    let mut n = 0;
+    for e in fs::read_dir(from).into_iter().flatten().flatten() {
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            n += add_missing(&src, &dst);
+        } else if !dst.exists() && fs::copy(&src, &dst).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
 /// The answers to the saves' question: ours kept, theirs taken (ours kept as a copy first), or theirs left where they are.
 pub const CHOICES: [&str; 3] = ["keep", "take", "leave"];
 
@@ -580,16 +595,19 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
         match f.engine {
             "mandy" => mandy::cache_take(&home, c),
             "bogdy" => {}
-            _ if f.cache <= COPY_MOST => {
+            // Whatever its size: remaking it takes the player far longer than copying it. What ours
+            // already holds stays; only what it lacks is added.
+            _ => {
+                let mut added = 0u64;
                 for e in fs::read_dir(c).into_iter().flatten().flatten() {
-                    let (name, to) = (e.file_name(), home.join("cache").join(e.file_name()));
-                    if e.path().is_dir() && !name.eq_ignore_ascii_case("dstorage") && !to.exists() {
-                        let _ = backend::copy_dir(&e.path(), &to);
+                    if e.path().is_dir() && !e.file_name().eq_ignore_ascii_case("dstorage") {
+                        added += add_missing(&e.path(), &home.join("cache").join(e.file_name()));
                     }
                 }
-                brought.push("cache");
+                if added > 0 {
+                    brought.push("cache");
+                }
             }
-            _ => {}
         }
         if f.engine == "mandy" && (home.join("cache.txt").is_file() || home.join("cache").is_dir()) {
             brought.push("cache");
@@ -886,12 +904,15 @@ mod tests {
         assert!(root.join("mandy").join("cache").join("shaders").join("a").is_file() && !root.join("mandy").join("cache").join("dstorage").exists());
         assert_eq!(fs::read_to_string(root.join("mandy").join("adopted.txt")).unwrap(), "saves settings controls");
         assert!(mandy::adopt_theirs(&root).is_empty(), "its background check does nothing more");
-        // Vodka: its launcher's files left out, its keys with its program, its version noted, its small cache.
+        // Vodka: its launcher's files left out, its keys with its program, its version noted, its cache
+        // added to the one ours already holds (a folder of the same name there, its own file kept).
+        put(&root.join("vodka").join("cache").join("pipelines").join("mine"), &[9u8; 5]);
         let v = import(&root, &of("vodka"), "", |_| {}).unwrap();
         let vb = root.join("vodka").join("bin");
         assert!(vb.join("vodka.exe").is_file() && vb.join("bindings.ini").is_file() && !vb.join("vodka-launcher.exe").exists() && !vb.join("Uninstall.exe").exists() && !vb.join("linux").exists());
         assert_eq!((v.tag.as_str(), vodka::installed(&root)), ("v0.8.1", "v0.8.1".to_string()));
         assert!(v.brought.contains(&"settings") && v.brought.contains(&"controls") && root.join("vodka").join("cache").join("pipelines").join("p").is_file());
+        assert!(v.brought.contains(&"cache") && root.join("vodka").join("cache").join("pipelines").join("mine").is_file());
         // VIctory Bogdy: its package whole, its saves; its cache stays its own launcher's (read where it is).
         let b = import(&root, &of("bogdy"), "", |_| {}).unwrap();
         assert_eq!((b.tag.as_str(), bogdy::installed(&root)), ("v3.0.0", "v3.0.0".to_string()));
