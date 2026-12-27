@@ -1,5 +1,13 @@
 # Changelog
 
+## Launcher 1.0.2
+
+- **Importing an engine: the shader cache is always copied.** The import decided whether to copy the cache from a size it had counted in a quarter of a second; on a disk slow to answer that count could read nothing, and the whole cache was left behind, so the engine compiled everything again. It now goes by what the folder holds. A second look at the same engine replaces the first instead of staying beside it.
+- **The console comes with the import.** Series S or Series X is read from the engine's own launcher (Vodka, Mandy) and set in ours.
+- **Imported Vodka shaders are shown as ready** instead of "to prepare", when both its shader folders came.
+- **A log of each import**, `logs\launcher\import.log`: what was found, what was asked, what was brought, and the file counts on both sides.
+- **Mods: a newer VISE is offered.** The update of a mod already brought the newer VISE with it, but nothing offered it while the mod itself had no newer version. A mod that uses VISE now offers its update when VISE is behind, names it beside the version, and says it once done. Your own VISE settings (`vise.ini`) are kept; a VISE you installed yourself is never touched. Tried with the real packages of VISE 1.1.0 and Modmee 0.43.4 in a trial folder, not in a game.
+
 ## Launcher 1.0.1
 
 - **Importing Vodka or Larp: the shader cache comes whole.** The import copied the engine's shader cache only when it was under 1 GB, and skipped every folder the launcher already had (`shaders`, `pipelines`), so most of the time nothing came and the engine compiled everything again. It is now copied whatever its size, added to what the launcher already holds, none of the launcher's own files replaced. A large cache takes some minutes. Tested on made-up folders, not yet on a real import.
