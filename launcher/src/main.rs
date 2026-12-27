@@ -760,7 +760,9 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     return send(&proxy, json!({"type": "engine_import_ask", "find": f}));
                 }
                 let engine = f.engine;
+                let conflict = detect::needs_choice(&root, &f);
                 let res = detect::import(&root, &f, &choice, |step| send(&proxy, json!({"type": "engine_import_step", "engine": engine, "step": step})));
+                detect::note(&root, &f, &choice, conflict, &res);
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
                     Ok(done) => send(&proxy, json!({"type": "engine_imported", "engine": engine, "tag": done.tag, "brought": done.brought, "kept": done.kept, "console": done.console})),

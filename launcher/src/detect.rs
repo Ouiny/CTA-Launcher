@@ -650,6 +650,56 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
     Ok(Imported { engine: f.engine, tag, brought, kept, console: f.console.clone() })
 }
 
+/// How many files a folder holds, and their size (links not followed).
+fn weight(dir: &Path) -> (u64, u64) {
+    let (mut n, mut bytes) = (0, 0);
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        match e.file_type() {
+            Ok(t) if t.is_dir() => {
+                let (a, b) = weight(&e.path());
+                n += a;
+                bytes += b;
+            }
+            Ok(t) if t.is_file() => {
+                n += 1;
+                bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+            }
+            _ => {}
+        }
+    }
+    (n, bytes)
+}
+
+/// One import written to the launcher's journal (`logs\launcher\import.log`, kept on this PC): what was
+/// found, what the player answered, what came, and what theirs and ours hold after it (saves, each cache folder).
+pub fn note(root: &Path, f: &Find, choice: &str, conflict: bool, res: &Result<Imported, String>) {
+    use std::io::Write;
+    let home = root.join(f.engine);
+    let mut t = format!("{} import {} {} from={} folder={}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S"), f.engine, if f.version.is_empty() { "?" } else { &f.version }, f.from, f.folder);
+    t += &format!("  found: saves={} settings={} keys={} cache={} MB console={}\n", f.saves, f.settings, f.keys, f.cache / 1_048_576, f.console.as_deref().unwrap_or("-"));
+    t += &format!("  asked: saves choice='{choice}' both hold saves={conflict}\n");
+    match res {
+        Ok(d) => t += &format!("  done: tag={} brought={:?} kept={}\n", d.tag, d.brought, d.kept.as_deref().unwrap_or("-")),
+        Err(e) => t += &format!("  FAILED: {e}\n"),
+    }
+    let line = |what: &str, theirs: Option<PathBuf>, ours: PathBuf| {
+        let (a, b) = (theirs.as_deref().map(weight), weight(&ours));
+        format!("  {what}: theirs={} ours={} files / {} MB\n", a.map_or("-".to_string(), |(n, s)| format!("{n} files / {} MB", s / 1_048_576)), b.0, b.1 / 1_048_576)
+    };
+    t += &line("saves", f.data.as_ref().map(|d| d.join(saves::TITLE).join("saves")), home.join("data").join(saves::TITLE).join("saves"));
+    if let Some(c) = &f.cache_dir {
+        for e in fs::read_dir(c).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
+            let name = e.file_name().to_string_lossy().to_string();
+            if !name.eq_ignore_ascii_case("dstorage") {
+                t += &line(&format!("cache\\{name}"), Some(e.path()), home.join("cache").join(&name));
+            }
+        }
+    }
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(backend::store_dir(root).join("import.log")) {
+        let _ = file.write_all(t.as_bytes());
+    }
+}
+
 #[link(name = "advapi32")]
 extern "system" {
     fn RegOpenKeyExW(key: isize, sub: *const u16, options: u32, sam: u32, out: *mut isize) -> i32;
@@ -933,6 +983,10 @@ mod tests {
         assert!(v.brought.contains(&"cache") && root.join("vodka").join("cache").join("pipelines").join("mine").is_file());
         // The console its own launcher started it as comes with it (its shaders were made for it); Mandy's said none.
         assert_eq!((v.console.as_deref(), m.console.as_deref()), (Some("series-x"), None));
+        // The journal says what was found, what came, and what each side holds after it.
+        note(&root, &of("vodka"), "", false, &Ok(v));
+        let said = fs::read_to_string(backend::store_dir(&root).join("import.log")).unwrap();
+        assert!(said.contains(" import vodka v0.8.1 from=theirs") && said.contains("console=series-x") && said.contains("cache\\pipelines: theirs=1 files") && said.contains("saves: "), "{said}");
         // VIctory Bogdy: its package whole, its saves; its cache stays its own launcher's (read where it is).
         let b = import(&root, &of("bogdy"), "", |_| {}).unwrap();
         assert_eq!((b.tag.as_str(), bogdy::installed(&root)), ("v3.0.0", "v3.0.0".to_string()));
