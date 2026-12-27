@@ -1630,6 +1630,34 @@ mod tests {
         }
     }
 
+    /// Modmee's real package (`CTA_TEST_MODMEE_ZIP` names its release's ZIP) installed over an older
+    /// version's files: what the plugins folder holds after, what the older one left.
+    #[test]
+    #[ignore]
+    fn modmee_real_package_over_an_older_one() {
+        let new = fs::read(std::env::var_os("CTA_TEST_MODMEE_ZIP").expect("CTA_TEST_MODMEE_ZIP")).unwrap();
+        let root = scratch("modmee-real");
+        let mut f = Fake::all();
+        let old = [("Install Modmee.exe", "never"), ("payload/editor/plugins/modmee.asi", "old asi"), ("payload/editor/plugins/modmee_core/character.bin", "old character"),
+            ("payload/editor/plugins/modmee_core/modmee_core.dll", "old core"), ("payload/editor/plugins/modmee_core/modmee_garment.exe", "old garment"), ("payload/runtime/vise_core.dll", "never")];
+        f.publish("modmee", "v0.42.0", &[("ModmeeCharacterEditor-0.42.0-Universal.zip", zip(&old))]);
+        let r = go(&root, &f, "modmee", &["vodka", "mandy"], false, false).unwrap();
+        assert!(r.engines.values().all(|d| d.ok), "{r:?}");
+        // What the mod itself writes beside its files while the game runs.
+        put(&root, "vodka\\bin\\plugins\\modmee_core\\live_30790187.dll", b"its own copy");
+        f.publish("modmee", "v0.43.4", &[("ModmeeCharacterEditor-0.43.4-Universal.zip", new)]);
+        let r = go(&root, &f, "modmee", &["vodka", "mandy"], false, false).unwrap();
+        println!("{r:#?}");
+        for (n, b) in tree(&root) {
+            if n.contains("plugins") || n.contains("Modmee") {
+                println!("{:>9}  {n}{}", b.len(), if b.starts_with(b"old ") { "   <- OLD VERSION'S" } else { "" });
+            }
+        }
+        let m = modsx::scan(&root).into_iter().find(|m| m.id == "modmee").unwrap();
+        println!("state={} version={:?} missing={:?}", m.state, m.version, m.engines.iter().map(|(e, x)| (e.clone(), x.missing.clone())).collect::<Vec<_>>());
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn vise_comes_without_its_menu_and_goes_with_the_last_mod() {
         let root = scratch("vise");
