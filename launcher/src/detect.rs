@@ -425,10 +425,10 @@ static LAST: Mutex<Vec<Find>> = Mutex::new(Vec::new());
 
 pub fn remember(finds: &[Find]) {
     let mut l = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    // The newest find of a place takes the older one's: what it holds may have changed since.
     for f in finds {
-        if !l.iter().any(|x| x.folder == f.folder && x.engine == f.engine) {
-            l.push(f.clone());
-        }
+        l.retain(|x| !(x.folder == f.folder && x.engine == f.engine));
+        l.push(f.clone());
     }
 }
 
@@ -605,7 +605,9 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
     // 4. The shader cache, by each engine's rule: Mandy's copied when small, else used where it is;
     // VIctory Bogdy's run reads its own launcher's where it is; Larp's and Vodka's copied when small.
     said("cache");
-    if let Some(c) = f.cache_dir.as_ref().filter(|_| f.cache > 0) {
+    // By what the folder holds now, not by the size the look counted: that count stops after a
+    // quarter of a second and can read nothing on a disk slow to answer.
+    if let Some(c) = f.cache_dir.as_ref().filter(|c| f.cache > 0 || holds_file(c)) {
         match f.engine {
             "mandy" => mandy::cache_take(&home, c),
             "bogdy" => {}
@@ -975,7 +977,9 @@ mod tests {
         // Vodka: its launcher's files left out, its keys with its program, its version noted, its cache
         // added to the one ours already holds (a folder of the same name there, its own file kept).
         put(&root.join("vodka").join("cache").join("pipelines").join("mine"), &[9u8; 5]);
-        let v = import(&root, &of("vodka"), "", |_| {}).unwrap();
+        // Its cache comes even when the look counted nothing of it (a disk slow to answer within the count's time).
+        let slow = Find { cache: 0, cache_whole: false, ..of("vodka").clone() };
+        let v = import(&root, &slow, "", |_| {}).unwrap();
         let vb = root.join("vodka").join("bin");
         assert!(vb.join("vodka.exe").is_file() && vb.join("bindings.ini").is_file() && !vb.join("vodka-launcher.exe").exists() && !vb.join("Uninstall.exe").exists() && !vb.join("linux").exists());
         assert_eq!((v.tag.as_str(), vodka::installed(&root)), ("v0.8.1", "v0.8.1".to_string()));
