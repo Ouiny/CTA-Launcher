@@ -87,6 +87,10 @@ for(const lang of ["fr","en","es"]){const t=(p,k,...a)=>T(p,k,...a);
   // 6. An update, one's own copy, the game running, offline, a file refused, the author's page.
   {const p=page(NOW);feed(p,lang);p.host(LIST(g=>{put(g("drivehud"),"vodka",{version:"v2.0.0",update:true});g("palmline").engines.vodka.state="yours";}));p.sent.length=0;
     at(p,"drivehud");ok(main(p,"drivehud").startsWith(t(p,"rkUpdate"))&&card(p,"drivehud")._m._h.includes("v2.0.0 → v2.1.0"),lang+" the update said");p.R('nav("a")');ok(J(sent(p,"reco_update"))===J([{cmd:"reco_update",id:"drivehud"}]),lang+" the update sent");
+    // VISE behind where the mod itself is not: the update offered and named, then said done.
+    {const q=page(NOW);feed(q,lang);q.host(LIST((g,l)=>{g("no-honor").latest={version:"v1.1.0",size:1};put(g("no-honor"),"vodka",{version:"v1.1.0",update:true,vise_update:true});l.vise_latest="v1.1.0";}));at(q,"no-honor");
+    ok(card(q,"no-honor")._m._h.includes("v1.1.0 + "+esc(q,t(q,"rkViseUp","v1.1.0")))&&!card(q,"no-honor")._m._h.includes("v1.1.0 → v1.1.0"),lang+" the VISE update named: "+card(q,"no-honor")._m._h);
+    q.host({type:"reco_done",id:"no-honor",op:"update",error:null,report:{version:"v1.1.0",engines:{vodka:{ok:true,vise:"updated",cut:[],kept:[]}}}});ok(q.ids.status.textContent.includes(t(q,"rkViseUpDone","v1.1.0")),lang+" the VISE update said done: "+q.ids.status.textContent);}
     p.R("RKB=null");at(p,"drivehud");p.R('nav("min")');const it=p.R("XS.items.map(x=>x.id)");ok(it[it.length-1]==="rk_rm"&&it.includes("rk_page")&&it.includes("rk_check"),lang+" △ of a card "+J(it));p.R(`XS.cur=XS.items.findIndex(x=>x.id==="rk_page");nav("a")`);ok(J(sent(p,"reco_page"))===J([{cmd:"reco_page",id:"drivehud"}]),lang+" the author's page");
     ok(/class="yours"/.test(card(p,"palmline")._tags._h),lang+" one's own copy said as such");
     p.host({type:"reco_done",id:"kerosene",op:"install",error:"Le paquet de l'auteur est abîmé : rien n'a été installé.",report:null});ok(card(p,"kerosene")._e.textContent&&(lang==="fr")===/abîmé/.test(card(p,"kerosene")._e.textContent),lang+" the failure stays, in the language: "+card(p,"kerosene")._e.textContent);

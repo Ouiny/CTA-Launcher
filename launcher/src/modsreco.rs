@@ -25,7 +25,7 @@
 //! {"type":"reco_latest","id","version","size","error"}
 //! {"type":"reco_step","id","step":"ask|download|verify|copy","what":"<name>","done","total","engine"}
 //! {"type":"reco_done","id","op":"install|update|remove","error":"…"|null,
-//!  "report":{"version","engines":{"larp":{"ok":bool,"code","error","vise":"added|kept|removed|null","cut":[],"kept":[{"path","why"}]}}}}
+//!  "report":{"version","engines":{"larp":{"ok":bool,"code","error","vise":"added|updated|kept|removed|null","cut":[],"kept":[{"path","why"}]}}}}
 //! ```
 //! `block.code`: `loaders` (the other loader is in use: `turn_off` cuts it), `love` (the other of the two is
 //! there: it goes first, by its own steps), `taken` (another file already has the loader's name).
@@ -501,8 +501,11 @@ pub fn list_json(root: &Path, running: bool) -> Value {
             let st = if here { state(root, rec.id, e) } else { "none" };
             let version = version_on(root, rec.id, e).filter(|_| st == "ours");
             let files: Vec<String> = recorded(root, rec.id, e).unwrap_or_default().into_iter().map(|f| f.path).take(3).collect();
+            // The VISE the launcher brought for it is behind its newest release: the mod's update brings it too.
+            let vise_update = here && st == "ours" && !own_updates(rec) && rec.needs_vise(e) && state(root, "vise", e) == "ours"
+                && latest("vise").is_some_and(|l| version_on(root, "vise", e).as_deref() != Some(l.version.as_str()));
             (e.to_string(), json!({"support": s.word(), "here": here, "vise": rec.needs_vise(e), "state": st, "on": here && modsx::state_on(root, e, rec.id) == Some(true),
-                "update": st == "ours" && !own_updates(rec) && last.is_some_and(|l| version.as_deref() != Some(l.version.as_str())), "version": version, "files": files,
+                "update": vise_update || (st == "ours" && !own_updates(rec) && last.is_some_and(|l| version.as_deref() != Some(l.version.as_str()))), "vise_update": vise_update, "version": version, "files": files,
                 "block": if here && st != "ours" { block(root, rec, e) } else { None }}))
         }).collect();
         json!({"id": rec.id, "name": modsx::name_of(rec.id), "kind": rec.kind, "author": rec.author, "repo": rec.repo, "licence": rec.licence, "images": rec.images,
@@ -510,7 +513,7 @@ pub fn list_json(root: &Path, running: bool) -> Value {
             "error": known.get(rec.id).and_then(|a| a.error.clone()), "engines": engines})
     }).collect();
     let vise: serde_json::Map<String, Value> = ENGINES.iter().filter(|e| modsx::has_engine(root, e)).map(|e| (e.to_string(), json!(state(root, "vise", e)))).collect();
-    json!({"type": "reco_list", "running": running, "mods": mods, "vise": vise, "vise_size": latest("vise").map_or(VISE.size, Release::size)})
+    json!({"type": "reco_list", "running": running, "mods": mods, "vise": vise, "vise_size": latest("vise").map_or(VISE.size, Release::size), "vise_latest": latest("vise").map(|l| l.version.clone())})
 }
 
 // --- The archive ---
@@ -1144,6 +1147,7 @@ fn put_on(root: &Path, rec: &Reco, rel: &Release, pack: &Pack, vise: Option<&(Re
         }
     }
     let had_vise = state(root, "vise", engine);
+    let vise_was = version_on(root, "vise", engine);
     let vise_files = match vise {
         Some((_, p)) => Some(stage(root, &VISE, p, engine, adopt, &mut swap)?),
         None => None,
@@ -1177,7 +1181,11 @@ fn put_on(root: &Path, rec: &Reco, rel: &Release, pack: &Pack, vise: Option<&(Re
         for f in modsx::loader_set(root, engine, "vise", true).failed {
             did.kept.push(json!({"path": f["path"], "why": "still_off"}));
         }
-        did.vise = Some(if had_vise == "none" { "added" } else { "kept" });
+        did.vise = Some(match vise {
+            _ if had_vise == "none" => "added",
+            Some((r, _)) if vise_was.as_deref() != Some(r.version.as_str()) => "updated",
+            _ => "kept",
+        });
     }
     did.ok = true;
     Ok(did)
@@ -1669,9 +1677,14 @@ mod tests {
         put(&root, "bogdy\\bin\\mods\\ViceHook.dll", b"bogdy's own");
         let before: Vec<String> = tree(&root).into_iter().map(|(n, _)| n).collect();
         let mut f = Fake::all();
+        // On Vodka an older VISE first, with the player's own settings: the real one comes over it.
+        go(&root, &f, "no-honor", &["vodka"], false, false).unwrap();
+        put(&root, "vodka\\bin\\vise.ini", b"[vise] mine");
         f.publish("vise", &format!("v{tag}"), &[(&format!("VISE-Runner-Bundle-{tag}-windows-x64.zip"), bundle)]);
+        check(&root, &f, true, &|_| {});
         let r = go(&root, &f, "no-honor", &["larp", "vodka", "bogdy", "mandy"], false, false).unwrap();
         println!("{r:?}");
+        assert!(r.engines["vodka"].vise == Some("updated") && text(&root, "vodka\\bin\\vise.ini") == "[vise] mine" && !root.join("vodka\\bin\\scripts\\lib\\menu_bridge.luau").metadata().is_ok_and(|m| m.len() < 100));
         let after = tree(&root);
         let (mut n, mut lib) = (0, 0);
         for (name, b) in &after {
@@ -1692,6 +1705,37 @@ mod tests {
         off(&root, "no-honor", &["larp", "vodka", "bogdy", "mandy"]);
         let left: Vec<String> = tree(&root).into_iter().map(|(n, _)| n).filter(|n| !before.contains(n)).collect();
         println!("left after removal: {left:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_newer_vise_comes_with_the_update_of_a_mod_that_uses_it() {
+        let root = scratch("vise-update");
+        let mut f = Fake::all();
+        assert_eq!(go(&root, &f, "no-honor", &["vodka"], false, false).unwrap().engines["vodka"].vise, Some("added"));
+        let of = |l: &Value, k: &str| l["mods"].as_array().unwrap().iter().find(|m| m["id"] == "no-honor").unwrap()["engines"]["vodka"][k].clone();
+        let l = list_json(&root, false);
+        assert_eq!((of(&l, "update"), of(&l, "vise_update"), l["vise_latest"].clone()), (json!(false), json!(false), json!("v0.9.7")));
+        // The player's own settings of VISE, and a newer VISE published: the mod itself has no newer version.
+        put(&root, "vodka\\bin\\vise.ini", b"[vise] mine");
+        let t = "VISE-Runner-Bundle-1.1.0-windows-x64/";
+        let files: Vec<(String, &str)> = [("xinput1_4.dll", "loads vise_core.dll"), ("vise_core.dll", "core 1.1"), ("vise-bundle.json", "{}"), ("vise.ini", "[vise]"), ("ViceHook.dll", "bridge"), ("plugins/vise-luau.asi", "luau 1.1"),
+            ("plugins/vise-menu.asi", "MENU"), ("plugins/vise-mnk.asi", "mnk"), ("plugins/vise-textures.asi", "tex"), ("plugins/vise-vfs.asi", "vfs"), ("profiles/1.0.2.1.json", "{}"), ("scripts/lib/new_in_1_1.luau", "new")]
+            .iter().map(|(n, b)| (format!("{t}{n}"), *b)).collect();
+        f.publish("vise", "v1.1.0", &[("VISE-Runner-Bundle-1.1.0-windows-x64.zip", zip(&files.iter().map(|(n, b)| (n.as_str(), *b)).collect::<Vec<_>>()))]);
+        check(&root, &f, true, &|_| {});
+        let l = list_json(&root, false);
+        assert_eq!((of(&l, "update"), of(&l, "vise_update"), l["vise_latest"].clone()), (json!(true), json!(true), json!("v1.1.0")));
+        // The mod's update brings it: the new files in, the older one's gone, the player's settings kept.
+        let r = go(&root, &f, "no-honor", &["vodka"], false, false).unwrap();
+        assert!(r.engines["vodka"].ok && r.engines["vodka"].vise == Some("updated"), "{r:?}");
+        assert_eq!((text(&root, "vodka\\bin\\vise_core.dll"), text(&root, "vodka\\bin\\plugins\\vise-luau.asi"), text(&root, "vodka\\bin\\vise.ini")), ("core 1.1".to_string(), "luau 1.1".to_string(), "[vise] mine".to_string()));
+        assert!(root.join("vodka\\bin\\scripts\\lib\\new_in_1_1.luau").is_file() && !root.join("vodka\\bin\\scripts\\lib\\menu_bridge.luau").exists() && !root.join("vodka\\bin\\plugins\\vise-menu.asi").exists());
+        let l = list_json(&root, false);
+        assert_eq!((of(&l, "update"), of(&l, "vise_update")), (json!(false), json!(false)));
+        // Up to date: nothing fetched again.
+        f.asked.lock().unwrap().clear();
+        assert_eq!(go(&root, &f, "no-honor", &["vodka"], false, false).unwrap().engines["vodka"].vise, Some("kept"));
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -7588,7 +7588,8 @@ function rkStep(){const b=RKB;if(!b)return "";if(b.op==="remove")return T("rkS_r
   return b.stop?T("rkS_stop"):b.step==="download"?T("rkS_download",b.what||rkName(b.id),p):b.step==="verify"?T("rkS_verify"):b.step==="copy"?T("rkS_copy",b.engine?engName(b.engine):""):T("rkS_ask");}
 function rkVersion(m){const l=m.latest&&m.latest.version,on=rkOurs(m),h=on.map(e=>m.engines[e].version).filter(Boolean)[0];
   if(rkHas(m,"love"))return T("rkFixed",l||h||"");if(m.selfupdate&&on.length)return T("rkSelfV");
-  return on.some(e=>m.engines[e].update)&&h&&l?h+" → "+l:h||l||T("rkVerUnk");}
+  const vu=on.some(e=>m.engines[e].vise_update)&&RKL.vise_latest?" + "+T("rkViseUp",RKL.vise_latest):"";
+  return (on.some(e=>m.engines[e].update)&&h&&l&&h!==l?h+" → "+l:h||l||T("rkVerUnk"))+vu;}
 const rkLicence=m=>m.licence==="LICENSE.md"?T("rkLicOwn"):T("rkLicence",m.licence);
 // What stops any change: the game, a warm-up, another mod's work.
 function rkHeld(){if(rkRunning()){setStatus("xmRunning");SND.no();return true;}if(WARMING){busyNo();return true;}if(RKB){setStatus("rkBusy");SND.no();return true;}return false;}
@@ -7668,7 +7669,7 @@ function rkDone(r){const id=r.id,m=rkGet(id),sent=RKSENT;RKB=null;STK=null;const
   if(r.error){RKE[id]=said(r.error);st.textContent=rkName(id)+" : "+RKE[id];if(!/annulé/.test(r.error))SND.no();return;}
   const E=(r.report&&r.report.engines)||{},ks=RKENG.filter(e=>E[e]),good=ks.filter(e=>E[e].ok),no=ks.filter(e=>!E[e].ok),kept=[].concat(...good.map(e=>(E[e].kept||[]).filter(k=>k.why==="changed").map(k=>k.path))),cut=[...new Set([].concat(...good.map(e=>E[e].cut||[])))];
   if(no.length)RKE[id]=no.map(e=>rkWhy(m,e,E[e])).join(" · ");
-  const p=[];if(good.length)p.push(T(r.op==="remove"?"rkOutDone":r.op==="update"?"rkUpDone":"rkInDone",rkName(id),rkNames(good)));if(cut.length)p.push(T("rkCutDone",cut.join(", ")));if(kept.length)p.push(T(r.op==="remove"?"rkKept":"rkKeptUp",kept.join(", ")));if(no.length)p.push(RKE[id]);
+  const p=[];if(good.length)p.push(T(r.op==="remove"?"rkOutDone":r.op==="update"?"rkUpDone":"rkInDone",rkName(id),rkNames(good)));if(good.some(e=>E[e].vise==="updated"))p.push(T("rkViseUpDone",RKL.vise_latest||""));if(cut.length)p.push(T("rkCutDone",cut.join(", ")));if(kept.length)p.push(T(r.op==="remove"?"rkKept":"rkKeptUp",kept.join(", ")));if(no.length)p.push(RKE[id]);
   st.textContent=p.join(" · ");if(no.length)SND.no();if(r.op==="install"&&good.length&&!no.length)RKNEW=id;
   const cl=no.filter(e=>E[e].code==="loaders");
   if(m&&cl.length&&sent&&sent.op!=="remove"&&!sent.turn_off&&!ASK&&!XS.kind)rkAskClash(m,{on:cl,who:[...new Set([].concat(...cl.map(e=>(m.engines[e].block||{}).who||[])))].join(", ")||T("rkOtherLoader")},()=>rkSend("install",id,{engines:cl,turn_off:true,adopt:!!sent.adopt}));}
@@ -7711,7 +7712,7 @@ Object.assign(I18N.fr,{rkMenus:"Menus",rkExps:"Améliorations du jeu",rkSub:"La 
   rkRemoveX:"Le launcher retire seulement les fichiers qu'il a mis. Ceux que tu as changés et ceux que le mod a écrits restent.",rkRemoveVise:"VISE part avec le dernier mod qui s'en sert.",
   rkStepsT:"À faire dans le jeu d'abord, sinon ta partie garde les vêtements du mod :",rkStep1:"Dans protagonist-swap.ini, à côté du mod, mets mod = off.",rkStep2:"En jeu, sauvegarde puis recharge ta partie.",rkStep3:"Joue Lucia une fois, puis Jason une fois.",rkStep4:"Sauvegarde encore et ferme le jeu.",rkStep5:"Reviens ici et choisis « C'est fait, retirer ».",
   rkStepsEnd:"protagonist-swap.ini et son journal restent dans le dossier.",
-  rkClashT:"Un seul des deux par moteur",rkClashX:"{0} et {1} ne vont pas ensemble : ils passent par le même fichier de chargement. Sur {2}, il faut couper {1} pour installer {0}. Son interrupteur, dans Installés, le remet plus tard.",rkClashGo:"Couper {0} et continuer",rkViseMods:"les mods de VISE",rkOtherMenu:"Kerosene",rkOtherLoader:"l'autre chargeur",
+  rkClashT:"Un seul des deux par moteur",rkClashX:"{0} et {1} ne vont pas ensemble : ils passent par le même fichier de chargement. Sur {2}, il faut couper {1} pour installer {0}. Son interrupteur, dans Installés, le remet plus tard.",rkClashGo:"Couper {0} et continuer",rkViseMods:"les mods de VISE",rkViseUp:"VISE → {0}",rkViseUpDone:"VISE mis à jour en {0}, tes réglages de VISE gardés",rkOtherMenu:"Kerosene",rkOtherLoader:"l'autre chargeur",
   rkB_loaders:"à couper d'abord : {0}",rkB_love:"retire d'abord {0}",rkB_taken:"un autre fichier prend sa place ({0})",
   rkAdoptT:"Confier {0} au launcher ?",rkAdoptX:"Tu l'as installé à la main sur {0}. Le launcher met la version de l'auteur par-dessus, garde tes réglages, puis s'occupe de ses mises à jour et de son retrait.",rkAdoptGo:"Confier",
   rkInDone:"{0} installé et actif sur {1} · empreinte vérifiée · au prochain lancement",rkUpDone:"{0} mis à jour sur {1}",rkOutDone:"{0} retiré de {1}",rkCutDone:"{0} coupé",rkKept:"gardé, car tu l'avais changé : {0}",rkKeptUp:"laissé tel que tu l'as changé : {0}",
@@ -7741,7 +7742,7 @@ Object.assign(I18N.en,{rkMenus:"Menus",rkExps:"Game improvements",rkSub:"The lis
   rkRemoveX:"The launcher removes only the files it put there. Those you changed and those the mod wrote stay.",rkRemoveVise:"VISE goes with the last mod that uses it.",
   rkStepsT:"To do in the game first, or your save keeps the mod's clothes:",rkStep1:"In protagonist-swap.ini, beside the mod, set mod = off.",rkStep2:"In the game, save, then reload your save.",rkStep3:"Play Lucia once, then Jason once.",rkStep4:"Save again and close the game.",rkStep5:"Come back here and choose \"Done, remove it\".",
   rkStepsEnd:"protagonist-swap.ini and its log stay in the folder.",
-  rkClashT:"Only one of the two per engine",rkClashX:"{0} and {1} do not go together: they load through the same file. On {2}, {1} has to be turned off to install {0}. Its switch, in Installed, brings it back later.",rkClashGo:"Turn {0} off and continue",rkViseMods:"the VISE mods",rkOtherMenu:"Kerosene",rkOtherLoader:"the other loader",
+  rkClashT:"Only one of the two per engine",rkClashX:"{0} and {1} do not go together: they load through the same file. On {2}, {1} has to be turned off to install {0}. Its switch, in Installed, brings it back later.",rkClashGo:"Turn {0} off and continue",rkViseMods:"the VISE mods",rkViseUp:"VISE → {0}",rkViseUpDone:"VISE updated to {0}, your VISE settings kept",rkOtherMenu:"Kerosene",rkOtherLoader:"the other loader",
   rkB_loaders:"to turn off first: {0}",rkB_love:"remove {0} first",rkB_taken:"another file is in its place ({0})",
   rkAdoptT:"Hand {0} over to the launcher?",rkAdoptX:"You installed it yourself on {0}. The launcher puts the author's version over it, keeps your settings, then takes care of its updates and removal.",rkAdoptGo:"Hand over",
   rkInDone:"{0} installed and on for {1} · checksum verified · from the next start",rkUpDone:"{0} updated on {1}",rkOutDone:"{0} removed from {1}",rkCutDone:"{0} turned off",rkKept:"kept, because you changed it: {0}",rkKeptUp:"left as you changed it: {0}",
@@ -7771,7 +7772,7 @@ Object.assign(I18N.es,{rkMenus:"Menús",rkExps:"Mejoras del juego",rkSub:"La lis
   rkRemoveX:"El launcher quita solo los archivos que puso. Los que cambiaste y los que escribió el mod se conservan.",rkRemoveVise:"VISE se va con el último mod que lo usa.",
   rkStepsT:"Primero, dentro del juego; si no, tu partida conserva la ropa del mod:",rkStep1:"En protagonist-swap.ini, junto al mod, pon mod = off.",rkStep2:"En el juego, guarda y vuelve a cargar tu partida.",rkStep3:"Juega una vez con Lucia y una vez con Jason.",rkStep4:"Guarda otra vez y cierra el juego.",rkStep5:"Vuelve aquí y elige «Hecho, quitar».",
   rkStepsEnd:"protagonist-swap.ini y su registro se quedan en la carpeta.",
-  rkClashT:"Solo uno de los dos por motor",rkClashX:"{0} y {1} no van juntos: usan el mismo archivo de carga. En {2} hay que desactivar {1} para instalar {0}. Su interruptor, en Instalados, lo devuelve más tarde.",rkClashGo:"Desactivar {0} y continuar",rkViseMods:"los mods de VISE",rkOtherMenu:"Kerosene",rkOtherLoader:"el otro cargador",
+  rkClashT:"Solo uno de los dos por motor",rkClashX:"{0} y {1} no van juntos: usan el mismo archivo de carga. En {2} hay que desactivar {1} para instalar {0}. Su interruptor, en Instalados, lo devuelve más tarde.",rkClashGo:"Desactivar {0} y continuar",rkViseMods:"los mods de VISE",rkViseUp:"VISE → {0}",rkViseUpDone:"VISE actualizado a {0}, tus ajustes de VISE conservados",rkOtherMenu:"Kerosene",rkOtherLoader:"el otro cargador",
   rkB_loaders:"primero hay que desactivar: {0}",rkB_love:"quita antes {0}",rkB_taken:"otro archivo ocupa su lugar ({0})",
   rkAdoptT:"¿Confiar {0} al launcher?",rkAdoptX:"Lo instalaste tú en {0}. El launcher pone encima la versión del autor, conserva tus ajustes y se ocupa después de actualizarlo y de quitarlo.",rkAdoptGo:"Confiar",
   rkInDone:"{0} instalado y activo en {1} · huella verificada · en el próximo inicio",rkUpDone:"{0} actualizado en {1}",rkOutDone:"{0} quitado de {1}",rkCutDone:"{0} desactivado",rkKept:"conservado, porque lo cambiaste: {0}",rkKeptUp:"queda como lo cambiaste: {0}",
