@@ -685,6 +685,18 @@ pub fn prepared_keep(root: &Path, mode: &str, (shaders, total, pipelines): (u64,
     let _ = fs::write(prepared_file(root), serde_json::json!({"tag": tag, "mode": mode, "shaders": shaders, "total": total, "pipelines": pipelines}).to_string());
 }
 
+/// Notes the shaders an import brought as prepared (`mode`: `imported`), when none of ours was
+/// noted and the cache holds shaders and pipelines: its own launcher made them.
+pub fn prepared_taken(root: &Path) {
+    let cache = root.join("vodka").join("cache");
+    let holds = |name: &str| fs::read_dir(cache.join(name)).is_ok_and(|mut d| d.next().is_some());
+    if prepared(root).is_some() || !holds("shaders") || !holds("pipelines") {
+        return;
+    }
+    let n = fs::read_dir(cache.join("shaders")).map(|d| d.flatten().count() as u64).unwrap_or(0).max(1);
+    let _ = fs::write(prepared_file(root), serde_json::json!({"tag": installed(root), "mode": "imported", "shaders": n, "total": n, "pipelines": 0}).to_string());
+}
+
 /// The last preparation that ended well (`mode`, `shaders`, `total`,
 /// `pipelines`), while it still holds: made by the version installed, and
 /// its shader cache still there. `None` otherwise: to be prepared.

@@ -80,6 +80,8 @@ pub struct Find {
     pub cache_dir: Option<PathBuf>,
     #[serde(skip)]
     pub keys_file: Option<PathBuf>,
+    /// The console its own launcher started it as, when it says one: its shader cache was made for it.
+    pub console: Option<String>,
 }
 
 /// What a look found, and whether it stopped short of the common folders' end.
@@ -148,6 +150,11 @@ fn named(v: &Value) -> Option<PathBuf> {
     v.as_str().filter(|s| !s.trim().is_empty()).map(PathBuf::from)
 }
 
+/// The console an engine's own launcher starts it as (`launch.console` of its `launcher-config.json`), when it is one of ours.
+fn console_of(config: &Value) -> Option<String> {
+    config["launch"]["console"].as_str().filter(|c| matches!(*c, "series-s" | "series-x")).map(str::to_string)
+}
+
 /// A place to look at, and what its engine's own launcher says is beside it.
 #[derive(Debug, Clone, Default)]
 struct Seed {
@@ -158,6 +165,8 @@ struct Seed {
     keys: Option<PathBuf>,
     /// Its own launcher's folder, which may name the version.
     home: Option<PathBuf>,
+    /// The console its own launcher started it as (`launch.console`): `series-s` or `series-x`.
+    console: Option<String>,
 }
 
 /// The places named for one engine, in the order they are read (the common folders apart).
@@ -173,7 +182,8 @@ fn seeds(engine: &str, root: &Path, p: &Places) -> Vec<Seed> {
             let config = home.as_ref().map(|h| json_at(&h.join("launcher-config.json"))).unwrap_or(Value::Null);
             let data = named(&config["paths"]["dataDir"]).or_else(|| home.as_ref().map(|h| h.join("data")));
             let cache = named(&config["paths"]["cacheDir"]).or_else(|| home.as_ref().map(|h| h.join("cache")));
-            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: None, home: home.clone() };
+            let console = console_of(&config);
+            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: None, home: home.clone(), console: console.clone() };
             if let Some(h) = &home {
                 if let Some(t) = mandy::theirs_of(&config, h, None) {
                     out.push(at(t.bin));
@@ -190,7 +200,8 @@ fn seeds(engine: &str, root: &Path, p: &Places) -> Vec<Seed> {
             let data = named(&config["paths"]["dataDir"]).or_else(|| home.as_ref().map(|h| h.join("data")));
             let cache = named(&config["paths"]["cacheDir"]).or_else(|| home.as_ref().map(|h| h.join("cache")));
             let keys = named(&config["paths"]["bindings"]);
-            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: keys.clone(), home: None };
+            let console = console_of(&config);
+            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: keys.clone(), home: None, console: console.clone() };
             if let Some(exe) = named(&config["paths"]["larpExe"]).or_else(|| named(&config["paths"]["vodkaExe"])) {
                 out.extend(exe.parent().map(|d| at(d.to_path_buf())));
             }
@@ -201,7 +212,7 @@ fn seeds(engine: &str, root: &Path, p: &Places) -> Vec<Seed> {
             // Its launcher keeps each version in a folder of its own (`launcher\versions\<tag>`), its data and cache beside.
             if let Some(h) = p.local.as_ref().map(|l| l.join(BOGDY_HOME)).filter(|h| h.is_dir()) {
                 if let Some((dir, _)) = bogdy::theirs_in(&h) {
-                    out.push(Seed { folder: dir, from: "theirs", data: Some(h.join("data")), cache: Some(h.join("bogdy-cache")), keys: None, home: Some(h) });
+                    out.push(Seed { folder: dir, from: "theirs", data: Some(h.join("data")), cache: Some(h.join("bogdy-cache")), keys: None, home: Some(h), console: None });
                 }
             }
             out.extend(by_name(&["victory bogdy", "victorybogdy", "bogdy"]).into_iter().map(|folder| Seed { folder, from: "theirs", ..Seed::default() }));
@@ -369,6 +380,7 @@ fn find_at(engine: &str, seed: &Seed, root: &Path, p: &Places) -> Option<Find> {
         data,
         cache_dir,
         keys_file,
+        console: seed.console.clone(),
     })
 }
 
@@ -454,6 +466,8 @@ pub struct Imported {
     pub tag: String,
     pub brought: Vec<&'static str>,
     pub kept: Option<String>,
+    /// The console its own launcher started it as: the launcher's own follows it.
+    pub console: Option<String>,
 }
 
 /// The saves of `from` put in place of `ours` (a `saves` folder each): through a new folder put in its place, ours removed only once it is.
@@ -607,6 +621,10 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
                 if added > 0 {
                     brought.push("cache");
                 }
+                // Vodka's shaders came ready from its own launcher: not to be prepared again.
+                if f.engine == "vodka" {
+                    vodka::prepared_taken(root);
+                }
             }
         }
         if f.engine == "mandy" && (home.join("cache.txt").is_file() || home.join("cache").is_dir()) {
@@ -629,7 +647,7 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
         let _ = fs::write(note, all.join(" "));
     }
     brought.dedup();
-    Ok(Imported { engine: f.engine, tag, brought, kept })
+    Ok(Imported { engine: f.engine, tag, brought, kept, console: f.console.clone() })
 }
 
 #[link(name = "advapi32")]
@@ -749,7 +767,7 @@ mod tests {
         put(&vodka.join("bindings.ini"), b"Sensitivity = 1\n");
         put(&vodka.join("CHANGELOG.md"), b"# Changelog\n\n## 0.8.1 - fix\n");
         let vhome = roam.join(VODKA_HOME);
-        put(&vhome.join("launcher-config.json"), serde_json::json!({"paths": {"larpExe": vodka.join("vodka.exe"), "dataDir": vhome.join("data"), "cacheDir": vhome.join("cache"), "bindings": ""}}).to_string().as_bytes());
+        put(&vhome.join("launcher-config.json"), serde_json::json!({"paths": {"larpExe": vodka.join("vodka.exe"), "dataDir": vhome.join("data"), "cacheDir": vhome.join("cache"), "bindings": ""}, "launch": {"console": "series-x"}}).to_string().as_bytes());
         put(&vhome.join("data").join(saves::TITLE).join("settings.ini"), b"[x]\na = 1\n");
         put(&vhome.join("cache").join("pipelines").join("p"), &[2u8; 50]);
         // VIctory Bogdy: the version its launcher selected, its data beside.
@@ -913,6 +931,8 @@ mod tests {
         assert_eq!((v.tag.as_str(), vodka::installed(&root)), ("v0.8.1", "v0.8.1".to_string()));
         assert!(v.brought.contains(&"settings") && v.brought.contains(&"controls") && root.join("vodka").join("cache").join("pipelines").join("p").is_file());
         assert!(v.brought.contains(&"cache") && root.join("vodka").join("cache").join("pipelines").join("mine").is_file());
+        // The console its own launcher started it as comes with it (its shaders were made for it); Mandy's said none.
+        assert_eq!((v.console.as_deref(), m.console.as_deref()), (Some("series-x"), None));
         // VIctory Bogdy: its package whole, its saves; its cache stays its own launcher's (read where it is).
         let b = import(&root, &of("bogdy"), "", |_| {}).unwrap();
         assert_eq!((b.tag.as_str(), bogdy::installed(&root)), ("v3.0.0", "v3.0.0".to_string()));

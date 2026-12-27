@@ -763,7 +763,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let res = detect::import(&root, &f, &choice, |step| send(&proxy, json!({"type": "engine_import_step", "engine": engine, "step": step})));
                 RUNNING.store(false, Ordering::SeqCst);
                 match res {
-                    Ok(done) => send(&proxy, json!({"type": "engine_imported", "engine": engine, "tag": done.tag, "brought": done.brought, "kept": done.kept})),
+                    Ok(done) => send(&proxy, json!({"type": "engine_imported", "engine": engine, "tag": done.tag, "brought": done.brought, "kept": done.kept, "console": done.console})),
                     Err(e) => send(&proxy, json!({"type": "engine_imported", "engine": engine, "error": e})),
                 }
                 send(&proxy, engine_info(&root));
