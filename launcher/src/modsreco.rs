@@ -1658,6 +1658,43 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// VISE's real bundle (`CTA_TEST_VISE_ZIP` names its release's ZIP, `CTA_TEST_VISE_TAG` its version)
+    /// brought in for a mod on every engine: what each engine's folder holds after it.
+    #[test]
+    #[ignore]
+    fn vise_real_bundle_on_every_engine() {
+        let bundle = fs::read(std::env::var_os("CTA_TEST_VISE_ZIP").expect("CTA_TEST_VISE_ZIP")).unwrap();
+        let tag = std::env::var("CTA_TEST_VISE_TAG").expect("CTA_TEST_VISE_TAG");
+        let root = scratch("vise-real");
+        put(&root, "bogdy\\bin\\mods\\ViceHook.dll", b"bogdy's own");
+        let before: Vec<String> = tree(&root).into_iter().map(|(n, _)| n).collect();
+        let mut f = Fake::all();
+        f.publish("vise", &format!("v{tag}"), &[(&format!("VISE-Runner-Bundle-{tag}-windows-x64.zip"), bundle)]);
+        let r = go(&root, &f, "no-honor", &["larp", "vodka", "bogdy", "mandy"], false, false).unwrap();
+        println!("{r:?}");
+        let after = tree(&root);
+        let (mut n, mut lib) = (0, 0);
+        for (name, b) in &after {
+            if before.contains(name) || name.ends_with('\\') {
+                continue;
+            }
+            n += 1;
+            if name.contains("scripts\\lib\\") {
+                lib += 1;
+            } else {
+                println!("{:>9}  {name}", b.len());
+            }
+        }
+        println!("{n} files added, {lib} of them under scripts\\lib");
+        assert!(after.iter().all(|(name, _)| !name.contains("vise-menu.asi") && !name.contains("kerosene") && !name.contains(".disabled") && !name.contains("Install-VISE")));
+        let v = modsx::scan(&root).into_iter().find(|m| m.id == "vise");
+        println!("vise: {:?}", v.map(|m| (m.state, m.version, m.engines.iter().map(|(e, x)| (e.clone(), x.missing.len())).collect::<Vec<_>>())));
+        off(&root, "no-honor", &["larp", "vodka", "bogdy", "mandy"]);
+        let left: Vec<String> = tree(&root).into_iter().map(|(n, _)| n).filter(|n| !before.contains(n)).collect();
+        println!("left after removal: {left:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn vise_comes_without_its_menu_and_goes_with_the_last_mod() {
         let root = scratch("vise");
