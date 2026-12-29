@@ -65,6 +65,10 @@ for(const lang of ["fr","en","es"]){const W=WANT[lang];
   R(`LATER=true;rebuild()`);ok(state()[1]==="hs-dot warn",lang+" still told when put off");host({type:"larp_warm_check",missing:0,of:20000});R(`LATER=false`);
   host({type:"self",version:"0.8.1",tag:"v0.9.0",newer:true});ok(state()[0]===R(`T("hsUpdate")`)&&state()[1]==="hs-dot warn",lang+" update: "+J(state()));
   host({type:"self",version:"0.8.1",tag:"v0.8.1",newer:false});ok(state()[0]===W[3],lang+" up to date again");
+  // An update of Larp alone is told when Larp is the engine chosen (or none is), not when Vodka is.
+  {const was=R("JSON.stringify(LATEST)"),ids=R("engIds().join()");R(`LATEST={tag:"v9.9.9",size:1};ENG.vodka.prepared={tag:ENG.vodka.tag,mode:"full",shaders:1};S.display.engine_run="vodka";draw()`);ok(state()[0]===W[3],lang+" Larp's update, Vodka chosen ("+ids+"): "+J(state()));
+   R(`S.display.engine_run="larp";draw()`);ok(state()[0]===R(`T("hsUpdate")`),lang+" Larp's update, Larp chosen: "+J(state()));R(`S.display.engine_run="";draw()`);ok(state()[0]===R(`T("hsUpdate")`),lang+" Larp's update, none chosen");
+   R(`LATEST=${was};delete ENG.vodka.prepared;draw()`);}
   host({type:"game",exe:null,ok:false});ok(state()[0]===R(`T("hsNoGame")`)&&state()[1]==="hs-dot off"&&!home().includes("engsel"),lang+" no game: "+J(state())+" "+home());
   host({type:"game",exe:"C:\\Games\\GTA\\game.exe",ok:true});
   // What's new: the panel is the last line, its three cards the first three points of the notes; A opens the whole window.

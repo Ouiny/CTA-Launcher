@@ -44,6 +44,43 @@ extern "system" {
     fn GetSystemMetrics(index: i32) -> i32;
     fn GetForegroundWindow() -> HANDLE;
     fn GetWindowThreadProcessId(window: HANDLE, process: *mut u32) -> u32;
+    fn GetGUIThreadInfo(thread: u32, info: *mut GuiInfo) -> i32;
+}
+
+/// `GUITHREADINFO`: only whether a thread has one matters here (it has a message queue).
+#[repr(C)]
+struct GuiInfo {
+    size: u32,
+    flags: u32,
+    windows: [HANDLE; 6],
+    caret: Rect,
+}
+
+/// `THREADENTRY32`.
+#[repr(C)]
+struct ThreadEntry {
+    size: u32,
+    usage: u32,
+    thread: u32,
+    owner: u32,
+    base_pri: i32,
+    delta_pri: i32,
+    flags: u32,
+}
+
+/// `MODULEENTRY32W`.
+#[repr(C)]
+struct ModuleEntry {
+    size: u32,
+    module_id: u32,
+    process: u32,
+    glbl_usage: u32,
+    proc_usage: u32,
+    base: *mut u8,
+    base_size: u32,
+    module: HANDLE,
+    name: [u16; 256],
+    path: [u16; 260],
 }
 
 /// A rectangle as Windows gives it.
@@ -60,6 +97,14 @@ struct Rect {
 extern "system" {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> HANDLE;
     fn CloseHandle(handle: HANDLE) -> i32;
+    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> HANDLE;
+    fn Thread32First(snapshot: HANDLE, entry: *mut ThreadEntry) -> i32;
+    fn Thread32Next(snapshot: HANDLE, entry: *mut ThreadEntry) -> i32;
+    fn Module32FirstW(snapshot: HANDLE, entry: *mut ModuleEntry) -> i32;
+    fn Module32NextW(snapshot: HANDLE, entry: *mut ModuleEntry) -> i32;
+    fn OpenThread(access: u32, inherit: i32, thread: u32) -> HANDLE;
+    fn SuspendThread(thread: HANDLE) -> u32;
+    fn ResumeThread(thread: HANDLE) -> u32;
 }
 
 #[link(name = "ntdll", kind = "raw-dylib")]
@@ -281,6 +326,111 @@ pub fn show_cursor() {
 struct Held {
     pid: u32,
     process: usize,
+    /// The threads held one by one, when the ones with a message queue were left to run ([`HOOKS`]).
+    threads: Vec<usize>,
+}
+
+/// Files a mod loader brings into the game that listen to the mouse for all of Windows (a low-level
+/// hook): Windows asks the listener at every move of the mouse and waits for its answer, so a process
+/// held whole makes the pointer of the whole PC jump (about three moves a second) until the game ends.
+/// With one of them in the game, its threads that have a message queue (its window's, a listener's)
+/// are left to run and every other one is held.
+const HOOKS: [&str; 1] = ["vise_core.dll"];
+
+const INVALID: HANDLE = -1isize as HANDLE;
+
+/// Whether process `pid` has one of [`HOOKS`] loaded.
+fn listens(pid: u32) -> bool {
+    // SAFETY: a snapshot of ours, read through the system's own structure and closed here.
+    unsafe {
+        // TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32.
+        let snap = CreateToolhelp32Snapshot(0x8 | 0x10, pid);
+        if snap == INVALID || snap.is_null() {
+            return false;
+        }
+        let mut e: ModuleEntry = std::mem::zeroed();
+        e.size = std::mem::size_of::<ModuleEntry>() as u32;
+        let mut found = false;
+        let mut more = Module32FirstW(snap, &mut e) != 0;
+        while more && !found {
+            let n = e.name.iter().position(|c| *c == 0).unwrap_or(e.name.len());
+            let name = String::from_utf16_lossy(&e.name[..n]);
+            found = HOOKS.iter().any(|h| h.eq_ignore_ascii_case(&name));
+            more = Module32NextW(snap, &mut e) != 0;
+        }
+        CloseHandle(snap);
+        found
+    }
+}
+
+/// The threads of process `pid`, each with whether it has a message queue.
+fn threads_of(pid: u32) -> Vec<(u32, bool)> {
+    let mut all = Vec::new();
+    // SAFETY: as in `listens`.
+    unsafe {
+        // TH32CS_SNAPTHREAD.
+        let snap = CreateToolhelp32Snapshot(0x4, 0);
+        if snap == INVALID || snap.is_null() {
+            return all;
+        }
+        let mut e: ThreadEntry = std::mem::zeroed();
+        e.size = std::mem::size_of::<ThreadEntry>() as u32;
+        let mut more = Thread32First(snap, &mut e) != 0;
+        while more {
+            if e.owner == pid {
+                let mut g: GuiInfo = std::mem::zeroed();
+                g.size = std::mem::size_of::<GuiInfo>() as u32;
+                all.push((e.thread, GetGUIThreadInfo(e.thread, &mut g) != 0));
+            }
+            more = Thread32Next(snap, &mut e) != 0;
+        }
+        CloseHandle(snap);
+    }
+    all
+}
+
+/// Holds every thread of `pid` that has no message queue; their handles, or nothing when none could be held.
+fn hold_threads(pid: u32) -> Option<Vec<usize>> {
+    let all = threads_of(pid);
+    let mut held = Vec::new();
+    for (id, queue) in &all {
+        if *queue {
+            continue;
+        }
+        // SAFETY: a handle of ours, kept to resume the thread and closed then.
+        unsafe {
+            // THREAD_SUSPEND_RESUME.
+            let t = OpenThread(0x0002, 0, *id);
+            if t.is_null() {
+                continue;
+            }
+            if SuspendThread(t) == u32::MAX {
+                CloseHandle(t);
+                continue;
+            }
+            held.push(t as usize);
+        }
+    }
+    note(&format!("pid {pid}: {} threads, {} with a message queue left to run, {} held", all.len(), all.iter().filter(|t| t.1).count(), held.len()));
+    (!held.is_empty()).then_some(held)
+}
+
+/// Where what a hold by threads did is written, set once by the launcher.
+static JOURNAL: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+/// Sets the file [`hold_threads`] notes its counts in.
+pub fn journal(file: std::path::PathBuf) {
+    *JOURNAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(file);
+}
+
+fn note(line: &str) {
+    use std::io::Write;
+    if let Some(f) = JOURNAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+            let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let _ = writeln!(f, "{at} {line}");
+        }
+    }
 }
 
 static HELD: Mutex<Option<Held>> = Mutex::new(None);
@@ -308,11 +458,12 @@ fn pause_in(held: &mut Option<Held>, pid: u32) -> bool {
         if process.is_null() {
             return false;
         }
-        if NtSuspendProcess(process) < 0 {
+        let threads = if listens(pid) { hold_threads(pid) } else { None };
+        if threads.is_none() && NtSuspendProcess(process) < 0 {
             CloseHandle(process);
             return false;
         }
-        *held = Some(Held { pid, process: process as usize });
+        *held = Some(Held { pid, process: process as usize, threads: threads.unwrap_or_default() });
     }
     true
 }
@@ -321,7 +472,13 @@ fn resume_in(held: &mut Option<Held>) {
     if let Some(h) = held.take() {
         // SAFETY: the handle `pause_in` opened, used and closed once.
         unsafe {
-            NtResumeProcess(h.process as HANDLE);
+            if h.threads.is_empty() {
+                NtResumeProcess(h.process as HANDLE);
+            }
+            for t in &h.threads {
+                ResumeThread(*t as HANDLE);
+                CloseHandle(*t as HANDLE);
+            }
             CloseHandle(h.process as HANDLE);
         }
     }
@@ -446,6 +603,14 @@ mod tests {
             assert!(quiet(), "held still");
             resume();
             assert!(line_within(3000), "runs again");
+            // By its threads, as with a mod loader that listens to the mouse: held, then running again.
+            assert!(!listens(pid), "ping has no such file");
+            let threads = hold_threads(pid).expect("threads held");
+            // SAFETY: a handle of the test's, closed by `resume`.
+            *held() = Some(Held { pid, process: unsafe { OpenProcess(0x0800, 0, pid) } as usize, threads });
+            assert!(quiet(), "held still by its threads");
+            resume();
+            assert!(line_within(3000), "runs again after a hold by threads");
             // A pause to come is called off by a resume, and by the game's end.
             pause_soon(pid, || true, || {});
             resume();

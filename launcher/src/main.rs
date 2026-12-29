@@ -2573,6 +2573,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
         .map(|d| PathBuf::from(d).join("ClaudeTheftAuto").join("launcher-webview"));
     let mut ctx = WebContext::new(data);
     // The pointer never kept inside a part of the screens while the launcher is in front.
+    ingame::journal(backend::store_dir(&root).join("pause.log"));
     ingame::watch_cursor();
     // Windows' arrow drawn again when the pointer comes back onto the launcher's screen.
     {

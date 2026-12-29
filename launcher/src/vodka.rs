@@ -244,8 +244,12 @@ fn a_vodka_without_our_note_tells_its_version_by_its_own_changelog() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// Said when Vodka's releases cannot be listed: GitHub closed its repository on 2026-12-22 (a takedown) and its
+/// author stopped, so nothing can be installed or updated from there; one already on the PC is still imported.
+pub const CLOSED: &str = "La source de Vodka ne répond plus : son dépôt est fermé depuis le 22/12/2026. Ni installation ni mise à jour possibles. Un Vodka déjà sur ce PC se reprend par « Rechercher les moteurs déjà installés ».";
+
 fn release() -> Result<backend::EngineRelease, String> {
-    backend::pick_release(&backend::releases(REPO)?, ARCHIVE.0, ARCHIVE.1, None, false).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())
+    backend::pick_release(&backend::releases(REPO).map_err(|_| CLOSED.to_string())?, ARCHIVE.0, ARCHIVE.1, None, false).ok_or_else(|| CLOSED.to_string())
 }
 
 /// The newest release: its tag and the size of its archive.
