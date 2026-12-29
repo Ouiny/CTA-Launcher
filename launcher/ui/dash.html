@@ -2537,7 +2537,7 @@ function kbKeys(){const fr=kfr(),U=40,V=46,mx=19.1*U,my=1.25*V,half=68,bh=100;
     .map(([leg,full,role,c,x,y,w,h])=>({mouse:true,leg:T(leg),full,role,fix:c,x,y,w,h,acts:[]})));}
 // The controls a key presses; LarpCity's in its families' order, the key marked when two act in the same place (both would).
 function kacts(k){const a=BIND.items.filter(b=>b.keys.some(x=>kon(x,k))).map(b=>b.control);if(!kbCity())return a;
-  const all=kbg().flatMap(g=>g[1]);a.sort((x,y)=>all.indexOf(x)-all.indexOf(y));k.bad=a.some((c,i)=>a.findIndex(o=>kctx(o)===kctx(c))!==i);return a;}
+  const all=kbg().flatMap(g=>g[1]);for(let i=a.length;i--;)if(!all.includes(a[i]))a.splice(i,1);a.sort((x,y)=>all.indexOf(x)-all.indexOf(y));k.bad=a.some((c,i)=>a.findIndex(o=>kctx(o)===kctx(c))!==i);return a;}
 // LarpCity's mouse: its five buttons chosen like keys (the side ones on its left flank), each with what it does when nothing else
 // is given to it: the left and right ones stay the triggers while Shoot and Aim have no mouse button; the others their pad button.
 function kbMiceC(mx,my,half,bh){const trig=c=>kitem(c).keys.some(kmouse);
@@ -2651,7 +2651,7 @@ function kbPage(pg){ROWEL=[];KBSIG="";
 function kbDraw(){const ch=kbChips(),d=lget("darner_mouse");if(KCH>=ch.length)KCH=ch.length-1;
   $("kbar").innerHTML=ch.map((r,i)=>{const v=r.val?r.val():"";return `<div class="kchip${r.id==="kbbad"?" bad":""}${zone==="list"&&!POP&&i===KCH?" on":""}" data-i="${i}"><span>${kesc(txt(r.label))}</span>${v?`<span class="v${r.isSet&&r.isSet()&&!r.info?" set":""}">${kesc(v)}</span>`:""}</div>`;}).join("");
   // The drawing again only when something on it changed: the keys, the layout, the language, the cursor, the choice.
-  const sig=JSON.stringify([BIND,LAYOUT&&[...LAYOUT],CODEVK,lang(),zone,KCH,KC,POP&&[POP.at,POP.r,POP.c]]);
+  const sig=JSON.stringify([BIND,LAYOUT&&[...LAYOUT],CODEVK,lang(),kbSel(),zone,KCH,KC,POP&&[POP.at,POP.r,POP.c]]);
   if(sig!==KBSIG){KBSIG=sig;KEYS=kbKeys();$("kboard").innerHTML=`<svg viewBox="0 0 902 292" xmlns="http://www.w3.org/2000/svg">${KEYS.filter(k=>!k.mouse).map(kbKeySvg).join("")}${kbCity()?kbMouseSvgC():kbMouseSvg()}</svg>`;}
   // Faded while mouse and keyboard is off in larp-amd's settings, as the old page faded its tables.
   $("kboard").classList.toggle("off",!kbCity()&&!!d&&d.value==="off");

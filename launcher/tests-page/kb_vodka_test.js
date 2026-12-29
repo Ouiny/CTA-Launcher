@@ -40,6 +40,11 @@ ok(R(`kfull("vodka:Dive")`)==="Plonger"&&R(`kshort("vodka:Dive")`)==="Plonger"&&
   ok(R("kbSel()")==="vodka"&&!/(^|,)walk(,|$)/.test(v)&&/vodka:Dive/.test(v)&&/(^|,)horn(,|$)/.test(v),"Vodka chosen: "+v);
   R(`S.display.engine_run="larp";rcur=0;zone="list";draw();`);const l=R("kbg().map(g=>g[1]).flat().join()");ok(!/vodka:/.test(l)&&/(^|,)walk(,|$)/.test(l)&&!/kb_vodka:Dive/.test(R("sections().find(s=>s.id==='kb').rows.map(r=>r.id).join()")),"Larp chosen: "+l);
   R(`S.display.engine_run="";rcur=0;zone="list";draw();`);ok(R("kbg().map(g=>g[1]).flat().join()")===all&&/vodka:Dive/.test(all)&&/(^|,)walk(,|$)/.test(all),"none chosen: everything");}
+// The drawing with Vodka chosen: a key that only does one of Larp's own actions (walk, the plane's) is drawn free, not a failure.
+{R(`S.display.engine_run="vodka";KBVIEW="board";zone="list";draw();`);const w=R(`BIND.items.find(b=>b.control==="walk").keys[0]`);
+  ok(R("kbBoard()")&&R("KEYS.length")>60&&R(`KEYS.every(k=>k.acts.every(c=>!KLARP.includes(c)))`)&&!!w,"board, Vodka chosen: no action of Larp alone on a key (walk on "+w+")");
+  R(`S.display.engine_run="larp";draw();`);ok(R(`KEYS.some(k=>k.acts.includes("walk"))`),"board, Larp chosen: walk on its key");
+  R(`S.display.engine_run="";KBVIEW="list";rcur=0;zone="list";draw();`);}
 ok(R(`kfull("vodka:LookUp")`).startsWith("Regarder en haut")&&R(`kctx("vodka:Dive")`)==="swim"&&R(`kctx("vodka:VehicleAim")`)==="car"&&R(`KSINGLE.includes("vodka:Dive")`),"contexts and one-key controls");
 // Ctrl is reload on foot (Classic) and Vodka's dive while swimming: no clash; X shoots and swaps the shoulder while aiming.
 ok(!R(`KEYS=kbKeys(),KEYS[${"0"}]&&KEYS.find(k=>k.code==="ControlLeft").bad`),"Ctrl: foot + swim, no clash");
