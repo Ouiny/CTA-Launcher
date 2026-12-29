@@ -236,6 +236,16 @@ fn lay(home: &Path, fresh: &Path, tag: &str, moved: bool, extra: Option<&Path>) 
     for e in fs::read_dir(&before).into_iter().flatten().flatten() {
         let (name, from) = (e.file_name().to_string_lossy().to_string(), e.path());
         let ours = of_release(&name, from.is_dir()) || ["native", "linux", "logs", "webview"].iter().any(|n| name.eq_ignore_ascii_case(n)) || name.eq_ignore_ascii_case(LAUNCHER);
+        // (A loader's scripts lie in the release's own `scripts` folder: those come along one by one.)
+        if name.eq_ignore_ascii_case("scripts") && from.is_dir() {
+            for s in fs::read_dir(&from).into_iter().flatten().flatten() {
+                let (n, to) = (s.file_name().to_string_lossy().to_string(), bin.join("scripts").join(s.file_name()));
+                if !n.eq_ignore_ascii_case("native") && !to.exists() && fs::create_dir_all(bin.join("scripts")).is_ok() {
+                    let _ = if s.path().is_dir() { backend::copy_dir(&s.path(), &to) } else { fs::copy(s.path(), &to).map(|_| ()) };
+                }
+            }
+            continue;
+        }
         if ours || bin.join(&name).exists() {
             continue;
         }
@@ -969,7 +979,7 @@ mod tests {
     fn an_update_keeps_what_the_mods_put_beside_the_engine() {
         let root = temp("modskept");
         let home = root.join("mandy");
-        for f in [EXE, "vise_core.dll", "xinput1_4.dll", "plugins/a.asi", "mods/m.dll", "native/old.exe", "LICENSE.txt"] {
+        for f in [EXE, "vise_core.dll", "xinput1_4.dll", "plugins/a.asi", "mods/m.dll", "native/old.exe", "LICENSE.txt", "scripts/lib/a.luau", "scripts/b.luau", "scripts/native/old.exe"] {
             put(&home.join("bin").join(f), b"old");
         }
         let fresh = root.join("fresh");
@@ -977,8 +987,8 @@ mod tests {
         lay(&home, &fresh, "v2.2.4", true, None).unwrap();
         let bin = home.join("bin");
         assert_eq!(fs::read(bin.join(EXE)).unwrap(), b"new");
-        assert!(["vise_core.dll", "xinput1_4.dll", "plugins/a.asi", "mods/m.dll"].iter().all(|f| bin.join(f).is_file()));
-        assert!(!bin.join("native").exists() && !bin.join("LICENSE.txt").exists());
+        assert!(["vise_core.dll", "xinput1_4.dll", "plugins/a.asi", "mods/m.dll", "scripts/lib/a.luau", "scripts/b.luau"].iter().all(|f| bin.join(f).is_file()));
+        assert!(!bin.join("native").exists() && !bin.join("LICENSE.txt").exists() && !bin.join("scripts/native").exists());
         let _ = fs::remove_dir_all(&root);
     }
 
