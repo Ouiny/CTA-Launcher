@@ -231,6 +231,16 @@ fn lay(home: &Path, fresh: &Path, tag: &str, moved: bool, extra: Option<&Path>) 
             let _ = if from.is_dir() { backend::copy_dir(&from, &bin.join(name)) } else { fs::copy(&from, bin.join(name)).map(|_| ()) };
         }
     }
+    // What the player's mods put beside the engine (a loader, its plugins, their settings): all that the
+    // engine before held at its top and no release does.
+    for e in fs::read_dir(&before).into_iter().flatten().flatten() {
+        let (name, from) = (e.file_name().to_string_lossy().to_string(), e.path());
+        let ours = of_release(&name, from.is_dir()) || ["native", "linux", "logs", "webview"].iter().any(|n| name.eq_ignore_ascii_case(n)) || name.eq_ignore_ascii_case(LAUNCHER);
+        if ours || bin.join(&name).exists() {
+            continue;
+        }
+        let _ = if from.is_dir() { backend::copy_dir(&from, &bin.join(&name)) } else { fs::copy(&from, bin.join(&name)).map(|_| ()) };
+    }
     fs::write(home.join("engine.txt"), format!("mandy {}", if tag.is_empty() { "?" } else { tag })).map_err(|e| e.to_string())
 }
 
@@ -420,15 +430,35 @@ pub fn latest() -> Result<(String, u64), String> {
     release().map(|r| (r.tag, r.size))
 }
 
-/// Whether every file an unpacked archive holds at its top is one its release may hold.
-fn zip_ok(at: &Path) -> bool {
+/// Whether a name at the top of an engine folder is one its release archive may hold.
+fn of_release(name: &str, folder: bool) -> bool {
+    IN_ZIP.iter().any(|w| if folder { w.strip_suffix('/') == Some(name) } else { *w == name })
+}
+
+/// Leaves out of an unpacked archive what a release is not known to hold at its top, as its own
+/// updater does (`allowed_release_entry`: 2.2.4 came with a `linux/` folder). False when that fails.
+fn keep_known(at: &Path) -> bool {
     fs::read_dir(at).is_ok_and(|r| {
         r.flatten().all(|e| {
-            let n = e.file_name().to_string_lossy().to_string();
-            let d = e.path().is_dir();
-            IN_ZIP.iter().any(|w| if d { w.strip_suffix('/') == Some(n.as_str()) } else { *w == n })
+            let (p, d) = (e.path(), e.path().is_dir());
+            of_release(&e.file_name().to_string_lossy(), d) || if d { fs::remove_dir_all(&p).is_ok() } else { fs::remove_file(&p).is_ok() }
         })
     })
+}
+
+/// The native engine's programs (`native_engine.rs` of its launcher, `FILES`), beside leonida.exe.
+const NATIVE: [&str; 4] = ["native/leonida-native.exe", "native/leonida_native.dll", "native/make-pack.exe", "native/D3D12/D3D12Core.dll"];
+
+/// Puts the native engine's programs in their place when a release holds them in `scripts`, as its
+/// own launcher does at its start (`settle`): all of them or none.
+fn settle_native(at: &Path) {
+    let shipped = at.join("scripts");
+    if !NATIVE.iter().all(|f| shipped.join(f).is_file()) {
+        return;
+    }
+    let _ = fs::remove_dir_all(at.join("native"));
+    let placed = NATIVE.iter().all(|f| at.join(f).parent().is_some_and(|d| fs::create_dir_all(d).is_ok()) && fs::copy(shipped.join(f), at.join(f)).is_ok());
+    let _ = fs::remove_dir_all(if placed { shipped.join("native") } else { at.join("native") });
 }
 
 /// Installs the newest release, or updates to it: its archive downloaded and checked against the
@@ -450,9 +480,10 @@ pub fn install(root: &Path, mut said: impl FnMut(&str, u64, u64)) -> Result<Stri
         backend::fetch_watched(&new.zip, &zip, &sha256, &mut |n| said("download", n, new.size), None)?;
         said("unpack", 0, 0);
         let unpacked = Command::new(backend::system32("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(backend::CREATE_NO_WINDOW).status().is_ok_and(|s| s.success());
-        if !unpacked || !zip_ok(&tmp.join("x")) {
+        if !unpacked || !keep_known(&tmp.join("x")) {
             return Err("Archive illisible.".to_string());
         }
+        settle_native(&tmp.join("x"));
         said("install", 0, 0);
         let extra = theirs().map(|t| t.bin);
         lay(&home, &tmp.join("x"), &new.tag, true, extra.as_deref())
@@ -916,15 +947,39 @@ mod tests {
     }
 
     #[test]
-    fn an_archive_holding_more_than_a_release_does_is_refused() {
+    fn what_a_release_is_not_known_to_hold_is_left_out() {
         let d = temp("zip");
         for f in [EXE, "LICENSE", "licenses/THIRD-PARTY-NOTICES.txt", "pipeline-recipes.bin"] {
             put(&d.join(f), b"x");
         }
-        assert!(zip_ok(&d));
-        put(&d.join("other.exe"), b"x");
-        assert!(!zip_ok(&d));
+        for f in ["other.exe", "linux/SHA256SUMS.txt", "scripts/lib/a.lua"] {
+            put(&d.join(f), b"x");
+        }
+        for f in NATIVE {
+            put(&d.join("scripts").join(f), b"n");
+        }
+        assert!(keep_known(&d));
+        settle_native(&d);
+        assert!(!d.join("other.exe").exists() && !d.join("linux").exists() && d.join(EXE).is_file() && d.join("scripts/lib/a.lua").is_file());
+        assert!(NATIVE.iter().all(|f| fs::read(d.join(f)).unwrap() == b"n") && !d.join("scripts/native").exists());
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn an_update_keeps_what_the_mods_put_beside_the_engine() {
+        let root = temp("modskept");
+        let home = root.join("mandy");
+        for f in [EXE, "vise_core.dll", "xinput1_4.dll", "plugins/a.asi", "mods/m.dll", "native/old.exe", "LICENSE.txt"] {
+            put(&home.join("bin").join(f), b"old");
+        }
+        let fresh = root.join("fresh");
+        put(&fresh.join(EXE), b"new");
+        lay(&home, &fresh, "v2.2.4", true, None).unwrap();
+        let bin = home.join("bin");
+        assert_eq!(fs::read(bin.join(EXE)).unwrap(), b"new");
+        assert!(["vise_core.dll", "xinput1_4.dll", "plugins/a.asi", "mods/m.dll"].iter().all(|f| bin.join(f).is_file()));
+        assert!(!bin.join("native").exists() && !bin.join("LICENSE.txt").exists());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
