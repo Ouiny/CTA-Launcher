@@ -1,5 +1,15 @@
 # Changelog
 
+## Launcher 1.0.3
+
+- **In-game menu with mods: the mouse no longer stutters.** With a mod loader that listens to the mouse (VISE), opening the launcher's menu during a game froze the whole game, and Windows then waited on it at every mouse move: the pointer crawled until the game was closed. The game is now held still thread by thread, the ones that answer Windows left running. Tried in a game on Vodka (pointer smooth, game paused); not tried on the other engines.
+- **Controls: the keyboard is drawn again with Vodka chosen.** A key bound to a control only Larp has stopped the whole drawing (since 1.0.0).
+- **Controller test: the drawing is an Xbox pad or a DualSense**, following the pad that is plugged in (without a pad, the button signs chosen for the game). Sticks, triggers and buttons light up on it as before. Seen as a rendered picture, not in a game session.
+- **Home: "To update" speaks of the chosen engine only**, not of another engine that has a newer version.
+- **Mandy: the update to 2.2.4 goes through.** Its archive came with a folder the launcher did not know, and the whole archive was refused ("Archive illisible"). What it does not know is now left out, as Mandy's own launcher does. The programs of its second engine ("Native") are put in their place; choosing it from the launcher is not offered yet.
+- **Mandy: the mods' files follow an update** (the loader, its plugins, its scripts), not only the `mods` folder.
+- **Vodka: its source is closed** (its repository has been blocked since 22/12/2026). The launcher says so instead of "no version published". A Vodka already on the PC can still be imported; 0.8.1 is its last version.
+
 ## Launcher 1.0.2
 
 - **Importing an engine: the shader cache is always copied.** The import decided whether to copy the cache from a size it had counted in a quarter of a second; on a disk slow to answer that count could read nothing, and the whole cache was left behind, so the engine compiled everything again. It now goes by what the folder holds. A second look at the same engine replaces the first instead of staying beside it.

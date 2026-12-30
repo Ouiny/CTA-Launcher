@@ -70,9 +70,9 @@ R(`nav("down");nav("a")`);ok(R("S.display.pad_controls")==="pad","a value chosen
 // The pad drawn while its line is chosen: the cross held in PlayStation's shape, the stick, the trigger's pressure.
 pads=[ds];R("padLook()");R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="padtest");zone="list";draw();`);
 const live=ids.panel._mn;ok(!!live&&live.style.display===""&&/<svg/.test(live.innerHTML),"pad drawn");
-ok(/class="k on" cx="226" cy="86"/.test(live.innerHTML)&&/class="g2" d="M222 82/.test(live.innerHTML)&&/R2 50 %/.test(live.innerHTML)&&/cx="91\.0" cy="70\.0"/.test(live.innerHTML),"its state: "+live.innerHTML.slice(0,200));
+ok(/class="k on" cx="314" cy="123"/.test(live.innerHTML)&&/class="g2" d="M309 118/.test(live.innerHTML)&&/R2 50 %/.test(live.innerHTML)&&/M140 47L260 47/.test(live.innerHTML)&&/cx="159\.0" cy="152\.0"/.test(live.innerHTML),"its state: "+live.innerHTML.slice(0,200));
 ok(val("padtest").startsWith("DualSense"),"its name: "+val("padtest"));
-R(`S.display.pad_prompts="xbox";draw();`);ok(/<text class="g" x="226" y="86">A</.test(live.innerHTML),"Xbox's letters when chosen");R(`delete S.display.pad_prompts`);
+R(`S.display.pad_prompts="xbox";draw();`);ok(/<text class="g" x="314" y="123">A</.test(live.innerHTML),"Xbox's letters when chosen");R(`delete S.display.pad_prompts`);
 buzzed.length=0;R(`SECS[sec].rows[rcur].act()`);ok(buzzed.length===1,"A makes it vibrate");
 R(`${row("pad_buzz")}.set("0")`);buzzed.length=0;R(`SECS[sec].rows.find(r=>r.id==="padtest").act();SND.move()`);ok(buzzed.length===0,"not when the launcher's vibrations are off");
 R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="pad_buzz");draw();`);ok(live.style.display==="none","hidden on another line");
