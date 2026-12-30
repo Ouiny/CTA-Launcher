@@ -7938,7 +7938,7 @@ function onItems(e){const srv=(S&&S.display&&S.display.online_server)||"",it=[];
   if(m&&m.type==="online"){if(m.ended){ONS=null;return;}ONS=m;return onSay();}
   h(m);
   if(m&&["running","idle","error","finished"].includes(m.type)){ONPEND=null;if(m.type!=="running")ONS=null;}
-  if(m&&(m.type==="settings"||m.type==="engine_done"||m.type==="finished"||m.type==="reco_done"))post("online_info");};}
+  if(m&&["init","engine","engine_done","finished","reco_done","mods"].includes(m.type))post("online_info");};}
 Object.assign(I18N.fr,{onServer:"Rejoindre le serveur du groupe",onHost:"Héberger l'histoire à 2",onHost4:"Héberger l'histoire à 4",onFree:"Héberger en monde libre",onHostV:"Menyoo Online",onHostR:"par le relais du groupe",
   onJoin:"Rejoindre avec un code",onJoinV:"le code copié",onJoinAsk:"Rejoindre la session",onJoinAskText:"Code copié : {0}. {1} démarre et te fait entrer dans la session une fois en jeu.",onJoinYes:"Rejoindre",
   onSrvAsk:"Serveur du groupe",onSrvAskText:"Adresse copiée : {0}. Elle est gardée comme serveur du groupe et le jeu démarre dessus.",onSrvYes:"Garder et rejoindre",

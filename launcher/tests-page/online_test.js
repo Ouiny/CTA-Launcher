@@ -20,6 +20,7 @@ const E=i=>document.getElementById(i);
 host({type:"init",settings:{console:"series-s",display:{lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0"},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false},mandy:{installed:true,tag:"v2.2.4"}});
 R("if(typeof introEnd==='function')introEnd(true);");
+ok(sent.some(m=>(m.cmd||m.type)==="online_info"),"asked at the start which engines have the mod: "+J(sent.map(m=>m.cmd||m.type)));
 const acts=()=>{R("sec=SECS.findIndex(s=>s.id==='home');zone='rows';");const a=R("xsActs()");return a?a.items.map(i=>i.id):[];};
 ok(!acts().some(i=>i.startsWith("on_")),"no mod, no action: "+J(acts()));
 host({type:"online_info",engines:["vodka"]});
