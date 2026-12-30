@@ -1142,6 +1142,7 @@ fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
         "bogdy" => crate::bogdy::dir(root)?,
         "mandy" => crate::mandy::dir(root)?,
         VODKA_KEPT => return Some(crate::vodka::dir(root)?.join("data").join("7952987A").join("launcher-passed.ini")),
+        LARP_KEPT => return Some(larp_dir(root)?.join("data").join("7952987A").join("launcher-passed.ini")),
         _ => larp_dir(root)?,
     };
     Some(home.join("data").join("7952987A").join("settings.ini"))
@@ -1168,21 +1169,30 @@ hdr_paper_white = default\r\n\r\n\
 ; Values: default, off, on. Takes effect at the next start.\r\n\
 weather_fix = default\r\n";
 
-/// The engine whose file lends `engine` the settings it takes at its start, with their table: Larp's
-/// for Vodka when Larp has a settings list, else the launcher's own file, made when it is not there.
+/// The same for Larp on a PC without Vodka ([`LARP_PASSED`]: its window mode).
+const LARP_KEPT: &str = "larp-kept";
+const LARP_KEPT_TEXT: &str = "[picture]\r\n\
+; Window mode. Borderless: fills the whole monitor. Windowed: standard movable window with a frame.\r\n\
+; Values: default, borderless, windowed. Takes effect at the next start.\r\n\
+display_mode = default\r\n";
+
+/// The engine whose file lends `engine` the settings it takes at its start, with their table: the
+/// other one's (Larp's for Vodka, Vodka's for Larp) when it has a settings list, else the launcher's
+/// own file for `engine`, made when it is not there.
 fn lender_now(root: &Path, engine: &str) -> Option<(&'static str, &'static [(&'static str, &'static str)])> {
     let (other, keys) = lender(engine)?;
-    if engine != "vodka" || !engine_settings(root, other).is_empty() {
+    if !engine_settings(root, other).is_empty() {
         return Some((other, keys));
     }
-    let file = engine_settings_file(root, VODKA_KEPT)?;
+    let (kept, text) = if engine == "vodka" { (VODKA_KEPT, VODKA_KEPT_TEXT) } else { (LARP_KEPT, LARP_KEPT_TEXT) };
+    let file = engine_settings_file(root, kept)?;
     if !file.is_file() {
         if let Some(d) = file.parent() {
             let _ = fs::create_dir_all(d);
         }
-        let _ = fs::write(&file, VODKA_KEPT_TEXT);
+        let _ = fs::write(&file, text);
     }
-    Some((VODKA_KEPT, keys))
+    Some((kept, keys))
 }
 
 /// What Vodka's own launcher was set to (`pairs`: a key of [`VODKA_PASSED`] and its value), taken with an
@@ -1233,7 +1243,8 @@ pub fn vodka_passed(root: &Path) -> Vec<(&'static str, String)> {
 
 /// Vodka's settings LarpCity takes at its start, as Vodka's file holds them.
 pub fn larp_passed(root: &Path) -> Vec<(&'static str, String)> {
-    passed(&engine_settings(root, "vodka"), &engine_settings(root, "larp"), LARP_PASSED, |_, v| Some(v.to_string()))
+    let from = lender_now(root, "larp").map_or("vodka", |l| l.0);
+    passed(&engine_settings(root, from), &engine_settings(root, "larp"), LARP_PASSED, |_, v| Some(v.to_string()))
 }
 
 fn passed(from: &[LarpSetting], to: &[LarpSetting], table: &[(&'static str, &'static str)], word: impl Fn(&str, &str) -> Option<String>) -> Vec<(&'static str, String)> {
@@ -1569,7 +1580,7 @@ pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
         return crate::mandy::settings(root).unwrap_or_default();
     }
     let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
-    if engine == "vodka" || engine == "bogdy" || engine == VODKA_KEPT {
+    if engine == "vodka" || engine == "bogdy" || engine == VODKA_KEPT || engine == LARP_KEPT {
         return out;
     }
     if city_engine(root) {
@@ -1703,7 +1714,7 @@ pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), Strin
     let at = holder(root, first, key);
     set_engine_setting(root, at, key, value)?;
     // The launcher's own file for Vodka speaks Larp's words: given to the others as Larp's would be.
-    sync_setting(root, if at == VODKA_KEPT { "larp" } else { at }, key, value);
+    sync_setting(root, match at { VODKA_KEPT => "larp", LARP_KEPT => "vodka", _ => at }, key, value);
     Ok(())
 }
 
@@ -4532,5 +4543,12 @@ fn vodka_alone_keeps_what_it_takes_at_its_start_in_the_launchers_own_file() {
     assert_eq!(holder(&root, "vodka", "resolution"), "larp");
     assert_eq!(vodka_take_passed(&root, &theirs), 0);
     assert_eq!(vodka_passed(&root), [("LARP_RESOLUTION", "3840x2160".to_string())]);
+    // The other way, Larp alone: its window mode, which it takes at its start, is listed and passed too.
+    fs::remove_dir_all(root.join("vodka")).unwrap();
+    assert!(engine_list(&root, "larp").iter().any(|s| s.key == "display_mode") && larp_passed(&root).is_empty());
+    assert_eq!(holder(&root, "larp", "display_mode"), LARP_KEPT);
+    set_engine_setting(&root, LARP_KEPT, "display_mode", "windowed").unwrap();
+    assert_eq!(larp_passed(&root), [("LARP_DISPLAY_MODE", "windowed".to_string())]);
+    assert!(!fs::read_to_string(root.join("larp/data/7952987A/settings.ini")).unwrap().contains("display_mode"));
     let _ = fs::remove_dir_all(&root);
 }

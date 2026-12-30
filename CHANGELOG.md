@@ -1,5 +1,12 @@
 # Changelog
 
+## Launcher 1.0.4
+
+- **Vodka on a PC without Larp: the resolution can be set.** Vodka does not keep its resolution in its own settings: its launcher passes it at each start. Ours read it from Larp's settings, so with Vodka alone the option was not listed and nothing was passed: the game stayed at its default size (4K as Series X). The launcher now keeps these options itself when Larp is not there: resolution, ultrawide interface, game language, HDR paper white, weather fix. An imported Vodka brings the resolution its own launcher was set to. Already imported: choose the resolution once in the settings. Tested on made-up folders, not on a PC with Vodka alone.
+- **Larp on a PC without Vodka: the window mode can be set.** The same gap the other way: Larp takes its window mode at its start and ours read it from Vodka's settings. Kept by the launcher when Vodka is not there. Mandy and VIctory Bogdy keep their resolution in their own settings and were not concerned.
+- **Vodka's vendor files (DLSS, FSR, Streamline) that came with an import are no longer shown as missing.** They counted as there only when every file, licence texts included, was exactly the one of the list; the ones Vodka's own launcher puts come without those texts. The engine loaded them all the same.
+- **Vodka's vendor files are offered.** The ones the PC's graphics card needs and Vodka's folder lacks are offered in one question naming them, their source and their size, after an install or an import, and once before a game on Vodka ("Play without" starts the game). They are then downloaded one after the other, each checked as before. Not tried on an NVIDIA PC.
+
 ## Launcher 1.0.3
 
 - **In-game menu with mods: the mouse no longer stutters.** With a mod loader that listens to the mouse (VISE), opening the launcher's menu during a game froze the whole game, and Windows then waited on it at every mouse move: the pointer crawled until the game was closed. The game is now held still thread by thread, the ones that answer Windows left running. Tried in a game on Vodka (pointer smooth, game paused); not tried on the other engines.
