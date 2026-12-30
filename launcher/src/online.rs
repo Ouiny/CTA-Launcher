@@ -268,6 +268,61 @@ pub fn clipboard() -> Option<String> {
     }
 }
 
+/// What the page may have copied for a friend: a room code or a server's address, nothing else.
+pub fn to_copy(asked: &str) -> Option<String> {
+    code(asked).or_else(|| server(asked))
+}
+
+/// Puts a text in the clipboard. Whether Windows took it.
+pub fn copy(text: &str) -> bool {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn OpenClipboard(owner: isize) -> i32;
+        fn CloseClipboard() -> i32;
+        fn EmptyClipboard() -> i32;
+        fn SetClipboardData(format: u32, mem: isize) -> isize;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GlobalAlloc(flags: u32, bytes: usize) -> isize;
+        fn GlobalFree(mem: isize) -> isize;
+        fn GlobalLock(mem: isize) -> *const u16;
+        fn GlobalUnlock(mem: isize) -> i32;
+    }
+    const UNICODE_TEXT: u32 = 13;
+    const MOVEABLE: u32 = 2;
+    let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    unsafe {
+        let mem = GlobalAlloc(MOVEABLE, wide.len() * 2);
+        if mem == 0 {
+            return false;
+        }
+        let p = GlobalLock(mem);
+        if p.is_null() {
+            GlobalFree(mem);
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(wide.as_ptr(), p.cast_mut(), wide.len());
+        GlobalUnlock(mem);
+        // Another program may hold the clipboard for a moment.
+        let open = (0..5).any(|i| {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            OpenClipboard(0) != 0
+        });
+        // Once taken, the memory is the clipboard's.
+        let taken = open && EmptyClipboard() != 0 && SetClipboardData(UNICODE_TEXT, mem) != 0;
+        if open {
+            CloseClipboard();
+        }
+        if !taken {
+            GlobalFree(mem);
+        }
+        taken
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,6 +355,15 @@ mod tests {
         assert_eq!(name("  Ouiny\u{7}\n "), "Ouiny");
         assert_eq!(name(""), "Player");
         assert_eq!(name(&"x".repeat(60)).len(), 24);
+    }
+
+    #[test]
+    fn only_a_code_or_an_address_is_ever_copied() {
+        assert_eq!(to_copy("udr4zk").as_deref(), Some("UDR-4ZK"));
+        assert_eq!(to_copy("203.0.113.10:27025").as_deref(), Some("203.0.113.10:27025"));
+        for bad in ["", "bonjour", "http://x.y/z", "UDR-4Z0"] {
+            assert_eq!(to_copy(bad), None, "{bad}");
+        }
     }
 
     #[test]
