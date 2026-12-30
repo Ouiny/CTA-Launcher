@@ -137,6 +137,76 @@ pub fn info(root: &Path) -> Value {
     json!({"type": "online_info", "engines": ENGINES.iter().filter(|e| stuff(root, e).is_some()).collect::<Vec<_>>()})
 }
 
+/// The sessions a relay's answer lists (`MYRL` v1, `MasterServers`, kind 24): the group's dedicated servers and the rooms
+/// their hosts made public. Nothing is trusted: a short or odd answer gives what could be read, never more than 64 lines.
+pub fn listed(answer: &[u8], nonce: u32) -> Option<(u8, u8, Vec<Value>)> {
+    let u16at = |i: usize| answer.get(i..i + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    if answer.len() < 15 || &answer[..4] != b"MYRL" || answer[4] != 1 || answer[5] != 24 || answer[8..12] != nonce.to_le_bytes() {
+        return None;
+    }
+    let (chunk, chunks, count) = (answer[12], answer[13], answer[14]);
+    let text = |b: &[u8]| -> String { String::from_utf8_lossy(b).chars().filter(|c| !c.is_control()).take(96).collect::<String>().trim().to_string() };
+    let (mut at, mut out) = (15usize, Vec::new());
+    for _ in 0..count.min(64) {
+        let Some(head) = answer.get(at..at + 27) else { break };
+        let dedicated = head[..8] != [0u8; 8];
+        let raw = &head[8..14];
+        let (flags, players, most) = (u16at(at + 14)?, u16at(at + 16)?, u16at(at + 18)?);
+        let lens: Vec<usize> = head[21..27].iter().map(|&l| l as usize).collect();
+        at += 27;
+        let mut parts = Vec::new();
+        for l in &lens {
+            let Some(b) = answer.get(at..at + l) else { return Some((chunk, chunks, out)) };
+            parts.push(text(b));
+            at += l;
+        }
+        let room = code(&String::from_utf8_lossy(raw)).unwrap_or_default();
+        let address = server(&parts[4]).unwrap_or_default();
+        if room.is_empty() && address.is_empty() {
+            continue;
+        }
+        out.push(json!({"dedicated": dedicated, "code": room, "address": address, "name": parts[0], "host": parts[1], "about": parts[2],
+            "players": players, "max": most, "password": flags & 0x40 != 0, "version": parts[5]}));
+    }
+    Some((chunk, chunks, out))
+}
+
+/// The sessions open on the group's relay, asked now (a second at most).
+pub fn list(relay: &str) -> Result<Vec<Value>, String> {
+    use std::net::{ToSocketAddrs, UdpSocket};
+    use std::time::{Duration, Instant};
+    let relay = server(relay).ok_or("Adresse du relais invalide.")?;
+    let to = relay.to_socket_addrs().map_err(|e| format!("Relais introuvable : {e}"))?.find(|a| a.is_ipv4()).ok_or("Relais introuvable.")?;
+    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+    let nonce = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(7) ^ std::process::id()).max(1);
+    let mut ask = b"MYRL\x01\x17\x04\x00".to_vec();
+    ask.extend_from_slice(&nonce.to_le_bytes());
+    sock.send_to(&ask, to).map_err(|e| e.to_string())?;
+    let (end, mut buf, mut got, mut seen, mut total) = (Instant::now() + Duration::from_millis(1000), [0u8; 1500], Vec::new(), 0u32, 0u8);
+    loop {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        let _ = sock.set_read_timeout(Some(left));
+        let Ok((n, from)) = sock.recv_from(&mut buf) else { break };
+        if from != to {
+            continue;
+        }
+        if let Some((chunk, chunks, mut rows)) = listed(&buf[..n], nonce) {
+            if chunk < 32 && seen & (1 << chunk) == 0 {
+                seen |= 1 << chunk;
+                total = chunks;
+                got.append(&mut rows);
+            }
+            if total > 0 && seen.count_ones() >= u32::from(total.min(32)) {
+                return Ok(got);
+            }
+        }
+    }
+    if seen == 0 { Err("Le relais du groupe ne répond pas.".into()) } else { Ok(got) }
+}
+
 /// The text the clipboard holds, when it holds some (2,000 characters at most).
 pub fn clipboard() -> Option<String> {
     #[link(name = "user32")]
@@ -247,6 +317,35 @@ mod tests {
         clear(&root, "vodka");
         assert!(!dir.join("auto_join.json").exists());
         let _ = fs::remove_dir_all(&root);
+    }
+
+#[test]
+    fn a_relays_list() {
+        // One dedicated server (no code, an address) and one room (a code, no address), then a cut answer.
+        let entry = |id: u64, code: &[u8; 6], flags: u16, players: u16, most: u16, parts: [&str; 6]| {
+            let mut e = id.to_le_bytes().to_vec();
+            e.extend_from_slice(code);
+            for v in [flags, players, most] {
+                e.extend_from_slice(&v.to_le_bytes());
+            }
+            e.push(254);
+            e.extend(parts.iter().map(|p| p.len() as u8));
+            parts.iter().for_each(|p| e.extend_from_slice(p.as_bytes()));
+            e
+        };
+        let mut a = b"MYRL\x01\x18\x00\x00".to_vec();
+        a.extend_from_slice(&7u32.to_le_bytes());
+        a.extend_from_slice(&[0, 1, 2]);
+        a.extend(entry(9, &[0; 6], 0x81, 0, 8, ["CTA", "Dedicated", "le groupe", "freeroam", "203.0.113.10:27025", "4.3.2"]));
+        a.extend(entry(0, b"UDR4ZK", 0x41, 2, 4, ["Soir\u{7}ee", "Ouiny", "", "", "", "4.3.2"]));
+        let (chunk, chunks, rows) = listed(&a, 7).unwrap();
+        assert_eq!((chunk, chunks, rows.len()), (0, 1, 2));
+        assert_eq!((rows[0]["dedicated"].as_bool(), rows[0]["address"].as_str(), rows[0]["code"].as_str(), rows[0]["max"].as_u64()), (Some(true), Some("203.0.113.10:27025"), Some(""), Some(8)));
+        assert_eq!((rows[1]["code"].as_str(), rows[1]["host"].as_str(), rows[1]["name"].as_str(), rows[1]["players"].as_u64(), rows[1]["password"].as_bool()), (Some("UDR-4ZK"), Some("Ouiny"), Some("Soiree"), Some(2), Some(true)));
+        assert!(listed(&a, 8).is_none(), "another question's answer");
+        assert_eq!(listed(&a[..a.len() - 3], 7).unwrap().2.len(), 1, "a cut answer gives what could be read");
+        assert!(listed(b"MYRL", 7).is_none());
+        assert!(list("nope").is_err());
     }
 
     #[test]

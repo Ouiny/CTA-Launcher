@@ -7933,7 +7933,7 @@ function onItems(e){const srv=(S&&S.display&&S.display.online_server)||"",it=[];
   if(m&&m.type==="online_info"){ONENG=m.engines||[];return;}
   if(m&&m.type==="online_clip"){const e=m.for;
     if(m.kind==="code")return ask(T("onJoinAsk"),T("onJoinAskText",m.value,engName(e)),T("onJoinYes"),()=>onGo(e,{do:"join",code:m.value}),T("askNo"),null,0);
-    if(m.kind==="server")return ask(T("onSrvAsk"),T("onSrvAskText",m.value),T("onSrvYes"),()=>{S.display.online_server=m.value;post("save");onGo(e,{do:"server",address:m.value});},T("askNo"),null,0);
+    if(m.kind==="server")return ask(T("onSrvAsk"),T("onSrvAskText",m.value),T("onSrvYes"),()=>{S.display.online_server=m.value;post("save");rebuild();onGo(e,{do:"server",address:m.value});},T("askNo"),null,0);
     STK=null;$("status").textContent=T("onNoCode");return SND.no();}
   if(m&&m.type==="online"){if(m.ended){ONS=null;return;}ONS=m;return onSay();}
   h(m);
@@ -7955,6 +7955,66 @@ Object.assign(I18N.es,{onServer:"Unirse al servidor del grupo",onHost:"Alojar la
   onNoCode:"Copia primero el código de tu amigo (6 caracteres, como UDR-4ZK) o la dirección del servidor y vuelve aquí.",
   onLive:"En línea · código {0} · {1} jugador(es)",onLiveNoCode:"En línea · {1} jugador(es)",onConnecting:"Conectando a la sesión…",onErr:"Sesión en línea: {0}"});
 /* end lot online */
+/* lot multi: the Multijoueur tab, shown once an engine has Menyoo Online. The group's sessions as its relay lists them (its dedicated server, the rooms hosted from a
+   launcher), one to make, one to join. MUL: the relay's last answer. */
+let MUL=null,MUAT=0,MUSAVE=false;
+TABS.splice(TABS.indexOf("eng")+1,0,"multi");TABOF.multi="multi";TABN.multi="muTab";
+const muEng=()=>{const e=engChosen();return ONENG.includes(e)?e:ONENG[0]||"";};
+const muTitle=n=>({"CTA free":T("muFree"),"CTA story 2":T("muStory",2),"CTA story 4":T("muStory",4)})[n]||n;
+function muAsk(force){const r=onRelay();if(!r||(!force&&Date.now()-MUAT<4000))return;MUAT=Date.now();post("online_list",{relay:r});}
+function muJoin(x){const e=muEng();if(!e)return SND.no();if(x.password){STK=null;$("status").textContent=T("muLocked");return SND.no();}
+  ask(T("onJoinAsk"),T("muJoinText",x.dedicated?x.name:x.host,engName(e)),T("onJoinYes"),()=>onGo(e,x.dedicated?{do:"server",address:x.address}:{do:"join",code:x.code}),T("askNo"),null,0);}
+function muRows(){const e=muEng(),srv=(S&&S.display&&S.display.online_server)||"",r=[];
+  if(!e)return [{id:"mu_nomod",info:true,label:T("muNoMod"),about:T("muNoModAbout"),val:()=>""}];
+  if(!srv)return [{id:"mu_nosrv",info:true,label:T("muNoSrv"),about:T("muNoSrvAbout"),val:()=>""},
+    {id:"mu_set",label:T("muSet"),about:T("muNoSrvAbout"),val:()=>T("onJoinV"),act:()=>{MUSAVE=true;post("online_clip",{for:e});}}];
+  const host=(id,label,o)=>r.push({id,grp:r.length?null:"muGCreate",label:T(label),about:T("muCreateAbout",engName(e)),val:()=>engName(e),act:()=>onGo(e,o)});
+  host("mu_story2","onHost",{do:"host",story:true,max:2});host("mu_story4","onHost4",{do:"host",story:true,max:4});host("mu_free","onFree",{do:"host",story:false});
+  const L=(MUL&&MUL.rows)||[];
+  L.forEach((x,i)=>r.push({id:"mu_s"+i,grp:i?null:"muGList",label:x.dedicated?x.name:T("muOf",x.host||"?"),
+    about:()=>(x.dedicated?T("muDedAbout"):T("muRoomAbout",x.code))+(x.about?"\n"+x.about:"")+(x.password?"\n"+T("muLocked"):""),
+    val:()=>(x.dedicated?T("muDed"):muTitle(x.name))+" · "+x.players+"/"+x.max,act:()=>muJoin(x)}));
+  if(!L.length)r.push({id:"mu_none",grp:"muGList",info:true,label:T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),about:T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),val:()=>""});
+  r.push({id:"mu_refresh",label:T("muRefresh"),about:T("muRefreshAbout",srv),val:()=>srv,act:()=>{SND.pick();muAsk(true);}});
+  r.push({id:"mu_code",label:T("onJoin"),about:T("onNoCode"),val:()=>T("onJoinV"),act:()=>post("online_clip",{for:e})});
+  return r;}
+{const sc=sections;sections=function(){const a=sc(),i=a.findIndex(s=>s.id==="eng");if(!ONENG.length)return a;a.splice(i<0?1:i+1,0,{id:"multi",name:T("muTab"),rows:muRows(),tab:"multi"});return a;};}
+{const d0=draw;draw=function(){const s=SECS[sec];if(s&&s.id==="multi"&&!RUN)muAsk();return d0.apply(this,arguments);};}
+setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi"&&!RUN)muAsk();},5000);
+{const h=window.host;window.host=m=>{
+  if(m&&m.type==="online_list"){if(m.relay!==onRelay())return;const was=JSON.stringify(MUL&&[MUL.ok,MUL.rows]);MUL=m;if(was!==JSON.stringify([m.ok,m.rows])&&!ASK)rebuild();return;}
+  // The group's server kept from this tab: nothing starts, the list is asked.
+  if(m&&m.type==="online_clip"&&MUSAVE){MUSAVE=false;if(m.kind==="server"){S.display.online_server=m.value;post("save");SND.pick();MUL=null;rebuild();return muAsk(true);}
+    STK=null;$("status").textContent=T("muNoAddr");return SND.no();}
+  h(m);if(m&&m.type==="online_info")rebuild();};}
+Object.assign(I18N.fr,{muTab:"Multijoueur",muGCreate:"Créer une session",muGList:"Sessions du groupe",muFree:"Monde libre",muStory:"Histoire à {0}",muOf:"Session de {0}",muDed:"Serveur permanent",
+  muCreateAbout:"{0} démarre et la session se crée une fois ton personnage en jeu. Elle apparaît ici chez les autres membres du groupe.",
+  muDedAbout:"Le monde permanent du groupe : il tourne tout le temps, chacun y retrouve sa position.",muRoomAbout:"Session hébergée par un membre du groupe. Code : {0}.",
+  muJoinText:"Rejoindre « {0} » : {1} démarre et te fait entrer une fois en jeu.",muLocked:"Session protégée par un mot de passe : le launcher ne sait pas encore l'envoyer.",
+  muNone:"Aucune session en cours",muWait:"Recherche des sessions…",muNoneAbout:"Crée une session au-dessus, ou attends qu'un membre du groupe en ouvre une. La liste se met à jour toute seule.",
+  muDown:"Le relais du groupe ne répond pas",muDownAbout:"Vérifie ta connexion, ou que le serveur du groupe est allumé.",muRefresh:"Actualiser",muRefreshAbout:"Redemande la liste au relais du groupe ({0}).",
+  muNoMod:"Menyoo Online n'est installé sur aucun moteur",muNoModAbout:"Le multijoueur passe par Menyoo Online, sur Larp, Vodka ou VIctory Bogdy.",
+  muNoSrv:"Aucun serveur de groupe enregistré",muNoSrvAbout:"Copie l'adresse du serveur de ton groupe (comme 203.0.113.10:27025), puis choisis « Enregistrer le serveur du groupe ».",
+  muSet:"Enregistrer le serveur du groupe",muNoAddr:"Copie d'abord l'adresse du serveur du groupe, puis reviens ici."});
+Object.assign(I18N.en,{muTab:"Multiplayer",muGCreate:"Create a session",muGList:"The group's sessions",muFree:"Free roam",muStory:"Story for {0}",muOf:"{0}'s session",muDed:"Permanent server",
+  muCreateAbout:"{0} starts and the session is created once your character is in the game. The group's other members see it here.",
+  muDedAbout:"The group's permanent world: it always runs, everyone finds their position again.",muRoomAbout:"A session hosted by a member of the group. Code: {0}.",
+  muJoinText:"Join \"{0}\": {1} starts and takes you in once in the game.",muLocked:"This session has a password: the launcher cannot send one yet.",
+  muNone:"No session open",muWait:"Looking for sessions…",muNoneAbout:"Create a session above, or wait for a member of the group to open one. The list updates by itself.",
+  muDown:"The group's relay does not answer",muDownAbout:"Check your connection, or that the group's server is on.",muRefresh:"Refresh",muRefreshAbout:"Asks the group's relay for the list again ({0}).",
+  muNoMod:"Menyoo Online is installed on no engine",muNoModAbout:"Multiplayer goes through Menyoo Online, on Larp, Vodka or VIctory Bogdy.",
+  muNoSrv:"No group server kept",muNoSrvAbout:"Copy the address of your group's server (like 203.0.113.10:27025), then choose \"Keep the group's server\".",
+  muSet:"Keep the group's server",muNoAddr:"Copy the group's server address first, then come back here."});
+Object.assign(I18N.es,{muTab:"Multijugador",muGCreate:"Crear una sesión",muGList:"Sesiones del grupo",muFree:"Mundo libre",muStory:"Historia para {0}",muOf:"Sesión de {0}",muDed:"Servidor permanente",
+  muCreateAbout:"{0} se inicia y la sesión se crea cuando tu personaje está en el juego. Los demás miembros del grupo la ven aquí.",
+  muDedAbout:"El mundo permanente del grupo: funciona siempre y cada uno recupera su posición.",muRoomAbout:"Sesión alojada por un miembro del grupo. Código: {0}.",
+  muJoinText:"Unirse a «{0}»: {1} se inicia y te hace entrar una vez en el juego.",muLocked:"Sesión protegida con contraseña: el launcher aún no sabe enviarla.",
+  muNone:"Ninguna sesión abierta",muWait:"Buscando sesiones…",muNoneAbout:"Crea una sesión arriba o espera a que un miembro del grupo abra una. La lista se actualiza sola.",
+  muDown:"El relé del grupo no responde",muDownAbout:"Comprueba tu conexión o que el servidor del grupo esté encendido.",muRefresh:"Actualizar",muRefreshAbout:"Vuelve a pedir la lista al relé del grupo ({0}).",
+  muNoMod:"Menyoo Online no está instalado en ningún motor",muNoModAbout:"El multijugador pasa por Menyoo Online, en Larp, Vodka o VIctory Bogdy.",
+  muNoSrv:"Ningún servidor de grupo guardado",muNoSrvAbout:"Copia la dirección del servidor de tu grupo (como 203.0.113.10:27025) y elige «Guardar el servidor del grupo».",
+  muSet:"Guardar el servidor del grupo",muNoAddr:"Copia primero la dirección del servidor del grupo y vuelve aquí."});
+/* end lot multi */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

@@ -1619,6 +1619,17 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let got = online::clipboard().and_then(|t| online::copied(&t));
             send(&proxy, json!({"type": "online_clip", "for": v["for"], "kind": got.as_ref().map(|g| g.0), "value": got.map(|g| g.1)}));
         }
+        // The sessions open on the group's relay, asked aside so the page never waits.
+        "online_list" => {
+            let (relay, proxy) = (v["relay"].as_str().unwrap_or("").to_string(), proxy.clone());
+            std::thread::spawn(move || {
+                let m = match online::list(&relay) {
+                    Ok(rows) => json!({"type": "online_list", "relay": relay, "ok": true, "rows": rows}),
+                    Err(e) => json!({"type": "online_list", "relay": relay, "ok": false, "error": e, "rows": []}),
+                };
+                send(&proxy, m);
+            });
+        }
         "launch" => {
             let Some(s) = settings else { return };
             if RUNNING.swap(true, Ordering::SeqCst) {

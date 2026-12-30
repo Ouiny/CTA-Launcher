@@ -54,4 +54,31 @@ host({type:"running",exe:"vodka.exe",variant:"Vodka"});
 host({type:"online",engine:"vodka",active:true,host:true,code:"UDR-4ZK",players:2,names:["Lou"]});
 ok(/UDR-4ZK/.test(E("status").textContent)&&/Lou/.test(E("status").textContent)&&/2/.test(E("status").textContent),"the session said: "+E("status").textContent);
 host({type:"online",engine:"vodka",active:false,error:"Room not found"});ok(/Room not found/.test(E("status").textContent),"its error said");
+// The Multijoueur tab: the group's sessions as its relay lists them.
+host({type:"finished",code:0,seconds:10});
+ok(R("TABS").includes("multi")&&R("SECS.some(s=>s.id==='multi'&&s.tab==='multi')"),"the tab is there");
+const mu=()=>R("SECS.find(s=>s.id==='multi').rows.map(r=>r.id)");
+clear();R("sec=SECS.findIndex(s=>s.id==='multi');zone='list';rcur=0;MUAT=0;draw()");
+ok(sent.some(m=>(m.cmd||m.type)==="online_list"&&m.relay==="203.0.113.10:27019"),"the list asked on opening: "+J(sent));
+ok(["mu_story2","mu_story4","mu_free","mu_none","mu_refresh","mu_code"].every(i=>mu().includes(i)),"its lines before an answer: "+J(mu()));
+host({type:"online_list",relay:"203.0.113.10:27019",ok:true,rows:[{dedicated:true,code:"",address:"203.0.113.10:27025",name:"CTA",host:"Dedicated",about:"le groupe",players:1,max:8,password:false},
+  {dedicated:false,code:"UDR-4ZK",address:"",name:"CTA story 2",host:"Lou",about:"",players:1,max:2,password:false}]});
+ok(mu().includes("mu_s0")&&mu().includes("mu_s1")&&!mu().includes("mu_none"),"two sessions listed: "+J(mu()));
+const row=id=>"SECS.find(s=>s.id==='multi').rows.find(r=>r.id==='"+id+"')";
+ok(/Serveur permanent · 1\/8/.test(R(row("mu_s0")+".val()"))&&/Histoire à 2 · 1\/2/.test(R(row("mu_s1")+".val()"))&&/Lou/.test(R(row("mu_s1")+".label")),"what they say: "+R(row("mu_s1")+".val()"));
+clear();R(row("mu_s1")+".act()");ok(E("ask").classList._s.has("show"),"asked before joining a session");R("askEnd(true)");
+l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.do==="join"&&l.online.code==="UDR-4ZK"&&l.online.relay==="203.0.113.10:27019","the session joined through the relay: "+J(l.online));host({type:"idle"});
+clear();R(row("mu_s0")+".act()");R("askEnd(true)");l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.do==="server"&&l.online.address==="203.0.113.10:27025","the permanent server joined: "+J(l.online));host({type:"idle"});
+clear();R(row("mu_story4")+".act()");l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.do==="host"&&l.online.max===4&&l.online.relay,"a session created from the tab: "+J(l.online));host({type:"idle"});
+host({type:"online_list",relay:"203.0.113.10:27019",ok:false,error:"x",rows:[]});
+ok(mu().includes("mu_none")&&/ne répond pas/.test(R(row("mu_none")+".label")),"a relay that does not answer is said");
+host({type:"online_list",relay:"198.51.100.1:27019",ok:true,rows:[{dedicated:true,address:"198.51.100.1:27025",name:"x",players:0,max:8}]});
+ok(mu().includes("mu_none"),"another relay's answer is not shown");
+// Without a group's server: how to keep one, and keeping it starts nothing.
+R("delete S.display.online_server;MUL=null;rebuild()");ok(J(mu())===J(["mu_nosrv","mu_set"]),"no server kept: "+J(mu()));
+clear();R(row("mu_set")+".act()");host({type:"online_clip",for:"vodka",kind:"server",value:"203.0.113.10:27025"});
+ok(R("S.display.online_server")==="203.0.113.10:27025"&&!sent.some(m=>(m.cmd||m.type)==="launch")&&sent.some(m=>(m.cmd||m.type)==="online_list"),"kept from the tab, nothing started: "+J(sent));
 console.log(bad.length?bad.join("\n"):"NO PROBLEMS");
