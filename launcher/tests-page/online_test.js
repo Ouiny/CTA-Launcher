@@ -69,7 +69,7 @@ const row=id=>"SECS.find(s=>s.id==='multi').rows.find(r=>r.id==='"+id+"')";
 ok(/Serveur permanent · 1\/8/.test(R(row("mu_s0")+".val()"))&&/Histoire à 2 · 1\/2/.test(R(row("mu_s1")+".val()"))&&/Lou/.test(R(row("mu_s1")+".label")),"what they say: "+R(row("mu_s1")+".val()"));
 // The page drawn: three cards to create, one card per session, the players as pips.
 R("page(true);draw()");
-ok(R("VISTABS").includes("multi")&&R("V.id")==="multi"&&J(R("V.blocks.map(b=>[b.k,b.ids.length])"))===J([["create",3],["list",2],["more",1]]),"the page's blocks: "+J(R("V.blocks.map(b=>[b.k,b.ids.length])")));
+ok(R("VISTABS").includes("multi")&&R("V.id")==="multi"&&J(R("V.blocks.map(b=>[b.k,b.ids.length])"))===J([["create",3],["list",2],["more",2]]),"the page's blocks: "+J(R("V.blocks.map(b=>[b.k,b.ids.length])")));
 ok(R("ROWEL.filter(d=>d&&d._mu).length")===5&&R("V.start")==="list","five cards, the sessions first");
 clear();R(row("mu_s1")+".act()");ok(E("ask").classList._s.has("show"),"asked before joining a session");R("askEnd(true)");
 l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
