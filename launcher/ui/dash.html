@@ -1616,6 +1616,38 @@ html[data-motion="none"] .rkimg img{transition:none}
    controls are never drawn under it. */
 @media (max-aspect-ratio:21/10){.page.g3.xrp.xcgap{grid-template-columns:minmax(13rem,15vw) minmax(0,1fr) minmax(24rem,30vw)}}
 /* end lot x-close */
+/* lot multi: the Multijoueur page. Cards to create a session, cards for the group's sessions; the players as pips. */
+.mupg{display:flex;flex-direction:column;gap:.6rem;overflow:visible}
+.muscroll{padding:.3rem 1rem 2rem;margin:0 -1rem}
+.muhead{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.9rem .1rem .7rem}
+.muhead:first-child{padding-top:.1rem}
+.muhead b{font:700 1.25rem var(--display);color:var(--tx2)}
+.muhead span{display:inline-flex;align-items:center;gap:.5rem;font:500 .98rem var(--display);color:var(--tx3)}
+.muhead span::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--tx3)}
+.muhead span.up::before{background:var(--ok)}
+.muhead span.down{color:var(--warn)}
+.muhead span.down::before{background:var(--warn)}
+.mugrid{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:1.2rem}
+.muc{display:flex;flex-direction:column;gap:.6rem;min-width:0;padding:1.1rem 1.2rem 1.15rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer;scroll-margin:3.4rem 0 1.6rem}
+.muc.on{box-shadow:inset 0 0 0 1px var(--line2),0 1.4rem 3.4rem -1.2rem rgba(0,0,0,.8)}
+.muc b{font:700 1.5rem/1.15 var(--display);color:var(--tx1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muc small{font:500 1rem/1.3 var(--display);color:var(--tx3)}
+.muc p{font:500 1.02rem/1.38 var(--display);color:var(--tx2)}
+.muc p:empty{display:none}
+.mupips{display:flex;align-items:center;gap:.38rem;margin-top:auto;padding-top:.3rem}
+.mupips i{width:.8rem;height:.8rem;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line2)}
+.mupips i.in{background:linear-gradient(120deg,var(--a1),var(--a2));box-shadow:none}
+.mupips em{margin-left:.4rem;font:600 1rem var(--display);font-style:normal;color:var(--tx2);font-variant-numeric:tabular-nums}
+.mubtn{display:flex;align-items:center;justify-content:center;min-height:2.7rem;padding:.45rem 1rem;border-radius:var(--r-ctl);font:700 1.1rem/1.2 var(--display);color:var(--tx1);background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line2)}
+.muc.on .mubtn{background:linear-gradient(100deg,var(--a1),var(--a2));color:var(--ink);box-shadow:none}
+.muc.dis .mubtn{opacity:.5}
+.muc.ded{box-shadow:inset 0 0 0 1px var(--line2),inset .3rem 0 0 var(--a2)}
+.muc.ded.on{box-shadow:inset 0 0 0 1px var(--line2),inset .3rem 0 0 var(--a2),0 1.4rem 3.4rem -1.2rem rgba(0,0,0,.8)}
+.muempty{padding:1.4rem 1.2rem;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--line2);font:500 1.05rem/1.45 var(--display);color:var(--tx2)}
+.muempty b{display:block;margin-bottom:.3rem;font:700 1.2rem var(--display);color:var(--tx1)}
+.muline{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:1.2rem;padding:.8rem 1.2rem;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer;font:600 1.08rem var(--display);color:var(--tx2)}
+.muline em{font-style:normal;color:var(--tx3);font-weight:500}
+.muline.on{background:var(--fill2);color:var(--tx1)}
 </style>
 </head>
 <body>
@@ -8013,6 +8045,37 @@ Object.assign(I18N.es,{muTab:"Multijugador",muGCreate:"Crear una sesión",muGLis
   muNoMod:"Menyoo Online no está instalado en ningún motor",muNoModAbout:"El multijugador pasa por Menyoo Online, en Larp, Vodka o VIctory Bogdy.",
   muNoSrv:"Ningún servidor de grupo guardado",muNoSrvAbout:"Copia la dirección del servidor de tu grupo (como 203.0.113.10:27025) y elige «Guardar el servidor del grupo».",
   muSet:"Guardar el servidor del grupo",muNoAddr:"Copia primero la dirección del servidor del grupo y vuelve aquí."});
+// The page drawn: a card for each way to create, a card for each of the group's sessions, the relay's state beside their title.
+VISTABS.push("multi");
+{const p0=visPage;visPage=function(s,pg){if(s.id!=="multi")return p0.apply(this,arguments);const fresh=V.id!==s.id;ROWEL=[];V={id:s.id,blocks:[],lines:[],mem:V.id===s.id?V.mem:{},fill:null,start:""};pg.classList.add("vis");pg.classList.add("vmulti");
+  vMulti(s,pg);if(fresh&&zone!=="opts"&&rcur===0&&!TOUR)rcur=vStart();const pop=vEl("div","vp vpop",null,pg);pop.id="panel";pop.innerHTML='<h2 id="p-title"></h2><p id="p-text" class="vfaint"></p><div class="vals" id="vals"></div>';};}
+// The players as pips: those there filled; `say` replaces the count (a session to create has nobody yet).
+function muPips(at,n,most,say){const p=vEl("div","mupips",null,at);for(let i=0;i<Math.min(most,16);i++)vEl("i",i<n?"in":"",null,p);vEl("em","",say||n+"/"+most,p);return p;}
+function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll muscroll" id="mu-s"></div>';const box=$("mu-s"),at=id=>s.rows.findIndex(r=>r.id===id),has=id=>at(id)>=0;
+  const head=(t,state)=>{const h=vEl("div","muhead",null,box);vEl("b","",t,h);if(state)vEl("span",state[0],state[1],h);};
+  if(has("mu_nomod")||has("mu_nosrv")){const r=s.rows[0],e=vEl("div","muempty",null,box);vEl("b","",txt(r.label),e);vEl("span","",txt(r.about),e);
+    if(has("mu_set")){const l=vFocus(vEl("div","muline",null,box),at("mu_set"));vEl("span","",T("muSet"),l);vEl("em","",T("onJoinV"),l);vBlock("more",[at("mu_set")],1);V.start="more";}return;}
+  // To create: what each is, how many it takes.
+  head(T("muGCreate"));const g=vEl("div","mugrid",null,box),mk=[];
+  [["mu_story2","muStory",2,"muStoryD",2],["mu_story4","muStory",4,"muStoryD",4],["mu_free","muFree",0,"muFreeD",8]].forEach(([id,name,n,about,most])=>{const i=at(id);if(i<0)return;
+    const d=vFocus(vEl("div","muc",null,g),i);d._mu=1;vEl("b","",T(name,n),d);vEl("p","",T(about),d);muPips(d,0,most,T(n?"muSeats":"muSeatsMax",most));vEl("div","mubtn",T("muHostBtn"),d);mk.push(i);});
+  // The group's sessions: its permanent server first, then the rooms its members host.
+  const L=(MUL&&MUL.rows)||[],cols=vWide()?3:2,ids=[];
+  head(T("muGList"),!MUL?["",T("muWait")]:MUL.ok?["up",T("muUp")]:["down",T("muDown")]);
+  if(L.length){const gl=vEl("div","mugrid",null,box);if(gl.style&&gl.style.setProperty)gl.style.setProperty("--n",cols);
+    L.forEach((x,k)=>{const i=at("mu_s"+k);if(i<0)return;const d=vFocus(vEl("div","muc"+(x.dedicated?" ded":""),null,gl),i);d._mu=1;
+      vEl("b","",x.dedicated?x.name:(x.host||"?"),d);vEl("small","",x.dedicated?T("muDed"):muTitle(x.name)+(x.password?" · "+T("muPw"):""),d);vEl("p","",x.dedicated?T("muDedShort"):T("muCode",x.code),d);
+      muPips(d,x.players,x.max);vEl("div","mubtn",T("onJoinYes"),d);ids.push(i);});}
+  else{const e=vEl("div","muempty",null,box);vEl("b","",T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),e);vEl("span","",T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),e);}
+  const c=at("mu_code"),l=vFocus(vEl("div","muline",null,box),c);vEl("span","",T("onJoin"),l);vEl("em","",T("onJoinV"),l);
+  vBlock("create",mk,3,{down:ids.length?"list":"more"});if(ids.length)vBlock("list",ids,cols,{up:"create",down:"more"});vBlock("more",[c],1,{up:ids.length?"list":"create"});
+  V.start=ids.length?"list":"create";V.fill=()=>ROWEL.forEach(d=>{if(d&&d._mu)d.classList.toggle("dis",!!RUN);});}
+Object.assign(I18N.fr,{muStoryD:"Le mode histoire en coopération.",muFreeD:"Le monde ouvert, avec circulation et piétons.",muHostBtn:"Héberger",muUp:"Relais du groupe en ligne",muPw:"mot de passe",
+  muDedShort:"Le monde du groupe, toujours allumé.",muSeats:"{0} joueurs",muSeatsMax:"jusqu'à {0} joueurs",muCode:"Code {0}"});
+Object.assign(I18N.en,{muStoryD:"The story mode in co-op.",muFreeD:"The open world, with traffic and pedestrians.",muHostBtn:"Host",muUp:"The group's relay is online",muPw:"password",
+  muDedShort:"The group's world, always on.",muSeats:"{0} players",muSeatsMax:"up to {0} players",muCode:"Code {0}"});
+Object.assign(I18N.es,{muStoryD:"El modo historia en cooperativo.",muFreeD:"El mundo abierto, con tráfico y peatones.",muHostBtn:"Alojar",muUp:"Relé del grupo en línea",muPw:"contraseña",
+  muDedShort:"El mundo del grupo, siempre encendido.",muSeats:"{0} jugadores",muSeatsMax:"hasta {0} jugadores",muCode:"Código {0}"});
 /* end lot multi */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
