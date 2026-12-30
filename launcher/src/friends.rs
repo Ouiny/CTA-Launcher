@@ -68,6 +68,8 @@ pub struct Activity {
     pub state: Option<String>,
     /// `timestamps.start`, in Unix seconds.
     pub start: Option<u64>,
+    /// The online session he is in: how many are there, how many it takes.
+    pub party: Option<(u32, u32)>,
 }
 
 /// One friend as the SDK gives him.
@@ -105,6 +107,9 @@ pub struct Item {
     pub achievements: Option<u32>,
     pub achievements_total: Option<u32>,
     pub last_seen: Option<u64>,
+    /// `[players, most]` of the online session he is in, left out without one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub party: Option<(u32, u32)>,
 }
 
 /// A text kept from a friend's activity: trimmed, cut to 128 characters on a
@@ -149,6 +154,7 @@ pub fn item(f: &Friend) -> Item {
         achievements: count.map(|c| c.0),
         achievements_total: count.map(|c| c.1),
         last_seen: f.last_seen.filter(|_| !f.online),
+        party: a.and_then(|a| a.party).filter(|&(n, most)| n >= 1 && n <= most && most <= 64),
     }
 }
 
@@ -203,8 +209,8 @@ mod tests {
 
     /// What a friend's launcher sends, made by the same code as ours.
     fn sent(lang: &str, unlocked: Option<u32>, started: u64) -> Activity {
-        let a = activity(&View { lang: lang.into(), game: Some(Game { engine: "Larp".into(), console: "series-x".into(), started, unlocked, story: None }), warming: false, art: None });
-        Activity { details: Some(a.details), state: a.state, start: a.start }
+        let a = activity(&View { lang: lang.into(), game: Some(Game { engine: "Larp".into(), console: "series-x".into(), started, unlocked, story: None }), warming: false, art: None, party: None });
+        Activity { details: Some(a.details), state: a.state, start: a.start, party: None }
     }
 
     fn friend(id: &str, name: &str, online: bool, activity: Option<Activity>) -> Friend {
@@ -234,7 +240,7 @@ mod tests {
             let i = item(&friend("1", "Mathis", true, Some(sent(lang, Some(12), 1_765_800_000))));
             assert_eq!(
                 i,
-                Item { id: "1".into(), name: "Mathis".into(), avatar: None, online: true, playing: true, since: Some(1_765_800_000), details: Some(details.into()), achievements: Some(12), achievements_total: Some(55), last_seen: None }
+                Item { id: "1".into(), name: "Mathis".into(), avatar: None, online: true, playing: true, since: Some(1_765_800_000), details: Some(details.into()), achievements: Some(12), achievements_total: Some(55), last_seen: None, party: None }
             );
         }
     }
@@ -242,11 +248,11 @@ mod tests {
     #[test]
     fn missing_parts_leave_their_fields_out() {
         // In the launcher: no start, so not playing.
-        let launcher = Activity { details: Some("Dans le launcher".into()), state: None, start: None };
+        let launcher = Activity { details: Some("Dans le launcher".into()), state: None, start: None, party: None };
         let i = item(&friend("2", "Kaylan", true, Some(launcher)));
         assert_eq!((i.playing, i.since, i.details.as_deref(), i.achievements), (false, None, Some("Dans le launcher"), None));
         // In game without a count kept, and with empty or garbage texts.
-        let i = item(&friend("3", "Sofiane", true, Some(Activity { details: Some("   ".into()), state: Some("\u{0}garbage".into()), start: Some(5) })));
+        let i = item(&friend("3", "Sofiane", true, Some(Activity { details: Some("   ".into()), state: Some("\u{0}garbage".into()), start: Some(5), party: None })));
         assert_eq!((i.playing, i.since, i.details, i.achievements, i.achievements_total), (true, Some(5), None, None, None));
         // A start of zero is no start.
         assert!(!item(&friend("4", "Z", true, Some(Activity { start: Some(0), ..Activity::default() }))).playing);
@@ -265,6 +271,14 @@ mod tests {
         assert_eq!((i.online, i.playing, i.since, i.details, i.achievements, i.last_seen), (false, false, None, None, None, Some(1_765_000_000)));
         // Online, a last time seen means nothing.
         assert_eq!(item(&Friend { last_seen: Some(5), ..friend("8", "A", true, None) }).last_seen, None);
+    }
+
+    #[test]
+    fn a_friends_session_is_told_only_while_he_is_online_and_when_its_size_makes_sense() {
+        let with = |online, party| item(&friend("1", "A", online, Some(Activity { start: Some(5), party: Some(party), ..Activity::default() }))).party;
+        assert_eq!((with(true, (1, 2)), with(true, (2, 2)), with(false, (1, 2))), (Some((1, 2)), Some((2, 2)), None));
+        assert_eq!((with(true, (0, 2)), with(true, (3, 2)), with(true, (1, 900))), (None, None, None));
+        assert_eq!(serde_json::to_value(item(&friend("1", "A", true, Some(Activity { party: Some((1, 4)), ..Activity::default() })))).unwrap()["party"], json!([1, 4]));
     }
 
     #[test]
