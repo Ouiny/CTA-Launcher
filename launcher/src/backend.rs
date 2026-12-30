@@ -4060,6 +4060,13 @@ pub fn launcher_beta(root: &Path) -> bool {
     display_setting(root, "launcher_beta").as_deref() == Some("1")
 }
 
+/// A release's archive of the launcher: the one of its name when the release carries other archives
+/// too (the beta's has the sessions' mod beside), else its only one.
+fn launcher_zip(release: &serde_json::Value) -> Option<&serde_json::Value> {
+    let zips: Vec<_> = release["assets"].as_array()?.iter().filter(|x| x["name"].as_str().is_some_and(|n| n.ends_with(".zip"))).collect();
+    zips.iter().find(|x| x["name"] == "Claude-Theft-Auto-Launcher.zip").or(zips.first()).copied()
+}
+
 /// Of the launcher's releases, the one to offer: the highest version that is not a draft, betas
 /// (GitHub's pre-releases) counted only when asked for.
 fn launcher_pick(all: &[serde_json::Value], beta: bool) -> Option<&serde_json::Value> {
@@ -4087,10 +4094,7 @@ pub fn launcher_latest(beta: bool) -> Result<(String, String, bool), String> {
         None => v,
     };
     let tag = v["tag_name"].as_str().unwrap_or("").to_string();
-    let zip = v["assets"]
-        .as_array()
-        .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(".zip"))))
-        .ok_or("Cette version n'a pas d'archive.")?;
+    let zip = launcher_zip(&v).ok_or("Cette version n'a pas d'archive.")?;
     let url = zip["browser_download_url"].as_str().ok_or("Cette version n'a pas d'archive.")?;
     let sha256 = zip["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or("");
     let newer = version_numbers(&tag) > version_numbers(&launcher_version());
@@ -4118,6 +4122,10 @@ mod launcher_release_tests {
         more.push(serde_json::json!({"tag_name": "v1.0.5", "prerelease": false, "draft": false}));
         assert_eq!(launcher_pick(&more, true).unwrap()["tag_name"], "v1.0.5");
         assert!(launcher_pick(&[], true).is_none());
+        let r = serde_json::json!({"assets": [{"name": "Menyoo-Online-CTA-beta.zip"}, {"name": "notes.txt"}, {"name": "Claude-Theft-Auto-Launcher.zip"}]});
+        assert_eq!(launcher_zip(&r).unwrap()["name"], "Claude-Theft-Auto-Launcher.zip");
+        assert_eq!(launcher_zip(&serde_json::json!({"assets": [{"name": "a.txt"}, {"name": "launcher.zip"}]})).unwrap()["name"], "launcher.zip");
+        assert!(launcher_zip(&serde_json::json!({"assets": [{"name": "a.txt"}]})).is_none());
     }
 }
 
