@@ -390,16 +390,25 @@ fn file_at(dir: &Path, name: &str) -> PathBuf {
     name.split('/').fold(dir.to_path_buf(), |p, part| p.join(part))
 }
 
-/// Where a set stands: `here` (whole in Vodka's folder, each file the one
-/// the script names), `larp` (its folder is read from Larp's, which holds
-/// every file of it by name), or `none`.
+/// The files of a set the engine loads: its programs. Its licence texts come with a download and are
+/// not what makes it usable; a set that names no program is judged on all its files.
+fn programs(c: &Component) -> Vec<&RuntimeFile> {
+    let dlls: Vec<&RuntimeFile> = c.files.iter().filter(|f| f.name.to_ascii_lowercase().ends_with(".dll")).collect();
+    if dlls.is_empty() { c.files.iter().collect() } else { dlls }
+}
+
+/// Where a set stands: `here` (every program of it in Vodka's folder, whatever its version: the ones
+/// Vodka's own launcher put come with an imported engine, without the licence texts and not always of
+/// the version the script names, and the engine loads them all the same), `larp` (its folder is read
+/// from Larp's, which holds every program of it by name), or `none`. A download still checks each file
+/// against the SHA-256 the script names ([`component_put`]).
 fn state(root: &Path, bin: &Path, c: &Component) -> &'static str {
     let own = component_dir(bin, c);
-    if c.files.iter().all(|f| same_sha256(&file_at(&own, &f.name), &f.sha256)) {
+    if programs(c).iter().all(|f| file_at(&own, &f.name).is_file()) {
         return "here";
     }
     let larp = root.join("larp").join("bin").join(&c.folder);
-    if !c.folder.is_empty() && RUNTIMES.iter().any(|r| r.1 == c.folder) && c.files.iter().all(|f| file_at(&larp, &f.name).is_file()) {
+    if !c.folder.is_empty() && RUNTIMES.iter().any(|r| r.1 == c.folder) && programs(c).iter().all(|f| file_at(&larp, &f.name).is_file()) {
         return "larp";
     }
     "none"
@@ -946,6 +955,17 @@ function After { }
         assert_eq!(*asked.borrow(), ["https://github.com/x/y/raw/z/signedbin/amd_fidelityfx_loader_dx12.dll", "https://github.com/x/y/raw/z/signedbin/up.dll"]);
         assert_eq!(fs::read_to_string(bin.join("fsr").join("up.dll")).unwrap(), "upscaler");
         assert_eq!(state(&root, &bin, &c), "here");
+        // An imported Vodka: the programs its own launcher put, of another version and without the
+        // licence text the script names, are there all the same.
+        let theirs = scratch("set-theirs");
+        let tb = theirs.join("vodka").join("bin");
+        fs::create_dir_all(tb.join("fsr")).unwrap();
+        let with_text = Component { files: c.files.iter().cloned().chain([file("LICENSE.md", "text")]).collect(), ..c.clone() };
+        fs::write(tb.join("fsr").join("amd_fidelityfx_loader_dx12.dll"), "another version").unwrap();
+        assert_eq!(state(&theirs, &tb, &with_text), "none");
+        fs::write(tb.join("fsr").join("up.dll"), "another version").unwrap();
+        assert_eq!(state(&theirs, &tb, &with_text), "here");
+        let _ = fs::remove_dir_all(&theirs);
         // Its own folder now goes before Larp's when the game starts.
         assert_eq!(runtime(&root, "fsr", "amd_fidelityfx_loader_dx12.dll"), Some(bin.join("fsr")));
         let _ = fs::remove_dir_all(&root);
