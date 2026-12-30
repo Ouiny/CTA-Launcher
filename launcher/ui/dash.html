@@ -1650,6 +1650,9 @@ html[data-motion="none"] .rkimg img{transition:none}
 .muline{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:1.2rem;padding:.8rem 1.2rem;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer;font:600 1.08rem var(--display);color:var(--tx2)}
 .muline em{font-style:normal;color:var(--tx3);font-weight:500}
 .muline.on{background:var(--fill2);color:var(--tx1)}
+.muline.bad em{color:var(--warn)}
+.apw{display:none;margin:1rem 0 .2rem;padding:.8rem 1.1rem;min-height:3rem;border-radius:var(--r-ctl);background:var(--fill2);box-shadow:inset 0 0 0 2px var(--a2);font:700 1.4rem/1.2 var(--display);letter-spacing:.14em;color:var(--tx1);overflow:hidden;white-space:nowrap}
+.apw.on{display:block}
 </style>
 </head>
 <body>
@@ -1669,7 +1672,7 @@ html[data-motion="none"] .rkimg img{transition:none}
 <div class="stage" id="stage"><div class="bg"></div><div class="box"><div class="art"></div><h2>Claude Theft Auto</h2><p id="st-text"></p><div class="bar"></div></div></div>
 <div class="news" id="news"><div class="box"><h2 id="n-title"></h2><div class="v" id="n-ver"></div><ul id="n-list"></ul><div class="ok" id="n-ok"></div><div class="sig nsig">Made by UniqueDreamers</div></div></div>
 <div class="news shotv" id="shotv"><div class="sv-nav" id="sv-l">&#8249;</div><img id="sv-img" alt=""><div class="sv-nav" id="sv-r">&#8250;</div><div class="sv-bar" id="sv-bar"></div></div>
-<div class="news ask" id="ask"><div class="box"><h2 id="a-title"></h2><p id="a-text"></p><div class="abtn"><div class="ok" id="a-yes"></div><div class="ok" id="a-no"></div></div></div></div>
+<div class="news ask" id="ask"><div class="box"><h2 id="a-title"></h2><p id="a-text"></p><div class="apw" id="a-pw"></div><div class="abtn"><div class="ok" id="a-yes"></div><div class="ok" id="a-no"></div></div></div></div>
 <div class="guide" id="guide"><div class="who"><div class="mark">C</div><span id="g-pad"></span><div class="sp" style="flex:1"></div><b id="g-clock" style="font:500 17px var(--display);color:var(--foam)"></b></div>
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div class="glive" id="g-live"></div><div class="gcrumb" id="g-crumb"></div><div id="g-opts"></div><div class="gnote" id="g-note"></div>
   <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="glr"><kbd class="lr" id="g-lr">◀ ▶</kbd>Valeur</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span><span class="sig gsig">Made by UniqueDreamers</span></div></div>
@@ -8003,7 +8006,7 @@ const muNames=k=>ONSHARED.filter((n,i)=>k>>i&1);
 function muNeed(x,e){const k=x.dedicated?0:muParse(x.name).mods,mine=ONMODS[e]||0;return {need:muNames(k),miss:muNames(k&~mine),others:!!(k&0x8000)};}
 const muKey=c=>String(c||"").replace(/[^0-9a-z]/gi,"").toUpperCase();
 function muAsk(force){const r=onRelay();if(!r||(!force&&Date.now()-MUAT<2500))return;MUAT=Date.now();post("online_list",{relay:r});}
-function muJoin(x,on){const e=on||muEng();if(!e)return SND.no();if(x.password){STK=null;$("status").textContent=T("muLocked");return SND.no();}
+function muJoin(x,on){const e=on||muEng();if(!e)return SND.no();if(x.password&&!MUPW.set)return muPwNeed(()=>muJoin(x,on));
   const n=muNeed(x,e);
   // The owner's rule: a mod that changes the game at the creator's must be at the guest's. Nothing starts without them.
   if(n.miss.length)return ask(T("muMissT"),T("muMissText",x.host||"?",n.miss.join(", "),engName(e)),T("muMissGo"),()=>goTab("mods"),T("askNo"),null,0);
@@ -8016,7 +8019,7 @@ function muRows(){const e=muEng(),srv=(S&&S.display&&S.display.online_server)||"
   host("mu_story2","onHost",{do:"host",story:true,max:2});host("mu_story4","onHost4",{do:"host",story:true,max:4});host("mu_free","onFree",{do:"host",story:false});
   const L=(MUL&&MUL.rows)||[];
   L.forEach((x,i)=>r.push({id:"mu_s"+i,grp:i?null:"muGList",label:x.dedicated?x.name:T("muOf",x.host||"?"),
-    about:()=>(x.dedicated?T("muDedAbout"):T("muRoomAbout",x.code))+(x.about?"\n"+x.about:"")+(x.password?"\n"+T("muLocked"):""),
+    about:()=>(x.dedicated?T("muDedAbout"):T("muRoomAbout",x.code))+(x.about?"\n"+x.about:"")+(x.password?"\n"+T(MUPW.set?"muPwWith":"muPwAsks"):""),
     val:()=>(x.dedicated?T("muDed"):muTitle(x.name))+" · "+x.players+"/"+x.max,act:()=>muJoin(x)}));
   if(!L.length)r.push({id:"mu_none",grp:"muGList",info:true,label:T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),about:T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),val:()=>""});
   r.push({id:"mu_code",label:T("onJoin"),about:T("onNoCode"),val:()=>T("onJoinV"),act:()=>post("online_clip",{for:e})});
@@ -8029,14 +8032,14 @@ setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi")muAsk();},3000);
   // The group's server kept from this tab: nothing starts, the list is asked.
   if(m&&m.type==="online_info"){ONMODS=m.mods||{};ONSHARED=m.shared||[];}
   // A code copied that is one of the listed sessions: the same rule as from its card.
-  if(m&&m.type==="online_clip"&&!MUSAVE&&m.kind==="code"){const x=((MUL&&MUL.rows)||[]).find(r=>!r.dedicated&&muKey(r.code)===muKey(m.value));if(x&&muNeed(x,m.for).miss.length)return muJoin(x,m.for);}
+  if(m&&m.type==="online_clip"&&!MUSAVE&&m.kind==="code"){const x=((MUL&&MUL.rows)||[]).find(r=>!r.dedicated&&muKey(r.code)===muKey(m.value));if(x&&(muNeed(x,m.for).miss.length||(x.password&&!MUPW.set)))return muJoin(x,m.for);}
   if(m&&m.type==="online_clip"&&MUSAVE){MUSAVE=false;if(m.kind==="server"){S.display.online_server=m.value;post("save");SND.pick();MUL=null;rebuild();return muAsk(true);}
     STK=null;$("status").textContent=T("muNoAddr");return SND.no();}
   h(m);if(m&&m.type==="online_info")rebuild();};}
 Object.assign(I18N.fr,{muTab:"Multijoueur",muGCreate:"Créer une session",muGList:"Sessions du groupe",muFree:"Monde libre",muStory:"Histoire à {0}",muOf:"Session de {0}",muDed:"Serveur permanent",
   muCreateAbout:"{0} démarre et la session se crée une fois ton personnage en jeu. Elle apparaît ici chez les autres membres du groupe.",
   muDedAbout:"Le monde permanent du groupe : il tourne tout le temps, chacun y retrouve sa position.",muRoomAbout:"Session créée par un membre du groupe. Code : {0}.",
-  muJoinText:"Rejoindre « {0} » : {1} démarre et te fait entrer une fois en jeu.",muLocked:"Session protégée par un mot de passe : le launcher ne sait pas encore l'envoyer.",
+  muJoinText:"Rejoindre « {0} » : {1} démarre et te fait entrer une fois en jeu.",
   muNone:"Aucune session en cours",muWait:"Recherche des sessions…",muNoneAbout:"Crée une session au-dessus, ou attends qu'un membre du groupe en ouvre une. La liste se met à jour toute seule, toutes les 3 secondes.",
   muDown:"Le relais du groupe ne répond pas",muDownAbout:"Vérifie ta connexion, ou que le serveur du groupe est allumé.",muRefresh:"Actualiser",muRefreshAbout:"Redemande la liste au relais du groupe ({0}).",
   muNoMod:"Menyoo Online n'est installé sur aucun moteur",muNoModAbout:"Le multijoueur passe par Menyoo Online, sur Larp, Vodka ou VIctory Bogdy.",
@@ -8045,7 +8048,7 @@ Object.assign(I18N.fr,{muTab:"Multijoueur",muGCreate:"Créer une session",muGLis
 Object.assign(I18N.en,{muTab:"Multiplayer",muGCreate:"Create a session",muGList:"The group's sessions",muFree:"Free roam",muStory:"Story for {0}",muOf:"{0}'s session",muDed:"Permanent server",
   muCreateAbout:"{0} starts and the session is created once your character is in the game. The group's other members see it here.",
   muDedAbout:"The group's permanent world: it always runs, everyone finds their position again.",muRoomAbout:"A session created by a member of the group. Code: {0}.",
-  muJoinText:"Join \"{0}\": {1} starts and takes you in once in the game.",muLocked:"This session has a password: the launcher cannot send one yet.",
+  muJoinText:"Join \"{0}\": {1} starts and takes you in once in the game.",
   muNone:"No session open",muWait:"Looking for sessions…",muNoneAbout:"Create a session above, or wait for a member of the group to open one. The list updates by itself.",
   muDown:"The group's relay does not answer",muDownAbout:"Check your connection, or that the group's server is on.",muRefresh:"Refresh",muRefreshAbout:"Asks the group's relay for the list again ({0}).",
   muNoMod:"Menyoo Online is installed on no engine",muNoModAbout:"Multiplayer goes through Menyoo Online, on Larp, Vodka or VIctory Bogdy.",
@@ -8054,7 +8057,7 @@ Object.assign(I18N.en,{muTab:"Multiplayer",muGCreate:"Create a session",muGList:
 Object.assign(I18N.es,{muTab:"Multijugador",muGCreate:"Crear una sesión",muGList:"Sesiones del grupo",muFree:"Mundo libre",muStory:"Historia para {0}",muOf:"Sesión de {0}",muDed:"Servidor permanente",
   muCreateAbout:"{0} se inicia y la sesión se crea cuando tu personaje está en el juego. Los demás miembros del grupo la ven aquí.",
   muDedAbout:"El mundo permanente del grupo: funciona siempre y cada uno recupera su posición.",muRoomAbout:"Sesión creada por un miembro del grupo. Código: {0}.",
-  muJoinText:"Unirse a «{0}»: {1} se inicia y te hace entrar una vez en el juego.",muLocked:"Sesión protegida con contraseña: el launcher aún no sabe enviarla.",
+  muJoinText:"Unirse a «{0}»: {1} se inicia y te hace entrar una vez en el juego.",
   muNone:"Ninguna sesión abierta",muWait:"Buscando sesiones…",muNoneAbout:"Crea una sesión arriba o espera a que un miembro del grupo abra una. La lista se actualiza sola.",
   muDown:"El relé del grupo no responde",muDownAbout:"Comprueba tu conexión o que el servidor del grupo esté encendido.",muRefresh:"Actualizar",muRefreshAbout:"Vuelve a pedir la lista al relé del grupo ({0}).",
   muNoMod:"Menyoo Online no está instalado en ningún motor",muNoModAbout:"El multijugador pasa por Menyoo Online, en Larp, Vodka o VIctory Bogdy.",
@@ -8079,7 +8082,7 @@ function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll
   head(T("muGList"),!MUL?["",T("muWait")]:MUL.ok?["up",T("muUp")]:["down",T("muDown")]);
   if(L.length){const gl=vEl("div","mugrid",null,box);if(gl.style&&gl.style.setProperty)gl.style.setProperty("--n",cols);
     L.forEach((x,k)=>{const i=at("mu_s"+k);if(i<0)return;const d=vFocus(vEl("div","muc"+(x.dedicated?" ded":""),null,gl),i);d._mu=1;
-      vEl("b","",x.dedicated?x.name:(x.host||"?"),d);vEl("small","",x.dedicated?T("muDed"):muTitle(x.name)+(x.password?" · "+T("muPw"):""),d);vEl("p","",x.dedicated?T("muDedShort"):T("muCode",x.code),d);
+      vEl("b","",x.dedicated?x.name:(x.host||"?"),d);vEl("small","",(x.dedicated?T("muDed"):muTitle(x.name))+(x.password?" · "+T("muPw"):""),d);vEl("p","",x.dedicated?T("muDedShort"):T("muCode",x.code),d);
       const n=muNeed(x,muEng());if(n.miss.length)vEl("p","muwarn",T("muMiss",n.miss.join(", ")),d);else if(n.need.length||n.others)vEl("p","",[n.need.length?T("muWith",n.need.join(", ")):"",n.others?T("muOthers"):""].filter(Boolean).join(" "),d);
       muPips(d,x.players,x.max);vEl("div","mubtn",T(n.miss.length?"muMissBtn":"onJoinYes"),d);ids.push(i);});}
   else{const e=vEl("div","muempty",null,box);vEl("b","",T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),e);vEl("span","",T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),e);}
@@ -8099,6 +8102,66 @@ Object.assign(I18N.es,{muStoryD:"El modo historia en cooperativo.",muFreeD:"El m
   muMissT:"Te faltan mods",muMissText:"{0} juega con mods que cambian el juego: también los necesitas para entrar.\nTe falta en {2}: {1}.\nInstálalos desde la pestaña Mods y vuelve.",muMissGo:"Ver los mods",
   muGuests:"Tus invitados necesitarán: {0}",muSeats:"{0} jugadores",muSeatsMax:"hasta {0} jugadores",muCode:"Código {0}"});
 /* end lot multi */
+/* lot pass: the group's password, typed once in the Multijoueur tab and kept by the launcher (encrypted, outside the settings). It goes with
+   the group's sessions and server; the page never holds it once typed. MUPW: whether one is kept; bad: the last session refused it. */
+let MUPW={set:false,error:null,bad:false},MUTHEN=null;
+const muBytes=s=>unescape(encodeURIComponent(s)).length;
+{const a0=ask;ask=function(){const p=$("a-pw");p.classList.remove("on");p.textContent="";return a0.apply(this,arguments);};}
+function muPwShow(){const p=$("a-pw");p.classList.add("on");p.textContent="•".repeat([...ASK.pw.v].length)+"▏";}
+// The field: what is typed shows as dots. `then`: what waited for the password.
+function muPwOpen(then){const f={v:""};
+  ask(T("muPwT"),T("muPwType"),T("muPwSave"),()=>{const v=f.v.trim();f.v="";if(!v)return SND.no();MUTHEN=then||null;post("online_pw_set",{pw:v});},T("askNo"),null,0);
+  ASK.pw=f;muPwShow();}
+function muPwNeed(then){ask(T("muPwT"),T("muPwAsks"),T("muPwGo"),()=>muPwOpen(then),T("askNo"),null,0);}
+function muPwAct(){if(!MUPW.set&&!MUPW.error)return muPwOpen();
+  ask(T("muPwT"),MUPW.error?said(MUPW.error):T("muPwHas"),T("muPwChange"),()=>muPwOpen(),T("muPwDrop"),()=>post("online_pw_drop"),0);}
+// Too long is refused, never cut: the others would type another one.
+function muPwAdd(t){const f=ASK.pw,v=f.v+t;if(muBytes(v)>24){$("a-text").textContent=T("muPwLong");return SND.no();}
+  f.v=v;ASK.cur=0;askDraw();muPwShow();}
+// Before the page's own keys (A, E, M, R, space, Backspace are typed here); Enter, Escape and the arrows stay theirs. AltGr is Ctrl+Alt.
+addEventListener("keydown",e=>{if(!ASK||!ASK.pw)return;const typed=e.key&&e.key.length===1,combo=(e.ctrlKey||e.altKey||e.metaKey)&&!(e.ctrlKey&&e.altKey);
+  if(!typed&&e.key!=="Backspace")return;e.stopImmediatePropagation&&e.stopImmediatePropagation();e.stopPropagation();if(combo)return;
+  e.preventDefault();if(typed)return muPwAdd(e.key);ASK.pw.v=[...ASK.pw.v].slice(0,-1).join("");muPwShow();},true);
+addEventListener("paste",e=>{if(!ASK||!ASK.pw)return;e.preventDefault();const t=String((e.clipboardData&&e.clipboardData.getData("text"))||"").replace(/[\u0000-\u001f\u007f-\u009f]/g,"").trim();if(t)muPwAdd(t);});
+const muPwVal=()=>MUPW.error?T("muPwLost"):MUPW.bad?T("muPwBadV"):MUPW.set?"••••••••":T("muPwNone");
+{const r0=muRows;muRows=function(){const r=r0.apply(this,arguments);if(r.some(x=>x.id==="mu_code"))r.push({id:"mu_pw",label:T("muPwT"),about:T("muPwAbout"),val:muPwVal,act:muPwAct});return r;};}
+{const v0=vMulti;vMulti=function(s){const r=v0.apply(this,arguments),i=s.rows.findIndex(x=>x.id==="mu_pw"),b=V.blocks.find(x=>x.k==="more");if(i<0||!b)return r;
+  const l=vFocus(vEl("div","muline"+(MUPW.error||MUPW.bad?" bad":""),null,$("mu-s")),i);vEl("span","",T("muPwT"),l);vEl("em","",muPwVal(),l);b.ids.push(i);return r;};}
+// What the running session says of it: refused, or a session created without it although one is kept.
+{const s0=onSay;onSay=function(){const o=ONS,r=s0.apply(this,arguments);if(!o||!RUN)return r;const was=MUPW.bad;
+  if(o.refused){MUPW.bad=MUPW.set;$("status").textContent=T(MUPW.set?"muPwBad":"muPwMiss");}
+  else if(o.active){MUPW.bad=false;if(o.host&&MUPW.set&&o.locked!==true)$("status").textContent+=" · "+T("muPwOpenS");}
+  if(was!==MUPW.bad&&!ASK)rebuild();return r;};}
+{const h=window.host;window.host=m=>{
+  if(m&&m.type==="online_pw"){const then=MUTHEN;MUPW={set:!!m.set,error:m.error||null,bad:m.done?false:MUPW.bad};if(!ASK)rebuild();if(!m.done)return;
+    MUTHEN=null;STK=null;$("status").textContent=m.error?said(m.error):T(m.set?"muPwKept":"muPwGone");if(m.error)return SND.no();SND.pick();if(then&&m.set)then();return;}
+  h(m);if(m&&m.type==="init")post("online_pw");};}
+ERRS.push(["Mot de passe du groupe illisible : tape-le à nouveau dans l'onglet Multijoueur.","The group's password cannot be read: type it again in the Multiplayer tab.","No se puede leer la contraseña del grupo: escríbela de nuevo en la pestaña Multijugador."],
+  ["Mot de passe du groupe vide.","The group's password is empty.","La contraseña del grupo está vacía."],["Mot de passe du groupe trop long : 24 caractères au plus.","The group's password is too long: 24 characters at most.","La contraseña del grupo es demasiado larga: 24 caracteres como máximo."],
+  ["Mot de passe du groupe non gardé : Windows a refusé de le chiffrer.","The group's password was not kept: Windows refused to encrypt it.","La contraseña del grupo no se guardó: Windows no quiso cifrarla."],
+  ["Mot de passe du groupe non gardé : ","The group's password was not kept: ","La contraseña del grupo no se guardó: "],["Mot de passe du groupe non enlevé : ","The group's password was not removed: ","La contraseña del grupo no se quitó: "]);
+Object.assign(I18N.fr,{muPwT:"Mot de passe du groupe",muPwType:"Tape-le au clavier, ou colle-le avec Ctrl+V. Il doit être exactement le même chez tout le groupe (majuscules comprises), 24 caractères au plus.",
+  muPwSave:"Enregistrer",muPwGo:"Taper le mot de passe",muPwChange:"Le changer",muPwDrop:"L'enlever",muPwHas:"Un mot de passe est enregistré. Sans lui, tu ne pourras plus entrer dans ce que le groupe protège, et tes sessions seront ouvertes à tous.",
+  muPwAbout:"Le launcher l'envoie quand tu rejoins le serveur ou une session du groupe, et le demande à ceux qui rejoignent les tiennes.",
+  muPwNone:"aucun : tes sessions sont ouvertes à tous",muPwLost:"illisible, à retaper",muPwBadV:"refusé, à vérifier",muPwKept:"Mot de passe du groupe enregistré.",muPwGone:"Mot de passe du groupe enlevé.",
+  muPwLong:"Trop long : 24 caractères au plus (un accent compte pour deux).",muPwAsks:"Protégé par un mot de passe : enregistre celui du groupe pour entrer.",muPwWith:"Protégé par un mot de passe : celui du groupe sera envoyé.",
+  muPwBad:"Mot de passe refusé : celui que tu as enregistré n'est pas le bon. Vérifie-le dans l'onglet Multijoueur.",muPwMiss:"Entrée refusée : il faut un mot de passe. Enregistre celui du groupe dans l'onglet Multijoueur.",
+  muPwOpenS:"attention, rien ne confirme que ta session est protégée par le mot de passe : mets à jour Menyoo Online"});
+Object.assign(I18N.en,{muPwT:"The group's password",muPwType:"Type it on the keyboard, or paste it with Ctrl+V. It must be exactly the same for the whole group (capitals included), 24 characters at most.",
+  muPwSave:"Save",muPwGo:"Type the password",muPwChange:"Change it",muPwDrop:"Remove it",muPwHas:"A password is saved. Without it you can no longer enter what the group protects, and your sessions are open to everyone.",
+  muPwAbout:"The launcher sends it when you join the group's server or one of its sessions, and asks it of those who join yours.",
+  muPwNone:"none: your sessions are open to everyone",muPwLost:"unreadable, type it again",muPwBadV:"refused, check it",muPwKept:"The group's password is saved.",muPwGone:"The group's password is removed.",
+  muPwLong:"Too long: 24 characters at most (an accented letter counts for two).",muPwAsks:"Protected by a password: save the group's to get in.",muPwWith:"Protected by a password: the group's will be sent.",
+  muPwBad:"Password refused: the one you saved is not the right one. Check it in the Multiplayer tab.",muPwMiss:"Entry refused: a password is needed. Save the group's in the Multiplayer tab.",
+  muPwOpenS:"careful, nothing confirms that your session is protected by the password: update Menyoo Online"});
+Object.assign(I18N.es,{muPwT:"Contraseña del grupo",muPwType:"Escríbela con el teclado o pégala con Ctrl+V. Debe ser exactamente la misma para todo el grupo (mayúsculas incluidas), 24 caracteres como máximo.",
+  muPwSave:"Guardar",muPwGo:"Escribir la contraseña",muPwChange:"Cambiarla",muPwDrop:"Quitarla",muPwHas:"Hay una contraseña guardada. Sin ella ya no podrás entrar en lo que el grupo protege, y tus sesiones quedarán abiertas a todos.",
+  muPwAbout:"El launcher la envía cuando te unes al servidor o a una sesión del grupo, y la pide a quienes se unen a las tuyas.",
+  muPwNone:"ninguna: tus sesiones están abiertas a todos",muPwLost:"ilegible, escríbela de nuevo",muPwBadV:"rechazada, compruébala",muPwKept:"Contraseña del grupo guardada.",muPwGone:"Contraseña del grupo quitada.",
+  muPwLong:"Demasiado larga: 24 caracteres como máximo (una letra con acento cuenta por dos).",muPwAsks:"Protegido con contraseña: guarda la del grupo para entrar.",muPwWith:"Protegido con contraseña: se enviará la del grupo.",
+  muPwBad:"Contraseña rechazada: la que guardaste no es la correcta. Compruébala en la pestaña Multijugador.",muPwMiss:"Entrada rechazada: hace falta una contraseña. Guarda la del grupo en la pestaña Multijugador.",
+  muPwOpenS:"cuidado, nada confirma que tu sesión esté protegida con la contraseña: actualiza Menyoo Online"});
+/* end lot pass */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

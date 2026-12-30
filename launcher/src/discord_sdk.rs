@@ -821,7 +821,7 @@ fn worker(rx: Receiver<Cmd>, root: PathBuf, app: u64, notify: Option<Notify>, sn
 
 // --- The foreign calls --------------------------------------------------------
 
-mod ffi {
+pub(crate) mod ffi {
     //! The SDK's C interface (`cdiscord.h`, SDK 1.11) loaded at run time, and
     //! DPAPI. Every `unsafe` of the module is here.
     //!
@@ -1424,8 +1424,8 @@ mod ffi {
 
     // --- DPAPI ---
 
-    fn entropy() -> Blob {
-        Blob { size: ENTROPY.len() as u32, data: ENTROPY.as_ptr() as *mut u8 }
+    fn entropy(of: &'static [u8]) -> Blob {
+        Blob { size: of.len() as u32, data: of.as_ptr() as *mut u8 }
     }
 
     /// Takes a DPAPI output blob into a vector and frees it with `LocalFree`.
@@ -1443,12 +1443,17 @@ mod ffi {
 
     /// The bytes encrypted for the current Windows user.
     pub fn protect(plain: &[u8]) -> Option<Vec<u8>> {
+        protect_as(plain, ENTROPY)
+    }
+
+    /// [`protect`] for another use, named by its own entropy.
+    pub fn protect_as(plain: &[u8], of: &'static [u8]) -> Option<Vec<u8>> {
         let input = Blob { size: u32::try_from(plain.len()).ok()?, data: plain.as_ptr() as *mut u8 };
         let mut out = Blob { size: 0, data: std::ptr::null_mut() };
         // Sound: the input and entropy are only read during the call; the output is
         // allocated by DPAPI and freed by `take_blob` with LocalFree, as documented.
         unsafe {
-            let ent = entropy();
+            let ent = entropy(of);
             if CryptProtectData(&input, std::ptr::null(), &ent, std::ptr::null_mut(), std::ptr::null_mut(), CRYPTPROTECT_UI_FORBIDDEN, &mut out) == 0 {
                 return None;
             }
@@ -1458,11 +1463,16 @@ mod ffi {
 
     /// The bytes [`protect`] encrypted, for the same Windows user only.
     pub fn unprotect(sealed: &[u8]) -> Option<Vec<u8>> {
+        unprotect_as(sealed, ENTROPY)
+    }
+
+    /// [`unprotect`] for what [`protect_as`] encrypted with the same entropy.
+    pub fn unprotect_as(sealed: &[u8], of: &'static [u8]) -> Option<Vec<u8>> {
         let input = Blob { size: u32::try_from(sealed.len()).ok()?, data: sealed.as_ptr() as *mut u8 };
         let mut out = Blob { size: 0, data: std::ptr::null_mut() };
         // Sound: as in `protect`; the description is not asked for (null).
         unsafe {
-            let ent = entropy();
+            let ent = entropy(of);
             if CryptUnprotectData(&input, std::ptr::null_mut(), &ent, std::ptr::null_mut(), std::ptr::null_mut(), CRYPTPROTECT_UI_FORBIDDEN, &mut out) == 0 {
                 return None;
             }

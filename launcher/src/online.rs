@@ -85,31 +85,92 @@ pub fn asked(v: &Value) -> Result<Option<Ask>, String> {
     }
 }
 
+/// The longest password a session or a server takes, in bytes (the mod's `MAX_ROOM_PASSWORD_BYTES`): it cuts a longer one.
+const PASS_MOST: usize = 24;
+/// Ties the encrypted password to this use.
+const PASS_FOR: &[u8] = b"Claude Theft Auto launcher: group password v1";
+const PASS_LOST: &str = "Mot de passe du groupe illisible : tape-le à nouveau dans l'onglet Multijoueur.";
+
+/// The group's password, encrypted for the Windows user as the Discord tokens are: never in `settings.json`.
+fn pass_file(root: &Path) -> PathBuf {
+    root.join("online").join("group.dat")
+}
+
+/// A password as the mod reads it: no control character, no space around, 24 bytes at most (refused, never cut).
+fn password(typed: &str) -> Result<String, String> {
+    let p: String = typed.chars().filter(|c| !c.is_control()).collect();
+    let p = p.trim();
+    match p.len() {
+        0 => Err("Mot de passe du groupe vide.".into()),
+        n if n > PASS_MOST => Err("Mot de passe du groupe trop long : 24 caractères au plus.".into()),
+        _ => Ok(p.into()),
+    }
+}
+
+/// Keeps the group's password for the sessions and the server from now on.
+pub fn keep(root: &Path, typed: &str) -> Result<(), String> {
+    let sealed = crate::discord_sdk::ffi::protect_as(password(typed)?.as_bytes(), PASS_FOR).ok_or("Mot de passe du groupe non gardé : Windows a refusé de le chiffrer.")?;
+    let err = |e: std::io::Error| format!("Mot de passe du groupe non gardé : {e}");
+    let at = pass_file(root);
+    fs::create_dir_all(at.parent().unwrap_or(root)).map_err(err)?;
+    let new = at.with_extension("new");
+    fs::write(&new, sealed).and_then(|()| fs::rename(&new, &at)).map_err(err)
+}
+
+pub fn forget(root: &Path) -> Result<(), String> {
+    match fs::remove_file(pass_file(root)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("Mot de passe du groupe non enlevé : {e}")),
+        _ => Ok(()),
+    }
+}
+
+/// The password kept, if any. One that cannot be read is an error: nothing goes without it unsaid.
+fn kept(root: &Path) -> Result<Option<String>, String> {
+    let sealed = match fs::read(pass_file(root)) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        r => r.map_err(|_| PASS_LOST)?,
+    };
+    let plain = crate::discord_sdk::ffi::unprotect_as(&sealed, PASS_FOR).and_then(|b| String::from_utf8(b).ok()).ok_or(PASS_LOST)?;
+    password(&plain).map(Some).map_err(|_| PASS_LOST.into())
+}
+
+/// For the page: whether a password is kept, never which. `did`: how the change it asked went.
+pub fn group(root: &Path, did: Option<Result<(), String>>) -> Value {
+    let (done, now) = (did.is_some(), kept(root));
+    let set = matches!(now, Ok(Some(_)));
+    json!({"type": "online_pw", "set": set, "done": done, "error": did.and_then(Result::err).or(now.err())})
+}
+
 fn put(at: &Path, v: &Value) -> Result<(), String> {
     let err = |e: std::io::Error| format!("Demande en ligne non écrite : {e}");
     fs::create_dir_all(at.parent().unwrap_or(at)).map_err(err)?;
     let new = at.with_extension("json.new");
-    fs::write(&new, serde_json::to_vec(v).unwrap_or_default()).map_err(err)?;
-    fs::rename(&new, at).map_err(err)
+    fs::write(&new, serde_json::to_vec(v).unwrap_or_default()).and_then(|()| fs::rename(&new, at)).map_err(|e| {
+        // It may hold the group's password: never left behind.
+        let _ = fs::remove_file(&new);
+        err(e)
+    })
 }
 
 /// Leaves the request where the mod reads it, before the game starts. Any older request of either
-/// kind is taken away first, so that a start never does what an earlier one asked.
+/// kind is taken away first, so that a start never does what an earlier one asked. The group's password goes with what is
+/// the group's: its server, and the sessions on its relay (never to the public relays).
 pub fn prepare(root: &Path, engine: &str, ask: &Ask, player: &str, relay: &str, mods: u32) -> Result<(), String> {
     let dir = stuff(root, engine).ok_or("Menyoo Online n'est pas installé (ou pas activé) sur ce moteur.")?;
     clear(root, engine);
     let now = chrono::Utc::now().timestamp().max(0);
+    let pass = if relay.is_empty() && !matches!(ask, Ask::Server(_)) { String::new() } else { kept(root)?.unwrap_or_default() };
     match ask {
-        Ask::Host { story, most } => put(&dir.join("cta_host.json"), &json!({"schema": 1, "mode": if *story { "story" } else { "free" }, "name": name(player), "max_players": most, "relay": relay, "mods": tag(mods)})),
-        Ask::Server(a) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "dedicated", "server_name": "", "address": a, "room_code": "", "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": "", "created_unix": now})),
-        Ask::Join(c) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "room_code", "server_name": "", "address": "", "room_code": c, "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": relay, "created_unix": now})),
+        Ask::Host { story, most } => put(&dir.join("cta_host.json"), &json!({"schema": 1, "mode": if *story { "story" } else { "free" }, "name": name(player), "max_players": most, "relay": relay, "mods": tag(mods), "password": pass})),
+        Ask::Server(a) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "dedicated", "server_name": "", "address": a, "room_code": "", "password": pass, "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": "", "created_unix": now})),
+        Ask::Join(c) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "room_code", "server_name": "", "address": "", "room_code": c, "password": pass, "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": relay, "created_unix": now})),
     }
 }
 
 /// No request left for the next start, nor a state of a game that ended.
 pub fn clear(root: &Path, engine: &str) {
     for d in mods_dirs(root, engine) {
-        for f in ["cta_host.json", "auto_join.json", "cta_session.json"] {
+        for f in ["cta_host.json", "auto_join.json", "cta_session.json", "cta_host.json.new", "auto_join.json.new"] {
             let _ = fs::remove_file(d.join("menyooStuff").join(f));
         }
     }
@@ -123,12 +184,16 @@ pub fn session(root: &Path, engine: &str, pid: u32, now: i64) -> Option<Value> {
         return None;
     }
     let active = v["active"] == true;
+    let error = v["error"].as_str().map(|e| e.chars().filter(|c| !c.is_control()).take(160).collect::<String>()).filter(|e| !e.is_empty());
+    // The relay says "Incorrect lobby password", a dedicated server "Invalid server password".
+    let refused = !active && error.as_deref().is_some_and(|e| e.to_ascii_lowercase().contains("password"));
     let names: Vec<String> = v["names"].as_array().into_iter().flatten().filter_map(Value::as_str).take(8).map(name).collect();
     Some(json!({
         "type": "online", "engine": engine, "live": v["live"] == true, "active": active, "connecting": v["connecting"] == true, "host": v["host"] == true,
         "code": if active { code(v["room_code"].as_str().unwrap_or("")) } else { None },
         "players": v["players"].as_u64().unwrap_or(0).min(8), "max": v["max_players"].as_u64().unwrap_or(0).min(8), "story": v["story"] == true,
-        "names": names, "error": v["error"].as_str().map(|e| e.chars().filter(|c| !c.is_control()).take(160).collect::<String>()).filter(|e| !e.is_empty()),
+        // `locked`: whether the session has a password, null from a build of the mod that does not say.
+        "names": names, "error": error, "refused": refused, "locked": v["locked"].as_bool(),
     }))
 }
 
@@ -344,7 +409,52 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-#[test]
+    #[test]
+    fn the_groups_password_is_kept_sealed_and_goes_with_what_is_the_groups() {
+        let root = scratch("pass");
+        let mods = root.join("vodka").join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        fs::write(mods.join(MOD), b"x").unwrap();
+        let dir = stuff(&root, "vodka").unwrap();
+        let read = |f: &str| -> Value { serde_json::from_slice(&fs::read(dir.join(f)).unwrap()).unwrap() };
+        let (host, join, server) = (Ask::Host { story: true, most: 2 }, Ask::Join("UDR-4ZK".into()), Ask::Server("203.0.113.10:27025".into()));
+        const RELAY: &str = "203.0.113.10:27019";
+        assert_eq!(group(&root, None), json!({"type": "online_pw", "set": false, "done": false, "error": null}));
+        prepare(&root, "vodka", &host, "Ouiny", RELAY, 0).unwrap();
+        assert_eq!(read("cta_host.json")["password"], "", "none without one");
+        // Kept as the mod reads it, and nowhere in clear.
+        keep(&root, "  Été \"2026\"\\\u{7} ").unwrap();
+        assert_eq!(kept(&root), Ok(Some("Été \"2026\"\\".into())));
+        let sealed = fs::read(pass_file(&root)).unwrap();
+        assert!(!sealed.windows(4).any(|w| w == b"2026"), "encrypted");
+        let told = group(&root, Some(Ok(())));
+        assert!(told["set"] == true && told["done"] == true && !told.to_string().contains("2026"), "the page is never told which: {told}");
+        prepare(&root, "vodka", &host, "Ouiny", RELAY, 0).unwrap();
+        assert_eq!(read("cta_host.json")["password"], "Été \"2026\"\\");
+        prepare(&root, "vodka", &join, "Ouiny", RELAY, 0).unwrap();
+        assert_eq!(read("auto_join.json")["password"], "Été \"2026\"\\");
+        prepare(&root, "vodka", &server, "Ouiny", "", 0).unwrap();
+        assert_eq!(read("auto_join.json")["password"], "Été \"2026\"\\");
+        // Nothing of it to the public relays.
+        prepare(&root, "vodka", &join, "Ouiny", "", 0).unwrap();
+        assert_eq!(read("auto_join.json")["password"], "");
+        prepare(&root, "vodka", &host, "Ouiny", "", 0).unwrap();
+        assert_eq!(read("cta_host.json")["password"], "");
+        // Too long is refused rather than cut, and the one kept stays.
+        assert!(keep(&root, &"é".repeat(13)).is_err() && keep(&root, " \n").is_err());
+        assert_eq!(group(&root, Some(keep(&root, "")))["set"], true);
+        assert_eq!(password(&"é".repeat(12)).map(|p| p.len()), Ok(24));
+        // One that cannot be read: said, and no session is made open in its place.
+        fs::write(pass_file(&root), b"junk").unwrap();
+        assert!(group(&root, None)["error"].is_string());
+        assert!(prepare(&root, "vodka", &host, "Ouiny", RELAY, 0).is_err() && !dir.join("cta_host.json").exists());
+        forget(&root).unwrap();
+        forget(&root).unwrap();
+        assert_eq!(kept(&root), Ok(None));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn the_mods_a_session_asks_of_its_guests() {
         use crate::modsx::Kind;
         let on = |l: &[&str]| l.iter().map(|i| (i.to_string(), Kind::Unknown)).collect::<Vec<_>>();
@@ -400,7 +510,13 @@ mod tests {
         assert_eq!(session(&root, "larp", 7, 1000 + FRESH), None, "no longer written");
         fs::write(&at, r#"{"schema":1,"pid":7,"at":1000,"active":false,"room_code":"UDR-4ZK","error":"Room not found"}"#).unwrap();
         let s = session(&root, "larp", 7, 1001).unwrap();
-        assert!(s["code"].is_null() && s["error"] == "Room not found");
+        assert!(s["code"].is_null() && s["error"] == "Room not found" && s["refused"] == false && s["locked"].is_null());
+        for e in ["Incorrect lobby password — check password in Join by Password", "Invalid server password"] {
+            fs::write(&at, json!({"schema": 1, "pid": 7, "at": 1000, "active": false, "error": e}).to_string()).unwrap();
+            assert_eq!(session(&root, "larp", 7, 1001).unwrap()["refused"], true, "{e}");
+        }
+        fs::write(&at, r#"{"schema":1,"pid":7,"at":1000,"active":true,"host":true,"locked":true,"error":""}"#).unwrap();
+        assert_eq!(session(&root, "larp", 7, 1001).unwrap()["locked"], true);
         fs::write(&at, b"{").unwrap();
         assert_eq!(session(&root, "larp", 7, 1001), None);
         let _ = fs::remove_dir_all(&root);
