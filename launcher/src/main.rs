@@ -441,6 +441,8 @@ enum UserEvent {
 
 /// The running game's process id, 0 without one.
 static GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Whether the game that runs (or starts) is Mandy's: the launcher's keys over it are others ([`ingame::keys`]).
+static GAME_MANDY: AtomicBool = AtomicBool::new(false);
 /// Set when the launcher itself closes the game: that end is not a crash.
 static STOP_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// The warm-up this launcher started (`larp warm`), 0 with none.
@@ -1514,11 +1516,13 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let pid = GAME_PID.load(Ordering::SeqCst);
             if !on {
                 ingame::resume();
+            } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) && ingame::online() {
+                send(&proxy, json!({"type": "ingame", "online": true}));
             } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) {
                 let failed = proxy.clone();
                 ingame::pause_soon(
                     pid,
-                    move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst),
+                    move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst) && !ingame::online(),
                     move || send(&failed, json!({"type": "ingame", "pause": false})),
                 );
             }
@@ -2051,7 +2055,8 @@ fn run_virage(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engi
     VIRAGE_STOP.store(false, Ordering::SeqCst);
     VIRAGE_ON.store(true, Ordering::SeqCst);
     for (i, e) in queue.iter().enumerate() {
-        send(proxy, json!({"type": "running", "exe": "virage.exe", "variant": "VIrage", "virage": e, "started": chrono::Local::now().to_rfc3339()}));
+        GAME_MANDY.store(*e == "mandy", Ordering::SeqCst);
+        send(proxy, json!({"type": "running", "exe": "virage.exe", "variant": "VIrage", "virage": e, "keys": ingame::keys(*e == "mandy").map(|k| k.2), "started": chrono::Local::now().to_rfc3339()}));
         send(proxy, json!({"type": "virage_step", "kind": "begin", "engine": e, "n": i + 1, "of": queue.len()}));
         RUN_BEHIND.store(true, Ordering::SeqCst);
         STOP_ASKED.store(false, Ordering::SeqCst);
@@ -2074,6 +2079,7 @@ fn run_virage(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engi
         }
     }
     VIRAGE_ON.store(false, Ordering::SeqCst);
+    GAME_MANDY.store(false, Ordering::SeqCst);
 }
 
 /// The engine of the run and its settings file's values when it started.
@@ -2125,6 +2131,7 @@ fn run_mandy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
         "type": "running",
         "exe": "leonida.exe",
         "variant": "Mandy",
+        "keys": ingame::keys(true).map(|k| k.2),
         "started": chrono::Local::now().to_rfc3339(),
     }));
     let counted = mandy::achievements_kept(root, s);
@@ -2136,6 +2143,7 @@ fn run_mandy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     quick::set_log(None);
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
+    GAME_MANDY.store(true, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     STOP_ASKED.store(false, Ordering::SeqCst);
     // The pictures: the engine's frames on demand, for the launcher's and (asked by our file) the game's own photos.
@@ -2144,6 +2152,7 @@ fn run_mandy(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
     GAME_PID.store(0, Ordering::SeqCst);
+    GAME_MANDY.store(false, Ordering::SeqCst);
     game_ended(root, proxy);
     let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
     let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
@@ -2590,8 +2599,10 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
         // F1 and F2 while a game runs, and the ones another program holds told to the page.
         let (key, taken) = (proxy.clone(), proxy.clone());
         let shot_root = root.clone();
+        ingame::watch_online(|| GAME_PID.load(Ordering::SeqCst));
         ingame::watch_keys(
             || GAME_PID.load(Ordering::SeqCst) != 0,
+            || GAME_MANDY.load(Ordering::SeqCst),
             move |k| {
                 if k == ingame::Key::Shot {
                     // F4: a picture of the game, taken at once.
@@ -2675,11 +2686,15 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                 let pid = GAME_PID.load(Ordering::SeqCst);
                 if mode == "none" {
                     ingame::resume();
+                } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst) && ingame::online() {
+                    // In a session with other players: held, it would be dropped from it.
+                    send(&overlay_proxy, json!({"type": "ingame", "online": true}));
                 } else if pid != 0 && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst) {
+                    send(&overlay_proxy, json!({"type": "ingame", "online": false}));
                     let failed = overlay_proxy.clone();
                     ingame::pause_soon(
                         pid,
-                        move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst),
+                        move || GAME_PID.load(Ordering::SeqCst) == pid && MENU_PAUSE.load(Ordering::SeqCst) && !RUN_BEHIND.load(Ordering::SeqCst) && !ingame::online(),
                         move || send(&failed, json!({"type": "ingame", "pause": false})),
                     );
                 }

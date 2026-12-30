@@ -1756,7 +1756,7 @@ const I18N={
   hKeyGame:"Retour au jeu",hKeyQuick:"Menu rapide",hKeyMenu:"Launcher",hKeyClose:"Fermer",mPause:"Mettre le jeu en pause dans les menus",
   mPauseAbout:"Quand le launcher ou le menu rapide s'ouvre par-dessus le jeu (F1, F2, ou le bouton Home de la manette), le jeu est figé sur place, son compris, et repart à la fermeture du menu. Désactive ce réglage si le jeu se bloque, plante ou perd le son après une pause : il continue alors de tourner derrière le menu.",
   mPauseOn:"Oui",mPauseOff:"Non, le jeu continue derrière",gHomeSubPause:"Le jeu reste en pause derrière",inGamePaused:"En jeu · en pause",
-  keysTaken:"{0} : touche déjà prise par un autre programme, elle n'ouvre pas le menu pendant le jeu.",pauseFailed:"Le jeu n'a pas pu être mis en pause : il continue derrière le menu.",
+  keysTaken:"{0} : touche déjà prise par un autre programme, elle n'ouvre pas le menu pendant le jeu.",pauseFailed:"Le jeu n'a pas pu être mis en pause : il continue derrière le menu.",pauseOnline:"Session en ligne : le jeu continue derrière le menu, pour ne pas te faire sortir de la session.",
   kbLauncher:"{0} ouvre les menus du launcher pendant le jeu (F1 et F2). Choisis une autre touche.",kLkMenu:"Launcher",kLkQuick:"Rapide",
   hChoose:"Choisir",hBack:"Retour",hSections:"Sections",hResume:"Reprendre",hMute:"Couper le son",hUnmute:"Remettre le son",kEnter:"Entrée",kEsc:"Échap",
   padXbox:"Manette Xbox",padKey:"Clavier",pct:"{0} %",battLow:"moins de 10 %",battChargingPct:"{0}, en charge",battCharging:"En charge",battFull:"Chargée, branchée",battWiredPct:"{0}, branchée",battWired:"Branchée"},
@@ -1806,7 +1806,7 @@ const I18N={
   hKeyGame:"Back to the game",hKeyQuick:"Quick menu",hKeyMenu:"Launcher",hKeyClose:"Close",mPause:"Pause the game while a menu is open",
   mPauseAbout:"When the launcher or the quick menu opens over the game (F1, F2, or the pad's Home button), the game is frozen where it is, sound included, and goes on when the menu closes. Turn this off if the game hangs, crashes or loses its sound after a pause: it then keeps running behind the menu.",
   mPauseOn:"Yes",mPauseOff:"No, the game keeps running",gHomeSubPause:"The game stays paused in the background",inGamePaused:"In game · paused",
-  keysTaken:"{0}: key already taken by another program, it does not open the menu during the game.",pauseFailed:"The game could not be paused: it keeps running behind the menu.",
+  keysTaken:"{0}: key already taken by another program, it does not open the menu during the game.",pauseFailed:"The game could not be paused: it keeps running behind the menu.",pauseOnline:"Online session: the game keeps running behind the menu, so you are not dropped from the session.",
   kbLauncher:"{0} opens the launcher's menus during the game (F1 and F2). Pick another key.",kLkMenu:"Launcher",kLkQuick:"Quick",
   hChoose:"Select",hBack:"Back",hSections:"Sections",hResume:"Resume",hMute:"Mute",hUnmute:"Sound on",kEnter:"Enter",kEsc:"Esc",
   padXbox:"Xbox controller",padKey:"Keyboard",pct:"{0}%",battLow:"under 10%",battChargingPct:"{0}, charging",battCharging:"Charging",battFull:"Charged, plugged in",battWiredPct:"{0}, plugged in",battWired:"Plugged in"},
@@ -1856,7 +1856,7 @@ const I18N={
   hKeyGame:"Volver al juego",hKeyQuick:"Menú rápido",hKeyMenu:"Launcher",hKeyClose:"Cerrar",mPause:"Pausar el juego en los menús",
   mPauseAbout:"Cuando el launcher o el menú rápido se abre sobre el juego (F1, F2, o el botón Home del mando), el juego queda congelado donde está, sonido incluido, y continúa al cerrar el menú. Desactiva este ajuste si el juego se bloquea, se cierra o pierde el sonido tras una pausa: entonces sigue funcionando detrás del menú.",
   mPauseOn:"Sí",mPauseOff:"No, sigue en segundo plano",gHomeSubPause:"El juego queda en pausa mientras tanto",inGamePaused:"En juego · en pausa",
-  keysTaken:"{0}: otro programa ya usa esta tecla, así que no abre el menú durante el juego.",pauseFailed:"No se pudo pausar el juego: sigue funcionando detrás del menú.",
+  keysTaken:"{0}: otro programa ya usa esta tecla, así que no abre el menú durante el juego.",pauseFailed:"No se pudo pausar el juego: sigue funcionando detrás del menú.",pauseOnline:"Sesión en línea: el juego sigue funcionando detrás del menú, para no sacarte de la sesión.",
   kbLauncher:"{0} abre los menús del launcher durante el juego (F1 y F2). Elige otra tecla.",kLkMenu:"Launcher",kLkQuick:"Rápido",
   hChoose:"Elegir",hBack:"Atrás",hSections:"Secciones",hResume:"Continuar",hMute:"Silenciar",hUnmute:"Activar sonido",kEnter:"Intro",kEsc:"Esc",
   padXbox:"Mando de Xbox",padKey:"Teclado",pct:"{0} %",battLow:"menos del 10 %",battChargingPct:"{0}, cargando",battCharging:"Cargando",battFull:"Cargado, conectado",battWiredPct:"{0}, conectado",battWired:"Conectado"}};
@@ -1945,7 +1945,11 @@ if(document.addEventListener)document.addEventListener("visibilitychange",musSyn
 // The language: the one chosen in the launcher, else the system's (French, Spanish, or English for any other).
 function lang(){const l=S&&S.display&&S.display.lang;if(l==="fr"||l==="en"||l==="es")return l;
   const n=(navigator.language||"").toLowerCase();return n.startsWith("fr")?"fr":n.startsWith("es")?"es":"en";}
-function T(k,...a){const s=I18N[lang()][k]??I18N.fr[k]??k;return s.replace(/\{(\d)\}/g,(_,i)=>a[i]);}
+function T(k,...a){const s=I18N[lang()][k]??I18N.fr[k]??k,t=LKIDS.includes(k)?lkSay(s):s;return t.replace(/\{(\d)\}/g,(_,i)=>a[i]);}
+// The launcher's keys over the game, as the engine leaves them: F1 and F4 are Mandy's own (its menu, where its online sessions start, and its trainer), so over Mandy the launcher's are F9 and F11. The texts that name them (LKIDS) say the ones of the engine that runs, else of the one chosen.
+let RUNKEYS=null;const LKIDS=["mPauseAbout","kbLauncher","trKeysX","shotKeyAbout","shotAchAbout","shotWhy_key","vShotEmpty","stA_captures"];
+function lkMandy(){try{if(RUN)return !!RUNKEYS&&RUNKEYS[0]==="F9";const ids=engIds(),e=ids.includes(S.display.engine_run)?S.display.engine_run:ids.length===1?ids[0]:"";return e==="mandy";}catch(e){return false;}}
+const LK=()=>lkMandy()?{m:"F9",q:"F2",s:"F11"}:{m:"F1",q:"F2",s:"F4"},lkSay=s=>{const k=LK();return k.m==="F1"?s:s.replace(/\bF1\b/g,k.m).replace(/\bF4\b/g,k.s);};
 let STK=null,STG=null; // the status and stage texts the page set itself, as keys, to show them again in another language
 function setStatus(k){STK=k;$("status").textContent=k?T(k):"";}
 // Everything on screen in the language in use: the fixed texts of the page, the pad, the clock, then the screens.
@@ -2242,8 +2246,8 @@ function newsClose(){if(!NEWS)return;NEWS=false;$("news").classList.remove("show
 const winMode=()=>S.display.launcher_window==="windowed";
 // The game held still while the launcher or the quick menu is shown over it: the player's choice (on unless "0"), and
 // whether it holds (PFAIL: the host could not), F1 and F2 that another program holds (TAKEN), both told at each run.
-let TAKEN=[],PFAIL=false,BEHIND=false;const menuPause=()=>!!S&&S.display.menu_pause!=="0",heldStill=()=>menuPause()&&!PFAIL&&!BEHIND;
-function fkeys(){const b=document.body.classList;b.toggle("ingame",RUN);b.toggle("nof1",TAKEN.includes("F1"));b.toggle("nof2",TAKEN.includes("F2"));}
+let TAKEN=[],PFAIL=false,BEHIND=false,ONLINE=false;const menuPause=()=>!!S&&S.display.menu_pause!=="0",heldStill=()=>menuPause()&&!PFAIL&&!BEHIND&&!ONLINE;
+function fkeys(){const b=document.body.classList;b.toggle("ingame",RUN);b.toggle("nof1",TAKEN.includes(LK().m));b.toggle("nof2",TAKEN.includes("F2"));for(const id of ["h-f1","g-f1"]){const e=$(id);if(e&&e.textContent!==LK().m)e.textContent=LK().m;}}
 // The launcher's own update: check again, install the newer one, then restart.
 function selfAct(){if(SELF.busy)return SND.no();if(SELF.done){if(RUN)return SND.no();SND.pick();return post("restart");}
   if(!SELF.newer){SND.pick();SELF={version:SELF.version};post("self_check");return draw();}SND.pick();SELF.busy=true;post("self_update");rebuild();}
@@ -3517,9 +3521,9 @@ case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.it
   case "overlay":overlay(m.mode);break;
   case "focused":WINFOCUS=!!m.on;break;
   case "status":STK=null;$("status").textContent=m.text||"";if(RUN&&m.text){STG=null;$("st-text").textContent=m.text;}break;
-  case "ingame":if(m.taken){TAKEN=m.taken;STK=null;$("status").textContent=T("keysTaken",TAKEN.join(", "));}if(m.pause===false){PFAIL=true;STK=null;$("status").textContent=T("pauseFailed");}
+  case "ingame":if(m.taken){TAKEN=m.taken;STK=null;$("status").textContent=T("keysTaken",TAKEN.join(", "));}if(m.pause===false){PFAIL=true;STK=null;$("status").textContent=T("pauseFailed");}if("online" in m){ONLINE=!!m.online;if(ONLINE){STK=null;$("status").textContent=T("pauseOnline");}}
     if(OVER==="guide")drawGuide();draw();break;
-  case "running":TAKEN=[];PFAIL=false;RUN=true;setStatus("inGame");stage("inGame");draw();break;
+  case "running":TAKEN=[];PFAIL=false;ONLINE=false;RUNKEYS=m.keys||null;RUN=true;setStatus("inGame");stage("inGame");draw();break;
   case "finished":RUN=false;if(m.played!=null)PLAYED=m.played;OVER="none";document.body.classList.remove("quick");setStatus(null);if(m.code&&!m.asked){STK=null;$("status").textContent=m.code===78?T("endNoRt",m.log||""):T("endCode",m.code,m.seconds<90?m.seconds+" s":Math.round(m.seconds/60)+" min",m.log||"");}stage(null);SND.back();post("larp_settings");post("engine_info");post("larp_recommend");draw();break;
   case "idle":if(RUN){RUN=false;stage(null);draw();}break;
     case "error":if(!RUN)stage(null);STK=null;$("status").textContent=said(m.message);SND.no();draw();break;
@@ -4351,7 +4355,7 @@ let SHOTS=null,SHOTASK=false,SHOTBASE="",SHOTV=-1;const SHOTMOST=40;
 const shotOn=(k,d)=>S.display[k]==null||S.display[k]===""?d:S.display[k]==="1",shotWhy=n=>((n.match(/_([a-z]+)(?:_\d+)?\.jpg$/)||[])[1])||"key",shotLabel=s=>svWhen(s.at);
 function shotRows(){if(!SHOTS&&!SHOTASK&&ROOT){SHOTASK=true;post("shots");}const all=SHOTS||[];
   const onoff=(id,key,d,label,about)=>({id,label:T(label),about:T(about),val:()=>T(shotOn(key,d)?key+"_on":key+"_off"),isSet:()=>shotOn(key,d)!==d,opts:()=>[["1",T(key+"_on"),""],["0",T(key+"_off"),""]],get:()=>shotOn(key,d)?"1":"0",set:v=>{S.display[key]=v;post("save");}});
-  return [{id:"shot_key",info:true,label:T("shotKey"),about:T("shotKeyAbout"),val:()=>"F4"},onoff("shot_ach","shot_ach",false,"shotAch","shotAchAbout"),onoff("shot_game","shot_game",true,"shotGame","shotGameAbout"),
+  return [{id:"shot_key",info:true,label:T("shotKey"),about:T("shotKeyAbout"),val:()=>LK().s},onoff("shot_ach","shot_ach",false,"shotAch","shotAchAbout"),onoff("shot_game","shot_game",true,"shotGame","shotGameAbout"),
     {id:"shot_dir",label:T("shotDir"),about:()=>T("shotDirAbout")+(all.length>SHOTMOST?"\n\n"+T("shotMore",SHOTMOST):""),val:()=>all.length?T("shotN",all.length):T("shotNone"),act:()=>{SND.pick();post("shot_open",{name:""});}}]
     .concat(all.slice(0,SHOTMOST).map((s,i)=>({id:"shot:"+s.name,shot:SHOTBASE+s.name,label:shotLabel(s),about:T("shotOneAbout"),val:()=>T("shotWhy_"+shotWhy(s.name))+" · "+fsize(s.size),act:()=>shotOpen(i)})));}
 const shotSec=()=>[{id:"shot",name:T("secShot"),rows:shotRows()}];
@@ -4386,7 +4390,7 @@ function shotNav(k){const n=(SHOTS||[]).length;if(k==="b")return shotClose();
   if(m.type==="shots"){SHOTS=m.items||[];SHOTBASE=m.base||"";if(SHOTV>=0){SHOTV=Math.min(SHOTV,SHOTS.length-1);shotDraw();}rebuild();}
   if(m.type==="shot"){if(m.error){STK=null;$("status").textContent=said(m.error);}else{const css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue(k).trim();
       STK=null;$("status").textContent=T("shotDone",T("shotWhy_"+(m.why||"key")));
-      post("toast",{card:{head:T("shotHead"),name:T("shotWhy_"+(m.why||"key")),left:"F4",count:1,total:1,picture:"",shot:m.name||"",a:col("--flamingo"),b:col("--mango"),night:col("--night"),calm:!!S.display.dash_motion}});post("shots");}}
+      post("toast",{card:{head:T("shotHead"),name:T("shotWhy_"+(m.why||"key")),left:LK().s,count:1,total:1,picture:"",shot:m.name||"",a:col("--flamingo"),b:col("--mango"),night:col("--night"),calm:!!S.display.dash_motion}});post("shots");}}
   if(m.type==="finished"&&(m.summary||m.why)){SUM=m;if(!achIsOn())sumShow();}
   if(m.type==="achievements"&&SUM&&!RUN)sumShow();};}
 relang();setInterval(clock,10000);requestAnimationFrame(pads);

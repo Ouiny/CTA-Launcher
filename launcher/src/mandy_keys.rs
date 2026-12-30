@@ -42,10 +42,10 @@ const EARLIER_FLIGHT: [&[(&str, &str)]; 2] = [
 ];
 
 /// The keys the engine keeps for itself (F1 its menu, F3 its panel, F4 its trainer, F5 on foot, F6 the
-/// mouse, F8 the camera, `[` `]` the mouse's speed, 1 to 4 the D-pad), F2 the launcher's quick menu and
-/// F7 the captures of its diagnostic builds.
+/// mouse, F8 the camera, `[` `]` the mouse's speed, 1 to 4 the D-pad), F7 the captures of its
+/// diagnostic builds, and the launcher's over it: F2 the quick menu, F9 the launcher, F11 a picture.
 fn reserved(vk: u8) -> bool {
-    (0x70..=0x77).contains(&vk) || matches!(vk, 0xDB | 0xDD | b'1'..=b'4')
+    (0x70..=0x78).contains(&vk) || matches!(vk, 0x7A | 0xDB | 0xDD | b'1'..=b'4')
 }
 
 /// A key the engine can read and that is not its own: a mouse button, or a keyboard key it polls, the Windows keys apart.
@@ -306,11 +306,11 @@ mod tests {
         assert_eq!((b.profile, keys(&b, "jump")), (Some("custom"), vec!["K".to_string()]));
         assert_eq!(keys(&b, "move_up"), keys(&parse(""), "move_up"), "the other keys stay Classic's");
         assert!(out.starts_with("; mine\n"));
-        for k in ["F3", "F4", "F1", "1"] {
+        for k in ["F3", "F4", "F1", "1", "F9", "F11"] {
             assert!(rebind("", &[("jump".to_string(), vec![k.to_string()])]).is_err(), "{k}");
         }
         assert!(rebind("", &[("aim_key".to_string(), vec!["Z".into(), "Y".into()])]).is_err() && rebind("", &[("nothing".to_string(), vec![])]).is_err());
-        assert!(rebind("", &[("jump".to_string(), vec!["F9".to_string()])]).is_ok(), "F9 is not the engine's");
+        assert!(rebind("", &[("jump".to_string(), vec!["F10".to_string()])]).is_ok(), "F10 is not the engine's nor the launcher's");
     }
 
     #[test]

@@ -126,6 +126,14 @@ pub enum Key {
 
 /// The keys: which, its virtual key, its name on the keyboard.
 const KEYS: [(Key, u32, &str); 3] = [(Key::Menu, 0x70, "F1"), (Key::Quick, 0x71, "F2"), (Key::Shot, 0x73, "F4")];
+/// With Mandy, whose own menu is F1 (its online sessions are started there) and whose trainer is
+/// F4: the launcher's are F9 and F11, the quick menu stays F2 (Mandy's keys are F1 and F3 to F8).
+const KEYS_MANDY: [(Key, u32, &str); 3] = [(Key::Menu, 0x78, "F9"), (Key::Quick, 0x71, "F2"), (Key::Shot, 0x7A, "F11")];
+
+/// The launcher's keys over a game: Mandy's (`mandy`) or every other engine's.
+pub fn keys(mandy: bool) -> &'static [(Key, u32, &'static str); 3] {
+    if mandy { &KEYS_MANDY } else { &KEYS }
+}
 
 /// Held down, a hot key is told once.
 const MOD_NOREPEAT: u32 = 0x4000;
@@ -163,15 +171,18 @@ fn unregister(id: i32) {
 /// the keys the system refused (held by another program), at each start.
 pub fn watch_keys(
     running: impl Fn() -> bool + Send + 'static,
+    mandy: impl Fn() -> bool + Send + 'static,
     tell: impl Fn(Key) + Send + 'static,
     taken: impl Fn(Vec<&'static str>) + Send + 'static,
 ) {
     std::thread::spawn(move || {
         let mut held = false;
+        let mut set = &KEYS;
         loop {
             match (running(), held) {
                 (true, false) => {
-                    let refused: Vec<_> = KEYS.iter().enumerate().filter(|(i, k)| !register(*i as i32 + 1, 0, k.1)).map(|(_, k)| k.2).collect();
+                    set = keys(mandy());
+                    let refused: Vec<_> = set.iter().enumerate().filter(|(i, k)| !register(*i as i32 + 1, 0, k.1)).map(|(_, k)| k.2).collect();
                     if !refused.is_empty() {
                         taken(refused);
                     }
@@ -190,7 +201,7 @@ pub fn watch_keys(
                 let mut msg = std::mem::zeroed::<Msg>();
                 while PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, 1) != 0 {
                     if msg.message == WM_HOTKEY && held && running() {
-                        if let Some(k) = KEYS.get(msg.wparam.wrapping_sub(1)) {
+                        if let Some(k) = set.get(msg.wparam.wrapping_sub(1)) {
                             tell(k.0);
                         }
                     }
@@ -204,8 +215,8 @@ pub fn watch_keys(
 /// the game reads the keys held while its window is in front, and would take
 /// the end of that press for one of its own.
 pub fn keys_up() {
-    // Backspace, Enter, Escape, Space, F1, F2.
-    const CLOSING: [i32; 6] = [0x08, 0x0D, 0x1B, 0x20, 0x70, 0x71];
+    // Backspace, Enter, Escape, Space, F1, F2, F9.
+    const CLOSING: [i32; 7] = [0x08, 0x0D, 0x1B, 0x20, 0x70, 0x71, 0x78];
     let since = Instant::now();
     // SAFETY: plain queries.
     while CLOSING.iter().any(|&k| unsafe { GetAsyncKeyState(k) } < 0) && since.elapsed() < Duration::from_millis(500) {
@@ -415,6 +426,81 @@ fn hold_threads(pid: u32) -> Option<Vec<usize>> {
     (!held.is_empty()).then_some(held)
 }
 
+#[link(name = "iphlpapi", kind = "raw-dylib")]
+extern "system" {
+    fn GetExtendedUdpTable(table: *mut c_void, size: *mut u32, order: i32, family: u32, class: u32, reserved: u32) -> u32;
+}
+
+/// The UDP ports process `pid` holds open now (IPv4 and IPv6, a port counted once), the ones an
+/// online mod only listens on for games of the same network apart ([`QUIET`]).
+fn udp_ports(pid: u32) -> Vec<u16> {
+    /// Menyoo's (and Mandy's, which took its code) search for hosts on the local network: open
+    /// from the first look at its online menu, session or not.
+    const QUIET: [u16; 1] = [27016];
+    let mut ports = Vec::new();
+    // (family, bytes of a row, where its port is, where its owner is): MIB_UDPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID.
+    for (family, row, port_at, pid_at) in [(2u32, 12usize, 4usize, 8usize), (23, 28, 20, 24)] {
+        let mut size = 0u32;
+        // SAFETY: asked for the size first, then read into a buffer of that size (and a little more).
+        unsafe {
+            GetExtendedUdpTable(std::ptr::null_mut(), &mut size, 0, family, 1, 0);
+            let mut buf = vec![0u8; size as usize + 1024];
+            let mut size = buf.len() as u32;
+            if GetExtendedUdpTable(buf.as_mut_ptr().cast(), &mut size, 0, family, 1, 0) != 0 {
+                continue;
+            }
+            let count = u32::from_ne_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
+            for i in 0..count {
+                let at = 4 + i * row;
+                let Some(r) = buf.get(at..at + row) else { break };
+                let owner = u32::from_ne_bytes([r[pid_at], r[pid_at + 1], r[pid_at + 2], r[pid_at + 3]]);
+                // The port is in network order in the low two bytes.
+                let port = u16::from_be_bytes([r[port_at], r[port_at + 1]]);
+                if owner == pid && !QUIET.contains(&port) && !ports.contains(&port) {
+                    ports.push(port);
+                }
+            }
+        }
+    }
+    ports
+}
+
+/// What is known of the running game's UDP ports: its process, the fewest it held at once since it
+/// started, how many it holds now.
+static UDP: Mutex<(u32, usize, usize)> = Mutex::new((0, 0, 0));
+
+/// Whether `now` ports, against the fewest held since the game started, are an online session's:
+/// a session (Mandy's "Play together", Menyoo Online) opens one more for as long as it lasts.
+fn more_ports(fewest: usize, now: usize) -> bool {
+    now > fewest
+}
+
+/// Looks every two seconds at the UDP ports the game of `pid()` holds, for [`online`].
+pub fn watch_online(pid: impl Fn() -> u32 + Send + 'static) {
+    std::thread::spawn(move || loop {
+        let p = pid();
+        if p == 0 {
+            *UDP.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = (0, 0, 0);
+        } else {
+            let ports = udp_ports(p);
+            let mut u = UDP.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let fewest = if u.0 == p { u.1.min(ports.len()) } else { ports.len() };
+            if u.0 != p || more_ports(u.1, u.2) != more_ports(fewest, ports.len()) {
+                note(&format!("pid {p}: udp ports {ports:?}, fewest {fewest}: {}", if more_ports(fewest, ports.len()) { "online session, the game is not held" } else { "no online session" }));
+            }
+            *u = (p, fewest, ports.len());
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    });
+}
+
+/// Whether the running game is in an online session with other players: held still, it would stop
+/// answering them and be dropped from the session, so a menu over it leaves it running.
+pub fn online() -> bool {
+    let u = UDP.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    u.0 != 0 && more_ports(u.1, u.2)
+}
+
 /// Where what a hold by threads did is written, set once by the launcher.
 static JOURNAL: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 
@@ -531,6 +617,31 @@ mod tests {
         assert_eq!(next_overlay(Key::Quick, "none"), "guide");
         assert_eq!(next_overlay(Key::Quick, "home"), "guide");
         assert_eq!(next_overlay(Key::Quick, "guide"), "none");
+    }
+
+    #[test]
+    fn mandy_keeps_its_own_keys_and_a_session_is_one_more_udp_port() {
+        // F1 and F4 are Mandy's own (its menu, its trainer): the launcher's are F9 and F11 there, F2 stays.
+        assert_eq!(keys(false).map(|k| k.2), ["F1", "F2", "F4"]);
+        assert_eq!(keys(true).map(|k| (k.0, k.1, k.2)), [(Key::Menu, 0x78, "F9"), (Key::Quick, 0x71, "F2"), (Key::Shot, 0x7A, "F11")]);
+        // A port of this process is seen, the local search's port is not counted, another process's is not ours.
+        let me = std::process::id();
+        let before = udp_ports(me).len();
+        let s = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+        let port = s.local_addr().unwrap().port();
+        assert!(udp_ports(me).contains(&port) && udp_ports(me).len() == before + 1 && !udp_ports(4).contains(&port));
+        let six = std::net::UdpSocket::bind("[::]:0").ok();
+        if let Some(p) = six.as_ref().and_then(|s| s.local_addr().ok()).map(|a| a.port()) {
+            assert!(udp_ports(me).contains(&p));
+        }
+        if let Ok(quiet) = std::net::UdpSocket::bind("0.0.0.0:27016") {
+            assert!(!udp_ports(me).contains(&27016));
+            drop(quiet);
+        }
+        drop((s, six));
+        assert_eq!(udp_ports(me).len(), before);
+        // One more than the fewest the game held: a session. The same, or fewer: none.
+        assert!(more_ports(0, 1) && more_ports(2, 3) && !more_ports(0, 0) && !more_ports(2, 2));
     }
 
     #[test]
