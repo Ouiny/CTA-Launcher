@@ -2188,7 +2188,8 @@ const ADVPIC=["nvapi_cvv","texture_upgrades_a_frame","max_tex_upgrades_per_frame
     [...groups,[rest]].forEach(([g],i)=>{const rs=rows.filter(r=>of(r)===i);if(rs.length){Object.assign(rs[0],{grp:g});out.push(...rs);}});return out;};
 function play(eng){eng=typeof eng==="string"?eng:"";if(RUN&&OVER==="home"){SND.back();return post("overlay",{mode:"none"});}if(RUN)return SND.no();if(WARMING){SND.no();return setStatus("warmBusy");}
   if(!eng&&manyEng()&&!engIds().includes(S.display.engine_run)){const ids=engIds();if(ids.length===2){const [a,b]=ids;return ask(T("engPick"),T("engPickText2",engName(a),engName(b)),engName(b),()=>play(b),engName(a),()=>play(a));}
-    const i=SECS.findIndex(s=>s.id==="eng");if(i>=0){sec=i;zone="list";rcur=0;draw();}SND.no();return setStatus("ePickMany");}SND.launch();
+    const i=SECS.findIndex(s=>s.id==="eng");if(i>=0){sec=i;zone="list";rcur=0;draw();}SND.no();return setStatus("ePickMany");}
+  const pe=eng||(engIds().includes(S.display.engine_run)?S.display.engine_run:engIds().length===1?engIds()[0]:"");if(pe==="vodka"&&!VRTSAID&&vrtOffer(()=>play(eng)))return;SND.launch();
   $("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go");RUN=true;stage("starting");PLAYENG=eng;post("launch",{engine:eng});draw();}
 function summary(){const g=k=>{const s=lget(k);return s&&s.value!=="default"?s.value:null;},on=k=>g(k)&&g(k)!=="off"?lv(g(k)):null; // on: set and not off
   return [S.console==="series-x"?"Series X":"Series S",g("frame_rate")?T("sumFps",lv(g("frame_rate"))):null,on("upscaler"),
@@ -2230,7 +2231,7 @@ let SELF={},NEWS=false;
 let ASK=null;
 function askDraw(){$("a-yes").classList.toggle("on",ASK.cur===0);$("a-no").classList.toggle("on",ASK.cur===1);}
 function ask(title,text,yes,go,no,nogo,cur){ASK={go,nogo,cur:cur===0?0:1};$("a-title").textContent=title;$("a-text").textContent=text||"";$("a-yes").textContent=yes||T("askYes");$("a-no").textContent=no||T("askNo");$("ask").classList.add("show");SND.open();askDraw();}
-function askEnd(yes,chose){const a=ASK;if(!a)return;ASK=null;$("ask").classList.remove("show");if(yes)a.go();else if(chose&&a.nogo)a.nogo();else SND.back();}
+function askEnd(yes,chose){const a=ASK;if(!a)return;ASK=null;$("ask").classList.remove("show");if(yes)a.go();else if(chose&&a.nogo)a.nogo();else SND.back();if(VRTWANT&&!ASK&&vrtOffer())VRTWANT=false;}
 function askNav(k){if(["left","right","up","down"].includes(k)){const n=k==="left"||k==="up"?0:1;if(n===ASK.cur)return SND.no();ASK.cur=n;SND.move();return askDraw();}
   if(k==="a")return askEnd(ASK.cur===0,true);if(k==="b")return askEnd(false);SND.no();}
 [["a-yes",0],["a-no",1]].forEach(([id,n])=>{const e=$(id);if(!e)return;e.onmouseenter=()=>{if(ASK&&ASK.cur!==n){ASK.cur=n;askDraw();}};e.onclick=()=>{if(ASK)askEnd(n===0,true);};});
@@ -2253,7 +2254,7 @@ Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dériv
   trfNone:"Aucune sauvegarde",askTrf:"Les sauvegardes de {1} seront remplacées par celles de {0}. Celles de {1} sont copiées avant.",trfDone:"Sauvegardes de {0} copiées vers {1}.",trfDoneKept:"Sauvegardes de {0} copiées vers {1}. Celles d'avant sont dans les copies.",
   vrtNeed:"Fichiers d'un fabricant que Vodka utilise avec la carte de ce PC. Téléchargés depuis leur source d'origine, chaque fichier vérifié avant d'être installé.",vrtOpt:"Fichiers en option pour Vodka. Téléchargés depuis leur source d'origine, chaque fichier vérifié avant d'être installé.",
   vrtHere:"Installé",vrtLarp:"Ceux de Larp sont utilisés",vrtNone:"Non installé",vrtNoneNeed:"Manquant",vrtGetting:"Téléchargement…",vrtDone:"{0} installé pour Vodka.",
-  askVrt:"Télécharge {0} depuis {1} ({2}) et l'installe dans le dossier de Vodka.",askVrtSize:"{0} Mo",askVrtNoSize:"taille non annoncée",vrtUnsigned:"La liste de Vodka n'indique pas de signature d'éditeur pour ces fichiers : seule leur empreinte est vérifiée.",
+  askVrt:"Télécharge {0} depuis {1} ({2}) et l'installe dans le dossier de Vodka.",askVrtSize:"{0} Mo",askVrtNoSize:"taille non annoncée",askVrtAll:"Vodka a besoin de ces fichiers pour ta carte graphique : {0}. Les télécharger maintenant depuis {1} ({2}) et les installer dans le dossier de Vodka ?",askVrtGo:"Télécharger",askVrtPlay:"Jouer sans",vrtUnsigned:"La liste de Vodka n'indique pas de signature d'éditeur pour ces fichiers : seule leur empreinte est vérifiée.",
   engPick:"Quel moteur ?",engPickText:"Larp et Vodka sont installés. Ce choix peut être fixé dans Réglages, Moteur au lancement."});
 Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived from Larp and published by other people (skuza-oss/vodka). It installs beside Larp, with its own settings and its own shader cache; its settings are changed from its in-game menu. Its author calls AMD support experimental.",
   vodNone:"Not installed",vodHand:"Installed",vodRuntime:"Direct3D file…",vodDone:"Vodka {0} installed.",askVodka:"Downloads Vodka {0} ({1} MB) from GitHub (skuza-oss/vodka) and installs it beside Larp. Larp is not touched.",
@@ -2262,7 +2263,7 @@ Object.assign(I18N.en,{vodka:"Vodka engine",vodkaAbout:"A second engine, derived
   trfNone:"No saves",askTrf:"{1}'s saves will be replaced by {0}'s. {1}'s are copied first.",trfDone:"{0}'s saves copied to {1}.",trfDoneKept:"{0}'s saves copied to {1}. The ones before are in the copies.",
   vrtNeed:"A vendor's files Vodka uses with this PC's card. Downloaded from their original source, each file checked before it is installed.",vrtOpt:"Optional files for Vodka. Downloaded from their original source, each file checked before it is installed.",
   vrtHere:"Installed",vrtLarp:"Larp's are used",vrtNone:"Not installed",vrtNoneNeed:"Missing",vrtGetting:"Downloading…",vrtDone:"{0} installed for Vodka.",
-  askVrt:"Downloads {0} from {1} ({2}) and installs it in Vodka's folder.",askVrtSize:"{0} MB",askVrtNoSize:"size not announced",vrtUnsigned:"Vodka's list names no publisher signature for these files: only their SHA-256 is checked.",
+  askVrt:"Downloads {0} from {1} ({2}) and installs it in Vodka's folder.",askVrtSize:"{0} MB",askVrtNoSize:"size not announced",askVrtAll:"Vodka needs these files for your graphics card: {0}. Download them now from {1} ({2}) and install them in Vodka's folder?",askVrtGo:"Download",askVrtPlay:"Play without",vrtUnsigned:"Vodka's list names no publisher signature for these files: only their SHA-256 is checked.",
   engPick:"Which engine?",engPickText:"Larp and Vodka are installed. This choice can be fixed in Settings, Engine at start."});
 Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivado de Larp y publicado por otras personas (skuza-oss/vodka). Se instala junto a Larp, con sus propios ajustes y su propia caché de shaders; sus ajustes se cambian desde su menú en el juego. Su autor considera experimental el soporte de AMD.",
   vodNone:"No instalado",vodHand:"Instalado",vodRuntime:"Archivo de Direct3D…",vodDone:"Vodka {0} instalado.",askVodka:"Descarga Vodka {0} ({1} MB) desde GitHub (skuza-oss/vodka) y lo instala junto a Larp. Larp no se toca.",
@@ -2271,18 +2272,24 @@ Object.assign(I18N.es,{vodka:"Motor Vodka",vodkaAbout:"Un segundo motor, derivad
   trfNone:"Ninguna partida guardada",askTrf:"Las partidas guardadas de {1} se reemplazarán por las de {0}. Las de {1} se copian antes.",trfDone:"Partidas guardadas de {0} copiadas a {1}.",trfDoneKept:"Partidas guardadas de {0} copiadas a {1}. Las anteriores están en las copias.",
   vrtNeed:"Archivos de un fabricante que Vodka usa con la tarjeta de este PC. Se descargan de su fuente original y cada archivo se comprueba antes de instalarse.",vrtOpt:"Archivos opcionales para Vodka. Se descargan de su fuente original y cada archivo se comprueba antes de instalarse.",
   vrtHere:"Instalado",vrtLarp:"Se usan los de Larp",vrtNone:"No instalado",vrtNoneNeed:"Falta",vrtGetting:"Descargando…",vrtDone:"{0} instalado para Vodka.",
-  askVrt:"Descarga {0} desde {1} ({2}) y lo instala en la carpeta de Vodka.",askVrtSize:"{0} MB",askVrtNoSize:"tamaño no anunciado",vrtUnsigned:"La lista de Vodka no indica la firma del editor para estos archivos: solo se comprueba su huella.",
+  askVrt:"Descarga {0} desde {1} ({2}) y lo instala en la carpeta de Vodka.",askVrtSize:"{0} MB",askVrtNoSize:"tamaño no anunciado",askVrtAll:"Vodka necesita estos archivos para tu tarjeta gráfica: {0}. ¿Descargarlos ahora desde {1} ({2}) e instalarlos en la carpeta de Vodka?",askVrtGo:"Descargar",askVrtPlay:"Jugar sin ellos",vrtUnsigned:"La lista de Vodka no indica la firma del editor para estos archivos: solo se comprueba su huella.",
   engPick:"¿Qué motor?",engPickText:"Larp y Vodka están instalados. Esta elección se puede fijar en Ajustes, Motor al iniciar."});
 // Vodka, the second engine: what the host says of it (ENG.vodka), its newest release (VLATEST) and the step of its install under way (VST).
 // PLAYENG: the engine the last start was asked with, so that a restart does not ask again.
 // VRT: the vendor files Vodka's release lists for this PC's card, as the host says them; VRTBUSY: the one being downloaded.
-let VLATEST=null,VST="",PLAYENG="",VRT=[],VRTBUSY="",DSC={};
+let VLATEST=null,VST="",PLAYENG="",VRT=[],VRTBUSY="",DSC={},VRTQ=[],VRTSAID=false,VRTWANT=false;
 const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST&&!VLATEST.error&&VLATEST.tag!==vod().tag,vname=e=>e==="vodka"?"Vodka":e==="bogdy"?"VIctory Bogdy":e==="mandy"?"Mandy":"Larp",bothEngines=()=>vod().installed&&ENG.installed,
   vcheck=()=>{VLATEST=null;post("vodka_check");post("vodka_runtimes");if(ENG.bogdy){BLATEST=null;post("bogdy_check");}if(ENG.mandy){MLATEST=null;post("mandy_check");}},
   // One set of vendor files for Vodka: asked first, naming what, from where and how much; one the list names no signer for is told as such.
   vrtRow=it=>({id:"vrt_"+it.id,label:it.label,about:T(it.needed?"vrtNeed":"vrtOpt"),val:()=>VRTBUSY===it.id?T("vrtGetting"):T(it.state==="here"?"vrtHere":it.state==="larp"?"vrtLarp":it.needed?"vrtNoneNeed":"vrtNone"),isSet:()=>it.state!=="none",
     act:()=>{if(VST||EST||VRTBUSY||it.state==="here")return SND.no();if(RUN||WARMING)return busyNo();
       ask(it.label,T("askVrt",it.label,it.source,it.size?T("askVrtSize",Math.max(1,Math.round(it.size/1048576))):T("askVrtNoSize"))+(it.signed?"":" "+T("vrtUnsigned")),"",()=>{VRTBUSY=it.id;SND.pick();post("vodka_runtime_get",{id:it.id});draw();});}}),busyNo=()=>{SND.no();setStatus(WARMING?"warmBusy":"ccRun");},
+  // The files Vodka needs for this PC's card and has not: offered in one question (after an install or an import, and once before a game), then taken one after the other.
+  vrtLack=()=>vod().installed?VRT.filter(x=>x.needed&&x.state==="none"):[],
+  vrtNext=()=>{if(VRTBUSY)return;while(VRTQ.length){const id=VRTQ.shift();if(VRT.some(x=>x.id===id&&x.state==="none")){VRTBUSY=id;post("vodka_runtime_get",{id});return draw();}}},
+  vrtOffer=then=>{const l=vrtLack();if(!l.length||VRTBUSY||VRTQ.length||VST||EST||RUN||WARMING||ASK||INTRO)return false;VRTSAID=true;
+    const mb=l.every(x=>x.size)?T("askVrtSize",Math.max(1,Math.round(l.reduce((a,x)=>a+x.size,0)/1048576))):T("askVrtNoSize");
+    ask("Vodka",T("askVrtAll",l.map(x=>x.label).join(", "),[...new Set(l.map(x=>x.source))].join(", "),mb)+(l.every(x=>x.signed)?"":" "+T("vrtUnsigned")),T("askVrtGo"),()=>{VRTQ=l.map(x=>x.id);SND.pick();vrtNext();},then?T("askVrtPlay"):"",then||null,0);return true;},
   // The saves of one engine in place of the other's, asked first.
   svHeld=e=>!!(e==="larp"?ENG.larp_saves:e==="bogdy"?ENG.bogdy&&ENG.bogdy.saves:e==="mandy"?ENG.mandy&&ENG.mandy.saves:vod().saves),
   // The engines installed, and every way saves can go between two of them (Larp and Vodka's two keep their names).
@@ -3470,7 +3477,7 @@ function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString(
 window.host=m=>{switch(m.type){
   case "init":COVOWN=!!m.cover_own;S=m.settings;ptrApply();post("engine_info");post("self_check");setTimeout(echeck,0);S.display=S.display||{};S.overrides=S.overrides||{};ROOT=m.root||"";MUTE=S.display.dash_mute==="1";
     theme();vidSet(m.video);musSet(m.music);
-    RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("mods");post("settings_engine",{engine:S.display.engine_run||""});post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");if(!INTRO)SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
+    RUN=!!m.running;PLAYED=m.played||0;if(m.focused)WINFOCUS=true;relang();post("pads");post("sysinfo");post("vodka_runtimes");post("mods");post("settings_engine",{engine:S.display.engine_run||""});post("larp_bindings");post("larp_recommend");kmap();if(RUN)stage("inGame");if(!INTRO)SND.boot();if(m.version){VERSION=m.version;if(!RUN&&S.display.news_seen!==VERSION)newsOpen();}break;
   case "mods":MODS=m.items||[];OMODS=m.others||{};rebuild();break;
   case "sysinfo":SYSINFO=m.info;rebuild();break;
   case "vodka_profile":STK="";$("status").textContent=T(m.id==="back"?"proBackDone":"proDone",m.changed);break;
@@ -3488,11 +3495,11 @@ case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.it
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
   case "vodka_latest":VLATEST=m;draw();break;
-  case "vodka_runtimes":VRT=m.items||[];rebuild();break;
+  case "vodka_runtimes":VRT=m.items||[];rebuild();if(VRTQ.length)vrtNext();else if(VRTWANT&&vrtOffer())VRTWANT=false;break;
   case "discord":DSC=m;draw();break;
-  case "vodka_runtime_done":{const it=VRT.find(x=>x.id===m.id);VRTBUSY="";STK="";$("status").textContent=m.error?said(m.error):T("vrtDone",it?it.label:m.id);m.error?SND.no():SND.pick();draw();break;}
+  case "vodka_runtime_done":{const it=VRT.find(x=>x.id===m.id);VRTBUSY="";if(m.error)VRTQ=[];STK="";$("status").textContent=m.error?said(m.error):T("vrtDone",it?it.label:m.id);m.error?SND.no():SND.pick();draw();break;}
   case "vodka_step":VST={download:"engDl",unpack:"engUnpack",runtime:"vodRuntime",install:"engInst"}[m.step]||VST;rebuild();break;
-  case "vodka_done":VST="";STK="";$("status").textContent=m.error?said(m.error):T("vodDone",m.tag);m.error?SND.no():SND.pick();vcheck();break;
+  case "vodka_done":VST="";STK="";$("status").textContent=m.error?said(m.error):T("vodDone",m.tag);m.error?SND.no():SND.pick();if(!m.error)VRTWANT=true;vcheck();break;
   case "transfer_done":STK="";$("status").textContent=m.error?said(m.error):T(m.undo?"trfDoneKept":"trfDone",vname(m.from),[m.to,...(m.also||[])].map(vname).join(T("trfAnd")));m.error?SND.no():SND.pick();break;
   case "xess_step":XST={step:m.step,done:m.done,total:m.total};draw();break;
   case "xess_done":{const p=XPEND;XST=null;XPEND=null;STK="";if(m.error){$("status").textContent=said(m.error);SND.no();}
@@ -5509,6 +5516,7 @@ function detDone(m){ATT=false;STK=null;const e=typeof m.engine==="string"?m.engi
   if(m.type==="engine_import_step"&&DETW.concat(["copy"]).includes(m.step)){setStatus("dtSt_"+m.step);if(SETUP)setupDraw();}
   if(m.type==="engine_import_ask"&&m.find&&typeof m.find.folder==="string"){ATT=false;const f=m.find;
     detSaves(f,s=>{ATT=true;setStatus("attCopying");post("engine_import",{engine:f.engine,from:f.folder,saves:s});draw();});draw();}
+  if(m.type==="engine_imported"&&m.engine==="vodka"&&!m.error&&!m.cancelled){VRTWANT=true;post("vodka_runtimes");}
   if(m.type==="engine_imported")detDone(m);
   if(m.type==="error"&&ATT){ATT=false;draw();}};}
 /* end lot m-detect */
