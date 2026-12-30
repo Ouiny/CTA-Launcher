@@ -1141,9 +1141,58 @@ fn engine_settings_file(root: &Path, engine: &str) -> Option<PathBuf> {
         "vodka" => crate::vodka::dir(root)?,
         "bogdy" => crate::bogdy::dir(root)?,
         "mandy" => crate::mandy::dir(root)?,
+        VODKA_KEPT => return Some(crate::vodka::dir(root)?.join("data").join("7952987A").join("launcher-passed.ini")),
         _ => larp_dir(root)?,
     };
     Some(home.join("data").join("7952987A").join("settings.ini"))
+}
+
+/// Where the launcher keeps what Vodka takes at its start ([`VODKA_PASSED`]) on a PC without Larp:
+/// a file of its own beside Vodka's settings, written as Larp writes its file and read the same way.
+/// With Larp installed its file holds them and this one is left alone.
+const VODKA_KEPT: &str = "vodka-kept";
+const VODKA_KEPT_TEXT: &str = "[picture]\r\n\
+; Language. Display language of the game.\r\n\
+; Values: default, en, de, fr, pl, tr, zh-CN, zh-TW, es, pt-BR, ru, it. Takes effect at the next start.\r\n\
+language = default\r\n\r\n\
+; Resolution. Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).\r\n\
+; Values: default, 3840x2160, 5120x1440, 3440x1440, 3840x1200, 2560x1440, 1920x1080, 1664x936, 1280x720. Takes effect at the next start.\r\n\
+resolution = default\r\n\r\n\
+; Ultrawide interface. On a native ultrawide resolution (3440x1440, 5120x1440, 3840x1200), the title lays out its whole interface (HUD, minimap, menus, prompts) across the screen's full width instead of a 16:9 area in the middle. Experimental.\r\n\
+; Values: default, off, on. Takes effect at the next start.\r\n\
+ultrawide_interface = default\r\n\r\n\
+; HDR paper white (nits). How bright the SDR parts (the HUD and the menus) are on an HDR10 output.\r\n\
+; Values: default, 80, 100, 120, 150, 203, 250, 300, 400, 500. Takes effect at the next start.\r\n\
+hdr_paper_white = default\r\n\r\n\
+; Weather fix. Experimental: puts right the title's stuck weather. Game build 1.0.2.1 only.\r\n\
+; Values: default, off, on. Takes effect at the next start.\r\n\
+weather_fix = default\r\n";
+
+/// The engine whose file lends `engine` the settings it takes at its start, with their table: Larp's
+/// for Vodka when Larp has a settings list, else the launcher's own file, made when it is not there.
+fn lender_now(root: &Path, engine: &str) -> Option<(&'static str, &'static [(&'static str, &'static str)])> {
+    let (other, keys) = lender(engine)?;
+    if engine != "vodka" || !engine_settings(root, other).is_empty() {
+        return Some((other, keys));
+    }
+    let file = engine_settings_file(root, VODKA_KEPT)?;
+    if !file.is_file() {
+        if let Some(d) = file.parent() {
+            let _ = fs::create_dir_all(d);
+        }
+        let _ = fs::write(&file, VODKA_KEPT_TEXT);
+    }
+    Some((VODKA_KEPT, keys))
+}
+
+/// What Vodka's own launcher was set to (`pairs`: a key of [`VODKA_PASSED`] and its value), taken with an
+/// imported Vodka on a PC without Larp, where the launcher keeps them: each one its list holds. With
+/// Larp installed nothing is written: its file is the player's own choice already.
+pub fn vodka_take_passed(root: &Path, pairs: &[(String, String)]) -> usize {
+    match lender_now(root, "vodka") {
+        Some((VODKA_KEPT, _)) => pairs.iter().filter(|(k, v)| set_engine_setting(root, VODKA_KEPT, k, v).is_ok()).count(),
+        _ => 0,
+    }
 }
 
 /// Settings Vodka has but does not write in its file: its own launcher passes them at the start
@@ -1178,7 +1227,8 @@ fn vodka_word(key: &str, value: &str) -> Option<String> {
 /// Those settings as Larp's file holds them, for a start of Vodka: nothing for one left at its default or
 /// one Vodka's own file holds.
 pub fn vodka_passed(root: &Path) -> Vec<(&'static str, String)> {
-    passed(&engine_settings(root, "larp"), &engine_settings(root, "vodka"), VODKA_PASSED, vodka_word)
+    let from = lender_now(root, "vodka").map_or("larp", |l| l.0);
+    passed(&engine_settings(root, from), &engine_settings(root, "vodka"), VODKA_PASSED, vodka_word)
 }
 
 /// Vodka's settings LarpCity takes at its start, as Vodka's file holds them.
@@ -1226,8 +1276,11 @@ fn lender(engine: &str) -> Option<(&'static str, &'static [(&'static str, &'stat
 /// line), at the end of their section.
 pub fn engine_list(root: &Path, engine: &str) -> Vec<LarpSetting> {
     let mut out = engine_settings(root, engine);
-    let Some((other, keys)) = lender(engine) else { return out };
-    if out.is_empty() || engine_settings_file(root, other).is_none() {
+    if out.is_empty() {
+        return out;
+    }
+    let Some((other, keys)) = lender_now(root, engine) else { return out };
+    if engine_settings_file(root, other).is_none() {
         return out;
     }
     let theirs = engine_settings(root, other);
@@ -1245,7 +1298,7 @@ pub fn engine_list(root: &Path, engine: &str) -> Vec<LarpSetting> {
 
 /// The engine whose file holds `engine`'s option `key`: its own, or the one it takes it from.
 fn holder(root: &Path, engine: &'static str, key: &str) -> &'static str {
-    match lender(engine) {
+    match lender_now(root, engine) {
         Some((other, keys)) if keys.iter().any(|(k, _)| *k == key) && !engine_settings(root, engine).iter().any(|s| s.key == key) => other,
         _ => engine,
     }
@@ -1516,7 +1569,7 @@ pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
         return crate::mandy::settings(root).unwrap_or_default();
     }
     let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
-    if engine == "vodka" || engine == "bogdy" {
+    if engine == "vodka" || engine == "bogdy" || engine == VODKA_KEPT {
         return out;
     }
     if city_engine(root) {
@@ -1649,7 +1702,8 @@ pub fn set_larp_setting(root: &Path, key: &str, value: &str) -> Result<(), Strin
     let first = settings_engine(root);
     let at = holder(root, first, key);
     set_engine_setting(root, at, key, value)?;
-    sync_setting(root, at, key, value);
+    // The launcher's own file for Vodka speaks Larp's words: given to the others as Larp's would be.
+    sync_setting(root, if at == VODKA_KEPT { "larp" } else { at }, key, value);
     Ok(())
 }
 
@@ -4442,4 +4496,41 @@ fn an_option_is_shared_with_the_engines_whose_list_has_it_under_their_key() {
     assert_eq!(got["pad_a"], ["larp"]);
     assert_eq!(got["language"], ["larp", "mandy"]);
     assert_eq!(got["trainer"], ["larp"]);
+}
+
+#[cfg(test)]
+#[test]
+fn vodka_alone_keeps_what_it_takes_at_its_start_in_the_launchers_own_file() {
+    let root = std::env::temp_dir().join(format!("cta-vodka-alone-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("vodka/bin")).unwrap();
+    fs::create_dir_all(root.join("vodka/data/7952987A")).unwrap();
+    fs::write(root.join("vodka/bin/vodka.exe"), b"v").unwrap();
+    let own = "[picture]\n; Window mode. How the window is shown.\n; Values: default, borderless, windowed. Takes effect at the next start.\ndisplay_mode = default\n";
+    fs::write(root.join("vodka/data/7952987A/settings.ini"), own).unwrap();
+    // No Larp on this PC: the resolution and the rest are listed all the same, from the launcher's own file.
+    let keys: Vec<String> = engine_list(&root, "vodka").into_iter().map(|s| s.key).collect();
+    for k in ["resolution", "ultrawide_interface", "hdr_paper_white", "weather_fix"] {
+        assert!(keys.contains(&k.to_string()), "{k} in {keys:?}");
+    }
+    assert!(vodka_passed(&root).is_empty());
+    // A change goes to that file, never to Vodka's own, and is passed at the next start.
+    assert_eq!(holder(&root, "vodka", "resolution"), VODKA_KEPT);
+    set_engine_setting(&root, holder(&root, "vodka", "resolution"), "resolution", "2560x1440").unwrap();
+    assert_eq!(vodka_passed(&root), [("LARP_RESOLUTION", "2560x1440".to_string())]);
+    assert!(!fs::read_to_string(root.join("vodka/data/7952987A/settings.ini")).unwrap().contains("resolution"));
+    assert_eq!(engine_list(&root, "vodka").into_iter().find(|s| s.key == "resolution").map(|s| s.value).as_deref(), Some("2560x1440"));
+    // What its own launcher was set to comes with an import: what the list holds, nothing else.
+    let theirs = [("resolution".to_string(), "1920x1080".to_string()), ("ultrawide_interface".to_string(), "on".to_string()), ("resolution".to_string(), "12x7".to_string())];
+    assert_eq!(vodka_take_passed(&root, &theirs), 2);
+    assert_eq!(vodka_passed(&root), [("LARP_RESOLUTION", "1920x1080".to_string()), ("LARP_ULTRAWIDE", "1".to_string())]);
+    // With Larp installed its file is the one: the launcher's own is left alone, an import writes nothing.
+    fs::create_dir_all(root.join("larp/bin")).unwrap();
+    fs::create_dir_all(root.join("larp/data/7952987A")).unwrap();
+    fs::write(root.join("larp/bin/larp.exe"), b"l").unwrap();
+    fs::write(root.join("larp/data/7952987A/settings.ini"), "[picture]\n; Resolution. Output size.\n; Values: default, 3840x2160, 2560x1440. Takes effect at the next start.\nresolution = 3840x2160\n").unwrap();
+    assert_eq!(holder(&root, "vodka", "resolution"), "larp");
+    assert_eq!(vodka_take_passed(&root, &theirs), 0);
+    assert_eq!(vodka_passed(&root), [("LARP_RESOLUTION", "3840x2160".to_string())]);
+    let _ = fs::remove_dir_all(&root);
 }

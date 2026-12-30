@@ -82,6 +82,9 @@ pub struct Find {
     pub keys_file: Option<PathBuf>,
     /// The console its own launcher started it as, when it says one: its shader cache was made for it.
     pub console: Option<String>,
+    /// What its own launcher passes it at a start and its file does not keep (Vodka's resolution), in our keys.
+    #[serde(skip)]
+    pub passed: Vec<(String, String)>,
 }
 
 /// What a look found, and whether it stopped short of the common folders' end.
@@ -167,6 +170,9 @@ struct Seed {
     home: Option<PathBuf>,
     /// The console its own launcher started it as (`launch.console`): `series-s` or `series-x`.
     console: Option<String>,
+    /// What its own launcher passes it at a start and its settings file does not keep (Vodka's
+    /// resolution and ultrawide interface), as our settings name them.
+    passed: Vec<(String, String)>,
 }
 
 /// The places named for one engine, in the order they are read (the common folders apart).
@@ -183,7 +189,7 @@ fn seeds(engine: &str, root: &Path, p: &Places) -> Vec<Seed> {
             let data = named(&config["paths"]["dataDir"]).or_else(|| home.as_ref().map(|h| h.join("data")));
             let cache = named(&config["paths"]["cacheDir"]).or_else(|| home.as_ref().map(|h| h.join("cache")));
             let console = console_of(&config);
-            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: None, home: home.clone(), console: console.clone() };
+            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: None, home: home.clone(), console: console.clone(), passed: Vec::new() };
             if let Some(h) = &home {
                 if let Some(t) = mandy::theirs_of(&config, h, None) {
                     out.push(at(t.bin));
@@ -201,7 +207,14 @@ fn seeds(engine: &str, root: &Path, p: &Places) -> Vec<Seed> {
             let cache = named(&config["paths"]["cacheDir"]).or_else(|| home.as_ref().map(|h| h.join("cache")));
             let keys = named(&config["paths"]["bindings"]);
             let console = console_of(&config);
-            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: keys.clone(), home: None, console: console.clone() };
+            let mut passed: Vec<(String, String)> = Vec::new();
+            if let Some(r) = config["launch"]["resolution"].as_str().filter(|r| r.split_once('x').is_some_and(|(w, h)| w.parse::<u32>().is_ok() && h.parse::<u32>().is_ok())) {
+                passed.push(("resolution".into(), r.into()));
+            }
+            if let Some(u) = config["launch"]["ultrawide"].as_bool() {
+                passed.push(("ultrawide_interface".into(), if u { "on" } else { "off" }.into()));
+            }
+            let at = |folder: PathBuf| Seed { folder, from: "theirs", data: data.clone(), cache: cache.clone(), keys: keys.clone(), home: None, console: console.clone(), passed: passed.clone() };
             if let Some(exe) = named(&config["paths"]["larpExe"]).or_else(|| named(&config["paths"]["vodkaExe"])) {
                 out.extend(exe.parent().map(|d| at(d.to_path_buf())));
             }
@@ -212,7 +225,7 @@ fn seeds(engine: &str, root: &Path, p: &Places) -> Vec<Seed> {
             // Its launcher keeps each version in a folder of its own (`launcher\versions\<tag>`), its data and cache beside.
             if let Some(h) = p.local.as_ref().map(|l| l.join(BOGDY_HOME)).filter(|h| h.is_dir()) {
                 if let Some((dir, _)) = bogdy::theirs_in(&h) {
-                    out.push(Seed { folder: dir, from: "theirs", data: Some(h.join("data")), cache: Some(h.join("bogdy-cache")), keys: None, home: Some(h), console: None });
+                    out.push(Seed { folder: dir, from: "theirs", data: Some(h.join("data")), cache: Some(h.join("bogdy-cache")), keys: None, home: Some(h), console: None, passed: Vec::new() });
                 }
             }
             out.extend(by_name(&["victory bogdy", "victorybogdy", "bogdy"]).into_iter().map(|folder| Seed { folder, from: "theirs", ..Seed::default() }));
@@ -381,6 +394,7 @@ fn find_at(engine: &str, seed: &Seed, root: &Path, p: &Places) -> Option<Find> {
         cache_dir,
         keys_file,
         console: seed.console.clone(),
+        passed: seed.passed.clone(),
     })
 }
 
@@ -601,6 +615,10 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
         if fs::copy(&from, &to).is_ok() {
             brought.push(word);
         }
+    }
+    // What Vodka's own launcher passed it at a start (its resolution): kept by ours on a PC without Larp.
+    if f.engine == "vodka" && backend::vodka_take_passed(root, &f.passed) > 0 && !brought.contains(&"settings") {
+        brought.push("settings");
     }
     // 4. The shader cache, by each engine's rule: Mandy's copied when small, else used where it is;
     // VIctory Bogdy's run reads its own launcher's where it is; Larp's and Vodka's copied when small.
