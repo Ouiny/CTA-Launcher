@@ -95,12 +95,12 @@ fn put(at: &Path, v: &Value) -> Result<(), String> {
 
 /// Leaves the request where the mod reads it, before the game starts. Any older request of either
 /// kind is taken away first, so that a start never does what an earlier one asked.
-pub fn prepare(root: &Path, engine: &str, ask: &Ask, player: &str, relay: &str) -> Result<(), String> {
+pub fn prepare(root: &Path, engine: &str, ask: &Ask, player: &str, relay: &str, mods: u32) -> Result<(), String> {
     let dir = stuff(root, engine).ok_or("Menyoo Online n'est pas installé (ou pas activé) sur ce moteur.")?;
     clear(root, engine);
     let now = chrono::Utc::now().timestamp().max(0);
     match ask {
-        Ask::Host { story, most } => put(&dir.join("cta_host.json"), &json!({"schema": 1, "mode": if *story { "story" } else { "free" }, "name": name(player), "max_players": most, "relay": relay})),
+        Ask::Host { story, most } => put(&dir.join("cta_host.json"), &json!({"schema": 1, "mode": if *story { "story" } else { "free" }, "name": name(player), "max_players": most, "relay": relay, "mods": tag(mods)})),
         Ask::Server(a) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "dedicated", "server_name": "", "address": a, "room_code": "", "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": "", "created_unix": now})),
         Ask::Join(c) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "room_code", "server_name": "", "address": "", "room_code": c, "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": relay, "created_unix": now})),
     }
@@ -134,7 +134,32 @@ pub fn session(root: &Path, engine: &str, pid: u32, now: i64) -> Option<Value> {
 
 /// For the page: on which engines the mod is there.
 pub fn info(root: &Path) -> Value {
-    json!({"type": "online_info", "engines": ENGINES.iter().filter(|e| stuff(root, e).is_some()).collect::<Vec<_>>()})
+    let engines: Vec<&str> = ENGINES.iter().copied().filter(|e| stuff(root, e).is_some()).collect();
+    let mods: serde_json::Map<String, Value> = engines.iter().map(|e| (e.to_string(), json!(shared(&crate::modsx::loaded(root, e, false, false))))).collect();
+    json!({"type": "online_info", "engines": engines, "mods": mods, "shared": SHARED.iter().map(|i| crate::modsx::name_of(i)).collect::<Vec<_>>()})
+}
+
+/// The mods that change the game for everyone in a session, so that a guest must have those of its creator. Each has
+/// its bit, in this order, in the number a session's title carries: the list only grows at its end.
+pub const SHARED: [&str; 10] = ["kerosene", "palmline", "vise-menu", "bogdymenu", "homestead", "modmee", "no-honor", "vicky-love", "mandy-love", "love-swap"];
+/// The bit of a mod the launcher does not know: a guest is told, nothing can be compared.
+pub const OTHERS: u32 = 1 << 15;
+/// What never counts: the loaders, what only the player sees or hears (the owner's rule), the mod of the sessions itself.
+const OWN: [&str; 4] = ["vicehook", "vise", "drivehud", "spotify-radio"];
+
+/// The number of the mods an engine loads that a session's guests must have too.
+pub fn shared(on: &[(String, crate::modsx::Kind)]) -> u32 {
+    let ours = format!("file:{}", MOD.to_ascii_lowercase());
+    on.iter().fold(0, |m, (id, _)| match SHARED.iter().position(|s| s == id) {
+        Some(i) => m | 1 << i,
+        None if OWN.contains(&id.as_str()) || *id == ours => m,
+        None => m | OTHERS,
+    })
+}
+
+/// That number as a session's title carries it: nothing without any.
+pub fn tag(mods: u32) -> String {
+    if mods == 0 { String::new() } else { format!("{:x}", mods & 0xffff) }
 }
 
 /// The sessions a relay's answer lists (`MYRL` v1, `MasterServers`, kind 24): the group's dedicated servers and the rooms
@@ -291,18 +316,18 @@ mod tests {
     #[test]
     fn a_request_is_left_for_the_mod_and_an_older_one_never_stays() {
         let root = scratch("ask");
-        assert!(prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "Ouiny", "").is_err(), "no mod, no request");
-        assert!(prepare(&root, "mandy", &Ask::Join("UDR-4ZK".into()), "Ouiny", "").is_err(), "Mandy has its own online");
+        assert!(prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "Ouiny", "", 0).is_err(), "no mod, no request");
+        assert!(prepare(&root, "mandy", &Ask::Join("UDR-4ZK".into()), "Ouiny", "", 0).is_err(), "Mandy has its own online");
         let mods = root.join("vodka").join("mods");
         fs::create_dir_all(&mods).unwrap();
         fs::write(mods.join(MOD), b"x").unwrap();
         assert_eq!(info(&root)["engines"], json!(["vodka"]));
         let dir = stuff(&root, "vodka").unwrap();
-        prepare(&root, "vodka", &Ask::Host { story: true, most: 4 }, "Ou\"iny", "203.0.113.10:27019").unwrap();
+        prepare(&root, "vodka", &Ask::Host { story: true, most: 4 }, "Ou\"iny", "203.0.113.10:27019", 0x8011).unwrap();
         let h: Value = serde_json::from_slice(&fs::read(dir.join("cta_host.json")).unwrap()).unwrap();
-        assert_eq!(h["relay"].as_str(), Some("203.0.113.10:27019"));
+        assert_eq!(h["relay"].as_str(), Some("203.0.113.10:27019")); assert_eq!(h["mods"].as_str(), Some("8011"), "the mods its guests must have");
         assert_eq!((h["schema"].as_u64(), h["mode"].as_str(), h["name"].as_str(), h["max_players"].as_u64()), (Some(1), Some("story"), Some("Ou\"iny"), Some(4)));
-        prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "", "203.0.113.10:27019").unwrap();
+        prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "", "203.0.113.10:27019", 0).unwrap();
         assert!(!dir.join("cta_host.json").exists(), "the request to host is gone when one to join is made");
         let j: Value = serde_json::from_slice(&fs::read(dir.join("auto_join.json")).unwrap()).unwrap();
         assert_eq!((j["schema"].as_u64(), j["mode"].as_str(), j["room_code"].as_str(), j["display_name"].as_str()), (Some(1), Some("room_code"), Some("UDR-4ZK"), Some("Player")));
@@ -311,7 +336,7 @@ mod tests {
         for k in ["server_name", "address", "password", "player_uid", "character_model_hash", "relay_addr"] {
             assert!(j[k].is_string(), "{k}");
         }
-        prepare(&root, "vodka", &Ask::Server("203.0.113.10:27025".into()), "Ouiny", "").unwrap();
+        prepare(&root, "vodka", &Ask::Server("203.0.113.10:27025".into()), "Ouiny", "", 0).unwrap();
         let j: Value = serde_json::from_slice(&fs::read(dir.join("auto_join.json")).unwrap()).unwrap();
         assert_eq!((j["mode"].as_str(), j["address"].as_str(), j["room_code"].as_str()), (Some("dedicated"), Some("203.0.113.10:27025"), Some("")));
         clear(&root, "vodka");
@@ -320,6 +345,18 @@ mod tests {
     }
 
 #[test]
+    fn the_mods_a_session_asks_of_its_guests() {
+        use crate::modsx::Kind;
+        let on = |l: &[&str]| l.iter().map(|i| (i.to_string(), Kind::Unknown)).collect::<Vec<_>>();
+        assert_eq!(shared(&on(&["vicehook", "vise", "drivehud", "spotify-radio", "file:menyoodx12.dll"])), 0, "loaders, what only the player sees or hears, the mod itself");
+        assert_eq!(tag(0), "", "nothing in the title without any");
+        assert_eq!(shared(&on(&["kerosene", "homestead", "drivehud"])), 0b1_0001);
+        assert_eq!(tag(shared(&on(&["kerosene", "homestead", "file:other.asi"]))), "8011", "an unknown mod has its own bit");
+        assert_eq!(SHARED[..10], ["kerosene", "palmline", "vise-menu", "bogdymenu", "homestead", "modmee", "no-honor", "vicky-love", "mandy-love", "love-swap"], "the bits never move");
+        assert!(format!("CTA story 4 +{}", tag(0xffff)).len() <= 24, "the title fits what a session allows");
+    }
+
+    #[test]
     fn a_relays_list() {
         // One dedicated server (no code, an address) and one room (a code, no address), then a cut answer.
         let entry = |id: u64, code: &[u8; 6], flags: u16, players: u16, most: u16, parts: [&str; 6]| {

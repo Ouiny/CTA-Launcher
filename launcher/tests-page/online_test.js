@@ -89,4 +89,22 @@ ok(sent.some(m=>(m.cmd||m.type)==="online_list"),"asked while a game runs: "+J(s
 R("delete S.display.online_server;MUL=null;rebuild()");ok(J(mu())===J(["mu_nosrv","mu_set"]),"no server kept: "+J(mu()));
 clear();R(row("mu_set")+".act()");host({type:"online_clip",for:"vodka",kind:"server",value:"203.0.113.10:27025"});
 ok(R("S.display.online_server")==="203.0.113.10:27025"&&!sent.some(m=>(m.cmd||m.type)==="launch")&&sent.some(m=>(m.cmd||m.type)==="online_list"),"kept from the tab, nothing started: "+J(sent));
+// The mods of a session's creator: a guest must have those that change the game (the owner's rule).
+const NAMES=["Kerosene","Palmline","VISE Menu","BogdyMenu","Homestead","Modmee Character Editor","No Honor","Vicky Love","Mandy Love","Vicky Love / Mandy Love"];
+host({type:"online_info",engines:["vodka"],mods:{vodka:0},shared:NAMES});
+host({type:"online_list",relay:"203.0.113.10:27019",ok:true,rows:[{dedicated:true,code:"",address:"203.0.113.10:27025",name:"CTA",host:"Dedicated",about:"",players:1,max:8,password:false},
+  {dedicated:false,code:"UDR4ZK",address:"",name:"CTA story 2 +8011",host:"Lou",about:"",players:1,max:2,password:false}]});
+ok(/Histoire à 2 · 1\/2/.test(R(row("mu_s1")+".val()")),"the title read with its mods: "+R(row("mu_s1")+".val()"));
+ok(J(R('muNeed(MUL.rows[1],"vodka")'))===J({need:["Kerosene","Homestead"],miss:["Kerosene","Homestead"],others:true}),"what it asks: "+J(R('muNeed(MUL.rows[1],"vodka")')));
+ok(J(R('muNeed(MUL.rows[0],"vodka")'))===J({need:[],miss:[],others:false}),"the permanent server asks nothing");
+clear();R(row("mu_s1")+".act()");ok(E("ask").classList._s.has("show")&&E("a-title").textContent==="Il te manque des mods"&&/Kerosene, Homestead/.test(E("a-text").textContent),"told what is missing: "+E("a-text").textContent);
+R("askEnd(true)");ok(!sent.some(m=>(m.cmd||m.type)==="launch")&&R("SECS[sec].tab")==="mods","nothing starts, the Mods tab opens: "+J(sent)+" "+R("SECS[sec].tab"));
+// Its code copied goes by the same rule.
+R("sec=SECS.findIndex(s=>s.id==='multi')");clear();host({type:"online_clip",for:"vodka",kind:"code",value:"UDR-4ZK"});
+ok(E("a-title").textContent==="Il te manque des mods","the same from its code");R("askEnd(false)");ok(!sent.some(m=>(m.cmd||m.type)==="launch"),"nothing started");
+// With them, the guest goes in; the mods nobody knows are only told.
+host({type:"online_info",engines:["vodka"],mods:{vodka:0x13},shared:NAMES});
+clear();R(row("mu_s1")+".act()");ok(E("a-title").textContent!=="Il te manque des mods"&&/Avec : Kerosene, Homestead/.test(E("a-text").textContent)&&/ne connaît pas/.test(E("a-text").textContent),"asked with what it has: "+E("a-text").textContent);
+R("askEnd(true)");l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};ok(l.online&&l.online.do==="join"&&l.online.code==="UDR4ZK","joined: "+J(l.online));
+host({type:"finished",code:0,seconds:10});
 console.log(bad.length?bad.join("\n"):"NO PROBLEMS");

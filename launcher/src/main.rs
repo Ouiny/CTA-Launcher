@@ -1667,7 +1667,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 // An older request never stays for a start that asks nothing.
                 online::clear(&root, which);
                 if let Some((ask, player)) = &together {
-                    if let Err(e) = online::prepare(&root, which, ask, player, &online::server(v["online"]["relay"].as_str().unwrap_or("")).unwrap_or_default()) {
+                    if let Err(e) = online::prepare(&root, which, ask, player, &online::server(v["online"]["relay"].as_str().unwrap_or("")).unwrap_or_default(),
+                                                     online::shared(&modsx::loaded(&root, which, false, false))) {
                         RUNNING.store(false, Ordering::SeqCst);
                         error(&proxy, e);
                         return send(&proxy, json!({"type": "idle"}));

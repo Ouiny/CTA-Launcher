@@ -1626,6 +1626,8 @@ html[data-motion="none"] .rkimg img{transition:none}
 .muhead span::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--tx3)}
 .muhead span.up::before{background:var(--ok)}
 .muhead span.down{color:var(--warn)}
+.muhead span.plain::before{display:none}
+.muc p.muwarn{color:var(--warn)}
 .muhead span.down::before{background:var(--warn)}
 .mugrid{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:1.2rem}
 .muc{display:flex;flex-direction:column;gap:.6rem;min-width:0;padding:1.1rem 1.2rem 1.15rem;border-radius:var(--r-card);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer;scroll-margin:3.4rem 0 1.6rem}
@@ -7989,13 +7991,23 @@ Object.assign(I18N.es,{onServer:"Unirse al servidor del grupo",onHost:"Crear una
 /* end lot online */
 /* lot multi: the Multijoueur tab, shown once an engine has Menyoo Online. The group's sessions as its relay lists them (its dedicated server, the rooms hosted from a
    launcher), one to make, one to join. MUL: the relay's last answer. */
-let MUL=null,MUAT=0,MUSAVE=false;
+let MUL=null,MUAT=0,MUSAVE=false,ONMODS={},ONSHARED=[];
 TABS.splice(TABS.indexOf("eng")+1,0,"multi");TABOF.multi="multi";TABN.multi="muTab";
 const muEng=()=>{const e=engChosen();return ONENG.includes(e)?e:ONENG[0]||"";};
-const muTitle=n=>({"CTA free":T("muFree"),"CTA story 2":T("muStory",2),"CTA story 4":T("muStory",4)})[n]||n;
+// A session's title as our build of the mod writes it: what it is, then the number of the mods its guests must have
+// (a bit each, in the launcher's own order; the last for mods the launcher does not know).
+const muParse=n=>{const m=/^(CTA (?:free|story [24]))(?: \+([0-9a-f]{1,4}))?$/.exec(n||"");return m?{what:m[1],mods:parseInt(m[2]||"0",16)}:{what:n||"",mods:0};};
+const muTitle=n=>{const w=muParse(n).what;return ({"CTA free":T("muFree"),"CTA story 2":T("muStory",2),"CTA story 4":T("muStory",4)})[w]||w;};
+const muNames=k=>ONSHARED.filter((n,i)=>k>>i&1);
+// What a session asks of the one who joins on engine e: its creator's mods, those missing there, whether some are unknown.
+function muNeed(x,e){const k=x.dedicated?0:muParse(x.name).mods,mine=ONMODS[e]||0;return {need:muNames(k),miss:muNames(k&~mine),others:!!(k&0x8000)};}
+const muKey=c=>String(c||"").replace(/[^0-9a-z]/gi,"").toUpperCase();
 function muAsk(force){const r=onRelay();if(!r||(!force&&Date.now()-MUAT<2500))return;MUAT=Date.now();post("online_list",{relay:r});}
-function muJoin(x){const e=muEng();if(!e)return SND.no();if(x.password){STK=null;$("status").textContent=T("muLocked");return SND.no();}
-  ask(T("onJoinAsk"),T("muJoinText",x.dedicated?x.name:x.host,engName(e)),T("onJoinYes"),()=>onGo(e,x.dedicated?{do:"server",address:x.address}:{do:"join",code:x.code}),T("askNo"),null,0);}
+function muJoin(x,on){const e=on||muEng();if(!e)return SND.no();if(x.password){STK=null;$("status").textContent=T("muLocked");return SND.no();}
+  const n=muNeed(x,e);
+  // The owner's rule: a mod that changes the game at the creator's must be at the guest's. Nothing starts without them.
+  if(n.miss.length)return ask(T("muMissT"),T("muMissText",x.host||"?",n.miss.join(", "),engName(e)),T("muMissGo"),()=>goTab("mods"),T("askNo"),null,0);
+  ask(T("onJoinAsk"),T("muJoinText",x.dedicated?x.name:x.host,engName(e))+(n.need.length?"\n"+T("muWith",n.need.join(", ")):"")+(n.others?"\n"+T("muOthers"):""),T("onJoinYes"),()=>onGo(e,x.dedicated?{do:"server",address:x.address}:{do:"join",code:x.code}),T("askNo"),null,0);}
 function muRows(){const e=muEng(),srv=(S&&S.display&&S.display.online_server)||"",r=[];
   if(!e)return [{id:"mu_nomod",info:true,label:T("muNoMod"),about:T("muNoModAbout"),val:()=>""}];
   if(!srv)return [{id:"mu_nosrv",info:true,label:T("muNoSrv"),about:T("muNoSrvAbout"),val:()=>""},
@@ -8015,6 +8027,9 @@ setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi")muAsk();},3000);
 {const h=window.host;window.host=m=>{
   if(m&&m.type==="online_list"){if(m.relay!==onRelay())return;const was=JSON.stringify(MUL&&[MUL.ok,MUL.rows]);MUL=m;if(was!==JSON.stringify([m.ok,m.rows])&&!ASK)rebuild();return;}
   // The group's server kept from this tab: nothing starts, the list is asked.
+  if(m&&m.type==="online_info"){ONMODS=m.mods||{};ONSHARED=m.shared||[];}
+  // A code copied that is one of the listed sessions: the same rule as from its card.
+  if(m&&m.type==="online_clip"&&!MUSAVE&&m.kind==="code"){const x=((MUL&&MUL.rows)||[]).find(r=>!r.dedicated&&muKey(r.code)===muKey(m.value));if(x&&muNeed(x,m.for).miss.length)return muJoin(x,m.for);}
   if(m&&m.type==="online_clip"&&MUSAVE){MUSAVE=false;if(m.kind==="server"){S.display.online_server=m.value;post("save");SND.pick();MUL=null;rebuild();return muAsk(true);}
     STK=null;$("status").textContent=T("muNoAddr");return SND.no();}
   h(m);if(m&&m.type==="online_info")rebuild();};}
@@ -8056,7 +8071,7 @@ function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll
   if(has("mu_nomod")||has("mu_nosrv")){const r=s.rows[0],e=vEl("div","muempty",null,box);vEl("b","",txt(r.label),e);vEl("span","",txt(r.about),e);
     if(has("mu_set")){const l=vFocus(vEl("div","muline",null,box),at("mu_set"));vEl("span","",T("muSet"),l);vEl("em","",T("onJoinV"),l);vBlock("more",[at("mu_set")],1);V.start="more";}return;}
   // To create: what each is, how many it takes.
-  head(T("muGCreate"));const g=vEl("div","mugrid",null,box),mk=[];
+  const own=muNames(ONMODS[muEng()]||0);head(T("muGCreate"),own.length?["plain",T("muGuests",own.join(", "))]:null);const g=vEl("div","mugrid",null,box),mk=[];
   [["mu_story2","muStory",2,"muStoryD",2],["mu_story4","muStory",4,"muStoryD",4],["mu_free","muFree",0,"muFreeD",8]].forEach(([id,name,n,about,most])=>{const i=at(id);if(i<0)return;
     const d=vFocus(vEl("div","muc",null,g),i);d._mu=1;vEl("b","",T(name,n),d);vEl("p","",T(about),d);muPips(d,0,most,T(n?"muSeats":"muSeatsMax",most));vEl("div","mubtn",T("muHostBtn"),d);mk.push(i);});
   // The group's sessions: its permanent server first, then the rooms its members host.
@@ -8065,17 +8080,24 @@ function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll
   if(L.length){const gl=vEl("div","mugrid",null,box);if(gl.style&&gl.style.setProperty)gl.style.setProperty("--n",cols);
     L.forEach((x,k)=>{const i=at("mu_s"+k);if(i<0)return;const d=vFocus(vEl("div","muc"+(x.dedicated?" ded":""),null,gl),i);d._mu=1;
       vEl("b","",x.dedicated?x.name:(x.host||"?"),d);vEl("small","",x.dedicated?T("muDed"):muTitle(x.name)+(x.password?" · "+T("muPw"):""),d);vEl("p","",x.dedicated?T("muDedShort"):T("muCode",x.code),d);
-      muPips(d,x.players,x.max);vEl("div","mubtn",T("onJoinYes"),d);ids.push(i);});}
+      const n=muNeed(x,muEng());if(n.miss.length)vEl("p","muwarn",T("muMiss",n.miss.join(", ")),d);else if(n.need.length||n.others)vEl("p","",[n.need.length?T("muWith",n.need.join(", ")):"",n.others?T("muOthers"):""].filter(Boolean).join(" "),d);
+      muPips(d,x.players,x.max);vEl("div","mubtn",T(n.miss.length?"muMissBtn":"onJoinYes"),d);ids.push(i);});}
   else{const e=vEl("div","muempty",null,box);vEl("b","",T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),e);vEl("span","",T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),e);}
   const c=at("mu_code"),l=vFocus(vEl("div","muline",null,box),c);vEl("span","",T("onJoin"),l);vEl("em","",T("onJoinV"),l);
   vBlock("create",mk,3,{down:ids.length?"list":"more"});if(ids.length)vBlock("list",ids,cols,{up:"create",down:"more"});vBlock("more",[c],1,{up:ids.length?"list":"create"});
   V.start=ids.length?"list":"create";V.fill=()=>ROWEL.forEach(d=>{if(d&&d._mu)d.classList.toggle("dis",!!RUN);});}
 Object.assign(I18N.fr,{muStoryD:"Le mode histoire en coopération.",muFreeD:"Le monde ouvert, avec circulation et piétons.",muHostBtn:"Créer la session",muUp:"Relais du groupe en ligne",muPw:"mot de passe",
-  muDedShort:"Le monde du groupe, toujours allumé.",muSeats:"{0} joueurs",muSeatsMax:"jusqu'à {0} joueurs",muCode:"Code {0}"});
+  muDedShort:"Le monde du groupe, toujours allumé.",muWith:"Avec : {0}.",muMiss:"Il te manque : {0}.",muMissBtn:"Mods manquants",muOthers:"Son créateur a aussi des mods que le launcher ne connaît pas.",
+  muMissT:"Il te manque des mods",muMissText:"{0} joue avec des mods qui changent le jeu : tu dois les avoir aussi pour entrer.\nIl te manque sur {2} : {1}.\nInstalle-les depuis l'onglet Mods, puis reviens.",muMissGo:"Voir les mods",
+  muGuests:"Tes invités devront avoir : {0}",muSeats:"{0} joueurs",muSeatsMax:"jusqu'à {0} joueurs",muCode:"Code {0}"});
 Object.assign(I18N.en,{muStoryD:"The story mode in co-op.",muFreeD:"The open world, with traffic and pedestrians.",muHostBtn:"Create the session",muUp:"The group's relay is online",muPw:"password",
-  muDedShort:"The group's world, always on.",muSeats:"{0} players",muSeatsMax:"up to {0} players",muCode:"Code {0}"});
+  muDedShort:"The group's world, always on.",muWith:"With: {0}.",muMiss:"You are missing: {0}.",muMissBtn:"Missing mods",muOthers:"Its creator also has mods the launcher does not know.",
+  muMissT:"You are missing mods",muMissText:"{0} plays with mods that change the game: you need them too to get in.\nMissing on {2}: {1}.\nInstall them from the Mods tab, then come back.",muMissGo:"See the mods",
+  muGuests:"Your guests will need: {0}",muSeats:"{0} players",muSeatsMax:"up to {0} players",muCode:"Code {0}"});
 Object.assign(I18N.es,{muStoryD:"El modo historia en cooperativo.",muFreeD:"El mundo abierto, con tráfico y peatones.",muHostBtn:"Crear la sesión",muUp:"Relé del grupo en línea",muPw:"contraseña",
-  muDedShort:"El mundo del grupo, siempre encendido.",muSeats:"{0} jugadores",muSeatsMax:"hasta {0} jugadores",muCode:"Código {0}"});
+  muDedShort:"El mundo del grupo, siempre encendido.",muWith:"Con: {0}.",muMiss:"Te falta: {0}.",muMissBtn:"Faltan mods",muOthers:"Su creador también tiene mods que el launcher no conoce.",
+  muMissT:"Te faltan mods",muMissText:"{0} juega con mods que cambian el juego: también los necesitas para entrar.\nTe falta en {2}: {1}.\nInstálalos desde la pestaña Mods y vuelve.",muMissGo:"Ver los mods",
+  muGuests:"Tus invitados necesitarán: {0}",muSeats:"{0} jugadores",muSeatsMax:"hasta {0} jugadores",muCode:"Código {0}"});
 /* end lot multi */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
