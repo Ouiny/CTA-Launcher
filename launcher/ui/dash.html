@@ -1650,6 +1650,10 @@ html[data-motion="none"] .rkimg img{transition:none}
 .muline{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:1.2rem;padding:.8rem 1.2rem;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer;font:600 1.08rem var(--display);color:var(--tx2)}
 .muline em{font-style:normal;color:var(--tx3);font-weight:500}
 .muline.on{background:var(--fill2);color:var(--tx1)}
+/* lot invite: what A does for a friend, at the end of his name */
+.finv{margin-left:auto;flex:none;padding:.18rem .8rem;border-radius:2rem;border:1px solid var(--mango);font:600 .92rem/1.3 var(--display);font-style:normal;color:var(--foam);cursor:pointer}
+.fl.cur .finv:not(.done){background:linear-gradient(100deg,var(--mango),var(--flamingo));color:var(--on-grad);border-color:transparent}.finv.done{border-color:transparent;color:var(--faint);cursor:default}
+/* end lot invite: what A does */
 </style>
 </head>
 <body>
@@ -1735,7 +1739,7 @@ html[data-motion="none"] .rkimg img{transition:none}
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-later" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/></symbol>
-  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/></symbol>
+  <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.4-4 3-6 6.5-6s6.1 2 6.5 6"/><path d="M18.5 8v6M15.5 11h6"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/></symbol>
 </defs></svg>
 <script>
 const $=id=>document.getElementById(id);
@@ -8099,6 +8103,93 @@ Object.assign(I18N.es,{muStoryD:"El modo historia en cooperativo.",muFreeD:"El m
   muMissT:"Te faltan mods",muMissText:"{0} juega con mods que cambian el juego: también los necesitas para entrar.\nTe falta en {2}: {1}.\nInstálalos desde la pestaña Mods y vuelve.",muMissGo:"Ver los mods",
   muGuests:"Tus invitados necesitarán: {0}",muSeats:"{0} jugadores",muSeatsMax:"hasta {0} jugadores",muCode:"Código {0}"});
 /* end lot multi */
+/* lot invite: Discord friends and the online session. In the friends' window, A on a friend invites him to the session that runs, or asks to join
+   his; what a friend sends, and an invitation accepted in Discord itself, come here as questions. INVS: what was sent to each friend, for a minute.
+   INVQ: what waits for the player's answer. INVJ: the session being looked for in the relay's list before it is joined. */
+let INVS={},INVQ=[],INVJ=null,INVASK=null,INVCUR=null,INVLAST=null,INVOPEN=false;
+const invName=id=>((FR.items||[]).find(x=>x.id===String(id))||{}).name||"";
+// A session runs that a friend can be let into: it has a code, or it is the group's server.
+const invLive=()=>!!(RUN&&ONS&&ONS.active&&(ONS.code||ONS.server)&&frOn());
+// What A does for a friend: "invite", "ask", or nothing.
+function invDo(it){if(!it||FR.state!=="ok"||!it.online)return "";const s=INVS[it.id];if(s&&Date.now()-s.at<60000)return "";
+  if(invLive())return ONS.max&&ONS.players>=ONS.max?"":"invite";
+  return !RUN&&it.party&&it.party[0]<it.party[1]&&muEng()?"ask":"";}
+function invGo(it,w){INVS[it.id]={what:w,at:Date.now()};SND.pick();post(w==="ask"?"friends_ask":"friends_invite",{id:it.id});draw();}
+{const f0=frItem;frItem=function(x){const r=f0(x),p=x.party,n=v=>Number.isInteger(v)&&v>0;r.party=Array.isArray(p)&&n(p[0])&&n(p[1])?[p[0],p[1]]:null;return r;};}
+{const l0=frLine;frLine=function(it){const t=l0(it);return it.online&&it.party?t+" · "+T("invIn",it.party[0],it.party[1]):t;};}
+// Each friend's line with what A does for him, or what was just sent to him.
+{const b0=frBody;frBody=function(){const h=b0();if(FR.state!=="ok")return h;
+  return h.replace(/(<div class="fl[^>]*data-i="(\d+)">[\s\S]*?)<\/b>/g,(m,a,i)=>{const it=FR.items[+i],w=invDo(it),s=INVS[it&&it.id],done=!w&&s&&Date.now()-s.at<60000;
+    return w?a+'<em class="finv" data-inv="'+i+'">'+kesc(T(w==="ask"?"invAsk":"invBtn"))+'</em></b>':done?a+'<em class="finv done">'+kesc(T(s.what==="ask"?"invAskD":"invBtnD"))+'</em></b>':m;});};}
+{const a0=frAct;frAct=function(){const it=FR.state==="ok"?FR.items[FRC]:null,w=invDo(it);return w?invGo(it,w):a0.apply(this,arguments);};}
+{const r0=xsRender;xsRender=function(){r0.apply(this,arguments);const l=$("xs-l");if(XS.kind!=="friends"||!l||!l.querySelectorAll)return;
+  l.querySelectorAll(".finv").forEach(b=>{if(b.dataset&&b.dataset.inv)b.onclick=ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();FRC=+b.dataset.inv;frAct();};});};}
+{const kl=keyLine;keyLine=function(){kl.apply(this,arguments);const w=XS.kind==="friends"&&invDo(FR.items[FRC]),a=$("h-a"),k=$("k-a"),p=k&&k.parentNode;
+  if(w&&a){a.textContent=T(w==="ask"?"invAsk":"invBtn");if(p&&p.style)p.style.display="";}};}
+{const n0=xsNav;xsNav=function(k){const r=n0.apply(this,arguments);if(XS.kind==="friends")keyLine();return r;};}
+// The ways to the friends while a session runs: the first line of the Multijoueur page, and the top bar's chip.
+{const r0=muRows;muRows=function(){const r=r0();if(invLive())r.push({id:"mu_inv",label:T("invRow"),about:T("invRowAbout"),val:()=>T("xsOnDiscord"),act:xsFriends});return r;};}
+{const v0=vMulti;vMulti=function(s,pg){v0.apply(this,arguments);const i=s.rows.findIndex(r=>r.id==="mu_inv"),n=V.blocks[0];if(i<0)return;
+  const box=$("mu-s"),l=vFocus(vEl("div","muline"),i);vEl("span","",T("invRow"),l);vEl("em","",T("xsOnDiscord"),l);if(box.insertBefore)box.insertBefore(l,box.firstChild);else box.appendChild(l);
+  V.blocks.unshift({k:"inv",ids:[i],cols:1,down:n?n.k:""});if(n)n.up="inv";V.start="inv";};}
+{const c0=xsChip;xsChip=function(){c0();const c=$("xsfchip");if(!c||!c.classList||!invLive())return;c.classList.add("on");c.classList.add("live");const t=T("invChip");if(c._t!==t){c._t=t;c.innerHTML="<i></i>"+kesc(t);}};}
+// Told outside the launcher too when the player is not in front of it.
+function invTell(t){STK=null;$("status").textContent=t;if(RUN||!padFocus())post("notice",{text:t});}
+// The next thing that waits, once nothing else is asked: a request to come in while the session runs, the rest out of the game.
+// In the game the question is put only once the player is in front of the launcher or of the quick menu: opening one of them ends any question.
+const invFree=()=>RUN?!!S&&!ASK&&!NEWS&&!CAP&&(OVER!=="none"||padFocus()):!xsBusy();
+function invNext(){if(INVJ||!INVQ.length||!invFree())return;const now=Date.now();
+  INVQ=INVQ.filter(q=>now-q.at<600000&&(!q.request||invLive()));const i=INVQ.findIndex(q=>q.request||!RUN);if(i<0)return;
+  const q=INVQ.splice(i,1)[0];if(XS.kind)xsClose(true);if(q.type==="discord_join")return invLook(q);
+  const yes=()=>{post("friends_answer",{id:q.id});};
+  ask(T(q.request?"invReqT":"invT"),T(q.request?"invReqText":"invText",q.name),T(q.request?"invReqYes":"invYes"),yes,T("askNo"));INVASK=ASK;INVCUR=q;}
+// The quick menu's way to the friends while a session runs.
+{const i=GUIDE.findIndex(g=>g.id==="home");GUIDE.splice(i+1,0,{id:"inv",icon:"friends",when:invLive,name:()=>T("invRow"),sub:()=>T("xsOnDiscord"),act:()=>{SND.open();INVOPEN=true;post("overlay",{mode:"home"});}});}
+// A session to join, by its code or the group's server: looked for in the relay's list first, for the same rule on mods as from its card.
+function invLook(q){if(!muEng())return invTell(T("muNoMod"));INVJ=q;if(!onRelay())return invFound();muAsk(true);setTimeout(()=>{if(INVJ===q)invFound(true);},2500);}
+function invFound(late){const q=INVJ,e=muEng();INVJ=null;if(!q)return;if(xsBusy()||RUN){INVQ.unshift(q);return;}
+  const L=!late&&MUL&&MUL.ok&&MUL.rows||[],srv=(S.display&&S.display.online_server)||"";
+  if(q.kind==="server"){const d=L.filter(r=>r.dedicated),x=d.find(r=>r.address===srv)||(d.length===1?d[0]:null)||(srv?{dedicated:true,address:srv,name:T("muDed")}:null);
+    return x?muJoin(x):invTell(T("invNoSrv"));}
+  const x=L.find(r=>!r.dedicated&&muKey(r.code)===muKey(q.code));if(x)return muJoin(x);
+  ask(T("onJoinAsk"),T("invJoinText",q.name||q.code,engName(e))+"\n"+T("invNoMods"),T("onJoinYes"),()=>onGo(e,{do:"join",code:q.code}),T("askNo"),null,0);}
+{const h=window.host;window.host=m=>{const was=invLive(),turn=!!m&&["overlay","running","finished"].includes(m.type),cut=turn&&ASK&&ASK===INVASK?INVCUR:null;
+  if(m&&m.type==="discord_ask"){INVQ=INVQ.filter(q=>q.id!==m.id);INVQ.push(Object.assign({},m,{at:Date.now()}));invTell(T(!m.request?"invText":RUN&&OVER==="none"?"invReqNote":"invReqText",m.name));return invNext();}
+  if(m&&m.type==="discord_ask_gone"){INVQ=INVQ.filter(q=>q.id!==m.id);if(ASK&&ASK===INVASK&&INVCUR.id===m.id){askEnd(false);invTell(said("Cette invitation n'est plus valable."));}return;}
+  if(m&&m.type==="discord_join"){const k=m.kind+(m.code||""),now=Date.now();if(INVLAST&&INVLAST.k===k&&now-INVLAST.at<15000)return;INVLAST={k,at:now};
+    INVQ.push(Object.assign({},m,{at:now}));if(RUN||!padFocus())invTell(T(RUN?"invLater":"invBack"));return invNext();}
+  if(m&&m.type==="friends_sent"){STK=null;if(m.error){delete INVS[m.id];$("status").textContent=said(m.error);SND.no();}
+    else $("status").textContent=T({invite:"invSent",ask:"invAsked",answer:"invLet"}[m.what]||"invSent",invName(m.id)||"?");return draw();}
+  h(m);
+  if(m&&m.type==="online_list"&&INVJ&&m.relay===onRelay())invFound();
+  // A menu opened or closed over the game ended the question: it is put again.
+  if(cut&&ASK!==INVASK&&!INVQ.includes(cut))INVQ.unshift(cut);
+  if(m&&m.type==="overlay"){if(XS.kind==="friends")xsClose(true);if(m.mode==="home"&&INVOPEN&&invLive())xsFriends();INVOPEN=false;}
+  if(was!==invLive()){INVS={};rebuild();}if(turn)invNext();};}
+setInterval(invNext,2000);
+ERRS.push(["Discord n'est pas joignable : relie ton compte dans Amis et vérifie que Discord est ouvert.","Discord cannot be reached: link your account in Friends and check that Discord is open.","No se puede contactar con Discord: vincula tu cuenta en Amigos y comprueba que Discord esté abierto."],
+  ["Ta session n'est pas encore annoncée à Discord : réessaie dans quelques secondes.","Your session is not announced to Discord yet: try again in a few seconds.","Tu sesión aún no se ha anunciado en Discord: inténtalo de nuevo en unos segundos."],
+  ["Discord n'a pas envoyé la demande.","Discord did not send the request.","Discord no envió la solicitud."],
+  ["Cette invitation n'est plus valable.","This invitation is no longer valid.","Esta invitación ya no es válida."]);
+Object.assign(I18N.fr,{invBtn:"Inviter",invBtnD:"Invité",invAsk:"Demander à rejoindre",invAskD:"Demande envoyée",invIn:"en session {0}/{1}",invChip:"Inviter un ami",
+  invRow:"Inviter un ami dans ta session",invRowAbout:"Choisis un ami Discord en ligne : il reçoit l'invitation dans son launcher et dans Discord.",
+  invSent:"Invitation envoyée à {0}.",invAsked:"Demande envoyée à {0} : attends sa réponse.",invLet:"{0} peut entrer : il doit encore accepter de son côté.",
+  invT:"Invitation Discord",invText:"{0} t'invite dans sa session.",invYes:"Voir la session",invReqT:"Demande Discord",invReqText:"{0} veut rejoindre ta session.",invReqYes:"Le laisser entrer",invReqNote:"{0} veut rejoindre ta session : appuie sur F2 pour répondre.",
+  invJoinText:"Session de « {0} ». {1} démarre et te fait entrer une fois en jeu.",invNoMods:"Elle n'est pas dans la liste de ton groupe : le launcher ne peut pas vérifier que tu as les mêmes mods.",
+  invNoSrv:"Cette invitation mène au serveur permanent d'un groupe : enregistre d'abord son adresse dans l'onglet Multijoueur.",invLater:"Invitation acceptée : ferme le jeu pour rejoindre la session.",invBack:"Invitation acceptée : reviens au launcher pour rejoindre la session."});
+Object.assign(I18N.en,{invBtn:"Invite",invBtnD:"Invited",invAsk:"Ask to join",invAskD:"Request sent",invIn:"in a session {0}/{1}",invChip:"Invite a friend",
+  invRow:"Invite a friend to your session",invRowAbout:"Choose a Discord friend who is online: the invitation reaches their launcher and Discord.",
+  invSent:"Invitation sent to {0}.",invAsked:"Request sent to {0}: wait for the answer.",invLet:"{0} can come in: they still have to accept on their side.",
+  invT:"Discord invitation",invText:"{0} invites you to their session.",invYes:"See the session",invReqT:"Discord request",invReqText:"{0} wants to join your session.",invReqYes:"Let them in",invReqNote:"{0} wants to join your session: press F2 to answer.",
+  invJoinText:"Session of \"{0}\". {1} starts and takes you in once in the game.",invNoMods:"It is not in your group's list: the launcher cannot check that you have the same mods.",
+  invNoSrv:"This invitation leads to a group's permanent server: keep its address in the Multiplayer tab first.",invLater:"Invitation accepted: close the game to join the session.",invBack:"Invitation accepted: come back to the launcher to join the session."});
+Object.assign(I18N.es,{invBtn:"Invitar",invBtnD:"Invitado",invAsk:"Pedir unirse",invAskD:"Solicitud enviada",invIn:"en sesión {0}/{1}",invChip:"Invitar a un amigo",
+  invRow:"Invitar a un amigo a tu sesión",invRowAbout:"Elige un amigo de Discord en línea: recibe la invitación en su launcher y en Discord.",
+  invSent:"Invitación enviada a {0}.",invAsked:"Solicitud enviada a {0}: espera su respuesta.",invLet:"{0} puede entrar: aún debe aceptar por su parte.",
+  invT:"Invitación de Discord",invText:"{0} te invita a su sesión.",invYes:"Ver la sesión",invReqT:"Solicitud de Discord",invReqText:"{0} quiere unirse a tu sesión.",invReqYes:"Dejarle entrar",invReqNote:"{0} quiere unirse a tu sesión: pulsa F2 para responder.",
+  invJoinText:"Sesión de «{0}». {1} se inicia y te hace entrar una vez en el juego.",invNoMods:"No está en la lista de tu grupo: el launcher no puede comprobar que tienes los mismos mods.",
+  invNoSrv:"Esta invitación lleva al servidor permanente de un grupo: guarda antes su dirección en la pestaña Multijugador.",invLater:"Invitación aceptada: cierra el juego para unirte a la sesión.",invBack:"Invitación aceptada: vuelve al launcher para unirte a la sesión."});
+/* end lot invite */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

@@ -28,6 +28,15 @@
 //! disconnects. Only the player's Discord friends are read: their name, avatar
 //! address, online status and this application's activity; nothing else.
 //!
+//! Invitations: while an online session runs, the client shows the activity of
+//! [`crate::discord`] itself, with its party and join secret (the SDK invites to
+//! what it shows, `Discord_Client_UpdateRichPresence`). The player then invites a
+//! friend (`SendActivityInvite`), or asks one who is in a session to let him in
+//! (`SendActivityJoinRequest`). An invitation or a request received from a friend
+//! is told to the page; only on the player's yes is it answered
+//! (`AcceptActivityInvite`, which gives the secret, or
+//! `SendActivityJoinRequestReply`). The default presence scopes cover all of it.
+//!
 //! Threads: every SDK object lives on one thread of its own, which also runs
 //! the SDK's callbacks (`Discord_RunCallbacks`) every 100 ms while there is
 //! anything to do, and sleeps until told otherwise when there is not. The rest
@@ -35,6 +44,7 @@
 //! panel's state and the friends) behind a mutex. All foreign calls of this
 //! module are in its `ffi` part.
 
+use crate::discord::Activity as Shown;
 use crate::friends::{self, Activity, Friend, Source, State};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -54,6 +64,11 @@ pub const E_OFF: &str = "Active d'abord l'activité Discord.";
 pub const E_REFUSED: &str = "Liaison Discord refusée ou annulée.";
 pub const E_TOKEN: &str = "Discord n'a pas donné de jeton : liaison non faite.";
 pub const E_SAVE: &str = "Jeton Discord non enregistré : liaison non faite.";
+/// The errors of the invitations.
+pub const E_AWAY: &str = "Discord n'est pas joignable : relie ton compte dans Amis et vérifie que Discord est ouvert.";
+pub const E_NOT_SHOWN: &str = "Ta session n'est pas encore annoncée à Discord : réessaie dans quelques secondes.";
+pub const E_NOT_SENT: &str = "Discord n'a pas envoyé la demande.";
+pub const E_GONE: &str = "Cette invitation n'est plus valable.";
 
 // --- Timing -----------------------------------------------------------------
 
@@ -65,6 +80,8 @@ pub const FRIENDS_GAP_MS: u64 = 2000;
 pub const REFRESH_AHEAD_S: u64 = 24 * 3600;
 /// After a failed renewal or connection, the wait before trying again.
 pub const RETRY_MS: u64 = 60_000;
+/// The most invitations and requests kept waiting for the player's answer.
+const WAITING_MOST: usize = 16;
 
 /// Where the SDK is looked for, under the launcher's root.
 pub const DIR: &str = "discord";
@@ -127,6 +144,47 @@ pub enum Event {
     Changed,
     /// The access token is about to end.
     Expiring,
+    /// `UpdateRichPresence` ended.
+    Shown(bool),
+    /// An invitation or a request to a friend, or the answer to one's request, went or not.
+    Sent(What, u64, bool),
+    /// An invitation or a request to join received, or one of them changed.
+    Asked(Asked),
+    /// `AcceptActivityInvite` ended, for the invitation of this message: the join secret, or none.
+    Secret(u64, Option<String>),
+    /// The player accepted an invitation in Discord itself: the join secret.
+    Joined(String),
+}
+
+/// What was sent to a friend.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum What {
+    Invite,
+    Ask,
+    Answer,
+}
+
+impl What {
+    fn word(self) -> &'static str {
+        match self {
+            What::Invite => "invite",
+            What::Ask => "ask",
+            What::Answer => "answer",
+        }
+    }
+}
+
+/// A `Discord_ActivityInvite` in plain values; its handle stays with the client, under `message`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asked {
+    pub message: u64,
+    pub from: u64,
+    pub app: u64,
+    /// `JoinRequest`: he asks to join the player's session; else he invites into his.
+    pub request: bool,
+    /// Just received, not an older one that changed.
+    pub fresh: bool,
+    pub valid: bool,
 }
 
 /// One relationship as read from the SDK, before it becomes a [`Friend`].
@@ -149,6 +207,8 @@ pub struct RawActivity {
     /// `Discord_ActivityTimestamps_Start`: milliseconds since the Unix epoch
     /// ("The time the activity started, in milliseconds since Unix epoch"), 0 for none.
     pub start: u64,
+    /// `Discord_ActivityParty`: its current and largest sizes.
+    pub party: Option<(i32, i32)>,
 }
 
 const RELATIONSHIP_FRIEND: i32 = 1;
@@ -178,7 +238,7 @@ pub fn map_users(raw: Vec<RawUser>) -> Vec<Friend> {
             name: u.name,
             avatar: Some(u.avatar).filter(|a| !a.is_empty()),
             online: matches!(u.status, STATUS_ONLINE | STATUS_IDLE | STATUS_DND | STATUS_STREAMING),
-            activity: u.activity.map(|a| Activity { details: a.details, state: a.state, start: seconds(a.start) }),
+            activity: u.activity.map(|a| Activity { details: a.details, state: a.state, start: seconds(a.start), party: a.party.and_then(|(n, most)| Some((u32::try_from(n).ok()?, u32::try_from(most).ok()?))) }),
             // Discord does not say when someone was last online.
             last_seen: None,
         })
@@ -202,6 +262,12 @@ pub trait Sdk {
     fn connect(&mut self);
     fn disconnect(&mut self);
     fn friends(&mut self) -> Vec<Friend>;
+    /// The activity the client shows, or none.
+    fn show(&mut self, a: Option<&Shown>);
+    fn invite(&mut self, user: u64);
+    fn ask(&mut self, user: u64);
+    /// The player's yes to what was received in this message; false when it is no longer there.
+    fn answer(&mut self, message: u64, request: bool) -> bool;
     /// Runs the SDK's pending callbacks and returns what they said.
     fn pump(&mut self) -> Vec<Event>;
 }
@@ -307,6 +373,14 @@ pub struct Linker<S: Sdk, T: Store> {
     last_sent: Option<u64>,
     /// When a renewal may be tried again.
     refresh_next: u64,
+    /// The activity to show while a session runs, and the one given to the client.
+    pub want: Option<Shown>,
+    shown: Option<Shown>,
+    /// Discord took it: friends can be invited.
+    told: bool,
+    show_next: u64,
+    /// What friends sent and the player has not answered: who, and whether it is a request.
+    asked: Vec<(u64, u64, bool)>,
     pub out: Vec<Value>,
 }
 
@@ -315,9 +389,14 @@ pub fn step(step: &str, error: Option<&str>) -> Value {
     json!({ "type": "friends_link", "step": step, "error": error })
 }
 
+/// The page's message for something sent to a friend, or not.
+pub fn sent(what: &str, id: u64, error: Option<&str>) -> Value {
+    json!({ "type": "friends_sent", "what": what, "id": id.to_string(), "error": error })
+}
+
 impl<S: Sdk, T: Store> Linker<S, T> {
     pub fn new(make: Box<dyn FnMut() -> Option<S>>, store: T, app: u64) -> Self {
-        Linker { make, sdk: None, store, app, tokens: None, phase: Phase::Unlinked, linking: false, ready: false, friends: Vec::new(), stale: false, dirty: false, last_sent: None, refresh_next: 0, out: Vec::new() }
+        Linker { make, sdk: None, store, app, tokens: None, phase: Phase::Unlinked, linking: false, ready: false, friends: Vec::new(), stale: false, dirty: false, last_sent: None, refresh_next: 0, want: None, shown: None, told: false, show_next: 0, asked: Vec::new(), out: Vec::new() }
     }
 
     /// The SDK, made the first time it is needed; none when it cannot be.
@@ -413,6 +492,84 @@ impl<S: Sdk, T: Store> Linker<S, T> {
         self.friends.clear();
         self.stale = false;
         self.dirty = false;
+        self.hidden();
+        self.asked.clear();
+    }
+
+    /// The client shows nothing any more: to show again once it can.
+    fn hidden(&mut self) {
+        self.shown = None;
+        self.told = false;
+        self.show_next = 0;
+    }
+
+    /// A friend's name, read again once for one not known yet; none for anybody else.
+    fn friend(&mut self, id: u64) -> Option<String> {
+        let id = id.to_string();
+        let name = |l: &[Friend]| l.iter().find(|f| f.id == id).map(|f| friends::item(f).name);
+        name(&self.friends).or_else(|| {
+            self.friends = self.sdk.as_mut()?.friends();
+            name(&self.friends)
+        })
+    }
+
+    /// Whether the player's session is shown, so that a friend can be let in.
+    fn open(&self) -> Result<(), &'static str> {
+        match (self.ready, self.told && self.want.is_some()) {
+            (false, _) => Err(E_AWAY),
+            (_, false) => Err(E_NOT_SHOWN),
+            _ => Ok(()),
+        }
+    }
+
+    /// "Invite to my session".
+    pub fn invite(&mut self, user: u64) {
+        match (self.open(), self.sdk.as_mut()) {
+            (Ok(()), Some(sdk)) => sdk.invite(user),
+            (e, _) => self.out.push(sent("invite", user, Some(e.err().unwrap_or(E_AWAY)))),
+        }
+    }
+
+    /// "Ask to join" a friend's session.
+    pub fn ask(&mut self, user: u64) {
+        match self.sdk.as_mut().filter(|_| self.ready) {
+            Some(sdk) => sdk.ask(user),
+            None => self.out.push(sent("ask", user, Some(E_AWAY))),
+        }
+    }
+
+    /// The player's yes to an invitation or a request.
+    pub fn answer(&mut self, message: u64) {
+        let Some(&(_, from, request)) = self.asked.iter().find(|a| a.0 == message) else { return self.out.push(sent("answer", 0, Some(E_GONE))) };
+        let can = if request { self.open() } else if self.ready { Ok(()) } else { Err(E_AWAY) };
+        let done = can.and_then(|()| self.sdk.as_mut().is_some_and(|s| s.answer(message, request)).then_some(()).ok_or(E_GONE));
+        if request || done.is_err() {
+            self.asked.retain(|a| a.0 != message);
+        }
+        if let Err(e) = done {
+            self.out.push(sent("answer", from, Some(e)));
+        }
+    }
+
+    /// Something a friend sent, told to the page; nothing from anybody else, nor for another application.
+    fn received(&mut self, a: Asked) {
+        if !a.fresh {
+            if !a.valid && self.asked.iter().any(|x| x.0 == a.message) {
+                self.asked.retain(|x| x.0 != a.message);
+                self.out.push(json!({ "type": "discord_ask_gone", "id": a.message.to_string() }));
+            }
+            return;
+        }
+        if !a.valid || a.app != self.app || (a.request && self.want.is_none()) {
+            return;
+        }
+        let Some(name) = self.friend(a.from) else { return };
+        self.asked.retain(|x| x.0 != a.message);
+        if self.asked.len() >= WAITING_MOST {
+            self.asked.remove(0);
+        }
+        self.asked.push((a.message, a.from, a.request));
+        self.out.push(json!({ "type": "discord_ask", "id": a.message.to_string(), "from": a.from.to_string(), "name": name, "request": a.request }));
     }
 
     /// The launcher is closing, or the activity was turned off: disconnected,
@@ -425,6 +582,7 @@ impl<S: Sdk, T: Store> Linker<S, T> {
             sdk.disconnect();
         }
         self.ready = false;
+        self.hidden();
     }
 
     fn fail(&mut self, error: &str) {
@@ -508,6 +666,8 @@ impl<S: Sdk, T: Store> Linker<S, T> {
             Event::Status(c) => match c {
                 Conn::Ready if self.tokens.is_some() => {
                     self.ready = true;
+                    // "it will be cleared if the Client connects" (`UpdateRichPresence` in discordpp.h).
+                    self.hidden();
                     self.stale = true;
                     self.dirty = true;
                     if matches!(self.phase, Phase::Waiting(_)) {
@@ -516,6 +676,7 @@ impl<S: Sdk, T: Store> Linker<S, T> {
                 }
                 Conn::Down if self.ready || self.phase == Phase::Online => {
                     self.ready = false;
+                    self.hidden();
                     self.dirty = true;
                     if self.phase == Phase::Online {
                         self.phase = Phase::Waiting(now.ms + RETRY_MS);
@@ -527,6 +688,25 @@ impl<S: Sdk, T: Store> Linker<S, T> {
                 if self.ready {
                     self.stale = true;
                     self.dirty = true;
+                }
+            }
+            Event::Shown(true) => self.told = self.shown.is_some(),
+            Event::Shown(false) => {
+                self.hidden();
+                self.show_next = now.ms + RETRY_MS;
+            }
+            Event::Sent(what, user, ok) => self.out.push(sent(what.word(), user, (!ok).then_some(E_NOT_SENT))),
+            Event::Asked(a) => self.received(a),
+            Event::Joined(secret) => self.out.extend(crate::discord::read_join(&secret)),
+            Event::Secret(message, secret) => {
+                let from = self.asked.iter().find(|a| a.0 == message).map(|a| a.1);
+                self.asked.retain(|a| a.0 != message);
+                match secret.as_deref().and_then(crate::discord::read_join) {
+                    Some(mut m) => {
+                        m["name"] = json!(from.and_then(|f| self.friend(f)));
+                        self.out.push(m);
+                    }
+                    None => self.out.push(sent("answer", from.unwrap_or(0), Some(E_GONE))),
                 }
             }
             Event::Expiring => {
@@ -569,6 +749,16 @@ impl<S: Sdk, T: Store> Linker<S, T> {
                 self.phase = Phase::Refreshing;
                 self.refresh_next = now.ms + RETRY_MS;
             }
+        }
+        if self.ready && self.want != self.shown && now.ms >= self.show_next {
+            if let Some(sdk) = self.sdk.as_mut() {
+                sdk.show(self.want.as_ref());
+            }
+            // Another count of players in the same session: still the one Discord knows.
+            let id = |a: &Option<Shown>| a.as_ref().and_then(|a| a.party.as_ref()).map(|p| p.id.clone());
+            self.told &= id(&self.want) == id(&self.shown);
+            self.shown = self.want.clone();
+            self.show_next = now.ms + crate::discord::SEND_GAP_MS;
         }
         let due = self.last_sent.map_or(true, |t| now.ms.saturating_sub(t) >= FRIENDS_GAP_MS);
         if self.dirty && due {
@@ -640,6 +830,11 @@ impl Source for SdkSource {
 pub enum Cmd {
     Link,
     Unlink,
+    /// What to show while a session runs.
+    Show(Option<Shown>),
+    Invite(u64),
+    Ask(u64),
+    Answer(u64),
     Quit(Sender<()>),
 }
 
@@ -652,12 +847,14 @@ pub struct Hub {
     pub tx: Option<Sender<Cmd>>,
     /// The application the running thread links with.
     app: u64,
+    /// What the thread is to show, given to it again when it starts.
+    show: Option<Shown>,
     pub snap: Arc<Mutex<Snap>>,
 }
 
 impl Hub {
     fn new() -> Self {
-        Hub { root: None, notify: None, tx: None, app: 0, snap: Arc::new(Mutex::new(Snap::default())) }
+        Hub { root: None, notify: None, tx: None, app: 0, show: None, snap: Arc::new(Mutex::new(Snap::default())) }
     }
 
     /// The thread wanted or not: started only with the activity on and the
@@ -672,6 +869,18 @@ impl Hub {
             self.snap = Arc::new(Mutex::new(Snap::default()));
             self.tx = spawn(self.snap.clone());
             self.app = app;
+            if let (Some(tx), Some(a)) = (&self.tx, &self.show) {
+                let _ = tx.send(Cmd::Show(Some(a.clone())));
+            }
+        }
+    }
+
+    fn show(&mut self, a: Option<&Shown>) {
+        if self.show.as_ref() != a {
+            self.show = a.cloned();
+            if let Some(tx) = &self.tx {
+                let _ = tx.send(Cmd::Show(self.show.clone()));
+            }
         }
     }
 
@@ -759,6 +968,26 @@ pub fn unlink() {
     *s = Snap::default();
 }
 
+/// The activity to show while an online session runs, none otherwise.
+pub fn show(a: Option<&Shown>) {
+    hub().lock().unwrap_or_else(|e| e.into_inner()).show(a);
+}
+
+/// What the player does with a friend (`invite`, `ask`, by the friend's id) or with what one sent
+/// (`answer`, by its message's id): a message to send at once when it cannot be asked.
+pub fn act(what: &str, id: &str) -> Option<Value> {
+    let n = id.parse::<u64>().ok().filter(|&n| n != 0)?;
+    let cmd = match what {
+        "invite" => Cmd::Invite(n),
+        "ask" => Cmd::Ask(n),
+        "answer" => Cmd::Answer(n),
+        _ => return None,
+    };
+    let h = hub().lock().unwrap_or_else(|e| e.into_inner());
+    let told = h.tx.as_ref().is_some_and(|tx| tx.send(cmd).is_ok());
+    (!told).then(|| sent(what, n, Some(E_AWAY)))
+}
+
 /// Whether the SDK's file is there, and its version when it is.
 pub fn sdk_status() -> Value {
     let root = hub().lock().unwrap_or_else(|e| e.into_inner()).root.clone();
@@ -797,6 +1026,10 @@ fn worker(rx: Receiver<Cmd>, root: PathBuf, app: u64, notify: Option<Notify>, sn
             match c {
                 Cmd::Link => l.link(),
                 Cmd::Unlink => l.unlink(),
+                Cmd::Show(a) => l.want = a,
+                Cmd::Invite(u) => l.invite(u),
+                Cmd::Ask(u) => l.ask(u),
+                Cmd::Answer(m) => l.answer(m),
                 Cmd::Quit(done) => {
                     l.stop();
                     let _ = done.send(());
@@ -835,7 +1068,7 @@ mod ffi {
     //! is freed with `Discord_Free`; each callback comes with a user data
     //! pointer and the function the SDK calls to free it.
 
-    use super::{map_users, Conn, Event, Granted, RawActivity, RawUser, Sdk};
+    use super::{map_users, Asked, Conn, Event, Granted, RawActivity, RawUser, Sdk, Shown, What, WAITING_MOST};
     use crate::friends::Friend;
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
@@ -876,11 +1109,18 @@ mod ffi {
     type RelCb = unsafe extern "C" fn(u64, bool, *mut c_void);
     type UserCb = unsafe extern "C" fn(u64, *mut c_void);
     type VoidCb = unsafe extern "C" fn(*mut c_void);
+    type JoinCb = unsafe extern "C" fn(DString, *mut c_void);
+    type SecretCb = unsafe extern "C" fn(*mut Opaque, DString, *mut c_void);
 
     const TOKEN_BEARER: i32 = 1;
     const AVATAR_PNG: i32 = 2;
     const CLIENT_DISCONNECTED: i32 = 0;
     const CLIENT_READY: i32 = 3;
+    /// `Discord_ActivityTypes_Playing`.
+    const ACTIVITY_PLAYING: i32 = 0;
+    /// `Discord_ActivityActionTypes`.
+    const ACTION_JOIN: i32 = 1;
+    const ACTION_JOIN_REQUEST: i32 = 5;
 
     macro_rules! api {
         ($($field:ident = $name:literal : fn($($arg:ty),*) $(-> $ret:ty)?;)*) => {
@@ -958,6 +1198,45 @@ mod ffi {
         activity_times = "Discord_Activity_Timestamps": fn(*mut Opaque, *mut Opaque) -> bool;
         times_drop = "Discord_ActivityTimestamps_Drop": fn(*mut Opaque);
         times_start = "Discord_ActivityTimestamps_Start": fn(*mut Opaque) -> u64;
+        activity_party = "Discord_Activity_Party": fn(*mut Opaque, *mut Opaque) -> bool;
+        party_size = "Discord_ActivityParty_CurrentSize": fn(*mut Opaque) -> i32;
+        party_most = "Discord_ActivityParty_MaxSize": fn(*mut Opaque) -> i32;
+        party_init = "Discord_ActivityParty_Init": fn(*mut Opaque);
+        party_drop = "Discord_ActivityParty_Drop": fn(*mut Opaque);
+        party_set_id = "Discord_ActivityParty_SetId": fn(*mut Opaque, DString);
+        party_set_size = "Discord_ActivityParty_SetCurrentSize": fn(*mut Opaque, i32);
+        party_set_most = "Discord_ActivityParty_SetMaxSize": fn(*mut Opaque, i32);
+        secrets_init = "Discord_ActivitySecrets_Init": fn(*mut Opaque);
+        secrets_drop = "Discord_ActivitySecrets_Drop": fn(*mut Opaque);
+        secrets_set_join = "Discord_ActivitySecrets_SetJoin": fn(*mut Opaque, DString);
+        times_init = "Discord_ActivityTimestamps_Init": fn(*mut Opaque);
+        times_set_start = "Discord_ActivityTimestamps_SetStart": fn(*mut Opaque, u64);
+        assets_init = "Discord_ActivityAssets_Init": fn(*mut Opaque);
+        assets_drop = "Discord_ActivityAssets_Drop": fn(*mut Opaque);
+        assets_set_large = "Discord_ActivityAssets_SetLargeImage": fn(*mut Opaque, *mut DString);
+        activity_init = "Discord_Activity_Init": fn(*mut Opaque);
+        activity_set_type = "Discord_Activity_SetType": fn(*mut Opaque, i32);
+        activity_set_details = "Discord_Activity_SetDetails": fn(*mut Opaque, *mut DString);
+        activity_set_state = "Discord_Activity_SetState": fn(*mut Opaque, *mut DString);
+        activity_set_times = "Discord_Activity_SetTimestamps": fn(*mut Opaque, *mut Opaque);
+        activity_set_assets = "Discord_Activity_SetAssets": fn(*mut Opaque, *mut Opaque);
+        activity_set_party = "Discord_Activity_SetParty": fn(*mut Opaque, *mut Opaque);
+        activity_set_secrets = "Discord_Activity_SetSecrets": fn(*mut Opaque, *mut Opaque);
+        show = "Discord_Client_UpdateRichPresence": fn(*mut Opaque, *mut Opaque, Option<ResultCb>, Option<FreeFn>, *mut c_void);
+        hide = "Discord_Client_ClearRichPresence": fn(*mut Opaque);
+        send_invite = "Discord_Client_SendActivityInvite": fn(*mut Opaque, u64, DString, Option<ResultCb>, Option<FreeFn>, *mut c_void);
+        send_ask = "Discord_Client_SendActivityJoinRequest": fn(*mut Opaque, u64, Option<ResultCb>, Option<FreeFn>, *mut c_void);
+        send_reply = "Discord_Client_SendActivityJoinRequestReply": fn(*mut Opaque, *mut Opaque, Option<ResultCb>, Option<FreeFn>, *mut c_void);
+        accept_invite = "Discord_Client_AcceptActivityInvite": fn(*mut Opaque, *mut Opaque, Option<SecretCb>, Option<FreeFn>, *mut c_void);
+        on_invite = "Discord_Client_SetActivityInviteCreatedCallback": fn(*mut Opaque, Option<ResultCb>, Option<FreeFn>, *mut c_void);
+        on_invite_changed = "Discord_Client_SetActivityInviteUpdatedCallback": fn(*mut Opaque, Option<ResultCb>, Option<FreeFn>, *mut c_void);
+        on_join = "Discord_Client_SetActivityJoinCallback": fn(*mut Opaque, Option<JoinCb>, Option<FreeFn>, *mut c_void);
+        invite_drop = "Discord_ActivityInvite_Drop": fn(*mut Opaque);
+        invite_from = "Discord_ActivityInvite_SenderId": fn(*mut Opaque) -> u64;
+        invite_message = "Discord_ActivityInvite_MessageId": fn(*mut Opaque) -> u64;
+        invite_app = "Discord_ActivityInvite_ApplicationId": fn(*mut Opaque) -> u64;
+        invite_kind = "Discord_ActivityInvite_Type": fn(*mut Opaque) -> i32;
+        invite_valid = "Discord_ActivityInvite_IsValid": fn(*mut Opaque) -> bool;
         result_drop = "Discord_ClientResult_Drop": fn(*mut Opaque);
         result_ok = "Discord_ClientResult_Successful": fn(*mut Opaque) -> bool;
         result_type = "Discord_ClientResult_Type": fn(*mut Opaque) -> i32;
@@ -1219,6 +1498,95 @@ mod ffi {
         tell(ud, Event::Expiring);
     }
 
+    unsafe extern "C" fn on_shown(result: *mut Opaque, ud: *mut c_void) {
+        let Some(api) = api() else { return };
+        // Sound: the result is this callback's to drop (`Client::UpdateRichPresence` in discordpp.h).
+        let ok = outcome(api, "presence", result);
+        tell(ud, Event::Shown(ok));
+    }
+
+    /// The user data of a call about one friend or one message: the sender, what it was, and its id.
+    struct Tagged {
+        tx: Sender<Event>,
+        what: What,
+        id: u64,
+    }
+
+    fn tagged(tx: &Sender<Event>, what: What, id: u64) -> *mut c_void {
+        Box::into_raw(Box::new(Tagged { tx: tx.clone(), what, id })).cast()
+    }
+
+    unsafe extern "C" fn free_tagged(p: *mut c_void) {
+        if !p.is_null() {
+            // Sound: given only with user data made by `tagged`, and called once for it by the SDK.
+            drop(Box::from_raw(p.cast::<Tagged>()));
+        }
+    }
+
+    unsafe extern "C" fn on_sent(result: *mut Opaque, ud: *mut c_void) {
+        let (Some(api), Some(t)) = (api(), ud.cast::<Tagged>().as_ref()) else { return };
+        // Sound: the result is this callback's to drop (`Client::SendActivityInvite` in discordpp.h).
+        let ok = outcome(api, t.what.word(), result);
+        let _ = t.tx.send(Event::Sent(t.what, t.id, ok));
+    }
+
+    unsafe extern "C" fn on_secret(result: *mut Opaque, secret: DString, ud: *mut c_void) {
+        let (Some(api), Some(t)) = (api(), ud.cast::<Tagged>().as_ref()) else { return };
+        // Sound: the result is dropped and the string freed by the callback (`Client::AcceptActivityInvite`
+        // in discordpp.h); the secret goes only into the event.
+        let ok = outcome(api, "accept", result);
+        let secret = take(api, secret);
+        let _ = t.tx.send(Event::Secret(t.id, ok.then_some(secret)));
+    }
+
+    unsafe extern "C" fn on_join(secret: DString, ud: *mut c_void) {
+        let Some(api) = api() else { return };
+        // Sound: the string is the callback's to free (`Client::SetActivityJoinCallback` in discordpp.h).
+        let secret = take(api, secret);
+        tell(ud, Event::Joined(secret));
+    }
+
+    /// An owned invite handle on its way from its callback to the client.
+    struct Held {
+        invite: Opaque,
+        fresh: bool,
+    }
+
+    fn holder(tx: &Sender<Held>) -> *mut c_void {
+        Box::into_raw(Box::new(tx.clone())).cast()
+    }
+
+    unsafe extern "C" fn free_holder(p: *mut c_void) {
+        if !p.is_null() {
+            // Sound: given only with user data made by `holder`, and called once for it by the SDK.
+            drop(Box::from_raw(p.cast::<Sender<Held>>()));
+        }
+    }
+
+    /// Hands an invite over to the client.
+    ///
+    /// # Safety
+    /// `invite` must be the handle an invite callback received, `ud` a user data of `holder`.
+    unsafe fn hold(invite: *mut Opaque, ud: *mut c_void, fresh: bool) {
+        let (Some(api), Some(tx)) = (api(), ud.cast::<Sender<Held>>().as_ref()) else { return };
+        if invite.is_null() {
+            return;
+        }
+        // Sound: the handle is the callback's own (`Client::SetActivityInviteCreatedCallback` in
+        // discordpp.h takes `*invite` as owned); it is moved out here and dropped once by the client.
+        if let Err(mpsc::SendError(mut h)) = tx.send(Held { invite: std::ptr::read(invite), fresh }) {
+            (api.invite_drop)(&mut h.invite);
+        }
+    }
+
+    unsafe extern "C" fn on_invite(invite: *mut Opaque, ud: *mut c_void) {
+        hold(invite, ud, true);
+    }
+
+    unsafe extern "C" fn on_invite_changed(invite: *mut Opaque, ud: *mut c_void) {
+        hold(invite, ud, false);
+    }
+
     /// A PKCE challenge object, dropped when no longer needed.
     pub struct Challenge {
         api: &'static Api,
@@ -1239,6 +1607,9 @@ mod ffi {
         client: Box<Opaque>,
         tx: Sender<Event>,
         rx: Receiver<Event>,
+        incoming: Receiver<Held>,
+        /// The invites received, by their message's id, the newest last.
+        invites: Vec<(u64, Opaque)>,
     }
 
     impl RealSdk {
@@ -1247,6 +1618,7 @@ mod ffi {
         pub fn new(lib: &'static Library) -> Option<RealSdk> {
             let api = &lib.api;
             let (tx, rx) = mpsc::channel();
+            let (invite_tx, incoming) = mpsc::channel();
             let mut client = Box::new(Opaque::empty());
             // Sound: the client struct is ours, initialised by the SDK, dropped in `Drop`;
             // each callback gets its own boxed sender and the SDK's free function for it.
@@ -1260,12 +1632,42 @@ mod ffi {
                 (api.on_rel_deleted)(&mut *client, Some(on_relationship), Some(free_user_data), user_data(&tx));
                 (api.on_user_updated)(&mut *client, Some(on_user), Some(free_user_data), user_data(&tx));
                 (api.on_expiring)(&mut *client, Some(on_expiring), Some(free_user_data), user_data(&tx));
+                (api.on_join)(&mut *client, Some(on_join), Some(free_user_data), user_data(&tx));
+                (api.on_invite)(&mut *client, Some(on_invite), Some(free_holder), holder(&invite_tx));
+                (api.on_invite_changed)(&mut *client, Some(on_invite_changed), Some(free_holder), holder(&invite_tx));
             }
-            Some(RealSdk { api, client, tx, rx })
+            Some(RealSdk { api, client, tx, rx, incoming, invites: Vec::new() })
         }
 
         fn c(&mut self) -> *mut Opaque {
             &mut *self.client
+        }
+
+        /// The invites that came, kept by their message's id, as plain values.
+        fn received(&mut self) -> Vec<Event> {
+            let a = self.api;
+            let mut out = Vec::new();
+            for Held { mut invite, fresh } in self.incoming.try_iter() {
+                // Sound: the handle is owned (see `hold`), read here, then kept or dropped once.
+                unsafe {
+                    let i = &mut invite as *mut Opaque;
+                    let (message, kind) = ((a.invite_message)(i), (a.invite_kind)(i));
+                    let known = kind == ACTION_JOIN || kind == ACTION_JOIN_REQUEST;
+                    let at = self.invites.iter().position(|x| x.0 == message);
+                    // A change is only of one that is kept: the others were answered, or never told.
+                    if !known || (!fresh && at.is_none()) {
+                        (a.invite_drop)(i);
+                        continue;
+                    }
+                    out.push(Event::Asked(Asked { message, from: (a.invite_from)(i), app: (a.invite_app)(i), request: kind == ACTION_JOIN_REQUEST, fresh, valid: (a.invite_valid)(i) }));
+                    if let Some(at) = at.or((self.invites.len() >= WAITING_MOST).then_some(0)) {
+                        let (_, mut old) = self.invites.remove(at);
+                        (a.invite_drop)(&mut old);
+                    }
+                    self.invites.push((message, invite));
+                }
+            }
+            out
         }
 
         /// One relationship read into plain values; the handle is dropped.
@@ -1302,8 +1704,14 @@ mod ffi {
                 } else {
                     0
                 };
+                let mut p = Opaque::empty();
+                let party = (a.activity_party)(&mut act, &mut p).then(|| {
+                    let sizes = ((a.party_size)(&mut p), (a.party_most)(&mut p));
+                    (a.party_drop)(&mut p);
+                    sizes
+                });
                 (a.activity_drop)(&mut act);
-                Some(RawActivity { details, state, start })
+                Some(RawActivity { details, state, start, party })
             } else {
                 None
             };
@@ -1316,8 +1724,15 @@ mod ffi {
     impl Drop for RealSdk {
         fn drop(&mut self) {
             // Sound: the client is dropped once, on the thread that made it; the SDK frees
-            // the callbacks' user data with the functions it was given.
-            unsafe { (self.api.client_drop)(&mut *self.client) };
+            // the callbacks' user data with the functions it was given. The invites kept, and
+            // those on their way, are owned and dropped once.
+            unsafe {
+                let waiting = self.incoming.try_iter().map(|h| h.invite);
+                for mut i in self.invites.drain(..).map(|i| i.1).chain(waiting) {
+                    (self.api.invite_drop)(&mut i);
+                }
+                (self.api.client_drop)(&mut *self.client);
+            }
         }
     }
 
@@ -1414,11 +1829,90 @@ mod ffi {
             map_users(raw)
         }
 
+        fn show(&mut self, shown: Option<&Shown>) {
+            let a = self.api;
+            let Some(s) = shown else {
+                // Sound: a call on the live client, on its thread.
+                return unsafe { (a.hide)(self.c()) };
+            };
+            // Sound: every object is made and dropped here; the setters copy what they are given
+            // (discordpp.h passes pointers to its own temporaries, dropped after the call) and the
+            // strings are borrowed for each call only; the callback's user data is freed by the SDK.
+            unsafe {
+                let mut act = Opaque::empty();
+                (a.activity_init)(&mut act);
+                (a.activity_set_type)(&mut act, ACTIVITY_PLAYING);
+                (a.activity_set_details)(&mut act, &mut lend(&s.details));
+                if let Some(t) = &s.state {
+                    (a.activity_set_state)(&mut act, &mut lend(t));
+                }
+                if let Some(t) = s.start {
+                    let mut times = Opaque::empty();
+                    (a.times_init)(&mut times);
+                    (a.times_set_start)(&mut times, t.saturating_mul(1000));
+                    (a.activity_set_times)(&mut act, &mut times);
+                    (a.times_drop)(&mut times);
+                }
+                if let Some(k) = &s.large_image {
+                    let mut assets = Opaque::empty();
+                    (a.assets_init)(&mut assets);
+                    (a.assets_set_large)(&mut assets, &mut lend(k));
+                    (a.activity_set_assets)(&mut act, &mut assets);
+                    (a.assets_drop)(&mut assets);
+                }
+                if let Some(p) = &s.party {
+                    let (mut party, mut secrets) = (Opaque::empty(), Opaque::empty());
+                    // Its privacy is left as it is made: private, a friend asks or is invited.
+                    (a.party_init)(&mut party);
+                    (a.party_set_id)(&mut party, lend(&p.id));
+                    (a.party_set_size)(&mut party, p.size as i32);
+                    (a.party_set_most)(&mut party, p.most as i32);
+                    (a.activity_set_party)(&mut act, &mut party);
+                    (a.party_drop)(&mut party);
+                    (a.secrets_init)(&mut secrets);
+                    (a.secrets_set_join)(&mut secrets, lend(&p.join));
+                    (a.activity_set_secrets)(&mut act, &mut secrets);
+                    (a.secrets_drop)(&mut secrets);
+                }
+                (a.show)(self.c(), &mut act, Some(on_shown), Some(free_user_data), user_data(&self.tx));
+                (a.activity_drop)(&mut act);
+            }
+        }
+
+        fn invite(&mut self, user: u64) {
+            // Sound: the text (none) is borrowed for the call only; the user data is freed by the SDK.
+            unsafe { (self.api.send_invite)(self.c(), user, lend(""), Some(on_sent), Some(free_tagged), tagged(&self.tx, What::Invite, user)) };
+        }
+
+        fn ask(&mut self, user: u64) {
+            // Sound: a call on the live client, on its thread; the user data is freed by the SDK.
+            unsafe { (self.api.send_ask)(self.c(), user, Some(on_sent), Some(free_tagged), tagged(&self.tx, What::Ask, user)) };
+        }
+
+        fn answer(&mut self, message: u64, request: bool) -> bool {
+            let Some(at) = self.invites.iter().position(|i| i.0 == message) else { return false };
+            let (_, mut invite) = self.invites.remove(at);
+            let i = &mut invite as *mut Opaque;
+            // Sound: the invite is owned; the SDK reads it during the call (discordpp.h drops its
+            // argument when the call returns) and it is dropped once after; the user data is freed by the SDK.
+            unsafe {
+                if request {
+                    let from = (self.api.invite_from)(i);
+                    (self.api.send_reply)(self.c(), i, Some(on_sent), Some(free_tagged), tagged(&self.tx, What::Answer, from));
+                } else {
+                    (self.api.accept_invite)(self.c(), i, Some(on_secret), Some(free_tagged), tagged(&self.tx, What::Answer, message));
+                }
+                (self.api.invite_drop)(i);
+            }
+            true
+        }
+
         fn pump(&mut self) -> Vec<Event> {
             // Sound: runs the callbacks queued for this process on this thread; each only
             // sends an event on a channel.
             unsafe { (self.api.run_callbacks)() };
-            self.rx.try_iter().collect()
+            let invites = self.received();
+            self.rx.try_iter().chain(invites).collect()
         }
     }
 
@@ -1522,6 +2016,19 @@ mod tests {
             let mut l = self.0.borrow_mut();
             l.friends_read += 1;
             l.friends.clone()
+        }
+        fn show(&mut self, a: Option<&Shown>) {
+            self.0.borrow_mut().calls.push(a.map_or("hide".into(), |a| a.party.as_ref().map_or("show".into(), |p| format!("show {}/{} {}", p.size, p.most, p.join))));
+        }
+        fn invite(&mut self, user: u64) {
+            self.0.borrow_mut().calls.push(format!("invite {user}"));
+        }
+        fn ask(&mut self, user: u64) {
+            self.0.borrow_mut().calls.push(format!("ask {user}"));
+        }
+        fn answer(&mut self, message: u64, request: bool) -> bool {
+            self.0.borrow_mut().calls.push(format!("answer {message} {request}"));
+            message != 404
         }
         fn pump(&mut self) -> Vec<Event> {
             std::mem::take(&mut self.0.borrow_mut().events)
@@ -1787,7 +2294,7 @@ mod tests {
     #[test]
     fn the_snapshot_maps_friends_only_their_status_and_our_activity_in_seconds() {
         let user = |kind, id, status, activity| RawUser { kind, id, name: format!("u{id}"), avatar: format!("https://cdn.discordapp.com/avatars/{id}/a.png"), status, activity };
-        let act = |start| Some(RawActivity { details: Some("En jeu · Larp · Series X".into()), state: Some("12/55 succès".into()), start });
+        let act = |start| Some(RawActivity { details: Some("En jeu · Larp · Series X".into()), state: Some("12/55 succès".into()), start, party: (start == 0).then_some((1, 2)) });
         let raw = vec![
             user(1, 1, 0, act(1_765_800_000_123)),
             user(1, 2, 3, None),
@@ -1809,6 +2316,7 @@ mod tests {
         assert_eq!(f[0].activity.as_ref().unwrap().start, Some(1_765_800_000));
         assert_eq!(f[2].activity.as_ref().unwrap().start, Some(1_765_800_000), "seconds kept as they are");
         assert_eq!(f[3].activity.as_ref().unwrap().start, None);
+        assert_eq!((f[3].activity.as_ref().unwrap().party, f[0].activity.as_ref().unwrap().party), (Some((1, 2)), None));
         assert_eq!((f[1].activity.as_ref(), f[0].last_seen), (None, None));
         assert_eq!(f[0].avatar.as_deref(), Some("https://cdn.discordapp.com/avatars/1/a.png"));
         // Read by the panel as it reads any friend.
@@ -1878,6 +2386,175 @@ mod tests {
         assert!(quit.join().unwrap());
         assert!(h.tx.is_none());
         assert_eq!(spawned, 1);
+    }
+
+    /// Linked, ready, one friend.
+    fn ready() -> (Shared, Linker<Fake, Mem>) {
+        let (log, _mem, mut l) = linker();
+        link_fully(&log, &mut l);
+        log.borrow_mut().friends = vec![Friend { id: "9".into(), name: "Lou".into(), online: true, ..Friend::default() }];
+        feed(&mut l, &log, Event::Status(Conn::Ready), at(40));
+        l.tick(at(40));
+        l.out.clear();
+        log.borrow_mut().calls.clear();
+        (log, l)
+    }
+
+    fn session(size: u32, join: &str) -> Option<Shown> {
+        let party = Some(crate::discord::Party { id: format!("id-{join}"), size, most: 4, join: join.into() });
+        Some(Shown { details: "En jeu".into(), state: None, start: Some(5), large_image: None, party })
+    }
+
+    fn calls(log: &Shared) -> Vec<String> {
+        std::mem::take(&mut log.borrow_mut().calls)
+    }
+
+    fn asked(message: u64, from: u64, request: bool) -> Asked {
+        Asked { message, from, app: APP, request, fresh: true, valid: true }
+    }
+
+    #[test]
+    fn a_session_is_shown_by_the_sdk_too_and_only_then_can_a_friend_be_invited() {
+        let (log, mut l) = ready();
+        l.tick(at(5000));
+        assert!(calls(&log).is_empty(), "without a session the SDK shows nothing");
+        l.invite(9);
+        assert_eq!(l.out.pop(), Some(sent("invite", 9, Some(E_NOT_SHOWN))));
+        l.want = session(1, "UDR-4ZK");
+        l.tick(at(5100));
+        l.tick(at(5200));
+        assert_eq!(calls(&log), ["show 1/4 UDR-4ZK"]);
+        l.invite(9);
+        assert_eq!(l.out.pop(), Some(sent("invite", 9, Some(E_NOT_SHOWN))), "not taken by Discord yet");
+        feed(&mut l, &log, Event::Shown(true), at(5300));
+        l.invite(9);
+        assert_eq!((calls(&log), l.out.len()), (vec!["invite 9".to_string()], 0));
+        feed(&mut l, &log, Event::Sent(What::Invite, 9, true), at(5400));
+        assert_eq!(l.out.pop(), Some(json!({"type": "friends_sent", "what": "invite", "id": "9", "error": null})));
+        // A player more: shown again after the wait, and inviting stays possible meanwhile.
+        l.want = session(2, "UDR-4ZK");
+        l.tick(at(5500));
+        assert!(calls(&log).is_empty(), "not before the wait between two activities");
+        l.tick(at(9100));
+        l.invite(9);
+        assert_eq!(calls(&log), ["show 2/4 UDR-4ZK", "invite 9"]);
+        // Another session is another activity: not before Discord took it.
+        l.want = session(1, "ABC-DEF");
+        l.tick(at(14_000));
+        l.invite(9);
+        assert_eq!((calls(&log), l.out.pop()), (vec!["show 1/4 ABC-DEF".to_string()], Some(sent("invite", 9, Some(E_NOT_SHOWN)))));
+        // The session over: nothing shown, nobody invited.
+        l.want = None;
+        l.tick(at(19_000));
+        l.invite(9);
+        assert_eq!((calls(&log), l.out.pop()), (vec!["hide".to_string()], Some(sent("invite", 9, Some(E_NOT_SHOWN)))));
+    }
+
+    #[test]
+    fn a_connection_made_again_shows_the_session_again_and_a_refusal_waits() {
+        let (log, mut l) = ready();
+        l.want = session(1, "UDR-4ZK");
+        l.tick(at(5000));
+        feed(&mut l, &log, Event::Shown(true), at(5100));
+        feed(&mut l, &log, Event::Status(Conn::Down), at(5200));
+        l.invite(9);
+        assert_eq!(l.out.pop(), Some(sent("invite", 9, Some(E_AWAY))));
+        l.ask(9);
+        assert_eq!(l.out.pop(), Some(sent("ask", 9, Some(E_AWAY))));
+        feed(&mut l, &log, Event::Status(Conn::Ready), at(5300));
+        l.tick(at(5300));
+        assert_eq!(calls(&log), ["show 1/4 UDR-4ZK"; 2]);
+        feed(&mut l, &log, Event::Shown(false), at(5400));
+        l.tick(at(20_000));
+        assert!(calls(&log).is_empty());
+        l.tick(at(5400 + RETRY_MS));
+        assert_eq!(calls(&log).last().unwrap(), "show 1/4 UDR-4ZK");
+    }
+
+    #[test]
+    fn a_friends_invitation_is_told_and_only_the_players_yes_gets_its_secret() {
+        let (log, mut l) = ready();
+        feed(&mut l, &log, Event::Asked(asked(77, 9, false)), at(100));
+        assert_eq!(l.out.pop(), Some(json!({"type": "discord_ask", "id": "77", "from": "9", "name": "Lou", "request": false})));
+        assert!(calls(&log).is_empty(), "nothing is accepted by itself");
+        l.answer(77);
+        assert_eq!(calls(&log), ["answer 77 false"]);
+        feed(&mut l, &log, Event::Secret(77, Some("UDR-4ZK".into())), at(200));
+        assert_eq!(l.out.pop(), Some(json!({"type": "discord_join", "kind": "code", "code": "UDR-4ZK", "name": "Lou"})));
+        // Answered once: a second yes finds nothing.
+        l.answer(77);
+        assert_eq!((calls(&log).len(), l.out.pop()), (0, Some(sent("answer", 0, Some(E_GONE)))));
+        // The group's server; a secret that is none of ours, or none at all.
+        for (secret, kind) in [(Some(crate::discord::GROUP_SERVER), Some("server")), (Some("203.0.113.10:27025"), None), (None, None)] {
+            feed(&mut l, &log, Event::Asked(asked(78, 9, false)), at(300));
+            l.answer(78);
+            l.out.clear();
+            feed(&mut l, &log, Event::Secret(78, secret.map(str::to_string)), at(400));
+            let m = l.out.pop().unwrap();
+            match kind {
+                Some(k) => assert_eq!((m["type"].as_str(), m["kind"].as_str()), (Some("discord_join"), Some(k))),
+                None => assert_eq!(m, sent("answer", 9, Some(E_GONE))),
+            }
+            assert!(!m.to_string().contains("203.0"));
+        }
+        // Accepted in Discord itself.
+        feed(&mut l, &log, Event::Joined("UDR-4ZK".into()), at(450));
+        assert_eq!(l.out.pop(), Some(json!({"type": "discord_join", "kind": "code", "code": "UDR-4ZK"})));
+        feed(&mut l, &log, Event::Joined("203.0.113.10:27025".into()), at(460));
+        assert_eq!(l.out.pop(), None);
+        // Its handle gone meanwhile.
+        feed(&mut l, &log, Event::Asked(asked(404, 9, false)), at(500));
+        l.out.clear();
+        l.answer(404);
+        assert_eq!(l.out.pop(), Some(sent("answer", 9, Some(E_GONE))));
+    }
+
+    #[test]
+    fn what_is_not_from_a_friend_or_not_for_this_application_or_no_longer_valid_is_not_told() {
+        let (log, mut l) = ready();
+        // The player's own invitation comes back to him as a message: he is not among his friends.
+        for a in [asked(1, 1234, false), Asked { app: 5, ..asked(2, 9, false) }, Asked { valid: false, ..asked(3, 9, false) }, Asked { fresh: false, ..asked(4, 9, false) }] {
+            feed(&mut l, &log, Event::Asked(a), at(100));
+        }
+        // A request without a session to let him in.
+        feed(&mut l, &log, Event::Asked(asked(5, 9, true)), at(100));
+        assert!(l.out.is_empty(), "{:?}", l.out);
+        // One told, then withdrawn.
+        feed(&mut l, &log, Event::Asked(asked(6, 9, false)), at(200));
+        l.out.clear();
+        feed(&mut l, &log, Event::Asked(Asked { fresh: false, valid: false, ..asked(6, 9, false) }), at(300));
+        assert_eq!(l.out.pop(), Some(json!({"type": "discord_ask_gone", "id": "6"})));
+        l.answer(6);
+        assert!(calls(&log).is_empty());
+    }
+
+    #[test]
+    fn a_friend_asks_to_join_and_is_let_in_or_is_asked() {
+        let (log, mut l) = ready();
+        l.want = session(1, "UDR-4ZK");
+        l.tick(at(5000));
+        feed(&mut l, &log, Event::Shown(true), at(5100));
+        feed(&mut l, &log, Event::Asked(asked(8, 9, true)), at(5200));
+        assert_eq!(l.out.pop().unwrap()["request"], true);
+        l.answer(8);
+        feed(&mut l, &log, Event::Sent(What::Answer, 9, true), at(5300));
+        assert_eq!(l.out.pop(), Some(sent("answer", 9, None)));
+        l.ask(9);
+        feed(&mut l, &log, Event::Sent(What::Ask, 9, false), at(5400));
+        assert_eq!(l.out.pop(), Some(sent("ask", 9, Some(E_NOT_SENT))));
+        assert_eq!(calls(&log), ["show 1/4 UDR-4ZK", "answer 8 true", "ask 9"]);
+    }
+
+    #[test]
+    fn a_session_already_running_is_given_to_a_thread_that_starts_later() {
+        let mut h = Hub::new();
+        let (tx, rx) = mpsc::channel();
+        h.show(session(1, "UDR-4ZK").as_ref());
+        h.apply(true, true, APP, &mut |_| Some(tx.clone()));
+        h.show(session(1, "UDR-4ZK").as_ref());
+        h.show(None);
+        let told: Vec<bool> = rx.try_iter().map(|c| matches!(c, Cmd::Show(Some(_)))).collect();
+        assert_eq!(told, [true, false], "given at the start, the same not twice, then taken away");
     }
 
     #[test]

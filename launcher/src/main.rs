@@ -440,6 +440,8 @@ enum UserEvent {
     ToastDone,
 }
 
+/// This start was asked to join the group's permanent server: its session has no code to say so.
+static ON_SERVER: AtomicBool = AtomicBool::new(false);
 /// The running game's process id, 0 without one.
 static GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// Whether the game that runs (or starts) is Mandy's: the launcher's keys over it are others ([`ingame::keys`]).
@@ -1279,6 +1281,13 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             discord_sdk::unlink();
             send(&proxy, friends::current(&s.display));
         }
+        // A friend invited to the running session, or asked to let the player into his; the player's
+        // yes to what a friend sent. What comes of it is told by the SDK's thread (`friends_sent`, `discord_join`).
+        "friends_invite" | "friends_ask" | "friends_answer" => {
+            if let Some(m) = discord_sdk::act(&cmd["friends_".len()..], v["id"].as_str().unwrap_or("")) {
+                send(&proxy, m);
+            }
+        }
         // Whether the Social SDK's file is beside the launcher (`discord\discord_partner_sdk.dll`) and its version.
         "friends_sdk_status" => {
             send(&proxy, discord_sdk::sdk_status());
@@ -1656,6 +1665,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     return send(&proxy, json!({"type": "idle"}));
                 }
             };
+            ON_SERVER.store(matches!(together, Some((online::Ask::Server(_), _))), Ordering::SeqCst);
             std::thread::spawn(move || {
                 let after = s.clone();
                 // The shared save before the game (not for a timed benchmark); asked first, the start is not made.
@@ -2643,7 +2653,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
         let (key, taken) = (proxy.clone(), proxy.clone());
         let shot_root = root.clone();
         ingame::watch_online(|| GAME_PID.load(Ordering::SeqCst));
-        // The session our build of Menyoo Online says it is in, told to the page when it changes.
+        // The session our build of Menyoo Online says it is in, told to the page and to Discord when it changes.
         {
             let (p, root) = (proxy.clone(), root.clone());
             std::thread::spawn(move || {
@@ -2652,8 +2662,12 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                     std::thread::sleep(std::time::Duration::from_secs(2));
                     let pid = GAME_PID.load(Ordering::SeqCst);
                     let now = chrono::Utc::now().timestamp();
-                    let s = if pid == 0 { None } else { online::ENGINES.iter().find_map(|e| online::session(&root, e, pid, now)) }.unwrap_or(Value::Null);
+                    let mut s = if pid == 0 { None } else { online::ENGINES.iter().find_map(|e| online::session(&root, e, pid, now)) }.unwrap_or(Value::Null);
+                    if s["active"] == true && s["code"].is_null() && ON_SERVER.load(Ordering::SeqCst) {
+                        s["server"] = json!(true);
+                    }
                     if s != last {
+                        discord::session(&s);
                         if !s.is_null() {
                             send(&p, s.clone());
                         }

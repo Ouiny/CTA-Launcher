@@ -16,7 +16,9 @@
 //! (`display.discord` = "1"); then the only things sent are the handshake
 //! (the application id) and the activity built by [`activity`]: a fixed
 //! sentence, the engine and console names, the time the game started, the
-//! achievement count, and an art key the player named. No path, no Windows
+//! achievement count, an art key the player named and, while an online session
+//! runs, its party: how many are in it and the join secret ([`Party`]), which is
+//! the session's room code or [`GROUP_SERVER`], never an address. No path, no Windows
 //! user name, no PC name. The Discord user name READY gives is kept in memory
 //! for the page only, never written anywhere. Turning it off clears the
 //! activity at once and lets go of the pipe.
@@ -110,8 +112,61 @@ pub fn set_activity_json(pid: u32, activity: Option<&Activity>, nonce: &str) -> 
 
 // --- The activity -----------------------------------------------------------
 
-/// What Discord shows. Only these fields are ever sent: no buttons, no party,
-/// no secrets.
+/// The group's permanent server as a join secret says it: a word, never its address. Who
+/// receives it joins the server his own launcher keeps.
+pub const GROUP_SERVER: &str = "CTA-GROUP-SERVER";
+/// The players a session takes when it does not say (a permanent server).
+const PARTY_MOST: u32 = 8;
+
+/// The online session the game is in, as a friend may join it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Session {
+    /// The room code, or [`GROUP_SERVER`].
+    pub join: String,
+    pub size: u32,
+    pub most: u32,
+}
+
+/// The session of the page's `online` message ([`crate::online::session`]), with `server` when
+/// the start asked for the group's server. None when nothing in it can be joined.
+pub fn session_of(v: &Value) -> Option<Session> {
+    if v["active"] != true {
+        return None;
+    }
+    let join = v["code"].as_str().and_then(crate::online::code).or_else(|| (v["server"] == true).then(|| GROUP_SERVER.to_string()))?;
+    let size = v["players"].as_u64().unwrap_or(1).clamp(1, 64) as u32;
+    let most = match v["max"].as_u64().unwrap_or(0).min(64) as u32 {
+        0 => PARTY_MOST,
+        n => n,
+    };
+    Some(Session { join, size, most: most.max(size) })
+}
+
+/// A join secret Discord handed over, as the page reads it; none for anything that is not ours.
+pub fn read_join(secret: &str) -> Option<Value> {
+    if secret == GROUP_SERVER {
+        return Some(json!({ "type": "discord_join", "kind": "server", "code": null }));
+    }
+    crate::online::code(secret).map(|c| json!({ "type": "discord_join", "kind": "code", "code": c }))
+}
+
+/// The session as Discord takes it. The id is drawn at random for each session: Discord shows
+/// it to others, so it says nothing of the code.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Party {
+    pub id: String,
+    pub size: u32,
+    pub most: u32,
+    pub join: String,
+}
+
+fn fresh_id() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let n = || std::collections::hash_map::RandomState::new().build_hasher().finish();
+    format!("cta-{:016x}{:016x}", n(), n())
+}
+
+/// What Discord shows. Only these fields are ever sent: no buttons.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Activity {
     pub details: String,
@@ -120,6 +175,8 @@ pub struct Activity {
     pub start: Option<u64>,
     /// An art key uploaded to the application, named by `display.discord_art`.
     pub large_image: Option<String>,
+    /// The online session, while one runs that can be joined.
+    pub party: Option<Party>,
 }
 
 impl Activity {
@@ -133,6 +190,10 @@ impl Activity {
         }
         if let Some(k) = &self.large_image {
             a["assets"] = json!({ "large_image": k });
+        }
+        if let Some(p) = &self.party {
+            a["party"] = json!({ "id": p.id, "size": [p.size, p.most] });
+            a["secrets"] = json!({ "join": p.join });
         }
         a
     }
@@ -162,6 +223,7 @@ pub struct View {
     /// Shaders being prepared outside the game.
     pub warming: bool,
     pub art: Option<String>,
+    pub party: Option<Party>,
 }
 
 /// The sentences Discord shows, in the player's language. These are the
@@ -218,10 +280,10 @@ pub fn activity(v: &View) -> Activity {
         let count = g.unlocked.map(|n| w.achievements.replace("{0}", &n.min(ACHIEVEMENTS_TOTAL).to_string()).replace("{1}", &ACHIEVEMENTS_TOTAL.to_string()));
         let said: Vec<String> = [story, count].into_iter().flatten().collect();
         let state = clamp(&said.join(" · "));
-        return Activity { details: clamp(&parts.join(" · ")).unwrap_or_else(|| w.playing.into()), state, start: Some(g.started), large_image };
+        return Activity { details: clamp(&parts.join(" · ")).unwrap_or_else(|| w.playing.into()), state, start: Some(g.started), large_image, party: v.party.clone() };
     }
     let details = if v.warming { w.warming } else { w.launcher };
-    Activity { details: details.into(), state: None, start: None, large_image }
+    Activity { details: details.into(), state: None, start: None, large_image, party: None }
 }
 
 // --- Settings ---------------------------------------------------------------
@@ -350,6 +412,8 @@ struct Conn {
     buf: Vec<u8>,
     /// The application id this connection's handshake named.
     app: String,
+    /// Discord was asked to say when the player joins from it.
+    listening: bool,
 }
 
 impl Conn {
@@ -391,11 +455,13 @@ pub struct Presence<C: Connector> {
     retry: u64,
     user: Option<String>,
     nonce: u64,
+    /// The join secrets Discord handed over (the player accepted an invitation there), not told yet.
+    pub joins: Vec<String>,
 }
 
 impl<C: Connector> Presence<C> {
     pub fn new(connector: C) -> Self {
-        Presence { connector, ready_wait: READY_WAIT, on: false, app: String::new(), want: None, conn: None, sent: None, last_send: None, next_try: 0, retry: RETRY_FIRST_MS, user: None, nonce: 0 }
+        Presence { connector, ready_wait: READY_WAIT, on: false, app: String::new(), want: None, conn: None, sent: None, last_send: None, next_try: 0, retry: RETRY_FIRST_MS, user: None, nonce: 0, joins: Vec::new() }
     }
 
     /// What should be shown: on or off, with which application, and the activity.
@@ -455,8 +521,10 @@ impl<C: Connector> Presence<C> {
                 }
             }
         }
-        if self.conn.as_mut().map(Conn::pump).is_some_and(|r| r.is_err()) {
-            return self.lost(now);
+        match self.conn.as_mut().map(Conn::pump) {
+            Some(Ok(frames)) => self.joins.extend(frames.iter().filter(|(op, b)| *op == OP_FRAME && b["cmd"] == "DISPATCH" && b["evt"] == "ACTIVITY_JOIN").filter_map(|(_, b)| b["data"]["secret"].as_str().map(str::to_string))),
+            Some(Err(_)) => return self.lost(now),
+            None => {}
         }
         let due = self.last_send.map_or(true, |t| now.saturating_sub(t) >= SEND_GAP_MS);
         if let (Some(want), true) = (self.want.clone(), due) {
@@ -467,8 +535,16 @@ impl<C: Connector> Presence<C> {
                         self.sent = Some(want);
                         self.last_send = Some(now);
                     }
-                    _ => self.lost(now),
+                    _ => return self.lost(now),
                 }
+            }
+        }
+        // Asked once per connection: "sent when the user clicks a Rich Presence join invite in chat to join a game".
+        if self.conn.as_ref().is_some_and(|c| !c.listening) {
+            let body = json!({ "cmd": "SUBSCRIBE", "evt": "ACTIVITY_JOIN", "nonce": "cta-join" }).to_string();
+            match self.conn.as_mut().map(|c| c.frame(OP_FRAME, &body)) {
+                Some(Ok(())) => self.conn.as_mut().into_iter().for_each(|c| c.listening = true),
+                _ => self.lost(now),
             }
         }
     }
@@ -502,7 +578,7 @@ impl<C: Connector> Presence<C> {
 
     /// The pipe, the handshake and Discord's READY; none when any of it fails.
     fn open(&mut self) -> Option<Conn> {
-        let mut c = Conn { pipe: self.connector.connect()?, buf: Vec::new(), app: self.app.clone() };
+        let mut c = Conn { pipe: self.connector.connect()?, buf: Vec::new(), app: self.app.clone(), listening: false };
         c.frame(OP_HANDSHAKE, &handshake_json(&self.app)).ok()?;
         let deadline = Instant::now() + self.ready_wait;
         loop {
@@ -539,6 +615,8 @@ struct Hub {
     cfg: Option<Config>,
     game: Option<Game>,
     warming: bool,
+    /// The online session the game is in, under the id drawn for it.
+    party: Option<Party>,
     /// What the client thread last said: closed or on.
     link: Option<Status>,
     tx: Option<Sender<Msg>>,
@@ -557,7 +635,15 @@ impl Hub {
 
     fn view(&self) -> View {
         let c = self.cfg.as_ref();
-        View { lang: c.map_or("fr".into(), |c| c.lang.clone()), game: self.game.clone(), warming: self.warming, art: c.and_then(|c| c.art.clone()) }
+        View { lang: c.map_or("fr".into(), |c| c.lang.clone()), game: self.game.clone(), warming: self.warming, art: c.and_then(|c| c.art.clone()), party: self.party.clone() }
+    }
+
+    /// The session changed: the same one keeps its id.
+    fn join(&mut self, s: Option<Session>) {
+        self.party = s.map(|s| {
+            let id = self.party.as_ref().filter(|p| p.join == s.join).map_or_else(fresh_id, |p| p.id.clone());
+            Party { id, size: s.size, most: s.most, join: s.join }
+        });
     }
 }
 
@@ -580,8 +666,11 @@ fn change(f: impl FnOnce(&mut Hub)) {
             h.tx = Some(tx);
         }
     }
+    let a = activity(&h.view());
+    // The Social SDK invites to the activity it shows itself: it shows the same one while a session runs.
+    crate::discord_sdk::show(Some(&a).filter(|a| wanted && a.party.is_some()));
     if let Some(tx) = &h.tx {
-        let _ = tx.send(Msg::Want { on: cfg.on, app: cfg.app.clone(), activity: activity(&h.view()) });
+        let _ = tx.send(Msg::Want { on: cfg.on, app: cfg.app.clone(), activity: a });
     }
     let after = h.status();
     let notify = h.notify.clone();
@@ -623,6 +712,12 @@ fn worker(rx: Receiver<Msg>) {
             }
         }
         p.step(began.elapsed().as_millis() as u64);
+        for m in p.joins.drain(..).filter_map(|s| read_join(&s)) {
+            let notify = hub().lock().unwrap_or_else(|e| e.into_inner()).notify.clone();
+            if let Some(n) = notify {
+                n(m);
+            }
+        }
         let now = p.status();
         if said.as_ref() != Some(&now) {
             said = Some(now.clone());
@@ -672,9 +767,18 @@ pub fn story(tenths: u32) {
     });
 }
 
+/// The online session the game is in, from the page's `online` message; null without one.
+pub fn session(v: &Value) {
+    let s = session_of(v);
+    change(|h| h.join(s));
+}
+
 /// The game ended: back to the launcher.
 pub fn game_over() {
-    change(|h| h.game = None);
+    change(|h| {
+        h.game = None;
+        h.party = None;
+    });
 }
 
 /// Shaders are being prepared outside the game, or no longer.
@@ -774,7 +878,7 @@ mod tests {
     }
 
     fn shown(details: &str) -> Activity {
-        Activity { details: details.into(), state: None, start: None, large_image: None }
+        Activity { details: details.into(), state: None, start: None, large_image: None, party: None }
     }
 
     /// The activities the launcher sent, in order; `None` for a clear.
@@ -817,14 +921,83 @@ mod tests {
 
     #[test]
     fn set_activity_carries_the_pid_the_activity_and_a_nonce_and_a_clear_carries_no_activity() {
-        let a = Activity { details: "En jeu · Larp".into(), state: Some("3/55 succès".into()), start: Some(1_765_800_000), large_image: Some("logo".into()) };
+        let a = Activity { details: "En jeu · Larp".into(), state: Some("3/55 succès".into()), start: Some(1_765_800_000), large_image: Some("logo".into()), party: None };
         assert_eq!(
             set_activity_json(42, Some(&a), "cta-1"),
             json!({"cmd": "SET_ACTIVITY", "args": {"pid": 42, "activity": {"details": "En jeu · Larp", "state": "3/55 succès", "timestamps": {"start": 1_765_800_000u64}, "assets": {"large_image": "logo"}}}, "nonce": "cta-1"})
         );
         assert_eq!(set_activity_json(42, None, "cta-2"), json!({"cmd": "SET_ACTIVITY", "args": {"pid": 42}, "nonce": "cta-2"}));
-        // Nothing beyond what is listed: no buttons, no party, no secrets.
+        // Nothing beyond what is listed: no buttons, and no party nor secret without a session.
         assert_eq!(shown("ab").to_json(), json!({"details": "ab"}));
+    }
+
+    #[test]
+    fn a_session_is_its_party_and_a_join_secret_that_is_the_code_or_the_groups_word_never_an_address() {
+        let on = |v: Value| session_of(&v);
+        assert_eq!(on(json!({"active": true, "code": "UDR-4ZK", "players": 2, "max": 4})), Some(Session { join: "UDR-4ZK".into(), size: 2, most: 4 }));
+        // The group's server has no code: a word stands for it, whatever else the message holds.
+        let s = on(json!({"active": true, "code": null, "server": true, "players": 3, "max": 0, "address": "203.0.113.10:27025"})).unwrap();
+        assert_eq!(s, Session { join: GROUP_SERVER.into(), size: 3, most: 8 });
+        // More players than it says, none counted yet.
+        assert_eq!(on(json!({"active": true, "code": "UDR-4ZK", "players": 5, "max": 4})).map(|s| (s.size, s.most)), Some((5, 5)));
+        assert_eq!(on(json!({"active": true, "code": "UDR-4ZK", "players": 0, "max": 2})).map(|s| (s.size, s.most)), Some((1, 2)));
+        // Nothing to join: over, connecting, a session with neither, or something that is no code.
+        for v in [Value::Null, json!({"active": false, "code": "UDR-4ZK"}), json!({"active": true, "players": 2}), json!({"active": true, "code": "203.0.113.10:27025"})] {
+            assert_eq!(on(v.clone()), None, "{v}");
+        }
+        let mut h = Hub { game: larp(None), ..Hub::default() };
+        h.join(Some(s));
+        let a = activity(&h.view()).to_json();
+        assert_eq!((&a["party"]["size"], &a["secrets"]), (&json!([3, 8]), &json!({"join": GROUP_SERVER})));
+        assert!(!a.to_string().contains("203.0"), "{a}");
+    }
+
+    #[test]
+    fn a_session_keeps_its_id_while_it_lasts_and_the_id_does_not_tell_the_code() {
+        let s = |join: &str, size| Some(Session { join: join.into(), size, most: 4 });
+        let mut h = Hub { game: larp(None), ..Hub::default() };
+        h.join(s("UDR-4ZK", 1));
+        let one = h.party.clone().unwrap();
+        h.join(s("UDR-4ZK", 2));
+        assert_eq!(h.party.clone().unwrap(), Party { size: 2, ..one.clone() });
+        assert!(!one.id.to_uppercase().contains("UDR") && one.id != one.join && (2..=128).contains(&one.id.len()));
+        h.join(s("ABC-DEF", 1));
+        assert_ne!(h.party.as_ref().unwrap().id, one.id);
+        h.join(None);
+        h.join(s("UDR-4ZK", 1));
+        assert_ne!(h.party.as_ref().unwrap().id, one.id, "the same code later is another session");
+        // Out of the game nothing of it is sent.
+        h.game = None;
+        assert_eq!(activity(&h.view()).to_json(), json!({"details": "Dans le launcher"}));
+    }
+
+    #[test]
+    fn a_secret_received_is_a_code_or_the_groups_server_and_nothing_else() {
+        assert_eq!(read_join("UDR-4ZK"), Some(json!({"type": "discord_join", "kind": "code", "code": "UDR-4ZK"})));
+        assert_eq!(read_join(GROUP_SERVER), Some(json!({"type": "discord_join", "kind": "server", "code": null})));
+        for bad in ["", "203.0.113.10:27025", "UDR-4Z", "cta-group-server", "<b>x</b>"] {
+            assert_eq!(read_join(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_join_accepted_in_discord_is_asked_for_once_per_connection_and_its_secret_kept() {
+        let (wire, mut p) = discord(true);
+        p.set(true, "123456", shown("one"));
+        p.step(0);
+        p.step(500);
+        let asked = |w: &Shared| w.lock().unwrap().written.iter().filter(|(_, b)| b["cmd"] == "SUBSCRIBE" && b["evt"] == "ACTIVITY_JOIN").count();
+        assert_eq!((asked(&wire), p.joins.len()), (1, 0));
+        let say = |w: &Shared, evt: &str| w.lock().unwrap().inbox.extend(encode(OP_FRAME, &json!({"cmd": "DISPATCH", "evt": evt, "data": {"secret": "UDR-4ZK"}}).to_string()));
+        say(&wire, "ACTIVITY_JOIN");
+        say(&wire, "ACTIVITY_SPECTATE");
+        p.step(1000);
+        assert_eq!(p.joins, ["UDR-4ZK"]);
+        // Discord started again: asked again.
+        wire.lock().unwrap().closed = true;
+        p.step(1500);
+        p.step(1500 + RETRY_FIRST_MS);
+        assert_eq!(asked(&wire), 2);
     }
 
     #[test]
@@ -847,7 +1020,7 @@ mod tests {
     fn in_game_the_details_name_the_engine_and_console_the_timer_starts_at_the_start_and_the_state_counts_achievements() {
         for (lang, details, state) in [("fr", "En jeu · Larp · Series X", "12/55 succès"), ("en", "Playing · Larp · Series X", "12/55 achievements"), ("es", "Jugando · Larp · Series X", "12/55 logros")] {
             let a = activity(&View { game: larp(Some(12)), ..view(lang) });
-            assert_eq!(a, Activity { details: details.into(), state: Some(state.into()), start: Some(1_765_800_000), large_image: None });
+            assert_eq!(a, Activity { details: details.into(), state: Some(state.into()), start: Some(1_765_800_000), large_image: None, party: None });
         }
     }
 
