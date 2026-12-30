@@ -20,7 +20,7 @@ const kids=(e,o)=>{o=o||[];(e.children||[]).forEach(c=>{o.push(c);kids(c,o);});r
 const page=()=>kids(E("mu-s")),said=()=>page().map(e=>e.textContent).filter(Boolean),has=x=>said().some(t=>x instanceof RegExp?x.test(t):t===x);
 const dis=()=>page().filter(e=>e.classList._s.has("dis")).length,blocks=()=>R("V.blocks.map(b=>b.k)"),rows=()=>R("SECS[sec].rows.map(r=>r.id)");
 const act=id=>R("SECS[sec].rows.find(r=>r.id==='"+id+"').act()"),tab=()=>R("SECS.some(s=>s.id==='multi')"),asked=c=>sent.filter(m=>cmd(m)===c);
-const SIZES=[7873180,3737439],info=(engines,here,builds)=>host({type:"online_info",engines,mods:{},shared:[],menyoo:{here,builds,sizes:SIZES}});
+const SIZES=[3737439],info=(engines,here,builds)=>host({type:"online_info",engines,mods:{},shared:[],menyoo:{here,builds,sizes:SIZES}});
 const b=(build,o)=>Object.assign({build,on:true,own:true},o);
 const init=(lang,run,srv)=>{host({type:"init",settings:{console:"series-s",display:{lang,dash_intro:"0",engine_run:run,save_share:"0",online_server:srv===undefined?"203.0.113.10:27025":srv},overrides:{}},root:"C:\\g",running:false});
   host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false},mandy:{installed:false,tag:""}});R("if(typeof introEnd==='function')introEnd(true);");};
@@ -31,7 +31,7 @@ const done=(op,E,error)=>host({type:"reco_done",id:"menyoo-online",op,report:err
 // No engine that takes it: no tab. One: the tab, though none has the mod.
 init("fr","vodka");info([],[],{});ok(!tab(),"no engine, no tab");
 info([],HERE,{});ok(tab(),"the tab without the mod");open();
-ok(has("Installer Menyoo Online sur Vodka")&&has(/joeplenty · licence MIT/)&&has(/8 Mo.*4 Mo/)&&has(/succès ne comptent pas/)&&has("Installer"),"the card: "+J(said()));
+ok(has("Installer Menyoo Online sur Vodka")&&has(/joeplenty · licence MIT/)&&has(/sa propre version du mod \(4 Mo\)/)&&has(/succès ne comptent pas/)&&has("Installer"),"the card: "+J(said()));
 ok(J(rows())===J(["my_go"])&&J(blocks())===J(["my"])&&R("V.start")==="my"&&!has("Créer la session"),"nothing else: "+J([rows(),blocks()]));
 // Asked, then under way, on its own button.
 clear();act("my_go");ok(shown()&&/Vodka/.test(E("a-title").textContent)&&!asked("reco_install").length,"asked first");yes();

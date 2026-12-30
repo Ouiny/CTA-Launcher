@@ -8443,14 +8443,14 @@ Object.assign(I18N.es,{invBtn:"Invitar",invBtnD:"Invitado",invAsk:"Pedir unirse"
   invNoSrv:"Esta invitación lleva al servidor permanente de un grupo: guarda antes su dirección en la pestaña Multijugador.",invLater:"Invitación aceptada: cierra el juego para unirte a la sesión.",invBack:"Invitación aceptada: vuelve al launcher para unirte a la sesión."});
 /* end lot invite */
 /* lot menyoo: Menyoo Online put on the engine chosen on Jouer, from the Multijoueur tab, and the author's build brought to ours. MY: the host's `menyoo`
-   in online_info: {here: the engines that take it, builds: {engine: {build: "ours"|"official"|"other", on, own}}, sizes: [his archive, ours]}. An older
+   in online_info: {here: the engines that take it, builds: {engine: {build: "ours"|"official"|"other", on, own}}, sizes: [our archive]}. An older
    host sends none: every build is then taken for ours. MYKEY: what the lines were last made from. The work itself is lot x-reco's (RKB, RKE, reco_*). */
 const MYID="menyoo-online";let MY={here:[],builds:{},sizes:[]},MYKEY="";
 const myHere=()=>MY.here||[],myOf=e=>(MY.builds||{})[e]||null,myBuild=e=>(myOf(e)||{build:"ours"}).build,myBusy=()=>!!RKB&&RKB.id===MYID;
 // The engine the mod can be put (or turned on again) on: the chosen one, else the first when none has it. "" when there is nothing to offer.
 function myEng(){const e=engChosen();if(ONENG.includes(e)||(RUN&&ONENG.length))return "";return myHere().includes(e)?e:ONENG.length?"":myHere()[0]||"";}
 const myOff=e=>!!myOf(e)&&!myOf(e).on,myUp=()=>{const e=muEng();return e&&myBuild(e)!=="ours"?e:"";};
-const mySize=i=>fsize((MY.sizes||[])[i]||0),myWhat=()=>T("myWhat",mySize(0),mySize(1));
+const mySize=i=>fsize((MY.sizes||[])[i]||0),myWhat=()=>T("myWhat",mySize(0));
 function myGo(){if(myBusy())return rkStop();if(rkHeld())return;const e=myEng(),u=myUp();
   if(e&&myOff(e))return xmSend(MYID,true);
   if(e)return ask(T("myAskT",engName(e)),myWhat()+"\n"+T("myAch"),T("rkInstall"),()=>rkHeld()||rkSend("install",MYID,Object.assign({engines:[e]},myOf(e)&&myBuild(e)==="other"?{adopt:true}:{})),T("rkCancel"),null,0);
@@ -8489,26 +8489,26 @@ function myFill(s){const u=myUp(),e=RKE[MYID]||"";ROWEL.forEach((d,i)=>{if(!d)re
 ERRS.push(["Menyoo est déjà là sous un autre nom, retire-le d'abord : ","Menyoo is already there under another name, remove it first: ","Menyoo ya está ahí con otro nombre, quítalo primero: "],
   ["Menyoo est là deux fois sur ce moteur, retire d'abord : ","Menyoo is there twice on this engine, remove this one first: ","Menyoo está dos veces en este motor, quita primero: "]);
 Object.assign(I18N.fr,{myT:"Installer Menyoo Online sur {0}",myD:"C'est le mod qui fait jouer ensemble, en histoire ou en monde libre. Il ajoute aussi son menu dans le jeu (F7).",
-  myWhat:"Le launcher prend le mod chez son auteur ({0}), puis pose par-dessus sa propre version ({1}), qui sait créer les sessions d'ici. Les deux fichiers sont vérifiés, et celui de l'auteur est gardé à côté.",
-  myAch:"Tant qu'il est actif, les succès ne comptent pas. Son interrupteur est dans Mods.",myBy:"Menyoo DX12 4.3.2 par joeplenty · licence MIT",myAskT:"Installer Menyoo Online sur {0} ?",
+  myWhat:"Le launcher télécharge sa propre version du mod ({0}) : celle de l'auteur, avec en plus de quoi créer les sessions d'ici. Le fichier est vérifié avant d'être installé.",
+  myAch:"Tant qu'il est actif, les succès ne comptent pas. Son interrupteur est dans Mods.",myBy:"D'après Menyoo DX12 4.3.2 de joeplenty · licence MIT",myAskT:"Installer Menyoo Online sur {0} ?",
   myElse:"Il est déjà là sur {0} : choisis ce moteur sur Jouer pour retrouver les sessions.",myOffT:"Menyoo Online est coupé sur {0}",myOffD:"Active-le pour créer ou rejoindre une session. Le même interrupteur est dans Mods.",
   myUpH:"Créer n'est pas possible",myUpN:"Tu as la version de l'auteur",myUpNO:"Version de Menyoo Online inconnue du launcher",myUpBtn:"Mettre à jour vers la version du launcher",
   myUpD:"Pour créer une session d'ici, il faut la version du launcher : mets Menyoo Online à jour. Tu peux déjà rejoindre une session.",myUpC:"Version du launcher requise",
-  myUpT:"Mettre à jour Menyoo Online sur {0} ?",myUpX:"Tes réglages de Menyoo restent.",myUpXO:"Le launcher ne connaît pas le fichier qui est là : il le garde à côté (MenyooDX12.dll.before) et met le sien à la place. Tes réglages restent."});
+  myUpT:"Mettre à jour Menyoo Online sur {0} ?",myUpX:"Le fichier de l'auteur est gardé à côté (MenyooDX12.dll.before). Tes réglages de Menyoo restent.",myUpXO:"Le launcher ne connaît pas le fichier qui est là : il le garde à côté (MenyooDX12.dll.before) et met le sien à la place. Tes réglages restent."});
 Object.assign(I18N.en,{myT:"Install Menyoo Online on {0}",myD:"This is the mod that lets you play together, in the story or in free roam. It also adds its own menu in the game (F7).",
-  myWhat:"The launcher takes the mod from its author ({0}), then puts its own build over it ({1}), which can create the sessions from here. Both files are checked, and the author's is kept beside.",
-  myAch:"While it is on, achievements do not count. Its switch is in Mods.",myBy:"Menyoo DX12 4.3.2 by joeplenty · MIT licence",myAskT:"Install Menyoo Online on {0}?",
+  myWhat:"The launcher downloads its own build of the mod ({0}): the author's, with what creates the sessions from here added. The file is checked before it is installed.",
+  myAch:"While it is on, achievements do not count. Its switch is in Mods.",myBy:"Based on Menyoo DX12 4.3.2 by joeplenty · MIT licence",myAskT:"Install Menyoo Online on {0}?",
   myElse:"It is already there on {0}: choose that engine on Play to find the sessions again.",myOffT:"Menyoo Online is off on {0}",myOffD:"Turn it on to create or join a session. The same switch is in Mods.",
   myUpH:"Creating is not possible",myUpN:"You have the author's build",myUpNO:"A build of Menyoo Online the launcher does not know",myUpBtn:"Update to the launcher's build",
   myUpD:"To create a session from here you need the launcher's build: update Menyoo Online. You can already join a session.",myUpC:"Launcher's build needed",
-  myUpT:"Update Menyoo Online on {0}?",myUpX:"Your Menyoo settings stay.",myUpXO:"The launcher does not know the file that is there: it keeps it beside (MenyooDX12.dll.before) and puts its own in its place. Your settings stay."});
+  myUpT:"Update Menyoo Online on {0}?",myUpX:"The author's file is kept beside (MenyooDX12.dll.before). Your Menyoo settings stay.",myUpXO:"The launcher does not know the file that is there: it keeps it beside (MenyooDX12.dll.before) and puts its own in its place. Your settings stay."});
 Object.assign(I18N.es,{myT:"Instalar Menyoo Online en {0}",myD:"Es el mod que permite jugar juntos, en la historia o en mundo libre. También añade su menú en el juego (F7).",
-  myWhat:"El launcher toma el mod de su autor ({0}) y pone encima su propia versión ({1}), que sabe crear las sesiones desde aquí. Los dos archivos se comprueban y el del autor se guarda al lado.",
-  myAch:"Mientras está activo, los logros no cuentan. Su interruptor está en Mods.",myBy:"Menyoo DX12 4.3.2 de joeplenty · licencia MIT",myAskT:"¿Instalar Menyoo Online en {0}?",
+  myWhat:"El launcher descarga su propia versión del mod ({0}): la del autor, con lo necesario para crear las sesiones desde aquí. El archivo se comprueba antes de instalarse.",
+  myAch:"Mientras está activo, los logros no cuentan. Su interruptor está en Mods.",myBy:"Basado en Menyoo DX12 4.3.2 de joeplenty · licencia MIT",myAskT:"¿Instalar Menyoo Online en {0}?",
   myElse:"Ya está en {0}: elige ese motor en Jugar para volver a ver las sesiones.",myOffT:"Menyoo Online está desactivado en {0}",myOffD:"Actívalo para crear o unirte a una sesión. El mismo interruptor está en Mods.",
   myUpH:"No se puede crear",myUpN:"Tienes la versión del autor",myUpNO:"Versión de Menyoo Online desconocida para el launcher",myUpBtn:"Actualizar a la versión del launcher",
   myUpD:"Para crear una sesión desde aquí necesitas la versión del launcher: actualiza Menyoo Online. Ya puedes unirte a una sesión.",myUpC:"Falta la versión del launcher",
-  myUpT:"¿Actualizar Menyoo Online en {0}?",myUpX:"Tus ajustes de Menyoo se conservan.",myUpXO:"El launcher no conoce el archivo que hay: lo guarda al lado (MenyooDX12.dll.before) y pone el suyo en su lugar. Tus ajustes se conservan."});
+  myUpT:"¿Actualizar Menyoo Online en {0}?",myUpX:"El archivo del autor se guarda al lado (MenyooDX12.dll.before). Tus ajustes de Menyoo se conservan.",myUpXO:"El launcher no conoce el archivo que hay: lo guarda al lado (MenyooDX12.dll.before) y pone el suyo en su lugar. Tus ajustes se conservan."});
 /* end lot menyoo */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>

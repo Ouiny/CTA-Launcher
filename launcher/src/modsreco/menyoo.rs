@@ -1,32 +1,28 @@
 //! Menyoo Online (joeplenty's Menyoo DX12, MIT), put on Larp, Vodka or VIctory Bogdy for the Multijoueur tab. Not in
 //! the recommended list: asked by `reco_install` with its id, told by the same messages.
 //!
-//! The author's archive first, then ours (his 4.3.2 with the launcher's bridge), both named here with their size and
-//! SHA-256 and both checked before anything is written. Then, at once or not at all: our DLL in the engine's mods folder
-//! as `MenyooDX12.dll`, the author's beside as `MenyooDX12.dll.official`, which no engine loads.
-//!
-//! The author's `Menyoo-Online-…` archive holds the DLL as `bins/online/dxgi.dll` and no `menyooStuff` (his
-//! `scripts/package-release.ps1`); his INSTALL.md has it copied to `mods\` as `MenyooDX12.dll`, where it hooks the game by
-//! itself and makes `menyooStuff` at its first start. Both names are taken, wherever they are, and the folder when there is one.
+//! Only our build is fetched (his 4.3.2 with the launcher's bridge, MIT, his licence in the archive), from the launcher's
+//! own release, named here with its size and SHA-256 and checked, its DLL too, before anything is written. The author's own
+//! archive is not: Windows Defender takes it away as it lands (seen 2026-12-30), and ours hooks the game by itself from the
+//! engine's mods folder as his does, making `menyooStuff` at its first start. A file of his already there is kept beside
+//! as `MenyooDX12.dll.before`, which no engine loads.
 
 use super::*;
 
 pub const ID: &str = "menyoo-online";
 const DLL: &str = "MenyooDX12.dll";
-const OFFICIAL: &str = ".official";
-/// The player's own file our build took the place of, when it is not the author's 4.3.2.
+/// The file our build took the place of: the author's, or one nobody knows.
 const BEFORE: &str = ".before";
 const VERSION: &str = "v4.3.2 + launcher";
 
 pub const RECO: Reco = Reco {
     id: ID, kind: "menu", author: "joeplenty", repo: "https://github.com/joeplenty/menyoo-dx12", licence: "MIT", images: &[], flags: &[],
-    source: Source::GitHub("joeplenty/menyoo-dx12"), assets: &[], size: 7_873_180 + 3_737_439,
+    source: Source::GitHub("joeplenty/menyoo-dx12"), assets: &[], size: 3_737_439,
     engines: &[("larp", Yes), ("vodka", Seen), ("bogdy", Yes)], vise: &[], rules: &[], skip: &[],
 };
 
-/// The two archives and the DLL ours must hold: never "the latest", the bridge is made for one version.
+/// Our archive and the DLL it must hold: never "the latest", the bridge is made for one version.
 pub struct Pins {
-    pub official: Dl,
     pub ours: Dl,
     pub dll: String,
 }
@@ -34,8 +30,6 @@ pub struct Pins {
 pub fn pins() -> Pins {
     let dl = |name: &str, url: &str, size, sha256: &str| Dl { name: name.into(), url: url.into(), size, sha256: sha256.into(), blob: String::new() };
     Pins {
-        official: dl("Menyoo-Online-v4.3.2-Windows-x64.zip", "https://github.com/joeplenty/menyoo-dx12/releases/download/v4.3.2/Menyoo-Online-v4.3.2-Windows-x64.zip",
-            7_873_180, "16e2ada06290cc8cfe79933ff6b593111cd0f6a697d111cc5cdeac103cb06cbc"),
         ours: dl("Menyoo-Online-CTA-beta.zip", "https://github.com/Ouiny/CTA-Launcher/releases/download/v1.0.5-beta/Menyoo-Online-CTA-beta.zip",
             3_737_439, "8e3df5d0b93abbc72a0ccf5d84b33d75371b45bc3d7c6c5ba98ecdacca34f222"),
         dll: "9ebba38b455fb0c61f6768a271908f6f6f28dd7d05d668643aa07e46e76e1a20".into(),
@@ -92,24 +86,10 @@ pub fn info(root: &Path) -> Value {
         let (place, at) = copies(root, e).into_iter().next()?;
         Some((e.to_string(), json!({"build": build_at(&at), "on": place == at, "own": recorded(root, ID, e).is_some()})))
     }).collect();
-    json!({"here": here, "builds": builds, "sizes": [pins().official.size, pins().ours.size]})
+    json!({"here": here, "builds": builds, "sizes": [pins().ours.size]})
 }
 
 // --- Installing ---
-
-/// The author's DLL and his folder's files from his archive, by name wherever they are.
-fn official(z: &[u8]) -> Result<(Vec<u8>, Vec<(String, Vec<u8>)>), String> {
-    let all = entries(z)?;
-    let low = |e: &Entry| format!("/{}", e.name.to_ascii_lowercase());
-    let dll = ["/online/menyoodx12.dll", "/menyoodx12.dll", "/online/dxgi.dll", "/dxgi.dll"].iter().find_map(|end| all.iter().find(|e| low(e).ends_with(end))).ok_or(NOT_AS_EXPECTED)?;
-    let mut stuff = Vec::new();
-    for e in &all {
-        if let Some(i) = low(e).find("/menyoostuff/") {
-            stuff.push((e.name[i + "menyoostuff/".len()..].to_string(), unpack(z, e)?));
-        }
-    }
-    Ok((unpack(z, dll)?, stuff))
-}
 
 /// Our DLL from our archive, exactly the one named here.
 fn ours(z: &[u8], want: &str) -> Result<Vec<u8>, String> {
@@ -163,23 +143,22 @@ pub fn install(root: &Path, a: &Ask, running: bool, net: &dyn Net, stop: &Atomic
         return Ok(report);
     }
     let tmp = Tmp::new(root)?;
-    let rel = Release { version: VERSION.into(), files: vec![pins.official.clone(), pins.ours.clone()] };
+    let rel = Release { version: VERSION.into(), files: vec![pins.ours.clone()] };
     let files = fetch(&RECO, &rel, &tmp.0, net, stop, ID, told)?;
     let read = |i: usize| fs::read(&files[i].1).map_err(|_| "Fichier téléchargé illisible : rien n'a été installé.".to_string());
-    let (theirs, stuff) = official(&read(0)?)?;
-    let mine = ours(&read(1)?, &pins.dll)?;
+    let mine = ours(&read(0)?, &pins.dll)?;
     for (i, e) in go.iter().enumerate() {
         if stop.load(Ordering::SeqCst) {
             report.engines.insert(e.to_string(), Did::no("cancelled", CANCELLED.into()));
             continue;
         }
         told(json!({"type": "reco_step", "id": ID, "step": "copy", "what": modsx::name_of(ID), "done": i, "total": go.len(), "engine": e}));
-        report.engines.insert(e.to_string(), put_on(root, e, &theirs, &stuff, &mine).unwrap_or_else(|x| Did::no("failed", x)));
+        report.engines.insert(e.to_string(), put_on(root, e, &mine).unwrap_or_else(|x| Did::no("failed", x)));
     }
     Ok(report)
 }
 
-fn put_on(root: &Path, engine: &str, theirs: &[u8], stuff: &[(String, Vec<u8>)], mine: &[u8]) -> Result<Did, String> {
+fn put_on(root: &Path, engine: &str, mine: &[u8]) -> Result<Did, String> {
     let mut did = Did { ok: true, ..Default::default() };
     // Where it already is (Vodka reads two folders), else the folder its own loader reads.
     let there = copies(root, engine).into_iter().next();
@@ -188,7 +167,7 @@ fn put_on(root: &Path, engine: &str, theirs: &[u8], stuff: &[(String, Vec<u8>)],
     let mut swap = Swap::default();
     if let Some((_, at)) = &there {
         let was = fs::read(at).map_err(|_| format!("Fichier illisible : {}", rel(at)))?;
-        if build_of(&was) != "ours" && was != theirs {
+        if build_of(&was) != "ours" {
             swap.stage(&beside(&place, BEFORE), &was)?;
             did.kept.push(json!({"path": rel(&beside(&place, BEFORE)), "why": "before"}));
         }
@@ -198,13 +177,7 @@ fn put_on(root: &Path, engine: &str, theirs: &[u8], stuff: &[(String, Vec<u8>)],
         files.push(RecFile { path: rel(to), sha256: sha(b) });
         swap.stage(to, b)
     };
-    put(&mut swap, &beside(&place, OFFICIAL), theirs)?;
     put(&mut swap, &place, mine)?;
-    // The mod's own folder: only what is not there yet, the player's settings stay.
-    let dir = place.with_file_name("menyooStuff");
-    for (n, b) in stuff.iter().filter(|(n, _)| !dir.join(n).exists()) {
-        put(&mut swap, &dir.join(n.replace('/', "\\")), b)?;
-    }
     // Those a former install put there stay the launcher's.
     for f in recorded(root, ID, engine).unwrap_or_default() {
         if !files.iter().any(|n| n.path.eq_ignore_ascii_case(&f.path)) && root.join(&f.path).is_file() {
@@ -228,23 +201,19 @@ mod tests {
 
     const THEIRS: &str = "the author's: menyooStuff";
     const MINE: &str = "ours: menyooStuff cta_host.json";
-    const TOP: &str = "Menyoo-Online-v4.3.2-Windows-x64";
 
-    /// Both archives as their packages are made, and the pins that go with them.
-    fn made(official: &[(&str, &str)], mine: &str) -> (Fake, Pins) {
-        let named: Vec<(String, &str)> = official.iter().map(|(n, b)| (format!("{TOP}/{n}"), *b)).collect();
-        let a = zip(&named.iter().map(|(n, b)| (n.as_str(), *b)).collect::<Vec<_>>());
-        let b = zip(&[("MenyooDX12.dll", mine), ("README.txt", "r"), ("changes-from-v4.3.2.patch", "p")]);
+    /// Our archive as its package is made, and the pins that go with it.
+    fn made(mine: &str) -> (Fake, Pins) {
+        let b = zip(&[("MenyooDX12.dll", mine), ("README.txt", "r"), ("LICENSE-Menyoo-DX12.txt", "MIT"), ("changes-from-v4.3.2.patch", "p")]);
         let mut p = pins();
-        (p.official.size, p.official.sha256, p.ours.size, p.ours.sha256, p.dll) = (a.len() as u64, sha(&a), b.len() as u64, sha(&b), sha(MINE.as_bytes()));
+        (p.ours.size, p.ours.sha256, p.dll) = (b.len() as u64, sha(&b), sha(MINE.as_bytes()));
         let mut f = Fake::default();
-        f.files.insert(p.official.url.clone(), a);
         f.files.insert(p.ours.url.clone(), b);
         (f, p)
     }
 
     fn real() -> (Fake, Pins) {
-        made(&[("menyoo-online-launcher.exe", "never"), ("menyoo-server.exe", "never"), ("bins/online/dxgi.dll", THEIRS), ("LICENSE", "MIT"), ("README.txt", "r")], MINE)
+        made(MINE)
     }
 
     fn go(root: &Path, (net, p): &(Fake, Pins), engines: &[&str], adopt: bool) -> Result<Report, String> {
@@ -257,10 +226,10 @@ mod tests {
     }
 
     #[test]
-    fn the_pins_are_the_two_releases() {
+    fn the_pin_is_our_release() {
         let p = pins();
-        assert_eq!(p.official.size + p.ours.size, RECO.size);
-        for d in [&p.official, &p.ours] {
+        assert_eq!(p.ours.size, RECO.size);
+        for d in [&p.ours] {
             assert!(hex64(&d.sha256).is_some() && d.url.starts_with("https://github.com/") && d.url.ends_with(&d.name) && d.blob.is_empty());
         }
         assert!(hex64(&p.dll).is_some() && modsx::name_of(ID) == "Menyoo Online" && LIST.iter().all(|r| r.id != ID));
@@ -276,10 +245,10 @@ mod tests {
         assert!(["larp", "vodka", "bogdy"].iter().all(|e| r.engines[*e].ok) && r.engines["mandy"].code == Some("not_offered"), "{r:?}");
         assert!(["download", "verify", "copy"].iter().all(|s| steps.contains(&format!("{ID} {s}"))), "{steps:?}");
         for d in ["larp\\mods", "vodka\\mods", "bogdy\\bin\\mods"] {
-            assert_eq!((text(&root, &format!("{d}\\MenyooDX12.dll")), text(&root, &format!("{d}\\MenyooDX12.dll.official"))), (MINE.into(), THEIRS.into()), "{d}");
+            assert!(text(&root, &format!("{d}\\MenyooDX12.dll")) == MINE && fs::read_dir(root.join(d)).unwrap().count() == 1, "{d}");
         }
         assert!(tree(&root).iter().all(|(n, b)| b != b"never" && !n.contains(".cta-") && !n.contains("dxgi")) && !root.join("logs\\launcher\\mods_tmp").exists());
-        // One mod, once, on: the author's file beside is none. A menu: the achievements do not count.
+        // One mod, once, on. A menu: the achievements do not count.
         let m: Vec<_> = modsx::scan(&root).into_iter().filter(|m| m.id == ID || m.id.contains("menyoo")).collect();
         assert!(m.len() == 1 && m[0].id == ID && m[0].state == "on", "{m:?}");
         assert!(!modsx::engine_verdict(&root, "larp", false, false).on);
@@ -303,13 +272,13 @@ mod tests {
     #[test]
     fn over_the_authors_over_ours_and_over_another() {
         let (root, net) = (scratch("menyoo-over"), real());
-        // The author's own 4.3.2: ours over it, his beside; his settings stay.
+        // The author's own: ours over it, his kept beside; the player's settings stay.
         put(&root, "larp\\mods\\MenyooDX12.dll", THEIRS.as_bytes());
         put(&root, "larp\\mods\\menyooStuff\\menyooConfig.ini", b"mine");
         assert_eq!(info(&root)["builds"]["larp"], json!({"build": "official", "on": true, "own": false}));
-        assert!(go(&root, &net, &["larp"], false).unwrap().engines["larp"].kept.is_empty());
-        assert_eq!((text(&root, "larp\\mods\\MenyooDX12.dll").as_str(), text(&root, "larp\\mods\\MenyooDX12.dll.official").as_str(), text(&root, "larp\\mods\\menyooStuff\\menyooConfig.ini").as_str()), (MINE, THEIRS, "mine"));
-        assert!(!root.join("larp\\mods\\MenyooDX12.dll.before").exists());
+        assert_eq!(go(&root, &net, &["larp"], false).unwrap().engines["larp"].kept.len(), 1);
+        assert_eq!((text(&root, "larp\\mods\\MenyooDX12.dll").as_str(), text(&root, "larp\\mods\\MenyooDX12.dll.before").as_str(), text(&root, "larp\\mods\\menyooStuff\\menyooConfig.ini").as_str()), (MINE, THEIRS, "mine"));
+        assert_eq!(modsx::scan(&root).iter().filter(|m| m.id.contains("menyoo")).count(), 1, "his file beside is no mod");
         // Over ours: nothing asked of anyone, turned on again when it was off.
         let (n, was) = (asked(&net), tree(&root));
         modsx::set_on(&root, ID, false, "larp").unwrap();
@@ -337,20 +306,21 @@ mod tests {
         put(&root, "larp\\mods\\MenyooDX12.dll", THEIRS.as_bytes());
         let before = tree(&root);
         let same = |what: &str| assert!(tree(&root) == before && modsx::read(&root).mods.is_empty() && !root.join("logs\\launcher\\mods_tmp").exists(), "{what}");
-        // Each archive not the one named, then ours whose DLL is another, then his without any DLL.
-        for (what, at) in [("official", 0), ("ours", 1)] {
-            let mut net = real();
-            let url = if at == 0 { net.1.official.url.clone() } else { net.1.ours.url.clone() };
-            *net.0.files.get_mut(&url).unwrap().last_mut().unwrap() ^= 1;
-            assert_eq!(go(&root, &net, &["larp", "vodka"], false).unwrap_err(), DIFFERENT);
-            same(what);
-        }
-        let dll = [("bins/online/dxgi.dll", THEIRS)];
-        assert_eq!(go(&root, &made(&dll, "ours too: cta_host.json"), &["larp"], false).unwrap_err(), DIFFERENT);
+        // The archive not the one named, then one whose DLL is another, then one without any DLL.
+        let mut net = real();
+        let url = net.1.ours.url.clone();
+        *net.0.files.get_mut(&url).unwrap().last_mut().unwrap() ^= 1;
+        assert_eq!(go(&root, &net, &["larp", "vodka"], false).unwrap_err(), DIFFERENT);
+        same("the archive");
+        assert_eq!(go(&root, &made("ours too: cta_host.json"), &["larp"], false).unwrap_err(), DIFFERENT);
         same("the DLL");
-        assert_eq!(go(&root, &made(&[("README.txt", "r")], MINE), &["larp"], false).unwrap_err(), NOT_AS_EXPECTED);
+        let mut net = real();
+        let z = zip(&[("README.txt", "r")]);
+        (net.1.ours.size, net.1.ours.sha256) = (z.len() as u64, sha(&z));
+        net.0.files.insert(url, z);
+        assert_eq!(go(&root, &net, &["larp"], false).unwrap_err(), NOT_AS_EXPECTED);
         same("no DLL");
-        // Ours cannot be reached: his is not left alone in its place.
+        // Ours cannot be reached.
         let mut net = real();
         net.0.files.remove(&net.1.ours.url);
         assert!(go(&root, &net, &["larp"], false).is_err());
@@ -373,15 +343,9 @@ mod tests {
     }
 
     #[test]
-    fn the_archive_read_by_name_and_never_loaded_twice() {
+    fn never_loaded_twice() {
         let root = scratch("menyoo-names");
-        // Were his archive made as his other one: its DLL by its own name, his folder with it.
-        let net = made(&[("dxgi.dll", "both"), ("bins/trainer/MenyooDX12.dll", "trainer"), ("bins/online/MenyooDX12.dll", THEIRS), ("menyooStuff/Cards/a.png", "card"), ("menyooStuff/menyooConfig.ini", "his")], MINE);
-        put(&root, "larp\\mods\\menyooStuff\\menyooConfig.ini", b"mine");
-        go(&root, &net, &["larp"], false).unwrap();
-        assert_eq!((text(&root, "larp\\mods\\MenyooDX12.dll.official").as_str(), text(&root, "larp\\mods\\menyooStuff\\Cards\\a.png").as_str(), text(&root, "larp\\mods\\menyooStuff\\menyooConfig.ini").as_str()), (THEIRS, "card", "mine"));
-        remove(&root, ID, &["larp".into()], false, false).unwrap();
-        assert!(!root.join("larp\\mods\\menyooStuff\\Cards").exists() && text(&root, "larp\\mods\\menyooStuff\\menyooConfig.ini") == "mine");
+        let net = real();
         // His proxy beside the program, his other name: refused; another mod's `dxgi.dll` is none of ours.
         put(&root, "vodka\\bin\\dxgi.dll", b"his proxy, menyooStuff");
         put(&root, "larp\\mods\\menyoo.dll", b"menyooStuff");
