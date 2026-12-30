@@ -52,6 +52,9 @@ o=opts();ok(o[0][0]==="cta"&&o[1][0]==="larp",lang+" unknown card "+J(o));
 // news
 const n=T(sysRow("news")+".about");ok(n.startsWith("Launcher 1.0.5\n\n•")&&n.split("\n").length>=7,lang+" news");ok(T(sysRow("news")+".val")==="0.8.1",lang+" version");
 host({type:"self",version:"0.8.1",tag:"v0.8.1"});ok(T(sysRow("news")+".val")==="0.8.1",lang+" version self");
+// the launcher's own beta versions: off until asked for, then kept and checked again at once
+ok(T(sysRow("selfbeta")+".get")==="0"&&!R(sysRow("selfbeta")+".isSet()"),lang+" betas off");sent.length=0;R(sysRow("selfbeta")+'.set("1")');
+ok(R("S.display.launcher_beta")==="1"&&T(sysRow("selfbeta")+".get")==="1"&&sent.map(m=>m.cmd).join()==="save,self_check",lang+" betas asked for: "+J(sent.map(m=>m.cmd)));R(sysRow("selfbeta")+'.set("0")');
 // quit row over a running game
 host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-amd-cta",tag:"t",warm:true,installed:true,city:true,suggest:"city-amd"});host({type:"game",ok:true,exe:"C:\\g\\x.exe"});

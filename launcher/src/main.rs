@@ -1185,7 +1185,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let _ = proxy.send_event(UserEvent::Windowed(v["windowed"].as_bool().unwrap_or(false)));
         }
         "self_check" => {
-            std::thread::spawn(move || match backend::launcher_latest() {
+            std::thread::spawn(move || match backend::launcher_latest(backend::launcher_beta(&root)) {
                 Ok((tag, _, newer)) => send(&proxy, json!({"type": "self", "version": backend::launcher_version(), "tag": tag, "newer": newer})),
                 Err(e) => send(&proxy, json!({"type": "self", "version": backend::launcher_version(), "error": e})),
             });
@@ -2532,7 +2532,7 @@ fn main() -> wry::Result<()> {
     let _ = saves::session::settle(&root);
     if std::env::args().any(|a| a == "--test-self") {
         // Check: this launcher's version against its newest release, and with `--update` the swap, to a file.
-        let mut lines = vec![format!("{} {:?}", backend::launcher_version(), backend::launcher_latest())];
+        let mut lines = vec![format!("{} {:?}", backend::launcher_version(), backend::launcher_latest(backend::launcher_beta(&root)))];
         if std::env::args().any(|a| a == "--update") {
             lines.push(format!("{:?}", backend::launcher_update(&root)));
         }

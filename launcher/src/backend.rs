@@ -4051,21 +4051,41 @@ pub fn launcher_version() -> String {
 
 /// A release tag's numbers (`v0.2.0` is 0, 2, 0), to tell newer from older.
 fn version_numbers(tag: &str) -> Vec<u32> {
-    tag.trim_start_matches('v').split('.').map(|n| n.parse().unwrap_or(0)).collect()
+    // The digits each part starts with: `v1.0.5-beta` is 1, 0, 5.
+    tag.trim_start_matches('v').split('.').map(|n| n.split(|c: char| !c.is_ascii_digit()).next().unwrap_or("").parse().unwrap_or(0)).collect()
+}
+
+/// Whether the player asked for the launcher's own beta versions (`display.launcher_beta`).
+pub fn launcher_beta(root: &Path) -> bool {
+    display_setting(root, "launcher_beta").as_deref() == Some("1")
+}
+
+/// Of the launcher's releases, the one to offer: the highest version that is not a draft, betas
+/// (GitHub's pre-releases) counted only when asked for.
+fn launcher_pick(all: &[serde_json::Value], beta: bool) -> Option<&serde_json::Value> {
+    all.iter()
+        .filter(|r| r["draft"] != true && (beta || r["prerelease"] != true))
+        .max_by_key(|r| (version_numbers(r["tag_name"].as_str().unwrap_or("")), r["prerelease"] != true))
 }
 
 /// The newest release of the launcher: its tag, its archive (the address,
 /// then after a space the SHA-256 the release names for it, when it names
 /// one), and whether it is newer than this one.
-pub fn launcher_latest() -> Result<(String, String, bool), String> {
+pub fn launcher_latest(beta: bool) -> Result<(String, String, bool), String> {
+    // Without the betas, the one GitHub names the latest; with them, the list is read.
+    let at = if beta { "releases?per_page=30" } else { "releases/latest" };
     let out = curl()
-        .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest")])
+        .args(["-H", "Accept: application/vnd.github+json", &format!("https://api.github.com/repos/{LAUNCHER_REPO}/{at}")])
         .output()
         .map_err(|e| format!("curl : {e}"))?;
     if !out.status.success() {
         return Err("Version non trouvée (pas de connexion ?).".into());
     }
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let v = match v.as_array() {
+        Some(all) => launcher_pick(all, true).cloned().ok_or("Version non trouvée (pas de connexion ?).")?,
+        None => v,
+    };
     let tag = v["tag_name"].as_str().unwrap_or("").to_string();
     let zip = v["assets"]
         .as_array()
@@ -4077,12 +4097,36 @@ pub fn launcher_latest() -> Result<(String, String, bool), String> {
     Ok((tag, format!("{url} {sha256}"), newer))
 }
 
+#[cfg(test)]
+mod launcher_release_tests {
+    use super::*;
+
+    #[test]
+    fn the_launchers_release_to_offer() {
+        assert_eq!(version_numbers("v1.0.5-beta"), [1, 0, 5]);
+        assert!(version_numbers("v1.0.5-beta") > version_numbers("v1.0.4") && version_numbers("v1.0.6") > version_numbers("v1.0.5-beta"));
+        let all: Vec<serde_json::Value> = serde_json::from_str(
+            r#"[{"tag_name":"v1.0.7-beta","prerelease":true,"draft":true},{"tag_name":"v1.0.5-beta","prerelease":true,"draft":false},
+                {"tag_name":"v1.0.4","prerelease":false,"draft":false},{"tag_name":"v1.0.3","prerelease":false,"draft":false}]"#,
+        )
+        .unwrap();
+        let tag = |beta| launcher_pick(&all, beta).map(|r| r["tag_name"].as_str().unwrap().to_string());
+        assert_eq!(tag(false).as_deref(), Some("v1.0.4"));
+        assert_eq!(tag(true).as_deref(), Some("v1.0.5-beta"));
+        // The stable version of the same number comes before its beta.
+        let mut more = all.clone();
+        more.push(serde_json::json!({"tag_name": "v1.0.5", "prerelease": false, "draft": false}));
+        assert_eq!(launcher_pick(&more, true).unwrap()["tag_name"], "v1.0.5");
+        assert!(launcher_pick(&[], true).is_none());
+    }
+}
+
 /// Puts the newest release's launcher in place of this one and returns its
 /// tag: the running exe is renamed aside (Windows allows that, not a write
 /// over it) as `*.old`, which the next start removes. The new one runs from
 /// the next start.
 pub fn launcher_update(root: &Path) -> Result<String, String> {
-    let (tag, archive, _) = launcher_latest()?;
+    let (tag, archive, _) = launcher_latest(launcher_beta(root))?;
     let (url, sha256) = archive.split_once(' ').unwrap_or((&archive, ""));
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let tmp = store_dir(root).join("update");
@@ -4133,7 +4177,7 @@ fn discord_put(unpacked: &Path, root: &Path) -> bool {
 /// Fetches Discord's file for the Friends panel from the launcher's own newest release, for a
 /// launcher that came without it (updated from a version before 0.9.3).
 pub fn discord_fetch(root: &Path) -> Result<(), String> {
-    let (_, archive, _) = launcher_latest()?;
+    let (_, archive, _) = launcher_latest(launcher_beta(root))?;
     let (url, sha256) = archive.split_once(' ').unwrap_or((&archive, ""));
     let tmp = store_dir(root).join("discord-fetch");
     let _ = fs::remove_dir_all(&tmp);

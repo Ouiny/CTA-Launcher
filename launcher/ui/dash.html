@@ -2310,6 +2310,9 @@ function fkeys(){const b=document.body.classList;b.toggle("ingame",RUN);b.toggle
 // The launcher's own update: check again, install the newer one, then restart.
 function selfAct(){if(SELF.busy)return SND.no();if(SELF.done){if(RUN)return SND.no();SND.pick();return post("restart");}
   if(!SELF.newer){SND.pick();SELF={version:SELF.version};post("self_check");return draw();}SND.pick();SELF.busy=true;post("self_update");rebuild();}
+Object.assign(I18N.fr,{selfBeta:"Versions bêta du launcher",selfBetaAbout:"Propose aussi les versions bêta à la mise à jour du launcher. Elles arrivent plus tôt et sont moins essayées."});
+Object.assign(I18N.en,{selfBeta:"Launcher beta versions",selfBetaAbout:"The launcher's update also offers its beta versions. They come earlier and are less tried."});
+Object.assign(I18N.es,{selfBeta:"Versiones beta del launcher",selfBetaAbout:"La actualización del launcher también ofrece sus versiones beta. Llegan antes y están menos probadas."});
 Object.assign(I18N.fr,{vodka:"Moteur Vodka",vodkaAbout:"Un second moteur, dérivé de Larp et publié par d'autres (skuza-oss/vodka). Il s'installe à côté de Larp, avec ses propres réglages et son propre cache de shaders ; ses réglages se changent dans son menu en jeu. Son auteur annonce le support AMD comme expérimental.",
   vodNone:"Non installé",vodHand:"Installé",vodRuntime:"Fichier Direct3D…",vodDone:"Vodka {0} installé.",askVodka:"Télécharge Vodka {0} ({1} Mo) depuis GitHub (skuza-oss/vodka) et l'installe à côté de Larp. Larp n'est pas touché.",
   engRun:"Moteur au lancement",engRunAbout:"Le moteur qui démarre le jeu quand Larp et Vodka sont installés tous les deux.",engRunAsk:"Demander à chaque fois",engRunLarp:"Larp",engRunVodka:"Vodka",
@@ -2986,6 +2989,8 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by0=keys=>ke
      {id:"sum",label:T("sumRow"),about:T("sumRowAbout"),val:()=>T(sumOn()?"sumV1":"sumV0"),isSet:()=>!sumOn(),opts:()=>[["",T("sumV1"),""],["0",T("sumV0"),""]],get:()=>sumOn()?"":"0",set:v=>{S.display.run_summary=v;post("save");}},
      {id:"report",label:T("repRow"),about:T("repRowAbout"),val:()=>T("repRowVal"),act:()=>{SND.pick();setStatus("repBusy");post("report");}},
      {id:"news",label:()=>T("news"),about:()=>T("newsText"),val:()=>SELF.version||VERSION,act:()=>{SND.open();newsOpen();}},
+     {id:"selfbeta",label:T("selfBeta"),about:T("selfBetaAbout"),val:()=>T(S.display.launcher_beta==="1"?"engBetaOn":"engBetaOff"),isSet:()=>S.display.launcher_beta==="1",
+       opts:()=>[["0",T("engBetaOff"),""],["1",T("engBetaOn"),""]],get:()=>S.display.launcher_beta==="1"?"1":"0",set:v=>{S.display.launcher_beta=v;post("save");SELF={version:SELF.version};post("self_check");}},
      {id:"self",label:()=>T(SELF.done?"selfRestart":"self"),about:()=>T("selfAbout",SELF.version||"…"),val:()=>SELF.done?SELF.done:SELF.busy?T("selfDl"):SELF.error?T("selfNone"):!SELF.tag?T("engChecking"):SELF.newer?T("selfNew",SELF.tag):T("selfSame",SELF.version),isSet:()=>!!SELF.newer||!!SELF.done,act:selfAct},
      {id:"lang",label:T("lang"),about:T("langAbout"),val:()=>LNAT[lang()],isSet:()=>true,
        opts:()=>[["fr","Français",""],["en","English",""],["es","Español",""]],get:()=>lang(),set:v=>{S.display.lang=v;post("save");relang();}},
