@@ -499,7 +499,7 @@ fn card_perf(luid: (u32, i32)) -> (Option<f64>, Option<f64>) {
 }
 
 /// The processes running: id, parent's id, program's name.
-fn processes() -> Vec<(u32, u32, String)> {
+pub fn processes() -> Vec<(u32, u32, String)> {
     let mut out = Vec::new();
     // SAFETY: a snapshot of the processes, walked and closed.
     unsafe {

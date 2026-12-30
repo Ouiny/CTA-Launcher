@@ -136,7 +136,8 @@ pub fn session(root: &Path, engine: &str, pid: u32, now: i64) -> Option<Value> {
 pub fn info(root: &Path) -> Value {
     let engines: Vec<&str> = ENGINES.iter().copied().filter(|e| stuff(root, e).is_some()).collect();
     let mods: serde_json::Map<String, Value> = engines.iter().map(|e| (e.to_string(), json!(shared(&crate::modsx::loaded(root, e, false, false))))).collect();
-    json!({"type": "online_info", "engines": engines, "mods": mods, "shared": SHARED.iter().map(|i| crate::modsx::name_of(i)).collect::<Vec<_>>()})
+    let saves: serde_json::Map<String, Value> = engines.iter().map(|e| (e.to_string(), crate::saves::session::state(root, e))).collect();
+    json!({"type": "online_info", "engines": engines, "mods": mods, "saves": saves, "shared": SHARED.iter().map(|i| crate::modsx::name_of(i)).collect::<Vec<_>>()})
 }
 
 /// The mods that change the game for everyone in a session, so that a guest must have those of its creator. Each has
@@ -322,6 +323,7 @@ mod tests {
         fs::create_dir_all(&mods).unwrap();
         fs::write(mods.join(MOD), b"x").unwrap();
         assert_eq!(info(&root)["engines"], json!(["vodka"]));
+        assert_eq!(info(&root)["saves"], json!({"vodka": {"host": {"there": false, "saved": 0}, "guest": {"there": false, "saved": 0}, "solo": false}}));
         let dir = stuff(&root, "vodka").unwrap();
         prepare(&root, "vodka", &Ask::Host { story: true, most: 4 }, "Ou\"iny", "203.0.113.10:27019", 0x8011).unwrap();
         let h: Value = serde_json::from_slice(&fs::read(dir.join("cta_host.json")).unwrap()).unwrap();
