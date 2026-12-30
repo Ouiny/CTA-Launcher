@@ -7961,7 +7961,7 @@ let MUL=null,MUAT=0,MUSAVE=false;
 TABS.splice(TABS.indexOf("eng")+1,0,"multi");TABOF.multi="multi";TABN.multi="muTab";
 const muEng=()=>{const e=engChosen();return ONENG.includes(e)?e:ONENG[0]||"";};
 const muTitle=n=>({"CTA free":T("muFree"),"CTA story 2":T("muStory",2),"CTA story 4":T("muStory",4)})[n]||n;
-function muAsk(force){const r=onRelay();if(!r||(!force&&Date.now()-MUAT<4000))return;MUAT=Date.now();post("online_list",{relay:r});}
+function muAsk(force){const r=onRelay();if(!r||(!force&&Date.now()-MUAT<2500))return;MUAT=Date.now();post("online_list",{relay:r});}
 function muJoin(x){const e=muEng();if(!e)return SND.no();if(x.password){STK=null;$("status").textContent=T("muLocked");return SND.no();}
   ask(T("onJoinAsk"),T("muJoinText",x.dedicated?x.name:x.host,engName(e)),T("onJoinYes"),()=>onGo(e,x.dedicated?{do:"server",address:x.address}:{do:"join",code:x.code}),T("askNo"),null,0);}
 function muRows(){const e=muEng(),srv=(S&&S.display&&S.display.online_server)||"",r=[];
@@ -7975,12 +7975,11 @@ function muRows(){const e=muEng(),srv=(S&&S.display&&S.display.online_server)||"
     about:()=>(x.dedicated?T("muDedAbout"):T("muRoomAbout",x.code))+(x.about?"\n"+x.about:"")+(x.password?"\n"+T("muLocked"):""),
     val:()=>(x.dedicated?T("muDed"):muTitle(x.name))+" · "+x.players+"/"+x.max,act:()=>muJoin(x)}));
   if(!L.length)r.push({id:"mu_none",grp:"muGList",info:true,label:T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),about:T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),val:()=>""});
-  r.push({id:"mu_refresh",label:T("muRefresh"),about:T("muRefreshAbout",srv),val:()=>srv,act:()=>{SND.pick();muAsk(true);}});
   r.push({id:"mu_code",label:T("onJoin"),about:T("onNoCode"),val:()=>T("onJoinV"),act:()=>post("online_clip",{for:e})});
   return r;}
 {const sc=sections;sections=function(){const a=sc(),i=a.findIndex(s=>s.id==="eng");if(!ONENG.length)return a;a.splice(i<0?1:i+1,0,{id:"multi",name:T("muTab"),rows:muRows(),tab:"multi"});return a;};}
-{const d0=draw;draw=function(){const s=SECS[sec];if(s&&s.id==="multi"&&!RUN)muAsk();return d0.apply(this,arguments);};}
-setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi"&&!RUN)muAsk();},5000);
+{const d0=draw;draw=function(){const s=SECS[sec];if(s&&s.id==="multi")muAsk();return d0.apply(this,arguments);};}
+setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi")muAsk();},3000);
 {const h=window.host;window.host=m=>{
   if(m&&m.type==="online_list"){if(m.relay!==onRelay())return;const was=JSON.stringify(MUL&&[MUL.ok,MUL.rows]);MUL=m;if(was!==JSON.stringify([m.ok,m.rows])&&!ASK)rebuild();return;}
   // The group's server kept from this tab: nothing starts, the list is asked.
@@ -7991,7 +7990,7 @@ Object.assign(I18N.fr,{muTab:"Multijoueur",muGCreate:"Créer une session",muGLis
   muCreateAbout:"{0} démarre et la session se crée une fois ton personnage en jeu. Elle apparaît ici chez les autres membres du groupe.",
   muDedAbout:"Le monde permanent du groupe : il tourne tout le temps, chacun y retrouve sa position.",muRoomAbout:"Session hébergée par un membre du groupe. Code : {0}.",
   muJoinText:"Rejoindre « {0} » : {1} démarre et te fait entrer une fois en jeu.",muLocked:"Session protégée par un mot de passe : le launcher ne sait pas encore l'envoyer.",
-  muNone:"Aucune session en cours",muWait:"Recherche des sessions…",muNoneAbout:"Crée une session au-dessus, ou attends qu'un membre du groupe en ouvre une. La liste se met à jour toute seule.",
+  muNone:"Aucune session en cours",muWait:"Recherche des sessions…",muNoneAbout:"Crée une session au-dessus, ou attends qu'un membre du groupe en ouvre une. La liste se met à jour toute seule, toutes les 3 secondes.",
   muDown:"Le relais du groupe ne répond pas",muDownAbout:"Vérifie ta connexion, ou que le serveur du groupe est allumé.",muRefresh:"Actualiser",muRefreshAbout:"Redemande la liste au relais du groupe ({0}).",
   muNoMod:"Menyoo Online n'est installé sur aucun moteur",muNoModAbout:"Le multijoueur passe par Menyoo Online, sur Larp, Vodka ou VIctory Bogdy.",
   muNoSrv:"Aucun serveur de groupe enregistré",muNoSrvAbout:"Copie l'adresse du serveur de ton groupe (comme 203.0.113.10:27025), puis choisis « Enregistrer le serveur du groupe ».",
