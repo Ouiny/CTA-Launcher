@@ -35,7 +35,7 @@ ok(R("!!ASK")&&E("a-title").textContent==="Première session"&&!cmd("launch"),"a
 R("askEnd(false)");ok(!cmd("launch"),"back: nothing started");
 R(row("mu_story4")+".act()");R("askEnd(true)");let l=cmd("launch")||{};
 ok(l.online&&l.online.do==="host"&&l.online.max===4&&l.online.save==="solo"&&l.online.relay==="203.0.113.10:27019"&&l.engine==="vodka","from the solo save: "+J(l));host({type:"idle"});
-clear();R(row("mu_free")+".act()");R("askEnd(false,true)");l=cmd("launch")||{};ok(l.online&&l.online.story===false&&l.online.save==="new","a new story: "+J(l.online));host({type:"idle"});
+clear();R(row("mu_free")+".act()");R("askEnd(false,true)");ok(!cmd("launch"),"no new story offered: the other answer starts nothing");
 // The home screen's action asks the same; joining asks nothing of it.
 clear();R("sec=SECS.findIndex(s=>s.id==='home');zone='rows';");R("xsActs().items.find(i=>i.id==='on_host').act()");ok(R("!!ASK")&&!cmd("launch"),"asked from the home screen too");R("askEnd(false)");
 clear();R('onGo("vodka",{do:"join",code:"UDR-4ZK"})');ok(!R("!!ASK")&&cmd("launch"),"a guest is not asked");host({type:"idle"});
