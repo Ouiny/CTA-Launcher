@@ -127,6 +127,8 @@ const KNOWN: &[Known] = &[
     Known { id: "love-swap", name: "Vicky Love / Mandy Love", kind: Kind::Experience, files: &[], needs: &[], keys: &["="] },
     Known { id: "drivehud", name: "Evail's DriveHUD", kind: Kind::Experience, files: &["drivehud.dll"], needs: &[], keys: &["F3", "1"] },
     Known { id: "homestead", name: "Homestead", kind: Kind::Experience, files: &["homestead.dll"], needs: &[], keys: &["H"] },
+    // The mod of the sessions (`online`), with the trainer's own menu in the game: a menu by the rule. F7 until the player changes it.
+    Known { id: "menyoo-online", name: "Menyoo Online", kind: Kind::Menu, files: &["menyoodx12.dll"], needs: &[], keys: &["F7"] },
     // VISE's bundled trainer: a menu by the rule.
     Known { id: "vise-menu", name: "VISE Menu", kind: Kind::Menu, files: &["vise-menu.asi"], needs: &["vise"], keys: &["Insert", "F4", "RB+left"] },
     // VIctory Bogdy's own menu, in its package.

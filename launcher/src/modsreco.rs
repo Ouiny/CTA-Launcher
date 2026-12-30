@@ -41,6 +41,8 @@ use serde_json::{json, Value};
 
 use crate::modsx::{self, RecFile, ENGINES};
 
+pub mod menyoo;
+
 /// Set to give up the install under way.
 pub static STOP: AtomicBool = AtomicBool::new(false);
 /// Set while the launcher itself puts or removes a mod.
@@ -246,11 +248,11 @@ fn reco(id: &str) -> Option<&'static Reco> {
 
 /// The page of a mod's author.
 pub fn page(id: &str) -> Option<&'static str> {
-    reco(id).map(|r| r.repo)
+    any(id).filter(|r| r.id != VISE.id).map(|r| r.repo)
 }
 
 fn any(id: &str) -> Option<&'static Reco> {
-    if id == VISE.id { Some(&VISE) } else { reco(id) }
+    [&VISE, &menyoo::RECO].into_iter().find(|r| r.id == id).or_else(|| reco(id))
 }
 
 impl Reco {
@@ -1043,13 +1045,23 @@ type Told<'a> = &'a mut dyn FnMut(Value);
 
 /// A mod's latest files downloaded, checked and opened.
 fn bring(root: &Path, rec: &Reco, tmp: &Path, net: &dyn Net, stop: &AtomicBool, id: &str, told: Told) -> Result<(Release, Pack), String> {
-    let what = modsx::name_of(rec.id);
-    let mut step = |s: &str, done: u64, total: u64| told(json!({"type": "reco_step", "id": id, "step": s, "what": what, "done": done, "total": total, "engine": Value::Null}));
-    let stopped = || if stop.load(Ordering::SeqCst) { Err(CANCELLED.to_string()) } else { Ok(()) };
-    step("ask", 0, 0);
+    told(json!({"type": "reco_step", "id": id, "step": "ask", "what": modsx::name_of(rec.id), "done": 0, "total": 0, "engine": Value::Null}));
     let rel = ask(rec, net);
     answer(root, rec.id, &rel);
     let rel = rel?;
+    let files = fetch(rec, &rel, tmp, net, stop, id, told)?;
+    let pack = open(rec, &files)?;
+    if stop.load(Ordering::SeqCst) {
+        return Err(CANCELLED.into());
+    }
+    Ok((rel, pack))
+}
+
+/// A release's files downloaded, each one checked.
+fn fetch(rec: &Reco, rel: &Release, tmp: &Path, net: &dyn Net, stop: &AtomicBool, id: &str, told: Told) -> Result<Vec<(Dl, PathBuf)>, String> {
+    let what = modsx::name_of(rec.id);
+    let mut step = |s: &str, done: u64, total: u64| told(json!({"type": "reco_step", "id": id, "step": s, "what": what, "done": done, "total": total, "engine": Value::Null}));
+    let stopped = || if stop.load(Ordering::SeqCst) { Err(CANCELLED.to_string()) } else { Ok(()) };
     stopped()?;
     let (total, mut before, mut files) = (rel.size(), 0, Vec::new());
     for (i, f) in rel.files.iter().enumerate() {
@@ -1066,9 +1078,7 @@ fn bring(root: &Path, rec: &Reco, tmp: &Path, net: &dyn Net, stop: &AtomicBool, 
         }
         files.push((f.clone(), to));
     }
-    let pack = open(rec, &files)?;
-    stopped()?;
-    Ok((rel, pack))
+    Ok(files)
 }
 
 /// Puts mod `ask.id` on the engines asked for. An error of the whole (no answer, a file that differs) is
@@ -1076,6 +1086,9 @@ fn bring(root: &Path, rec: &Reco, tmp: &Path, net: &dyn Net, stop: &AtomicBool, 
 pub fn install(root: &Path, a: &Ask, running: bool, net: &dyn Net, stop: &AtomicBool, told: Told) -> Result<Report, String> {
     if running {
         return Err(RUNNING.into());
+    }
+    if a.id == menyoo::ID {
+        return menyoo::install(root, a, running, net, stop, told, &menyoo::pins());
     }
     let rec = reco(a.id).ok_or("Mod inconnu")?;
     let mut report = Report::default();
@@ -1245,7 +1258,8 @@ pub fn remove(root: &Path, id: &str, engines: &[String], steps: bool, running: b
     if running {
         return Err(RUNNING.into());
     }
-    let rec = reco(id).ok_or("Mod inconnu")?;
+    // VISE goes with the last mod that needs it, never by itself.
+    let rec = any(id).filter(|r| r.id != VISE.id).ok_or("Mod inconnu")?;
     // These two leave the story's save on another body: the steps in the game first, said by the page.
     if rec.flags.contains(&"love") && !steps {
         return Err("Ce mod se retire d'abord dans le jeu : suis ses étapes.".into());
@@ -1329,7 +1343,7 @@ pub fn ours_on(root: &Path, id: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn scratch(name: &str) -> PathBuf {
+    pub(super) fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("cta-reco-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         for exe in ["larp\\bin\\larp.exe", "vodka\\bin\\vodka.exe", "bogdy\\bin\\victory-amd.exe", "mandy\\bin\\leonida.exe"] {
@@ -1338,18 +1352,18 @@ mod tests {
         d
     }
 
-    fn put(root: &Path, rel: &str, b: &[u8]) {
+    pub(super) fn put(root: &Path, rel: &str, b: &[u8]) {
         let p = root.join(rel);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(p, b).unwrap();
     }
 
-    fn text(root: &Path, rel: &str) -> String {
+    pub(super) fn text(root: &Path, rel: &str) -> String {
         fs::read(root.join(rel)).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_else(|_| "-".into())
     }
 
     /// Every file under the engines' folders, sorted, to compare a before and an after.
-    fn tree(root: &Path) -> Vec<(String, Vec<u8>)> {
+    pub(super) fn tree(root: &Path) -> Vec<(String, Vec<u8>)> {
         fn walk(d: &Path, root: &Path, out: &mut Vec<(String, Vec<u8>)>) {
             for e in fs::read_dir(d).into_iter().flatten().flatten() {
                 let p = e.path();
@@ -1403,7 +1417,7 @@ mod tests {
         z
     }
 
-    fn zip(files: &[(&str, &str)]) -> Vec<u8> {
+    pub(super) fn zip(files: &[(&str, &str)]) -> Vec<u8> {
         zip_of(&files.iter().map(|(n, b)| (*n, b.as_bytes(), 0o100644)).collect::<Vec<_>>())
     }
 
@@ -1422,12 +1436,12 @@ mod tests {
 
     /// Authors' servers in memory: address → answer, files by address.
     #[derive(Default)]
-    struct Fake {
+    pub(super) struct Fake {
         texts: BTreeMap<String, String>,
-        files: BTreeMap<String, Vec<u8>>,
+        pub(super) files: BTreeMap<String, Vec<u8>>,
         /// Sets the stop flag while this file comes.
-        stop_at: &'static str,
-        asked: Mutex<Vec<String>>,
+        pub(super) stop_at: &'static str,
+        pub(super) asked: Mutex<Vec<String>>,
     }
 
     impl Net for Fake {
