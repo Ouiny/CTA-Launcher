@@ -210,10 +210,10 @@ pub const LIST: &[Reco] = &[
         engines: &[("larp", Yes), ("vodka", Unknown), ("bogdy", Unknown), ("mandy", Unknown)], vise: &["vodka", "bogdy", "mandy"], rules: LOVE_RULES, skip: &[],
     },
     Reco {
-        id: "drivehud", kind: "experience", author: "evaildev", repo: "https://github.com/evaildev/vodka-evail", licence: "GPL-3.0-or-later",
-        images: &["https://raw.githubusercontent.com/evaildev/vodka-evail/main/images/banner-speedometer.jpg", "https://raw.githubusercontent.com/evaildev/vodka-evail/main/images/gallery-6-route.jpg"],
-        flags: &[], source: Source::GitHub("evaildev/vodka-evail"), assets: &[("evail-drivehud-", ".zip", "")], size: 720_401,
-        engines: &[("larp", Unknown), ("vodka", Yes), ("bogdy", Unknown), ("mandy", Unknown)], vise: &[],
+        id: "drivehud", kind: "experience", author: "evaildev", repo: "https://github.com/evaildev/DriveHUD", licence: "GPL-3.0-or-later",
+        images: &["https://raw.githubusercontent.com/evaildev/DriveHUD/main/images/banner-speedometer.jpg", "https://raw.githubusercontent.com/evaildev/DriveHUD/main/images/gallery-6-route.jpg"],
+        flags: &[], source: Source::GitHub("evaildev/DriveHUD"), assets: &[("evail-drivehud-", ".zip", "")], size: 814_217,
+        engines: &[("larp", Yes), ("vodka", Yes), ("bogdy", Yes), ("mandy", Yes)], vise: &[],
         rules: &[r("*/files/drivehud.dll", "{mods}/drivehud.dll", Own)], skip: &[],
     },
 ];
@@ -1575,10 +1575,10 @@ mod tests {
         assert_eq!(ask(reco("drivehud").unwrap(), &f).unwrap_err(), NO_ANSWER);
         let one = |a: Value| {
             let mut f = Fake::default();
-            f.texts.insert("https://api.github.com/repos/evaildev/vodka-evail/releases?per_page=10".into(), json!([{"tag_name": "v1", "assets": [a]}]).to_string());
+            f.texts.insert("https://api.github.com/repos/evaildev/DriveHUD/releases?per_page=10".into(), json!([{"tag_name": "v1", "assets": [a]}]).to_string());
             ask(reco("drivehud").unwrap(), &f)
         };
-        let good = "https://github.com/evaildev/vodka-evail/releases/download/v1/evail-drivehud-1.zip";
+        let good = "https://github.com/evaildev/DriveHUD/releases/download/v1/evail-drivehud-1.zip";
         let d = format!("sha256:{}", "a".repeat(64));
         assert!(one(json!({"name": "evail-drivehud-1.zip", "size": 5, "digest": d, "browser_download_url": good})).is_ok());
         assert_eq!(one(json!({"name": "evail-drivehud-1.zip", "size": 5, "digest": null, "browser_download_url": good})).unwrap_err(), NO_SUM);
