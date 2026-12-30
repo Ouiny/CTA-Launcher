@@ -1,5 +1,17 @@
 # Changelog
 
+## Launcher 1.0.5 (beta)
+
+**Beta.** Multiplayer was only tried by one player: creating a session, seeing it listed, joining the group's server. Never with two players together. The stable version stays 1.0.4; this one is not offered by the launcher's own update.
+
+- **Multiplayer tab** (shown once Menyoo Online is on Larp, Vodka or VIctory Bogdy): cards to create a session (story for 2 or 4, free roam) and one card per session of the group, as the group's own relay lists them, refreshed every 3 seconds. The group's server address is kept once (copied, then "save the group's server"). Creating a session from the launcher and being listed need the group's own build of Menyoo Online; joining by code or the group's server works with the official one.
+- **Sessions have saves of their own.** A start that creates or joins a session runs on a separate set of saves per engine (one for sessions created, one for sessions joined): the solo saves are renamed aside and put back after the game, also after a crash or a killed launcher. The first session created starts from a copy of the solo save. Seen once on Vodka, crash included: the solo saves came back identical. A session opened from the mod's own menu in game is not covered.
+- **The creator's mods that change the game are asked of the guests** (menus, Homestead, Modmee, No Honor, Vicky Love, Mandy Love; never DriveHUD, Spotify Radio or the loaders). The card says what is missing and nothing starts without it.
+- **A group password**, typed once, kept encrypted outside the settings, sent when joining and set on the sessions created. Limits read in the mod's code: the relay itself cannot be protected, and a room's password does not stop a direct connection to a host whose address is known.
+- **Discord**: invite a friend to the running session, ask to join a friend's. Not tried against Discord itself.
+- **The player's session card** while the game runs (who is in, the code and its copy, plain words for the mod's errors), and a card for Mandy's own online.
+- Over Mandy the launcher's keys are F9 and F11 (F1 and F4 are its menu and trainer); a game in an online session is not held behind the launcher. DriveHUD's releases are asked at its new address.
+
 ## Launcher 1.0.4
 
 - **Vodka on a PC without Larp: the resolution can be set.** Vodka does not keep its resolution in its own settings: its launcher passes it at each start. Ours read it from Larp's settings, so with Vodka alone the option was not listed and nothing was passed: the game stayed at its default size (4K as Series X). The launcher now keeps these options itself when Larp is not there: resolution, ultrawide interface, game language, HDR paper white, weather fix. An imported Vodka brings the resolution its own launcher was set to. Already imported: choose the resolution once in the settings. Tested on made-up folders, not on a PC with Vodka alone.
