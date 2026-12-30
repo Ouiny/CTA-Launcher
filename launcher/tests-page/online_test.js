@@ -44,6 +44,11 @@ clear();host({type:"online_clip",for:"vodka",kind:"server",value:"203.0.113.10:2
 l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
 ok(l.online&&l.online.do==="server"&&l.online.address==="203.0.113.10:27025"&&R("S.display.online_server")==="203.0.113.10:27025"&&sent.some(m=>(m.cmd||m.type)==="save"),"server kept and joined: "+J(sent));
 host({type:"idle"});ok(acts().includes("on_server"),"the server's action");
+// With a group's server kept, hosting and joining by code go through its relay; joining the server itself does not.
+clear();act("on_host");l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.relay==="203.0.113.10:27019","hosting through the relay: "+J(l.online));host({type:"idle"});
+clear();act("on_server");l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.do==="server"&&!("relay" in l.online),"the server, no relay: "+J(l.online));host({type:"idle"});
 // In the game: what the session says.
 host({type:"running",exe:"vodka.exe",variant:"Vodka"});
 host({type:"online",engine:"vodka",active:true,host:true,code:"UDR-4ZK",players:2,names:["Lou"]});

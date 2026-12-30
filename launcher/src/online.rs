@@ -95,14 +95,14 @@ fn put(at: &Path, v: &Value) -> Result<(), String> {
 
 /// Leaves the request where the mod reads it, before the game starts. Any older request of either
 /// kind is taken away first, so that a start never does what an earlier one asked.
-pub fn prepare(root: &Path, engine: &str, ask: &Ask, player: &str) -> Result<(), String> {
+pub fn prepare(root: &Path, engine: &str, ask: &Ask, player: &str, relay: &str) -> Result<(), String> {
     let dir = stuff(root, engine).ok_or("Menyoo Online n'est pas installé (ou pas activé) sur ce moteur.")?;
     clear(root, engine);
     let now = chrono::Utc::now().timestamp().max(0);
     match ask {
-        Ask::Host { story, most } => put(&dir.join("cta_host.json"), &json!({"schema": 1, "mode": if *story { "story" } else { "free" }, "name": name(player), "max_players": most})),
+        Ask::Host { story, most } => put(&dir.join("cta_host.json"), &json!({"schema": 1, "mode": if *story { "story" } else { "free" }, "name": name(player), "max_players": most, "relay": relay})),
         Ask::Server(a) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "dedicated", "server_name": "", "address": a, "room_code": "", "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": "", "created_unix": now})),
-        Ask::Join(c) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "room_code", "server_name": "", "address": "", "room_code": c, "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": "", "created_unix": now})),
+        Ask::Join(c) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "room_code", "server_name": "", "address": "", "room_code": c, "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": relay, "created_unix": now})),
     }
 }
 
@@ -221,25 +221,27 @@ mod tests {
     #[test]
     fn a_request_is_left_for_the_mod_and_an_older_one_never_stays() {
         let root = scratch("ask");
-        assert!(prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "Ouiny").is_err(), "no mod, no request");
-        assert!(prepare(&root, "mandy", &Ask::Join("UDR-4ZK".into()), "Ouiny").is_err(), "Mandy has its own online");
+        assert!(prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "Ouiny", "").is_err(), "no mod, no request");
+        assert!(prepare(&root, "mandy", &Ask::Join("UDR-4ZK".into()), "Ouiny", "").is_err(), "Mandy has its own online");
         let mods = root.join("vodka").join("mods");
         fs::create_dir_all(&mods).unwrap();
         fs::write(mods.join(MOD), b"x").unwrap();
         assert_eq!(info(&root)["engines"], json!(["vodka"]));
         let dir = stuff(&root, "vodka").unwrap();
-        prepare(&root, "vodka", &Ask::Host { story: true, most: 4 }, "Ou\"iny").unwrap();
+        prepare(&root, "vodka", &Ask::Host { story: true, most: 4 }, "Ou\"iny", "203.0.113.10:27019").unwrap();
         let h: Value = serde_json::from_slice(&fs::read(dir.join("cta_host.json")).unwrap()).unwrap();
+        assert_eq!(h["relay"].as_str(), Some("203.0.113.10:27019"));
         assert_eq!((h["schema"].as_u64(), h["mode"].as_str(), h["name"].as_str(), h["max_players"].as_u64()), (Some(1), Some("story"), Some("Ou\"iny"), Some(4)));
-        prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "").unwrap();
+        prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "", "203.0.113.10:27019").unwrap();
         assert!(!dir.join("cta_host.json").exists(), "the request to host is gone when one to join is made");
         let j: Value = serde_json::from_slice(&fs::read(dir.join("auto_join.json")).unwrap()).unwrap();
         assert_eq!((j["schema"].as_u64(), j["mode"].as_str(), j["room_code"].as_str(), j["display_name"].as_str()), (Some(1), Some("room_code"), Some("UDR-4ZK"), Some("Player")));
+        assert_eq!(j["relay_addr"].as_str(), Some("203.0.113.10:27019"));
         // Every field upstream's reader knows is there, as text.
         for k in ["server_name", "address", "password", "player_uid", "character_model_hash", "relay_addr"] {
             assert!(j[k].is_string(), "{k}");
         }
-        prepare(&root, "vodka", &Ask::Server("203.0.113.10:27025".into()), "Ouiny").unwrap();
+        prepare(&root, "vodka", &Ask::Server("203.0.113.10:27025".into()), "Ouiny", "").unwrap();
         let j: Value = serde_json::from_slice(&fs::read(dir.join("auto_join.json")).unwrap()).unwrap();
         assert_eq!((j["mode"].as_str(), j["address"].as_str(), j["room_code"].as_str()), (Some("dedicated"), Some("203.0.113.10:27025"), Some("")));
         clear(&root, "vodka");
