@@ -1655,6 +1655,22 @@ html[data-motion="none"] .rkimg img{transition:none}
 .muline.bad em{color:var(--warn)}
 .apw{display:none;margin:1rem 0 .2rem;padding:.8rem 1.1rem;min-height:3rem;border-radius:var(--r-ctl);background:var(--fill2);box-shadow:inset 0 0 0 2px var(--a2);font:700 1.4rem/1.2 var(--display);letter-spacing:.14em;color:var(--tx1);overflow:hidden;white-space:nowrap}
 .apw.on{display:block}
+/* lot panel: the player's own session above the page, and Mandy's line */
+.muhead span.why{color:var(--tx2)}
+.muhead span.wait::before{background:var(--a2);animation:mswait 1.4s ease-in-out infinite}
+@keyframes mswait{50%{opacity:.25}}
+html[data-motion="none"] .muhead span.wait::before{animation:none}
+.muc.mus{flex-direction:row;align-items:center;justify-content:space-between;gap:2rem;padding:1.3rem 1.4rem}
+.muc.mus.now{box-shadow:inset 0 0 0 1px var(--line2),inset .3rem 0 0 var(--a1)}
+.muc.mus.still{cursor:default}
+.msl{display:flex;flex-direction:column;gap:.45rem;min-width:0;flex:1}
+.msl .mupips{margin-top:.35rem;flex-wrap:wrap;row-gap:.5rem}
+.msl .msn{display:inline-flex;align-items:center;gap:.45rem;margin-right:.8rem;font:600 1.05rem var(--display);color:var(--tx1)}
+.msr{display:flex;align-items:center;gap:1.4rem;flex:none}
+.muc .mscode{font:700 2rem/1 var(--display);letter-spacing:.04em;color:var(--tx1);font-variant-numeric:tabular-nums}
+.msr .mubtn{min-width:14rem}
+.muc.dis .mubtn,.muc.dis.on .mubtn{opacity:1;background:none;color:var(--tx3);box-shadow:inset 0 0 0 1px var(--line2)}
+.muc.dis:not(.mus) b{color:var(--tx2)}
 </style>
 </head>
 <body>
@@ -8026,7 +8042,7 @@ function muRows(){const e=muEng(),srv=(S&&S.display&&S.display.online_server)||"
   if(!L.length)r.push({id:"mu_none",grp:"muGList",info:true,label:T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),about:T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),val:()=>""});
   r.push({id:"mu_code",label:T("onJoin"),about:T("onNoCode"),val:()=>T("onJoinV"),act:()=>post("online_clip",{for:e})});
   return r;}
-{const sc=sections;sections=function(){const a=sc(),i=a.findIndex(s=>s.id==="eng");if(!ONENG.length)return a;a.splice(i<0?1:i+1,0,{id:"multi",name:T("muTab"),rows:muRows(),tab:"multi"});return a;};}
+{const sc=sections;sections=function(){const a=sc(),i=a.findIndex(s=>s.id==="eng");if(!ONENG.length&&!msHasMandy())return a;a.splice(i<0?1:i+1,0,{id:"multi",name:T("muTab"),rows:muRows(),tab:"multi"});return a;};}
 {const d0=draw;draw=function(){const s=SECS[sec];if(s&&s.id==="multi")muAsk();return d0.apply(this,arguments);};}
 setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi")muAsk();},3000);
 {const h=window.host;window.host=m=>{
@@ -8073,12 +8089,13 @@ VISTABS.push("multi");
 function muPips(at,n,most,say){const p=vEl("div","mupips",null,at);for(let i=0;i<Math.min(most,16);i++)vEl("i",i<n?"in":"",null,p);vEl("em","",say||n+"/"+most,p);return p;}
 function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll muscroll" id="mu-s"></div>';const box=$("mu-s"),at=id=>s.rows.findIndex(r=>r.id===id),has=id=>at(id)>=0;
   const head=(t,state)=>{const h=vEl("div","muhead",null,box);vEl("b","",t,h);if(state)vEl("span",state[0],state[1],h);};
+  msTop(s,box,head);
   if(has("mu_nomod")||has("mu_nosrv")){const r=s.rows[0],e=vEl("div","muempty",null,box);vEl("b","",txt(r.label),e);vEl("span","",txt(r.about),e);
-    if(has("mu_set")){const l=vFocus(vEl("div","muline",null,box),at("mu_set"));vEl("span","",T("muSet"),l);vEl("em","",T("onJoinV"),l);vBlock("more",[at("mu_set")],1);V.start="more";}return;}
+    if(has("mu_set")){const l=vFocus(vEl("div","muline",null,box),at("mu_set"));vEl("span","",T("muSet"),l);vEl("em","",T("onJoinV"),l);vBlock("more",[at("mu_set")],1);V.start="more";}return msEnd(s,box,head);}
   // To create: what each is, how many it takes.
-  const own=muNames(ONMODS[muEng()]||0);head(T("muGCreate"),own.length?["plain",T("muGuests",own.join(", "))]:null);const g=vEl("div","mugrid",null,box),mk=[];
+  const own=muNames(ONMODS[muEng()]||0);head(T("muGCreate"),msWhy()?["plain why",msWhy()]:own.length?["plain",T("muGuests",own.join(", "))]:null);const g=vEl("div","mugrid",null,box),mk=[];
   [["mu_story2","muStory",2,"muStoryD",2],["mu_story4","muStory",4,"muStoryD",4],["mu_free","muFree",0,"muFreeD",8]].forEach(([id,name,n,about,most])=>{const i=at(id);if(i<0)return;
-    const d=vFocus(vEl("div","muc",null,g),i);d._mu=1;vEl("b","",T(name,n),d);vEl("p","",T(about),d);muPips(d,0,most,T(n?"muSeats":"muSeatsMax",most));vEl("div","mubtn",T("muHostBtn"),d);mk.push(i);});
+    const d=vFocus(vEl("div","muc",null,g),i);d._mu=1;vEl("b","",T(name,n),d);vEl("p","",T(about),d);muPips(d,0,most,T(n?"muSeats":"muSeatsMax",most));vEl("div","mubtn",msBtn()||T("muHostBtn"),d);mk.push(i);});
   // The group's sessions: its permanent server first, then the rooms its members host.
   const L=(MUL&&MUL.rows)||[],cols=vWide()?3:2,ids=[];
   head(T("muGList"),!MUL?["",T("muWait")]:MUL.ok?["up",T("muUp")]:["down",T("muDown")]);
@@ -8086,11 +8103,11 @@ function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll
     L.forEach((x,k)=>{const i=at("mu_s"+k);if(i<0)return;const d=vFocus(vEl("div","muc"+(x.dedicated?" ded":""),null,gl),i);d._mu=1;
       vEl("b","",x.dedicated?x.name:(x.host||"?"),d);vEl("small","",(x.dedicated?T("muDed"):muTitle(x.name))+(x.password?" · "+T("muPw"):""),d);vEl("p","",x.dedicated?T("muDedShort"):T("muCode",x.code),d);
       const n=muNeed(x,muEng());if(n.miss.length)vEl("p","muwarn",T("muMiss",n.miss.join(", ")),d);else if(n.need.length||n.others)vEl("p","",[n.need.length?T("muWith",n.need.join(", ")):"",n.others?T("muOthers"):""].filter(Boolean).join(" "),d);
-      muPips(d,x.players,x.max);vEl("div","mubtn",T(n.miss.length?"muMissBtn":"onJoinYes"),d);ids.push(i);});}
+      muPips(d,x.players,x.max);vEl("div","mubtn",msHere(x)?T("msMine"):msBtn()||T(n.miss.length?"muMissBtn":"onJoinYes"),d);ids.push(i);});}
   else{const e=vEl("div","muempty",null,box);vEl("b","",T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),e);vEl("span","",T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),e);}
-  const c=at("mu_code"),l=vFocus(vEl("div","muline",null,box),c);vEl("span","",T("onJoin"),l);vEl("em","",T("onJoinV"),l);
+  const c=at("mu_code"),l=vFocus(vEl("div","muline",null,box),c);vEl("span","",T("onJoin"),l);vEl("em","",msBtn()||T("onJoinV"),l);
   vBlock("create",mk,3,{down:ids.length?"list":"more"});if(ids.length)vBlock("list",ids,cols,{up:"create",down:"more"});vBlock("more",[c],1,{up:ids.length?"list":"create"});
-  V.start=ids.length?"list":"create";V.fill=()=>ROWEL.forEach(d=>{if(d&&d._mu)d.classList.toggle("dis",!!RUN);});}
+  V.start=ids.length?"list":"create";V.fill=()=>ROWEL.forEach(d=>{if(d&&d._mu)d.classList.toggle("dis",!!RUN);});msEnd(s,box,head);}
 Object.assign(I18N.fr,{muStoryD:"Le mode histoire en coopération.",muFreeD:"Le monde ouvert, avec circulation et piétons.",muHostBtn:"Créer la session",muUp:"Relais du groupe en ligne",muPw:"mot de passe",
   muDedShort:"Le monde du groupe, toujours allumé.",muWith:"Avec : {0}.",muMiss:"Il te manque : {0}.",muMissBtn:"Mods manquants",muOthers:"Son créateur a aussi des mods que le launcher ne connaît pas.",
   muMissT:"Il te manque des mods",muMissText:"{0} joue avec des mods qui changent le jeu : tu dois les avoir aussi pour entrer.\nIl te manque sur {2} : {1}.\nInstalle-les depuis l'onglet Mods, puis reviens.",muMissGo:"Voir les mods",
@@ -8214,6 +8231,120 @@ Object.assign(I18N.es,{muPwT:"Contraseña del grupo",muPwType:"Escríbela con el
   muPwBad:"Contraseña rechazada: la que guardaste no es la correcta. Compruébala en la pestaña Multijugador.",muPwMiss:"Entrada rechazada: hace falta una contraseña. Guarda la del grupo en la pestaña Multijugador.",
   muPwOpenS:"cuidado, nada confirma que tu sesión esté protegida con la contraseña: actualiza Menyoo Online"});
 /* end lot pass */
+/* lot panel: the player's own session, above the Multijoueur page while the game runs, and Mandy's own online. MSASK: what the running start was asked to do
+   online (done once its session was seen); MSWAS: whether a session was seen in this game; MSCOPY: what was just copied; MSMDY: the running game is Mandy's;
+   MSDRAWN: what the page was last drawn from. */
+let MSASK=null,MSWAS=false,MSCOPY="",MSMDY=false,MSDRAWN="";
+{const p0=onGo;onGo=function(e,o){const was=RUN,r=p0.apply(this,arguments);if(!was&&RUN&&ONPEND){MSASK=Object.assign({},o);MSWAS=false;msAgain();}return r;};}
+// "in" a session, "wait"ing for it, "start"ing the game asked for one, "err" when the mod says why there is none; "" otherwise.
+function msState(){if(!RUN)return "";const o=ONS;if(o&&o.active)return "in";if(o&&o.connecting)return "wait";if(o&&o.error)return "err";return MSASK&&!MSASK.done?"start":"";}
+// Why nothing can be created nor joined now, in a sentence and on a button; "" when it can.
+function msWhy(){if(!RUN)return "";const k=msState();return T(k==="in"?"msWhyIn":k==="wait"||k==="start"?"msWhyWait":"msWhyRun");}
+function msBtn(){if(!RUN)return "";const k=msState();return T(k==="in"?"msBtnIn":k==="wait"||k==="start"?"msBtnWait":"msBtnRun");}
+// The mod's own words (English, 64 characters at most) said plainly; those not known are quoted.
+const MSERR=[[/banned/i,"msEBan"],[/kicked/i,"msEKick"],[/host left|room closed|disconnected you/i,"msEHost"],[/not found|expired/i,"msEGone"],[/is full/i,"msEFull"],[/password/i,"msEPw"],
+  [/no relay set/i,"msERelay"],[/bind failed/i,"msEBind"],[/^dedicated server .*(respond|timeout)/i,"msESrv"],[/timed out|timeout/i,"msETime"],[/dns|resolve|lookup/i,"msEName"]];
+// A refused password is said by the group's password itself (lot pass): kept and wrong, or none kept.
+function msReason(m){const e=MSERR.find(([r])=>r.test(m||""));return !e?T("msERaw",m||""):e[1]==="msEPw"&&typeof MUPW==="object"?T(MUPW.set?"muPwBad":"muPwMiss"):T(e[1]);}
+{const p0=onSay;onSay=function(){p0.apply(this,arguments);const o=ONS;if(o&&RUN&&o.error&&!o.active)$("status").textContent=msReason(o.error);};}
+// Whether a listed session is the one the player is in.
+function msHere(x){const o=ONS;if(msState()!=="in")return false;
+  if(o.code)return !x.dedicated&&muKey(x.code)===muKey(o.code);
+  return !!x.dedicated&&!!MSASK&&MSASK.do==="server"&&String(x.address).toLowerCase()===String(MSASK.address).toLowerCase();}
+const msRow=()=>((MUL&&MUL.rows)||[]).find(msHere)||null;
+// What the session is. The mod's own `story` is only sure at the creator's: a guest's comes from the title the relay lists.
+function msWhat(){const o=ONS||{},a=MSASK||{},x=msRow(),k=msState();
+  if(k==="in"&&x)return x.dedicated?x.name||T("muDed"):muTitle(x.name)||T("msPlain");
+  if(k!=="in"||(o.host&&a.do==="host")||(a.do==="server"&&!o.code&&!o.host)){
+    if(a.do==="host")return a.story?T("muStory",a.max||2):T("muFree");
+    if(a.do==="server")return T("onSrvAsk");
+    if(a.do==="join"&&k!=="in")return T("muCode",a.code);}
+  if(k==="in"&&o.host)return o.story&&o.max>=2&&o.max<=4?T("muStory",o.max):T("muFree");
+  return T("msPlain");}
+function msFrom(){const o=ONS||{},x=msRow();if(o.host)return T("msByYou");if((x&&x.dedicated)||(!o.code&&MSASK&&MSASK.do==="server"))return T("muDedShort");
+  const n=x&&x.host||(o.max===2&&(o.names||[])[0])||"";return n?T("msBy",n):"";}
+// What can be given to a friend: the session's code, else the server's address.
+const msGive=()=>{const o=ONS||{};return msState()!=="in"?"":o.code||(!o.host&&MSASK&&MSASK.do==="server"?MSASK.address:"")||"";};
+function msTop(s,box,head){MSDRAWN=msKey();const k=msState();if(!k)return;const o=ONS||{},a=MSASK||{};
+  head(T("msHead"),k==="in"?["up",T("msOn")]:k==="err"?["down",T("msOff")]:["wait",T(k==="wait"?"msConn":"msStart")]);
+  const i=s.rows.findIndex(r=>r.id==="mu_copy"),d=vEl("div","muc mus now",null,box),l=vEl("div","msl",null,d);
+  if(k!=="in"){d.classList.add("still");const lost=MSWAS&&!(a.do&&!a.done);
+    vEl("b","",k==="err"?T(lost?"msLost":a.do==="host"?"msNoHost":a.do?"msNoJoin":"msTrouble"):msWhat(),l);
+    if(k==="err"){vEl("p","muwarn",msReason(o.error),l);vEl("p","",T("msRetry"),l);}
+    else vEl("p","",T(k==="wait"?"msConnD":a.do==="host"?"msStartHost":"msStartJoin"),l);
+    return;}
+  vEl("b","",msWhat(),l);const from=msFrom();if(from)vEl("small","",from,l);
+  const names=o.names||[],n=Math.max(o.players||1,names.length+1),most=Math.max(o.max||0,n),p=vEl("div","mupips",null,l);
+  [T("msYou"),...names].forEach(x=>{const e=vEl("span","msn",null,p);vEl("i","in",null,e);vEl("span","",x,e);});
+  for(let j=names.length+1;j<Math.min(most,16);j++)vEl("i",j<n?"in":"",null,p);vEl("em","",o.max?n+"/"+most:T("muSeats",n),p);
+  if(n===1&&o.code)vEl("p","",T("msAlone"),l);
+  if(o.error)vEl("p","muwarn",msReason(o.error),l);
+  const g=msGive();if(i<0||!g)return d.classList.add("still");
+  vFocus(d,i);const r=vEl("div","msr",null,d);vEl("span","mscode",g,r);vEl("div","mubtn",T(MSCOPY===g?"msCopied":o.code?"msCopy":"msCopyA"),r);}
+// Mandy: its sessions are made and joined in the game, from its own menu, since 2.2.0; the launcher can only start it.
+const msMdy=()=>{const m=man();return m&&m.installed?m:null;},
+  msMdyOld=()=>{const v=/^v?(\d+)\.(\d+)/.exec((msMdy()||{}).tag||"");return v?+v[1]<2||(+v[1]===2&&+v[2]<2):null;};
+function msHasMandy(){return !!msMdy()&&msMdyOld()===false;}
+function msMandy(s,box,head){const i=s.rows.findIndex(r=>r.id==="mu_mandy");if(i<0)return;const tag=(msMdy()||{}).tag||"",old=msMdyOld();
+  head("Mandy",["plain",T("msMdyOwn")]);const d=vFocus(vEl("div","muc mus",null,box),i),l=vEl("div","msl",null,d);d._mu=!old;
+  vEl("b","",T("msMdyT"),l);vEl("p","",old?T("msMdyOld",tag):T("msMdyD"),l);if(!old)vEl("small","",tag?T("msMdySame",tag):T("msMdySince"),l);
+  vEl("div","mubtn",old?T("msMdyEng"):RUN?T(MSMDY?"msMdyOn":"msBtnRun"):T("msMdyGo"),vEl("div","msr",null,d));if(d._mu)d.classList.toggle("dis",!!RUN);}
+// The end of the page, and the moves from and to what this lot adds: the session first, Mandy last.
+function msEnd(s,box,head){msMandy(s,box,head);const B=V.blocks.slice(),at=id=>s.rows.findIndex(r=>r.id===id);
+  vBlock("mandy",[at("mu_mandy")],1,{up:(B[B.length-1]||{}).k});const m=V.blocks[V.blocks.length-1];if(m.ids.length&&B.length)B[B.length-1].down="mandy";
+  vBlock("mine",[at("mu_copy")],1,{down:B.length?B[0].k:"mandy"});const c=V.blocks[V.blocks.length-1];
+  if(c.ids.length){if(B.length)B[0].up="mine";else m.up="mine";V.start="mine";}else if(msState()&&B.length)V.start=B[0].k;
+  V.blocks=V.blocks.filter(b=>b.ids.length);}
+{const p0=muRows;muRows=function(){const r=p0.apply(this,arguments);
+  r.forEach(x=>{if(!/^mu_(story\d|free|s\d+|code)$/.test(x.id))return;const a=x.act;x.act=()=>{const w=msWhy();if(!w)return a();STK=null;$("status").textContent=w;SND.no();};});
+  if(msGive())r.push({id:"mu_copy",label:T("msCopy"),val:()=>msGive(),act:()=>post("online_copy",{text:msGive()})});
+  if(msMdy())r.push({id:"mu_mandy",label:T("msMdyT"),val:()=>(msMdy()||{}).tag||"",act:()=>{if(msMdyOld())return goTab("eng");if(!RUN)return play("mandy");STK=null;$("status").textContent=T(MSMDY?"msMdyOn":"msWhyRun");SND.no();}});
+  return r;};}
+const msKey=()=>JSON.stringify([RUN,msState(),ONS,MSASK,MSCOPY,MSMDY]);
+// Drawn again when any of it changed, the focus kept on the line it was on: the lines after a session's may have moved.
+function msAgain(){const s=SECS[sec];if(MSDRAWN===msKey()||!S||!s||s.id!=="multi"||ASK||zone==="opts")return;const id=(s.rows[rcur]||{}).id;build();
+  sec=Math.max(0,SECS.findIndex(x=>x.id==="multi"));const i=SECS[sec].rows.findIndex(r=>r.id===id);if(i>=0)rcur=i;page(true);draw();}
+// What changed while another tab was shown: the lines made again before the page is.
+{const p0=page;page=function(){if((SECS[sec]||{}).id==="multi"&&MSDRAWN!==msKey()){build();sec=Math.max(0,SECS.findIndex(x=>x.id==="multi"));}return p0.apply(this,arguments);};}
+{const h=window.host;window.host=m=>{
+  if(m&&m.type==="online_copied"){STK=null;$("status").textContent=T(m.ok?"msCopiedS":"msCopyNo",m.text||"");if(!m.ok)return SND.no();
+    MSCOPY=m.text||"";SND.pick();msAgain();setTimeout(()=>{MSCOPY="";msAgain();},2600);return;}
+  h(m);if(!m)return;
+  if(m.type==="running")MSMDY=m.variant==="Mandy";
+  if(["idle","error","finished"].includes(m.type)&&!RUN){MSASK=null;MSWAS=false;MSCOPY="";MSMDY=false;}
+  if(m.type==="online"&&ONS){if(ONS.active){MSWAS=true;if(MSASK)MSASK.done=true;}else if(!ONS.connecting&&MSASK&&MSASK.done)MSASK=null;}
+  msAgain();};}
+Object.assign(I18N.fr,{msHead:"Ta session",msOn:"En ligne",msOff:"Pas connecté",msConn:"Connexion…",msStart:"Le jeu démarre",msYou:"Toi",msPlain:"Session en ligne",msByYou:"Tu l'as créée.",msBy:"Créée par {0}.",
+  msAlone:"Tu es seul pour l'instant. Envoie le code à tes amis pour qu'ils te rejoignent.",msCopy:"Copier le code",msCopyA:"Copier l'adresse",msCopied:"Copié",msCopiedS:"{0} est copié : colle-le à tes amis.",msCopyNo:"Windows n'a pas laissé copier. À donner à tes amis : {0}",
+  msStartHost:"La session se crée toute seule une fois ton personnage en jeu.",msStartJoin:"Tu entres dans la session une fois ton personnage en jeu.",msConnD:"Le jeu se connecte à la session. Si ça échoue, la raison s'affiche ici.",
+  msLost:"Tu n'es plus dans la session",msNoHost:"La session n'a pas pu être créée",msNoJoin:"Tu n'as pas pu entrer dans la session",msTrouble:"Menyoo Online a rencontré un problème",msRetry:"Pour réessayer, ferme le jeu puis relance depuis cette page, ou passe par le menu de Menyoo en jeu.",
+  msWhyIn:"Tu es déjà dans une session : quitte-la en jeu, depuis le menu de Menyoo",msWhyWait:"Ta session est en train de s'ouvrir",msWhyRun:"Le jeu tourne : ferme-le pour créer ou rejoindre une session",msBtnIn:"Déjà en session",msBtnWait:"Connexion en cours",msBtnRun:"Ferme d'abord le jeu",msMine:"Tu y es",
+  msEBan:"Le créateur de la session t'en a banni.",msEKick:"Le créateur de la session t'en a exclu.",msEHost:"Son créateur est parti ou la session a été fermée.",msEGone:"Cette session n'existe plus, ou le code n'est pas le bon. Demande un nouveau code à ton ami.",msEFull:"La session est pleine.",
+  msEPw:"Cette session demande un mot de passe, et celui envoyé n'est pas le bon.",msERelay:"Aucun relais n'est réglé pour les sessions. Enregistre le serveur de ton groupe sur cette page.",msEBind:"Windows n'a pas laissé le jeu ouvrir sa connexion réseau.",
+  msESrv:"Le serveur du groupe ne répond pas. Il est peut-être éteint, ou un pare-feu bloque la connexion.",msETime:"Pas de réponse du relais. Vérifie ta connexion et ton pare-feu.",msEName:"L'adresse du relais ou du serveur est introuvable. Vérifie ta connexion.",msERaw:"Message de Menyoo Online : {0}",
+  msMdyOwn:"Un multijoueur à part, intégré au moteur",msMdyT:"Jouer en ligne avec Mandy",msMdyD:"Tout se passe en jeu : appuie sur F1, ouvre Online, puis crée une session ou colle le code d'un ami. Le launcher ne voit pas ces sessions.",
+  msMdySame:"Tes amis doivent avoir Mandy aussi, dans la même version que toi ({0}).",msMdySince:"Il faut Mandy 2.2.0 ou plus récent, et la même version chez tes amis.",msMdyOld:"Ta version de Mandy ({0}) ne l'a pas encore : il est arrivé avec la 2.2.0.",msMdyGo:"Lancer Mandy",msMdyEng:"Mettre Mandy à jour",msMdyOn:"En jeu : F1, puis Online"});
+Object.assign(I18N.en,{msHead:"Your session",msOn:"Online",msOff:"Not connected",msConn:"Connecting…",msStart:"The game is starting",msYou:"You",msPlain:"Online session",msByYou:"You created it.",msBy:"Created by {0}.",
+  msAlone:"You are alone for now. Send the code to your friends so they can join you.",msCopy:"Copy the code",msCopyA:"Copy the address",msCopied:"Copied",msCopiedS:"{0} is copied: paste it to your friends.",msCopyNo:"Windows did not allow the copy. To give to your friends: {0}",
+  msStartHost:"The session is created by itself once your character is in the game.",msStartJoin:"You enter the session once your character is in the game.",msConnD:"The game is connecting to the session. If it fails, the reason shows here.",
+  msLost:"You are no longer in the session",msNoHost:"The session could not be created",msNoJoin:"You could not enter the session",msTrouble:"Menyoo Online ran into a problem",msRetry:"To try again, close the game and start from this page, or use Menyoo's menu in the game.",
+  msWhyIn:"You are already in a session: leave it in the game, from Menyoo's menu",msWhyWait:"Your session is opening",msWhyRun:"The game is running: close it to create or join a session",msBtnIn:"Already in a session",msBtnWait:"Connecting",msBtnRun:"Close the game first",msMine:"You are in it",
+  msEBan:"The session's creator banned you from it.",msEKick:"The session's creator removed you from it.",msEHost:"Its creator left or the session was closed.",msEGone:"This session no longer exists, or the code is wrong. Ask your friend for a new code.",msEFull:"The session is full.",
+  msEPw:"This session needs a password, and the one sent is wrong.",msERelay:"No relay is set for sessions. Keep your group's server on this page.",msEBind:"Windows did not let the game open its network connection.",
+  msESrv:"The group's server does not answer. It may be off, or a firewall blocks the connection.",msETime:"No answer from the relay. Check your connection and your firewall.",msEName:"The relay's or server's address was not found. Check your connection.",msERaw:"Menyoo Online's message: {0}",
+  msMdyOwn:"A separate multiplayer, built into the engine",msMdyT:"Play online with Mandy",msMdyD:"It all happens in the game: press F1, open Online, then create a session or paste a friend's code. The launcher does not see these sessions.",
+  msMdySame:"Your friends need Mandy too, in the same version as yours ({0}).",msMdySince:"It takes Mandy 2.2.0 or later, and the same version at your friends'.",msMdyOld:"Your version of Mandy ({0}) does not have it yet: it came with 2.2.0.",msMdyGo:"Start Mandy",msMdyEng:"Update Mandy",msMdyOn:"In the game: F1, then Online"});
+Object.assign(I18N.es,{msHead:"Tu sesión",msOn:"En línea",msOff:"Sin conexión",msConn:"Conectando…",msStart:"El juego se inicia",msYou:"Tú",msPlain:"Sesión en línea",msByYou:"La has creado tú.",msBy:"Creada por {0}.",
+  msAlone:"De momento estás solo. Envía el código a tus amigos para que se unan.",msCopy:"Copiar el código",msCopyA:"Copiar la dirección",msCopied:"Copiado",msCopiedS:"{0} está copiado: pégaselo a tus amigos.",msCopyNo:"Windows no dejó copiar. Para dar a tus amigos: {0}",
+  msStartHost:"La sesión se crea sola cuando tu personaje está en el juego.",msStartJoin:"Entras en la sesión cuando tu personaje está en el juego.",msConnD:"El juego se conecta a la sesión. Si falla, el motivo aparece aquí.",
+  msLost:"Ya no estás en la sesión",msNoHost:"No se pudo crear la sesión",msNoJoin:"No pudiste entrar en la sesión",msTrouble:"Menyoo Online tuvo un problema",msRetry:"Para volver a intentarlo, cierra el juego e inícialo desde esta página, o usa el menú de Menyoo en el juego.",
+  msWhyIn:"Ya estás en una sesión: sal de ella en el juego, desde el menú de Menyoo",msWhyWait:"Tu sesión se está abriendo",msWhyRun:"El juego está en marcha: ciérralo para crear una sesión o unirte",msBtnIn:"Ya en una sesión",msBtnWait:"Conectando",msBtnRun:"Cierra primero el juego",msMine:"Estás en ella",
+  msEBan:"El creador de la sesión te ha vetado.",msEKick:"El creador de la sesión te ha expulsado.",msEHost:"Su creador se fue o la sesión se cerró.",msEGone:"Esta sesión ya no existe o el código no es correcto. Pide un código nuevo a tu amigo.",msEFull:"La sesión está llena.",
+  msEPw:"Esta sesión pide una contraseña y la enviada no es correcta.",msERelay:"No hay ningún relé configurado para las sesiones. Guarda el servidor de tu grupo en esta página.",msEBind:"Windows no dejó que el juego abriera su conexión de red.",
+  msESrv:"El servidor del grupo no responde. Puede estar apagado o un cortafuegos bloquea la conexión.",msETime:"El relé no responde. Comprueba tu conexión y tu cortafuegos.",msEName:"No se encuentra la dirección del relé o del servidor. Comprueba tu conexión.",msERaw:"Mensaje de Menyoo Online: {0}",
+  msMdyOwn:"Un multijugador aparte, integrado en el motor",msMdyT:"Jugar en línea con Mandy",msMdyD:"Todo ocurre en el juego: pulsa F1, abre Online y crea una sesión o pega el código de un amigo. El launcher no ve estas sesiones.",
+  msMdySame:"Tus amigos también necesitan Mandy, en la misma versión que tú ({0}).",msMdySince:"Hace falta Mandy 2.2.0 o posterior, y la misma versión en casa de tus amigos.",msMdyOld:"Tu versión de Mandy ({0}) aún no lo tiene: llegó con la 2.2.0.",msMdyGo:"Iniciar Mandy",msMdyEng:"Actualizar Mandy",msMdyOn:"En el juego: F1 y luego Online"});
+/* end lot panel */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

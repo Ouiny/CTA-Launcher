@@ -54,7 +54,7 @@ ok(l.online&&l.online.do==="server"&&!("relay" in l.online),"the server, no rela
 host({type:"running",exe:"vodka.exe",variant:"Vodka"});
 host({type:"online",engine:"vodka",active:true,host:true,code:"UDR-4ZK",players:2,names:["Lou"]});
 ok(/UDR-4ZK/.test(E("status").textContent)&&/Lou/.test(E("status").textContent)&&/2/.test(E("status").textContent),"the session said: "+E("status").textContent);
-host({type:"online",engine:"vodka",active:false,error:"Room not found"});ok(/Room not found/.test(E("status").textContent),"its error said");
+host({type:"online",engine:"vodka",active:false,error:"Room not found"});ok(/n'existe plus/.test(E("status").textContent),"its error said plainly: "+E("status").textContent);
 // The Multijoueur tab: the group's sessions as its relay lists them.
 host({type:"finished",code:0,seconds:10});
 ok(R("TABS").includes("multi")&&R("SECS.some(s=>s.id==='multi'&&s.tab==='multi')"),"the tab is there");
@@ -69,8 +69,8 @@ const row=id=>"SECS.find(s=>s.id==='multi').rows.find(r=>r.id==='"+id+"')";
 ok(/Serveur permanent · 1\/8/.test(R(row("mu_s0")+".val()"))&&/Histoire à 2 · 1\/2/.test(R(row("mu_s1")+".val()"))&&/Lou/.test(R(row("mu_s1")+".label")),"what they say: "+R(row("mu_s1")+".val()"));
 // The page drawn: three cards to create, one card per session, the players as pips.
 R("page(true);draw()");
-ok(R("VISTABS").includes("multi")&&R("V.id")==="multi"&&J(R("V.blocks.map(b=>[b.k,b.ids.length])"))===J([["create",3],["list",2],["more",2]]),"the page's blocks: "+J(R("V.blocks.map(b=>[b.k,b.ids.length])")));
-ok(R("ROWEL.filter(d=>d&&d._mu).length")===5&&R("V.start")==="list","five cards, the sessions first");
+ok(R("VISTABS").includes("multi")&&R("V.id")==="multi"&&J(R("V.blocks.map(b=>[b.k,b.ids.length])"))===J([["create",3],["list",2],["more",2],["mandy",1]]),"the page's blocks: "+J(R("V.blocks.map(b=>[b.k,b.ids.length])")));
+ok(R("ROWEL.filter(d=>d&&d._mu).length")===6&&R("V.start")==="list","five cards and Mandy's, the sessions first");
 clear();R(row("mu_s1")+".act()");ok(E("ask").classList._s.has("show"),"asked before joining a session");R("askEnd(true)");
 l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
 ok(l.online&&l.online.do==="join"&&l.online.code==="UDR-4ZK"&&l.online.relay==="203.0.113.10:27019","the session joined through the relay: "+J(l.online));host({type:"idle"});
@@ -86,7 +86,7 @@ ok(mu().includes("mu_none"),"another relay's answer is not shown");
 host({type:"running",exe:"vodka.exe",variant:"Vodka"});clear();R("MUAT=0;draw()");
 ok(sent.some(m=>(m.cmd||m.type)==="online_list"),"asked while a game runs: "+J(sent));host({type:"finished",code:0,seconds:10});
 // Without a group's server: how to keep one, and keeping it starts nothing.
-R("delete S.display.online_server;MUL=null;rebuild()");ok(J(mu())===J(["mu_nosrv","mu_set"]),"no server kept: "+J(mu()));
+R("delete S.display.online_server;MUL=null;rebuild()");ok(J(mu())===J(["mu_nosrv","mu_set","mu_mandy"]),"no server kept: "+J(mu()));
 clear();R(row("mu_set")+".act()");host({type:"online_clip",for:"vodka",kind:"server",value:"203.0.113.10:27025"});
 ok(R("S.display.online_server")==="203.0.113.10:27025"&&!sent.some(m=>(m.cmd||m.type)==="launch")&&sent.some(m=>(m.cmd||m.type)==="online_list"),"kept from the tab, nothing started: "+J(sent));
 // The mods of a session's creator: a guest must have those that change the game (the owner's rule).

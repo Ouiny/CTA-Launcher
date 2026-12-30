@@ -1637,6 +1637,12 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "online_pw" => send(&proxy, online::group(&root, None)),
         "online_pw_set" => send(&proxy, online::group(&root, Some(online::keep(&root, v["pw"].as_str().unwrap_or(""))))),
         "online_pw_drop" => send(&proxy, online::group(&root, Some(online::forget(&root)))),
+        // The code (or the server's address) of the player's session, copied for a friend.
+        "online_copy" => {
+            let text = online::to_copy(v["text"].as_str().unwrap_or(""));
+            let ok = text.as_deref().is_some_and(online::copy);
+            send(&proxy, json!({"type": "online_copied", "ok": ok, "text": text}));
+        }
         // The sessions open on the group's relay, asked aside so the page never waits.
         "online_list" => {
             let (relay, proxy) = (v["relay"].as_str().unwrap_or("").to_string(), proxy.clone());
@@ -2731,9 +2737,8 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
                     let now = chrono::Utc::now().timestamp();
                     let s = if pid == 0 { None } else { online::ENGINES.iter().find_map(|e| online::session(&root, e, pid, now)) }.unwrap_or(Value::Null);
                     if s != last {
-                        if !s.is_null() {
-                            send(&p, s.clone());
-                        }
+                        // No longer written (the game over, or the mod silent): the page forgets the session.
+                        send(&p, if s.is_null() { json!({"type": "online", "ended": true}) } else { s.clone() });
                         last = s;
                     }
                 }
