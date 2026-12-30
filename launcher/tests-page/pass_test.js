@@ -18,13 +18,13 @@ const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const clear=()=>{sent.length=0;},J=x=>JSON.stringify(x),E=i=>document.getElementById(i),cmd=c=>sent.find(m=>m.cmd===c);
 const st=()=>E("status").textContent,pw=()=>E("a-pw").textContent,type=t=>[...t].forEach(k=>key("",0,k));
 const row=id=>"SECS.find(s=>s.id==='multi').rows.find(r=>r.id==='"+id+"')",act=id=>R(row(id)+".act()"),val=()=>R(row("mu_pw")+".val()");
-host({type:"init",settings:{console:"series-s",display:{lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0",online_server:"203.0.113.10:27025"},overrides:{}},root:"C:\\g",running:false});
+host({type:"init",settings:{console:"series-s",display:{online_name:"Moi",lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0",online_server:"203.0.113.10:27025"},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false}});
 R("if(typeof introEnd==='function')introEnd(true);");
 ok(!!cmd("online_pw"),"asked at the start whether one is kept");
 host({type:"online_info",engines:["vodka"],mods:{vodka:0},shared:[]});host({type:"online_pw",set:false,done:false,error:null});
 R("sec=SECS.findIndex(s=>s.id==='multi');zone='list';rcur=0;page(true);draw()");
-ok(/ouvertes à tous/.test(val())&&R("V.blocks.find(b=>b.k==='more').ids.length")===2,"none kept, said on its line: "+val());
+ok(/ouvertes à tous/.test(val())&&R("V.blocks.find(b=>b.k==='more').ids.length")===3,"none kept, said on its line: "+val());
 // Typing: every key goes to the field (those the page uses too), as dots only.
 clear();act("mu_pw");ok(R("!!(ASK&&ASK.pw)")&&E("a-pw").classList.contains("on"),"the field is open");
 type("aEm r");ok(pw()==="•••••▏"&&R("ASK.pw.v")==="aEm r","typed as dots: "+pw());

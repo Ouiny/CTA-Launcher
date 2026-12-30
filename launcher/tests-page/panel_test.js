@@ -20,7 +20,7 @@ const kids=(e,o)=>{o=o||[];(e.children||[]).forEach(c=>{o.push(c);kids(c,o);});r
 const page=()=>kids(E("mu-s")),said=()=>page().map(e=>e.textContent).filter(Boolean),has=x=>said().some(t=>x instanceof RegExp?x.test(t):t===x);
 const cls=c=>page().filter(e=>e.className.split(" ").includes(c)||e.classList._s.has(c)),blocks=()=>R("V.blocks.map(b=>b.k)");
 const relay="203.0.113.10:27019",srv="203.0.113.10:27025";
-const init=(lang,mandy)=>{host({type:"init",settings:{console:"series-s",display:{lang,dash_intro:"0",engine_run:"vodka",save_share:"0",online_server:srv},overrides:{}},root:"C:\\g",running:false});
+const init=(lang,mandy)=>{host({type:"init",settings:{console:"series-s",display:{online_name:"Moi",lang,dash_intro:"0",engine_run:"vodka",save_share:"0",online_server:srv},overrides:{}},root:"C:\\g",running:false});
   host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false},mandy});R("if(typeof introEnd==='function')introEnd(true);");
   host({type:"online_info",engines:["vodka"],mods:{vodka:0},shared:[]});};
 const open=()=>{R("sec=SECS.findIndex(s=>s.id==='multi');zone='list';rcur=0;page(true);rcur=vStart();draw()");};

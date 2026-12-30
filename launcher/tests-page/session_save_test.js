@@ -16,7 +16,7 @@ const key=(code,keyCode,k)=>fire("keydown",{code,keyCode,key:k||""});
 const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 // The saves a session plays on: said in the Multijoueur tab, the first created session's choice, both started again from the solo save.
 const clear=()=>{sent.length=0;},J=x=>JSON.stringify(x),E=i=>document.getElementById(i),cmd=c=>sent.find(m=>(m.cmd||m.type)===c);
-host({type:"init",settings:{console:"series-s",display:{lang:"fr",dash_intro:"0",engine_run:"vodka",online_server:"203.0.113.10:27025"},overrides:{}},root:"C:\\g",running:false});
+host({type:"init",settings:{console:"series-s",display:{online_name:"Moi",lang:"fr",dash_intro:"0",engine_run:"vodka",online_server:"203.0.113.10:27025"},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:true},mandy:{installed:true,tag:"v2.2.4"}});
 R("if(typeof introEnd==='function')introEnd(true);");
 const AT=Date.UTC(2026,11,30,17,0,0),info=(h,g,solo)=>host({type:"online_info",engines:["vodka"],mods:{vodka:0},shared:[],saves:{vodka:{host:{there:!!h,saved:h||0},guest:{there:!!g,saved:g||0},solo}}});

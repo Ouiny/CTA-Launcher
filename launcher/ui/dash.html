@@ -7975,7 +7975,7 @@ function xcLeave(g){const pg=$("page"),ms=xcTime(),at=pg&&pg.parentNode;if(!ms||
    ONENG: the engines the mod is on. ONPEND: what the next start is asked to do, for that start only. ONS: the session
    the running game says it is in (our build of the mod only). */
 let ONENG=[],ONPEND=null,ONS=null,ONOWN=false;
-const onName=()=>((DSC&&DSC.status==="on"&&DSC.user)||"").slice(0,24);
+const onName=()=>[...((S&&S.display&&S.display.online_name)||(DSC&&DSC.status==="on"&&DSC.user)||"")].slice(0,24).join("");
 // The group's relay: on the same machine as its server, on the relay's own port. Sessions hosted and joined by code go through it.
 const onRelay=()=>{const a=(S&&S.display&&S.display.online_server)||"",h=a.startsWith("[")?a.slice(0,a.indexOf("]")+1):a.split(":")[0];return h?h+":27019":"";};
 function onGo(e,o){if(RUN)return SND.no();ONPEND=Object.assign({name:onName()},o);if(o.do!=="server"&&onRelay())ONPEND.relay=onRelay();ONOWN=true;try{play(e);}finally{ONOWN=false;}}
@@ -8510,6 +8510,22 @@ Object.assign(I18N.es,{myT:"Instalar Menyoo Online en {0}",myD:"Es el mod que pe
   myUpD:"Para crear una sesión desde aquí necesitas la versión del launcher: actualiza Menyoo Online. Ya puedes unirte a una sesión.",myUpC:"Falta la versión del launcher",
   myUpT:"¿Actualizar Menyoo Online en {0}?",myUpX:"El archivo del autor se guarda al lado (MenyooDX12.dll.before). Tus ajustes de Menyoo se conservan.",myUpXO:"El launcher no conoce el archivo que hay: lo guarda al lado (MenyooDX12.dll.before) y pone el suyo en su lugar. Tus ajustes se conservan."});
 /* end lot menyoo */
+/* lot pseudo: the name the others see in a session. The player's own (`display.online_name`) before Discord's; with neither the mod
+   would call everyone "Player" (seen on the group's server, 2026-12-30), so it is asked before the first session. Typed in the
+   password's field, shown as it is. */
+{const s0=muPwShow;muPwShow=function(){if(!ASK.pw.plain)return s0();const p=$("a-pw");p.classList.add("on");p.textContent=ASK.pw.v+"▏";};}
+{const a0=muPwAdd;muPwAdd=function(t){const f=ASK.pw;if(!f.plain)return a0(t);if([...(f.v+t)].length>24)return SND.no();f.v+=t;ASK.cur=0;askDraw();muPwShow();};}
+function nmOpen(then){const f={v:(S.display.online_name||""),plain:true};
+  ask(T("nmT"),T("nmType"),T("muPwSave"),()=>{const v=f.v.trim();if(!v)return SND.no();S.display.online_name=v;post("save");SND.pick();rebuild();if(then)then();},T("askNo"),null,0);
+  ASK.pw=f;muPwShow();}
+{const r0=muRows;muRows=function(){const r=r0.apply(this,arguments);if(r.some(x=>x.id==="mu_code"))r.push({id:"mu_name",label:T("nmT"),about:T("nmAbout"),val:()=>onName()||T("nmNone"),act:()=>nmOpen()});return r;};}
+{const v0=vMulti;vMulti=function(s){const r=v0.apply(this,arguments),i=s.rows.findIndex(x=>x.id==="mu_name"),b=V.blocks.find(x=>x.k==="more");if(i<0||!b)return r;
+  const l=vFocus(vEl("div","muline",null,$("mu-s")),i);vEl("span","",T("nmT"),l);vEl("em","",onName()||T("nmNone"),l);b.ids.push(i);return r;};}
+{const g0=onGo;onGo=function(e,o){if(!RUN&&!WARMING&&o&&!onName())return nmOpen(()=>onGo(e,o));return g0.apply(this,arguments);};}
+Object.assign(I18N.fr,{nmT:"Ton pseudo",nmType:"C'est le nom que les autres voient en jeu. 24 caractères au plus.",nmNone:"À choisir",nmAbout:"Le nom que les autres joueurs voient en jeu. Sans pseudo, c'est ton nom Discord."});
+Object.assign(I18N.en,{nmT:"Your name",nmType:"This is the name the others see in the game. 24 characters at most.",nmNone:"To choose",nmAbout:"The name the other players see in the game. Without one, it is your Discord name."});
+Object.assign(I18N.es,{nmT:"Tu apodo",nmType:"Es el nombre que los demás ven en el juego. 24 caracteres como máximo.",nmNone:"Por elegir",nmAbout:"El nombre que los otros jugadores ven en el juego. Sin apodo, es tu nombre de Discord."});
+/* end lot pseudo */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

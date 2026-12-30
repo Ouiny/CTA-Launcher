@@ -18,7 +18,7 @@ const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 const J=x=>JSON.stringify(x),E=i=>document.getElementById(i),clear=()=>{sent.length=0;},got=t=>sent.filter(m=>(m.cmd||m.type)===t),st=()=>E("status").textContent;
 const shown=()=>E("ask").classList._s.has("show"),launch=()=>(got("launch")[0]||{}).online;
 let now=1e9;ctx.NOW=()=>now;R("Date.now=()=>NOW()");
-host({type:"init",settings:{console:"series-s",display:{lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0",discord:"1",online_server:"203.0.113.10:27025"},overrides:{}},root:"C:\\g",running:false});
+host({type:"init",settings:{console:"series-s",display:{online_name:"Moi",lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0",discord:"1",online_server:"203.0.113.10:27025"},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false},mandy:{installed:true,tag:"v2.2.4"}});
 R("if(typeof introEnd==='function')introEnd(true);");host({type:"online_info",engines:["vodka"],mods:{vodka:0},shared:["Kerosene"]});
 const item=(id,name,o)=>Object.assign({id,name,avatar:null,online:true,playing:true,details:"En jeu",started:null,story:null,achievements:null,achievements_total:null,last_seen:null},o);

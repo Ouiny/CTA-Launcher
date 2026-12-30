@@ -17,7 +17,7 @@ const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
 // Playing together: the home screen's actions on an engine that has Menyoo Online, and what a start then carries.
 const last=()=>sent[sent.length-1]||{},clear=()=>{sent.length=0;},J=x=>JSON.stringify(x);
 const E=i=>document.getElementById(i);
-host({type:"init",settings:{console:"series-s",display:{lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0"},overrides:{}},root:"C:\\g",running:false});
+host({type:"init",settings:{console:"series-s",display:{online_name:"Moi",lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0"},overrides:{}},root:"C:\\g",running:false});
 host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false},mandy:{installed:true,tag:"v2.2.4"}});
 R("if(typeof introEnd==='function')introEnd(true);");
 ok(sent.some(m=>(m.cmd||m.type)==="online_info"),"asked at the start which engines have the mod: "+J(sent.map(m=>m.cmd||m.type)));
@@ -69,7 +69,7 @@ const row=id=>"SECS.find(s=>s.id==='multi').rows.find(r=>r.id==='"+id+"')";
 ok(/Serveur permanent · 1\/8/.test(R(row("mu_s0")+".val()"))&&/Histoire à 2 · 1\/2/.test(R(row("mu_s1")+".val()"))&&/Lou/.test(R(row("mu_s1")+".label")),"what they say: "+R(row("mu_s1")+".val()"));
 // The page drawn: three cards to create, one card per session, the players as pips.
 R("page(true);draw()");
-ok(R("VISTABS").includes("multi")&&R("V.id")==="multi"&&J(R("V.blocks.map(b=>[b.k,b.ids.length])"))===J([["create",3],["list",2],["more",2],["mandy",1]]),"the page's blocks: "+J(R("V.blocks.map(b=>[b.k,b.ids.length])")));
+ok(R("VISTABS").includes("multi")&&R("V.id")==="multi"&&J(R("V.blocks.map(b=>[b.k,b.ids.length])"))===J([["create",3],["list",2],["more",3],["mandy",1]]),"the page's blocks: "+J(R("V.blocks.map(b=>[b.k,b.ids.length])")));
 ok(R("ROWEL.filter(d=>d&&d._mu).length")===6&&R("V.start")==="list","five cards and Mandy's, the sessions first");
 clear();R(row("mu_s1")+".act()");ok(E("ask").classList._s.has("show"),"asked before joining a session");R("askEnd(true)");
 l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};

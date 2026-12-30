@@ -22,7 +22,7 @@ const dis=()=>page().filter(e=>e.classList._s.has("dis")).length,blocks=()=>R("V
 const act=id=>R("SECS[sec].rows.find(r=>r.id==='"+id+"').act()"),tab=()=>R("SECS.some(s=>s.id==='multi')"),asked=c=>sent.filter(m=>cmd(m)===c);
 const SIZES=[3737439],info=(engines,here,builds)=>host({type:"online_info",engines,mods:{},shared:[],menyoo:{here,builds,sizes:SIZES}});
 const b=(build,o)=>Object.assign({build,on:true,own:true},o);
-const init=(lang,run,srv)=>{host({type:"init",settings:{console:"series-s",display:{lang,dash_intro:"0",engine_run:run,save_share:"0",online_server:srv===undefined?"203.0.113.10:27025":srv},overrides:{}},root:"C:\\g",running:false});
+const init=(lang,run,srv)=>{host({type:"init",settings:{console:"series-s",display:{online_name:"Moi",lang,dash_intro:"0",engine_run:run,save_share:"0",online_server:srv===undefined?"203.0.113.10:27025":srv},overrides:{}},root:"C:\\g",running:false});
   host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false},mandy:{installed:false,tag:""}});R("if(typeof introEnd==='function')introEnd(true);");};
 const open=()=>R("sec=SECS.findIndex(s=>s.id==='multi');zone='list';rcur=0;page(true);rcur=vStart();draw()");
 const yes=()=>R("askEnd(true)"),shown=()=>E("ask").classList._s.has("show"),HERE=["larp","vodka"];
