@@ -38,7 +38,7 @@
 //!                                     "fixed": bool, "recorded": bool, "aside": bool}]}},
 //!     "conflicts": [<conflict>]    // the ones naming this mod
 //!  }],
-//!  "conflicts": [{"kind": "key" | "engine_key" | "proxy" | "file", "engine": "vodka",
+//!  "conflicts": [{"kind": "key" | "engine_key" | "proxy" | "file" | "online", "engine": "vodka",
 //!                 "ids": ["kerosene", "palmline"], "key": "RB+left" | null, "file": "xinput1_4.dll" | null}],
 //!  "achievements": {"larp": {"on": bool, "code": "none|experience|own_menu|menu|unknown",
 //!                            "reason": "<French sentence>", "by": ["kerosene"],
@@ -134,6 +134,9 @@ const KNOWN: &[Known] = &[
     Known { id: "vicehook", name: "ViceHook", kind: Kind::Loader, files: &["vicehook.dll"], needs: &[], keys: &[] },
     Known { id: "vise", name: "VISE", kind: Kind::Loader, files: &["vise-luau.asi", "vise-mnk.asi", "vise-textures.asi", "vise-vfs.asi"], needs: &[], keys: &[] },
 ];
+
+/// The mods that keep Mandy from making or joining an online session while they are on.
+const NO_MANDY_ONLINE: [&str; 1] = ["drivehud"];
 
 /// The engines' own keys a mod's may fall on (research of 2026-12-21).
 const ENGINE_KEYS: &[(&str, &[&str])] = &[("larp", &["F8", "F5"]), ("vodka", &["F8", "F5"]), ("mandy", &["F1", "F3", "F4", "1"])];
@@ -597,6 +600,16 @@ fn conflicts(mods: &[Mod], record: &Installed) -> Vec<Conflict> {
                 }
                 ids.extend(vh);
                 out.push(Conflict { kind: "proxy", engine: engine.into(), ids, key: None, file: Some("xinput1_4.dll".into()) });
+            }
+        }
+        // Mandy's online sessions hook the title's cheat-input update, and so does DriveHUD, loaded
+        // first: with it on, Mandy does not find the place and refuses every session (seen 30/12/2026,
+        // Mandy 2.2.4: "the title's cheat update or its deferred call was not found"; a session is made
+        // with it off, the other mods left on). Menyoo Online on the other engines is not concerned.
+        if engine == "mandy" {
+            let ids: Vec<String> = here.iter().filter(|m| NO_MANDY_ONLINE.contains(&m.id.as_str()) && m.engines[engine].on).map(|m| m.id.clone()).collect();
+            if !ids.is_empty() {
+                out.push(Conflict { kind: "online", engine: engine.into(), ids, key: None, file: None });
             }
         }
         // Two mods the launcher installed in the same file.
@@ -1214,6 +1227,16 @@ mod tests {
         assert!(!vh.switchable && vh.kind == "loader" && vh.engines["vodka"].files.iter().any(|f| f.place == "proxy" && f.by == "windows"));
         assert!(vh.engines["bogdy"].files.iter().all(|f| f.fixed));
         assert_eq!(get(&mods, "file:heavyweight.asi").state, "off");
+        // DriveHUD on Mandy keeps it from any online session; on Vodka (Menyoo Online) it does not, and off it says nothing.
+        put(&root, "mandy\\bin\\mods\\drivehud.dll", b"x");
+        put(&root, "vodka\\mods\\drivehud.dll", b"x");
+        let with = scan_with(&root, None);
+        let online: Vec<&Conflict> = get(&with, "drivehud").conflicts.iter().filter(|c| c.kind == "online").collect();
+        assert!(online.len() == 1 && online[0].engine == "mandy" && online[0].ids == ["drivehud"], "{online:?}");
+        fs::rename(root.join("mandy\\bin\\mods\\drivehud.dll"), root.join("mandy\\bin\\mods\\drivehud.dll.off")).unwrap();
+        assert!(get(&scan_with(&root, None), "drivehud").conflicts.iter().all(|c| c.kind != "online"));
+        fs::remove_file(root.join("mandy\\bin\\mods\\drivehud.dll.off")).unwrap();
+        fs::remove_file(root.join("vodka\\mods\\drivehud.dll")).unwrap();
         // The keys: Kerosene and Palmline share RB+left; Palmline's F8 is Larp's and Vodka's camera.
         assert!(k.conflicts.iter().any(|c| c.kind == "key" && c.key.as_deref() == Some("RB+left") && c.engine == "vodka"));
         assert!(pl.conflicts.iter().any(|c| c.kind == "engine_key" && c.key.as_deref() == Some("F8") && c.engine == "larp"));

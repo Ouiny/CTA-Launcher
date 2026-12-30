@@ -42,4 +42,7 @@ ok(!R("heldStill()")&&/Session en ligne/.test(E("status").textContent),"online: 
 host({type:"ingame",online:false});ok(R("heldStill()"),"held again after the session");
 host({type:"ingame",online:true});host({type:"finished",code:0,seconds:100});host({type:"running",exe:"vodka.exe",variant:"Vodka"});
 ok(R("heldStill()"),"a new game starts held");
+// DriveHUD on Mandy: the Mods page says it keeps Mandy from online sessions.
+{const m={id:"drivehud",name:"Evail's DriveHUD",kind:"experience",engines:{mandy:{on:true}},conflicts:[{kind:"online",engine:"mandy",ids:["drivehud"]}]};
+ const sub=R("xmSub("+J(m)+")");ok(/sessions en ligne de Mandy/.test(sub[0])&&sub[1]==="warn","DriveHUD: "+J(sub));}
 console.log(bad.length?bad.join("\n"):"NO PROBLEMS");

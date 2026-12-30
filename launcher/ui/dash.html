@@ -6099,7 +6099,7 @@ const xmGet=id=>MX&&Array.isArray(MX.mods)?MX.mods.find(m=>m.id===id)||null:null
   xmEngs=m=>XMENG.filter(e=>m.engines&&m.engines[e]),xmRunning=()=>RUN||!!(MX&&MX.running);
 // A conflict in plain words, seen from one mod.
 function xmWhy(m,c){const o=(c.ids||[]).filter(x=>x!==m.id).map(xmName).join(", "),e=engName(c.engine);
-  return c.kind==="key"?T("xmC_key",o,c.key||"",e):c.kind==="engine_key"?T("xmC_ekey",c.key||"",e):c.kind==="proxy"?T("xmC_proxy",o,c.file||"",e):T("xmC_file",o,c.file||"",e);}
+  return c.kind==="online"?T("xmC_online",e):c.kind==="key"?T("xmC_key",o,c.key||"",e):c.kind==="engine_key"?T("xmC_ekey",c.key||"",e):c.kind==="proxy"?T("xmC_proxy",o,c.file||"",e):T("xmC_file",o,c.file||"",e);}
 // The mods that turning this one on would clash with: on, on the same engine.
 function xmClash(m){const out=[];(m.conflicts||[]).forEach(c=>(c.ids||[]).forEach(id=>{const o=xmGet(id);if(id!==m.id&&o&&o.engines&&o.engines[c.engine]&&o.engines[c.engine].on&&!out.includes(id))out.push(id);}));return out;}
 // One mod's line under its name: its conflicts, a loader it lacks, on for some engines only, unknown, not ours to change, else its kind.
@@ -6242,7 +6242,7 @@ Object.assign(I18N.fr,{xpNMvOn:"succès comptent",xpNMvOff:"succès coupés",xpS
   xmOn:"Actif",xmOff:"Coupé",xmMixed:"En partie",xmCut:"Couper",xmTurnOn:"Activer",xmCount:"{0} mods installés · {1} actifs",
   xmNone:"Aucun mod trouvé.",xmNoneAbout:"Un mod est un fichier (.asi, .dll, .luau) posé dans le dossier des mods d'un moteur : il en vient de Recommandés, ou de toi. Ouvre le dossier d'un moteur pour en ajouter.",
   xmK_menu:"Menu",xmK_experience:"Mod d'expérience",xmK_unknown:"Mod inconnu du launcher",xmK_loader:"Chargeur de mods",xmKeys:"touches {0}",
-  xmConflict:"Conflit : {0}",xmC_key:"même touche que {0} ({1}) sur {2}",xmC_ekey:"prend une touche du moteur ({0}) sur {1}",xmC_proxy:"même fichier de chargement que {0} ({1}) sur {2}",xmC_file:"même fichier que {0} ({1}) sur {2}",
+  xmConflict:"Conflit : {0}",xmC_key:"même touche que {0} ({1}) sur {2}",xmC_ekey:"prend une touche du moteur ({0}) sur {1}",xmC_online:"empêche les sessions en ligne de {0} : désactive-le pour jouer en ligne",xmC_proxy:"même fichier de chargement que {0} ({1}) sur {2}",xmC_file:"même fichier que {0} ({1}) sur {2}",
   xmMissing:"Il lui manque {0} sur {1}",xmMixedL:"Actif sur {0}, coupé sur {1}",xmFixed:"Pas changeable ici : ce fichier n'est pas au launcher",xmUnknownL:"Inconnu du launcher : les succès ne comptent pas tant qu'il est actif",
   xmA_none:"les succès comptent · aucun mod actif",xmA_exp:"les succès comptent · des mods d'expérience seulement",xmA_own:"les succès comptent · {0} est le menu propre de {1}",
   xmA_menu:"succès coupés par {0} (menu)",xmA_unknown:"succès coupés par {0} (inconnu du launcher)",xmA_sOn:"comptent",xmA_sOff:"coupés par {0}",
@@ -6265,7 +6265,7 @@ Object.assign(I18N.en,{xpNMvOn:"achievements count",xpNMvOff:"achievements off",
   xmOn:"On",xmOff:"Off",xmMixed:"Partly",xmCut:"Turn off",xmTurnOn:"Turn on",xmCount:"{0} mods installed · {1} on",
   xmNone:"No mod found.",xmNoneAbout:"A mod is a file (.asi, .dll, .luau) put in an engine's mods folder: they come from Recommended, or from you. Open an engine's folder to add one.",
   xmK_menu:"Menu",xmK_experience:"Experience mod",xmK_unknown:"Mod the launcher does not know",xmK_loader:"Mods loader",xmKeys:"keys {0}",
-  xmConflict:"Conflict: {0}",xmC_key:"same key as {0} ({1}) on {2}",xmC_ekey:"takes one of the engine's keys ({0}) on {1}",xmC_proxy:"same loading file as {0} ({1}) on {2}",xmC_file:"same file as {0} ({1}) on {2}",
+  xmConflict:"Conflict: {0}",xmC_key:"same key as {0} ({1}) on {2}",xmC_ekey:"takes one of the engine's keys ({0}) on {1}",xmC_online:"keeps {0} from starting online sessions: turn it off to play online",xmC_proxy:"same loading file as {0} ({1}) on {2}",xmC_file:"same file as {0} ({1}) on {2}",
   xmMissing:"It lacks {0} on {1}",xmMixedL:"On for {0}, off for {1}",xmFixed:"Not changeable here: this file is not the launcher's",xmUnknownL:"Unknown to the launcher: achievements do not count while it is on",
   xmA_none:"achievements count · no mod on",xmA_exp:"achievements count · experience mods only",xmA_own:"achievements count · {0} is {1}'s own menu",
   xmA_menu:"achievements off because of {0} (menu)",xmA_unknown:"achievements off because of {0} (unknown to the launcher)",xmA_sOn:"count",xmA_sOff:"off because of {0}",
@@ -6288,7 +6288,7 @@ Object.assign(I18N.es,{xpNMvOn:"con logros",xpNMvOff:"sin logros",xpS_larp1:"Pre
   xmOn:"Activo",xmOff:"Desactivado",xmMixed:"En parte",xmCut:"Desactivar",xmTurnOn:"Activar",xmCount:"{0} mods instalados · {1} activos",
   xmNone:"No se encontró ningún mod.",xmNoneAbout:"Un mod es un archivo (.asi, .dll, .luau) puesto en la carpeta de mods de un motor: llegan desde Recomendados o los pones tú. Abre la carpeta de un motor para añadir uno.",
   xmK_menu:"Menú",xmK_experience:"Mod de experiencia",xmK_unknown:"Mod desconocido para el launcher",xmK_loader:"Cargador de mods",xmKeys:"teclas {0}",
-  xmConflict:"Conflicto: {0}",xmC_key:"misma tecla que {0} ({1}) en {2}",xmC_ekey:"usa una tecla del motor ({0}) en {1}",xmC_proxy:"mismo archivo de carga que {0} ({1}) en {2}",xmC_file:"mismo archivo que {0} ({1}) en {2}",
+  xmConflict:"Conflicto: {0}",xmC_key:"misma tecla que {0} ({1}) en {2}",xmC_ekey:"usa una tecla del motor ({0}) en {1}",xmC_online:"impide las sesiones en línea de {0}: desactívalo para jugar en línea",xmC_proxy:"mismo archivo de carga que {0} ({1}) en {2}",xmC_file:"mismo archivo que {0} ({1}) en {2}",
   xmMissing:"Le falta {0} en {1}",xmMixedL:"Activo en {0}, desactivado en {1}",xmFixed:"No se puede cambiar aquí: este archivo no es del launcher",xmUnknownL:"Desconocido para el launcher: los logros no cuentan mientras esté activo",
   xmA_none:"los logros cuentan · ningún mod activo",xmA_exp:"los logros cuentan · solo mods de experiencia",xmA_own:"los logros cuentan · {0} es el menú propio de {1}",
   xmA_menu:"logros desactivados por {0} (menú)",xmA_unknown:"logros desactivados por {0} (desconocido para el launcher)",xmA_sOn:"cuentan",xmA_sOff:"desactivados por {0}",
@@ -7521,6 +7521,7 @@ Object.assign(LTXT.es,{"upscaler":["Escalado","Lo que amplía la imagen renderiz
 // sur Larp et Vodka »), not one sentence per engine repeating the name.
 {const x0=xmSub;xmSub=function(m){const c=(m&&m.conflicts)||[];if(!c.length)return x0.apply(this,arguments);const by=new Map(),own=[];
   c.forEach(k=>{const o=(k.ids||[]).filter(x=>x!==m.id).map(xmName).join(", "),e=engName(k.engine);
+    if(k.kind==="online"){const t=T("xmC_online",e);if(!own.includes(t))own.push(t);return;}
     if(k.kind==="engine_key"||!o){const t=T("xmC_ekey",k.key||"",e);if(!own.includes(t))own.push(t);return;}
     const g=by.get(o)||new Map();by.set(o,g);const what=k.kind==="key"?T("xmCw_key",k.key||""):k.kind==="proxy"?T("xmCw_proxy",k.file||""):T("xmCw_file",k.file||"");
     const es=g.get(what)||[];if(!es.includes(e))es.push(e);g.set(what,es);});
