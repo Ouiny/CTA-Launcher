@@ -1,0 +1,270 @@
+//! Playing together with Menyoo Online (https://github.com/joeplenty/menyoo-dx12, MIT) on Larp,
+//! Vodka and VIctory Bogdy, asked from the launcher. Three files in the mod's `menyooStuff` folder:
+//!
+//! - `auto_join.json` (upstream's own, schema 1): the room to join once the player is in the world.
+//! - `cta_host.json` (ours, read by our build of the mod only): the session to host the same way.
+//! - `cta_session.json` (ours, written by our build): whether a session runs, its room code, who
+//!   is in it. Without it (upstream's mod) the launcher knows nothing of the session.
+//!
+//! Mandy's own online is inside the engine and takes no request from outside: nothing here is for it.
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The engines the mod runs on.
+pub const ENGINES: [&str; 3] = ["larp", "vodka", "bogdy"];
+const MOD: &str = "MenyooDX12.dll";
+/// What a room code is made of: no 0, 1, I or O (upstream's `ROOM_CODE_ALPHABET`).
+const LETTERS: &str = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/// A state older than this is of a game that no longer writes it.
+const FRESH: i64 = 15;
+
+fn mods_dirs(root: &Path, engine: &str) -> Vec<PathBuf> {
+    match engine {
+        "larp" => vec![root.join("larp").join("mods")],
+        "vodka" => vec![root.join("vodka").join("mods"), root.join("vodka").join("bin").join("mods")],
+        "bogdy" => vec![root.join("bogdy").join("bin").join("mods")],
+        _ => Vec::new(),
+    }
+}
+
+/// The mod's own folder on an engine, when the mod is there and on.
+pub fn stuff(root: &Path, engine: &str) -> Option<PathBuf> {
+    mods_dirs(root, engine).into_iter().find(|d| d.join(MOD).is_file()).map(|d| d.join("menyooStuff"))
+}
+
+/// A room code as typed or pasted ("udr 4zk", "UDR-4ZK"), as the mod shows it: `UDR-4ZK`.
+pub fn code(typed: &str) -> Option<String> {
+    let c: String = typed.chars().filter(|c| !matches!(c, '-' | ' ' | '\t' | '\r' | '\n')).map(|c| c.to_ascii_uppercase()).collect();
+    (c.len() == 6 && c.chars().all(|x| LETTERS.contains(x))).then(|| format!("{}-{}", &c[..3], &c[3..]))
+}
+
+/// A dedicated server's address as typed or pasted: a name or an IP, with or without its port
+/// (the mod takes 27025 without one). Nothing but what an address is made of.
+pub fn server(typed: &str) -> Option<String> {
+    let a = typed.trim();
+    let ok = (3..=80).contains(&a.len()) && a.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'))
+        && a.chars().any(|c| c.is_ascii_alphanumeric()) && (a.contains('.') || a.contains(':'));
+    ok.then(|| a.to_ascii_lowercase())
+}
+
+/// What a copied text is for a session: `("code", …)`, `("server", …)`, or nothing.
+pub fn copied(text: &str) -> Option<(&'static str, String)> {
+    // The mod copies an invitation as a sentence ending with the code, or the code alone.
+    let last = text.split_whitespace().last().unwrap_or("");
+    code(text).or_else(|| code(last)).map(|c| ("code", c)).or_else(|| server(text).map(|a| ("server", a)))
+}
+
+/// A player's name as a session takes it: printable, 24 characters at most, never empty.
+pub fn name(typed: &str) -> String {
+    let n: String = typed.chars().filter(|c| !c.is_control()).take(24).collect();
+    let n = n.trim();
+    if n.is_empty() { "Player".into() } else { n.into() }
+}
+
+/// What a start is asked to do online.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ask {
+    /// Host: the story for 2 or 4, or free roam.
+    Host { story: bool, most: u8 },
+    /// Join the room of this code.
+    Join(String),
+    /// Join a dedicated server (`menyoo-server`) at this address.
+    Server(String),
+}
+
+/// The page's `online` of a `launch` message: `{"do":"host","story":true,"max":2}` or
+/// `{"do":"join","code":"UDR-4ZK"}`. `Err` says what is wrong with it.
+pub fn asked(v: &Value) -> Result<Option<Ask>, String> {
+    match v["do"].as_str() {
+        None => Ok(None),
+        Some("host") => Ok(Some(Ask::Host { story: v["story"].as_bool().unwrap_or(true), most: if v["max"].as_u64() == Some(4) { 4 } else { 2 } })),
+        Some("join") => code(v["code"].as_str().unwrap_or("")).map(|c| Some(Ask::Join(c))).ok_or_else(|| "Code de session invalide : 6 lettres ou chiffres, comme UDR-4ZK.".to_string()),
+        Some("server") => server(v["address"].as_str().unwrap_or("")).map(|a| Some(Ask::Server(a))).ok_or_else(|| "Adresse de serveur invalide : un nom ou une IP, comme 203.0.113.10:27025.".to_string()),
+        Some(_) => Err("Demande en ligne inconnue.".into()),
+    }
+}
+
+fn put(at: &Path, v: &Value) -> Result<(), String> {
+    let err = |e: std::io::Error| format!("Demande en ligne non écrite : {e}");
+    fs::create_dir_all(at.parent().unwrap_or(at)).map_err(err)?;
+    let new = at.with_extension("json.new");
+    fs::write(&new, serde_json::to_vec(v).unwrap_or_default()).map_err(err)?;
+    fs::rename(&new, at).map_err(err)
+}
+
+/// Leaves the request where the mod reads it, before the game starts. Any older request of either
+/// kind is taken away first, so that a start never does what an earlier one asked.
+pub fn prepare(root: &Path, engine: &str, ask: &Ask, player: &str) -> Result<(), String> {
+    let dir = stuff(root, engine).ok_or("Menyoo Online n'est pas installé (ou pas activé) sur ce moteur.")?;
+    clear(root, engine);
+    let now = chrono::Utc::now().timestamp().max(0);
+    match ask {
+        Ask::Host { story, most } => put(&dir.join("cta_host.json"), &json!({"schema": 1, "mode": if *story { "story" } else { "free" }, "name": name(player), "max_players": most})),
+        Ask::Server(a) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "dedicated", "server_name": "", "address": a, "room_code": "", "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": "", "created_unix": now})),
+        Ask::Join(c) => put(&dir.join("auto_join.json"), &json!({"schema": 1, "mode": "room_code", "server_name": "", "address": "", "room_code": c, "password": "", "display_name": name(player), "player_uid": "", "character_model_hash": "", "relay_addr": "", "created_unix": now})),
+    }
+}
+
+/// No request left for the next start, nor a state of a game that ended.
+pub fn clear(root: &Path, engine: &str) {
+    for d in mods_dirs(root, engine) {
+        for f in ["cta_host.json", "auto_join.json", "cta_session.json"] {
+            let _ = fs::remove_file(d.join("menyooStuff").join(f));
+        }
+    }
+}
+
+/// The session of the game `pid` as our build of the mod last wrote it: `None` without the file,
+/// for another process, or once it is no longer written. Names are cut to what a session allows.
+pub fn session(root: &Path, engine: &str, pid: u32, now: i64) -> Option<Value> {
+    let v: Value = serde_json::from_slice(&fs::read(stuff(root, engine)?.join("cta_session.json")).ok()?).ok()?;
+    if v["schema"] != 1 || v["pid"].as_u64() != Some(pid as u64) || !(0..FRESH).contains(&(now - v["at"].as_i64()?)) {
+        return None;
+    }
+    let active = v["active"] == true;
+    let names: Vec<String> = v["names"].as_array().into_iter().flatten().filter_map(Value::as_str).take(8).map(name).collect();
+    Some(json!({
+        "type": "online", "engine": engine, "live": v["live"] == true, "active": active, "connecting": v["connecting"] == true, "host": v["host"] == true,
+        "code": if active { code(v["room_code"].as_str().unwrap_or("")) } else { None },
+        "players": v["players"].as_u64().unwrap_or(0).min(8), "max": v["max_players"].as_u64().unwrap_or(0).min(8), "story": v["story"] == true,
+        "names": names, "error": v["error"].as_str().map(|e| e.chars().filter(|c| !c.is_control()).take(160).collect::<String>()).filter(|e| !e.is_empty()),
+    }))
+}
+
+/// For the page: on which engines the mod is there.
+pub fn info(root: &Path) -> Value {
+    json!({"type": "online_info", "engines": ENGINES.iter().filter(|e| stuff(root, e).is_some()).collect::<Vec<_>>()})
+}
+
+/// The text the clipboard holds, when it holds some (2,000 characters at most).
+pub fn clipboard() -> Option<String> {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn OpenClipboard(owner: isize) -> i32;
+        fn CloseClipboard() -> i32;
+        fn GetClipboardData(format: u32) -> isize;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GlobalLock(mem: isize) -> *const u16;
+        fn GlobalUnlock(mem: isize) -> i32;
+        fn GlobalSize(mem: isize) -> usize;
+    }
+    const UNICODE_TEXT: u32 = 13;
+    unsafe {
+        if OpenClipboard(0) == 0 {
+            return None;
+        }
+        let mem = GetClipboardData(UNICODE_TEXT);
+        let mut out = None;
+        if mem != 0 {
+            let p = GlobalLock(mem);
+            if !p.is_null() {
+                let most = (GlobalSize(mem) / 2).min(2_000);
+                let text = std::slice::from_raw_parts(p, most);
+                let len = text.iter().position(|&c| c == 0).unwrap_or(most);
+                out = Some(String::from_utf16_lossy(&text[..len]));
+                GlobalUnlock(mem);
+            }
+        }
+        CloseClipboard();
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(n: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("cta-online-{n}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_code_is_six_of_the_rooms_letters_however_typed() {
+        assert_eq!(code("udr 4zk").as_deref(), Some("UDR-4ZK"));
+        assert_eq!(code(" UDR-4ZK\r\n").as_deref(), Some("UDR-4ZK"));
+        for bad in ["", "UDR-4Z", "UDR-4ZKK", "UDR-4Z0", "UDR-4ZI", "UDR-4Zé", "../../x"] {
+            assert_eq!(code(bad), None, "{bad}");
+        }
+        assert_eq!(server(" Play.Example.org:27025 ").as_deref(), Some("play.example.org:27025"));
+        assert_eq!(server("203.0.113.10").as_deref(), Some("203.0.113.10"));
+        for bad in ["", "x", "localhost", "a b.c", "http://x.y/z", "x.y;rm", "...."] {
+            assert_eq!(server(bad), None, "{bad}");
+        }
+        assert_eq!(copied("Session Live — Share UDR-4ZK"), Some(("code", "UDR-4ZK".into())));
+        assert_eq!(copied("udr4zk"), Some(("code", "UDR-4ZK".into())));
+        assert_eq!(copied("203.0.113.10:27025"), Some(("server", "203.0.113.10:27025".into())));
+        assert_eq!(copied("bonjour tout le monde"), None);
+        assert_eq!(asked(&json!({"do": "server", "address": "203.0.113.10:27025"})), Ok(Some(Ask::Server("203.0.113.10:27025".into()))));
+        assert!(asked(&json!({"do": "server", "address": "nope"})).is_err());
+        assert_eq!(name("  Ouiny\u{7}\n "), "Ouiny");
+        assert_eq!(name(""), "Player");
+        assert_eq!(name(&"x".repeat(60)).len(), 24);
+    }
+
+    #[test]
+    fn the_pages_request_is_read_or_refused() {
+        assert_eq!(asked(&json!({})), Ok(None));
+        assert_eq!(asked(&json!({"do": "host"})), Ok(Some(Ask::Host { story: true, most: 2 })));
+        assert_eq!(asked(&json!({"do": "host", "story": false, "max": 4})), Ok(Some(Ask::Host { story: false, most: 4 })));
+        assert_eq!(asked(&json!({"do": "host", "max": 99})), Ok(Some(Ask::Host { story: true, most: 2 })));
+        assert_eq!(asked(&json!({"do": "join", "code": "udr4zk"})), Ok(Some(Ask::Join("UDR-4ZK".into()))));
+        assert!(asked(&json!({"do": "join", "code": "nope"})).is_err());
+        assert!(asked(&json!({"do": "sell"})).is_err());
+    }
+
+    #[test]
+    fn a_request_is_left_for_the_mod_and_an_older_one_never_stays() {
+        let root = scratch("ask");
+        assert!(prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "Ouiny").is_err(), "no mod, no request");
+        assert!(prepare(&root, "mandy", &Ask::Join("UDR-4ZK".into()), "Ouiny").is_err(), "Mandy has its own online");
+        let mods = root.join("vodka").join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        fs::write(mods.join(MOD), b"x").unwrap();
+        assert_eq!(info(&root)["engines"], json!(["vodka"]));
+        let dir = stuff(&root, "vodka").unwrap();
+        prepare(&root, "vodka", &Ask::Host { story: true, most: 4 }, "Ou\"iny").unwrap();
+        let h: Value = serde_json::from_slice(&fs::read(dir.join("cta_host.json")).unwrap()).unwrap();
+        assert_eq!((h["schema"].as_u64(), h["mode"].as_str(), h["name"].as_str(), h["max_players"].as_u64()), (Some(1), Some("story"), Some("Ou\"iny"), Some(4)));
+        prepare(&root, "vodka", &Ask::Join("UDR-4ZK".into()), "").unwrap();
+        assert!(!dir.join("cta_host.json").exists(), "the request to host is gone when one to join is made");
+        let j: Value = serde_json::from_slice(&fs::read(dir.join("auto_join.json")).unwrap()).unwrap();
+        assert_eq!((j["schema"].as_u64(), j["mode"].as_str(), j["room_code"].as_str(), j["display_name"].as_str()), (Some(1), Some("room_code"), Some("UDR-4ZK"), Some("Player")));
+        // Every field upstream's reader knows is there, as text.
+        for k in ["server_name", "address", "password", "player_uid", "character_model_hash", "relay_addr"] {
+            assert!(j[k].is_string(), "{k}");
+        }
+        prepare(&root, "vodka", &Ask::Server("203.0.113.10:27025".into()), "Ouiny").unwrap();
+        let j: Value = serde_json::from_slice(&fs::read(dir.join("auto_join.json")).unwrap()).unwrap();
+        assert_eq!((j["mode"].as_str(), j["address"].as_str(), j["room_code"].as_str()), (Some("dedicated"), Some("203.0.113.10:27025"), Some("")));
+        clear(&root, "vodka");
+        assert!(!dir.join("auto_join.json").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_session_is_the_running_games_and_recent_or_nothing() {
+        let root = scratch("state");
+        let mods = root.join("larp").join("mods");
+        fs::create_dir_all(mods.join("menyooStuff")).unwrap();
+        fs::write(mods.join(MOD), b"x").unwrap();
+        let at = mods.join("menyooStuff").join("cta_session.json");
+        assert_eq!(session(&root, "larp", 7, 1000), None);
+        fs::write(&at, r#"{"schema":1,"pid":7,"at":1000,"live":true,"active":true,"connecting":false,"host":true,"room_code":"UDR-4ZK","players":2,"max_players":4,"story":true,"names":["Lou\u0007","x"],"status":"Connected","error":""}"#).unwrap();
+        let s = session(&root, "larp", 7, 1003).unwrap();
+        assert_eq!((s["active"].as_bool(), s["host"].as_bool(), s["code"].as_str(), s["players"].as_u64(), s["names"][0].as_str(), s["error"].is_null()), (Some(true), Some(true), Some("UDR-4ZK"), Some(2), Some("Lou"), true));
+        assert_eq!(session(&root, "larp", 8, 1003), None, "another process");
+        assert_eq!(session(&root, "larp", 7, 1000 + FRESH), None, "no longer written");
+        fs::write(&at, r#"{"schema":1,"pid":7,"at":1000,"active":false,"room_code":"UDR-4ZK","error":"Room not found"}"#).unwrap();
+        let s = session(&root, "larp", 7, 1001).unwrap();
+        assert!(s["code"].is_null() && s["error"] == "Room not found");
+        fs::write(&at, b"{").unwrap();
+        assert_eq!(session(&root, "larp", 7, 1001), None);
+        let _ = fs::remove_dir_all(&root);
+    }
+}

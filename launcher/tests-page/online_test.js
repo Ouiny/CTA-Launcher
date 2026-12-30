@@ -1,0 +1,52 @@
+const vm=require("vm"),fs=require("fs");
+const code=fs.readFileSync(__dirname+"/dash_script.js","utf8");
+function el(id){const e={id,_t:"",className:"",children:[],_q:{},dataset:{},classList:{_s:new Set(),toggle(c,v){if(v===undefined)v=!this._s.has(c);v?this._s.add(c):this._s.delete(c);},add(c){this._s.add(c)},remove(c){this._s.delete(c)},contains(c){return this._s.has(c)}},
+  style:{},offsetWidth:0,offsetHeight:0,set textContent(v){this._t=String(v)},get textContent(){return this._t},set innerHTML(v){this._h=v;this.children=[];String(v).replace(/id="([^"]+)"/g,(_,x)=>{delete ids[x];});},get innerHTML(){return this._h||""},
+  appendChild(c){this.children.push(c);return c},getBoundingClientRect(){return {left:0,top:0,right:100,bottom:100,width:100,height:100}},querySelector(s){return this._q[s]||(this._q[s]=el(s))},querySelectorAll(){return this.children},insertAdjacentHTML(){},setAttribute(){},scrollIntoView(){},
+  nextSibling:{nodeValue:"?"}};return e;}
+const ids={};const document={getElementById:id=>ids[id]||(ids[id]=el(id)),createElement:()=>el(""),body:el("body"),documentElement:{lang:""},hasFocus:()=>true};
+const sent=[],L={};let layout=null;const nav={language:"fr-FR",getGamepads:()=>[],keyboard:{getLayoutMap:()=>({then(f){if(layout)f(layout);}})}};
+const ctx={document,navigator:nav,window:{ipc:{postMessage:m=>sent.push(JSON.parse(m))}},
+  addEventListener(t,f,o){(L[t]=L[t]||[]).push({f,cap:o===true||!!(o&&o.capture)});},requestAnimationFrame(){},setInterval(){},setTimeout(){},performance:{now:()=>0},AudioContext:function(){throw 0},console};
+ctx.window.document=document;vm.createContext(ctx);ctx.globalThis=ctx;vm.runInContext(code,ctx);
+const R=c=>vm.runInContext(c,ctx),host=m=>ctx.window.host(m);
+function fire(t,p){const e=Object.assign({stop:false,prevented:false,preventDefault(){this.prevented=true},stopPropagation(){this.stop=true}},p);
+  for(const l of (L[t]||[]).filter(l=>l.cap).concat((L[t]||[]).filter(l=>!l.cap))){if(e.stop)break;l.f(e);}return e;}
+const key=(code,keyCode,k)=>fire("keydown",{code,keyCode,key:k||""});
+const bad=[],ok=(c,what)=>{if(!c)bad.push(what);};
+// Playing together: the home screen's actions on an engine that has Menyoo Online, and what a start then carries.
+const last=()=>sent[sent.length-1]||{},clear=()=>{sent.length=0;},J=x=>JSON.stringify(x);
+const E=i=>document.getElementById(i);
+host({type:"init",settings:{console:"series-s",display:{lang:"fr",dash_intro:"0",engine_run:"vodka",save_share:"0"},overrides:{}},root:"C:\\g",running:false});
+host({type:"engine",source:"city-nv",tag:"v1.3.0",warm:false,installed:true,suggest:"city-nv",vodka:{installed:true,tag:"v0.8.1",saves:false},mandy:{installed:true,tag:"v2.2.4"}});
+R("if(typeof introEnd==='function')introEnd(true);");
+const acts=()=>{R("sec=SECS.findIndex(s=>s.id==='home');zone='rows';");const a=R("xsActs()");return a?a.items.map(i=>i.id):[];};
+ok(!acts().some(i=>i.startsWith("on_")),"no mod, no action: "+J(acts()));
+host({type:"online_info",engines:["vodka"]});
+ok(["on_host","on_host4","on_free","on_join"].every(i=>acts().includes(i))&&!acts().includes("on_server"),"the actions: "+J(acts()));
+R('S.display.engine_run="mandy"');ok(!acts().some(i=>i.startsWith("on_")),"none on Mandy");R('S.display.engine_run="vodka"');
+const act=id=>{R("sec=SECS.findIndex(s=>s.id==='home');zone='rows';");R("xsActs().items.find(i=>i.id==='"+id+"').act()");};
+clear();act("on_host");
+let l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.do==="host"&&l.online.story===true&&l.online.max===2&&l.engine==="vodka","host asked: "+J(sent));
+host({type:"idle"});
+// The Play button afterwards asks nothing online.
+clear();R('play("vodka")');l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.engine==="vodka"&&!("online" in l),"a plain start: "+J(l));host({type:"idle"});
+// Joining: the clipboard is asked, a code is confirmed, the start carries it.
+clear();act("on_join");ok(sent.some(m=>(m.cmd||m.type)==="online_clip"&&m.for==="vodka"),"the clipboard asked: "+J(sent));
+host({type:"online_clip",for:"vodka",kind:null,value:null});ok(/Copie d'abord/.test(E("status").textContent),"nothing copied: "+E("status").textContent);
+clear();host({type:"online_clip",for:"vodka",kind:"code",value:"UDR-4ZK"});ok(E("ask").classList._s.has("show")&&/UDR-4ZK/.test(E("a-text").textContent),"asked before joining");
+R("askEnd(true)");l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.do==="join"&&l.online.code==="UDR-4ZK","join asked: "+J(sent));host({type:"idle"});
+// A server's address copied: kept, then offered as the first action.
+clear();host({type:"online_clip",for:"vodka",kind:"server",value:"203.0.113.10:27025"});R("askEnd(true)");
+l=sent.find(m=>m.cmd==="launch"||m.type==="launch")||{};
+ok(l.online&&l.online.do==="server"&&l.online.address==="203.0.113.10:27025"&&R("S.display.online_server")==="203.0.113.10:27025"&&sent.some(m=>(m.cmd||m.type)==="save"),"server kept and joined: "+J(sent));
+host({type:"idle"});ok(acts().includes("on_server"),"the server's action");
+// In the game: what the session says.
+host({type:"running",exe:"vodka.exe",variant:"Vodka"});
+host({type:"online",engine:"vodka",active:true,host:true,code:"UDR-4ZK",players:2,names:["Lou"]});
+ok(/UDR-4ZK/.test(E("status").textContent)&&/Lou/.test(E("status").textContent)&&/2/.test(E("status").textContent),"the session said: "+E("status").textContent);
+host({type:"online",engine:"vodka",active:false,error:"Room not found"});ok(/Room not found/.test(E("status").textContent),"its error said");
+console.log(bad.length?bad.join("\n"):"NO PROBLEMS");

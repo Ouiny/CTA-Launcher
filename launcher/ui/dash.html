@@ -7907,6 +7907,52 @@ function xcLeave(g){const pg=$("page"),ms=xcTime(),at=pg&&pg.parentNode;if(!ms||
 // The focus frame, after a closing: put at once on what has the focus again, never gliding out of what goes.
 {const p0=xfPlace;xfPlace=function(snap){const s=snap||XC.snap;XC.snap=false;return p0.call(this,s);};}
 /* end lot x-close */
+/* lot online: playing together (Menyoo Online on Larp, Vodka and VIctory Bogdy), asked from the home screen's actions.
+   ONENG: the engines the mod is on. ONPEND: what the next start is asked to do, for that start only. ONS: the session
+   the running game says it is in (our build of the mod only). */
+let ONENG=[],ONPEND=null,ONS=null,ONOWN=false;
+const onName=()=>((DSC&&DSC.status==="on"&&DSC.user)||"").slice(0,24);
+function onGo(e,o){if(RUN)return SND.no();ONPEND=Object.assign({name:onName()},o);ONOWN=true;try{play(e);}finally{ONOWN=false;}}
+// A start asked another way (the Play button, without mods) never carries an older request.
+{const p0=play;play=function(){if(!ONOWN)ONPEND=null;return p0.apply(this,arguments);};}
+{const p0=post;post=function(cmd,extra){if(cmd==="launch"&&ONPEND){extra=Object.assign({},extra||{},{online:ONPEND});}return p0(cmd,extra);};}
+function onSay(){const o=ONS;if(!o||!RUN)return;STK=null;
+  $("status").textContent=o.error&&!o.active?T("onErr",said(o.error)):o.active?T(o.code?"onLive":"onLiveNoCode",o.code||"",o.players||1)+(o.names&&o.names.length?" · "+o.names.join(", "):""):o.connecting?T("onConnecting"):$("status").textContent;}
+function onItems(e){const srv=(S&&S.display&&S.display.online_server)||"",it=[];
+  if(srv)it.push({id:"on_server",label:()=>T("onServer"),val:()=>srv,act:()=>onGo(e,{do:"server",address:srv})});
+  it.push({id:"on_host",label:()=>T("onHost"),val:()=>T("onHostV"),act:()=>onGo(e,{do:"host",story:true,max:2})});
+  it.push({id:"on_host4",label:()=>T("onHost4"),val:()=>T("onHostV"),act:()=>onGo(e,{do:"host",story:true,max:4})});
+  it.push({id:"on_free",label:()=>T("onFree"),val:()=>T("onHostV"),act:()=>onGo(e,{do:"host",story:false})});
+  it.push({id:"on_join",label:()=>T("onJoin"),val:()=>T("onJoinV"),act:()=>post("online_clip",{for:e})});
+  return it;}
+{const a0=xsActs;xsActs=function(){const a=a0.apply(this,arguments),s=SECS[sec],e=engChosen();
+  if(a&&s&&s.id==="home"&&!RUN&&e&&ONENG.includes(e))a.items.push(...onItems(e));return a;};}
+{const h=window.host;window.host=m=>{
+  if(m&&m.type==="online_info"){ONENG=m.engines||[];return;}
+  if(m&&m.type==="online_clip"){const e=m.for;
+    if(m.kind==="code")return ask(T("onJoinAsk"),T("onJoinAskText",m.value,engName(e)),T("onJoinYes"),()=>onGo(e,{do:"join",code:m.value}),T("askNo"),null,0);
+    if(m.kind==="server")return ask(T("onSrvAsk"),T("onSrvAskText",m.value),T("onSrvYes"),()=>{S.display.online_server=m.value;post("save");onGo(e,{do:"server",address:m.value});},T("askNo"),null,0);
+    STK=null;$("status").textContent=T("onNoCode");return SND.no();}
+  if(m&&m.type==="online"){if(m.ended){ONS=null;return;}ONS=m;return onSay();}
+  h(m);
+  if(m&&["running","idle","error","finished"].includes(m.type)){ONPEND=null;if(m.type!=="running")ONS=null;}
+  if(m&&(m.type==="settings"||m.type==="engine_done"||m.type==="finished"||m.type==="reco_done"))post("online_info");};}
+Object.assign(I18N.fr,{onServer:"Rejoindre le serveur du groupe",onHost:"Héberger l'histoire à 2",onHost4:"Héberger l'histoire à 4",onFree:"Héberger en monde libre",onHostV:"Menyoo Online",
+  onJoin:"Rejoindre avec un code",onJoinV:"le code copié",onJoinAsk:"Rejoindre la session",onJoinAskText:"Code copié : {0}. {1} démarre et te fait entrer dans la session une fois en jeu.",onJoinYes:"Rejoindre",
+  onSrvAsk:"Serveur du groupe",onSrvAskText:"Adresse copiée : {0}. Elle est gardée comme serveur du groupe et le jeu démarre dessus.",onSrvYes:"Garder et rejoindre",
+  onNoCode:"Copie d'abord le code de ton ami (6 caractères, comme UDR-4ZK) ou l'adresse du serveur, puis reviens ici.",
+  onLive:"En ligne · code {0} · {1} joueur(s)",onLiveNoCode:"En ligne · {1} joueur(s)",onConnecting:"Connexion à la session…",onErr:"Session en ligne : {0}"});
+Object.assign(I18N.en,{onServer:"Join the group's server",onHost:"Host the story for 2",onHost4:"Host the story for 4",onFree:"Host free roam",onHostV:"Menyoo Online",
+  onJoin:"Join with a code",onJoinV:"the copied code",onJoinAsk:"Join the session",onJoinAskText:"Copied code: {0}. {1} starts and takes you into the session once in the game.",onJoinYes:"Join",
+  onSrvAsk:"The group's server",onSrvAskText:"Copied address: {0}. It is kept as the group's server and the game starts on it.",onSrvYes:"Keep and join",
+  onNoCode:"Copy your friend's code first (6 characters, like UDR-4ZK) or the server's address, then come back here.",
+  onLive:"Online · code {0} · {1} player(s)",onLiveNoCode:"Online · {1} player(s)",onConnecting:"Connecting to the session…",onErr:"Online session: {0}"});
+Object.assign(I18N.es,{onServer:"Unirse al servidor del grupo",onHost:"Alojar la historia para 2",onHost4:"Alojar la historia para 4",onFree:"Alojar el mundo libre",onHostV:"Menyoo Online",
+  onJoin:"Unirse con un código",onJoinV:"el código copiado",onJoinAsk:"Unirse a la sesión",onJoinAskText:"Código copiado: {0}. {1} se inicia y te hace entrar en la sesión una vez en el juego.",onJoinYes:"Unirse",
+  onSrvAsk:"Servidor del grupo",onSrvAskText:"Dirección copiada: {0}. Se guarda como servidor del grupo y el juego se inicia en él.",onSrvYes:"Guardar y unirse",
+  onNoCode:"Copia primero el código de tu amigo (6 caracteres, como UDR-4ZK) o la dirección del servidor y vuelve aquí.",
+  onLive:"En línea · código {0} · {1} jugador(es)",onLiveNoCode:"En línea · {1} jugador(es)",onConnecting:"Conectando a la sesión…",onErr:"Sesión en línea: {0}"});
+/* end lot online */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

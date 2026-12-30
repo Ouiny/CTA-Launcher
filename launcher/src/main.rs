@@ -18,6 +18,7 @@ mod friends;
 
 mod ingame;
 mod notice;
+mod online;
 mod pad;
 mod pad_options;
 mod pointer;
@@ -1608,6 +1609,16 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             send(&proxy, json!({"type": "larp_bindings", "data": data, "done": cmd != "larp_bindings" && res.is_ok(), "both": both, "alone": alone,
                                 "reset": cmd == "larp_bind_reset", "error": res.err()}));
         }
+        // On which engines Menyoo Online is there, for the page's "play together".
+        "online_info" => {
+            std::thread::spawn(move || send(&proxy, online::info(&root)));
+        }
+        // What the clipboard holds for a session (a friend's room code, a server's address): asked when
+        // the player chooses to join, never read otherwise, and nothing else of it is told.
+        "online_clip" => {
+            let got = online::clipboard().and_then(|t| online::copied(&t));
+            send(&proxy, json!({"type": "online_clip", "for": v["for"], "kind": got.as_ref().map(|g| g.0), "value": got.map(|g| g.1)}));
+        }
         "launch" => {
             let Some(s) = settings else { return };
             if RUNNING.swap(true, Ordering::SeqCst) {
@@ -1625,6 +1636,15 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             let timed = v["bench"].is_u64();
             // This start only, without any mod (`modsx`): the settings' own say is left as it is.
             let mods_off = v["mods"].as_str() == Some("off");
+            // A start asked to host or to join a session (`online`): its request left for the mod.
+            let together = match online::asked(&v["online"]) {
+                Ok(a) => a.map(|a| (a, v["online"]["name"].as_str().unwrap_or("").to_string())),
+                Err(e) => {
+                    RUNNING.store(false, Ordering::SeqCst);
+                    error(&proxy, e);
+                    return send(&proxy, json!({"type": "idle"}));
+                }
+            };
             std::thread::spawn(move || {
                 let after = s.clone();
                 // The shared save before the game (not for a timed benchmark); asked first, the start is not made.
@@ -1633,9 +1653,20 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     RUNNING.store(false, Ordering::SeqCst);
                     return send(&proxy, json!({"type": "idle"}));
                 }
+                // An older request never stays for a start that asks nothing.
+                online::clear(&root, which);
+                if let Some((ask, player)) = &together {
+                    if let Err(e) = online::prepare(&root, which, ask, player) {
+                        RUNNING.store(false, Ordering::SeqCst);
+                        error(&proxy, e);
+                        return send(&proxy, json!({"type": "idle"}));
+                    }
+                }
                 let safety = s.display.get("save_safety").map(String::as_str) == Some("1");
                 let began = saves::share::begin(&root, which);
                 run_game(&root, &proxy, s, &engine, mods_off);
+                online::clear(&root, which);
+                send(&proxy, json!({"type": "online", "active": false, "ended": true}));
                 // The game recorded for the next start's shared save, and its safety copy after a long one.
                 match saves::share::end(&root, began, safety) {
                     Some(Ok(id)) => send(&proxy, json!({"type": "safety_done", "id": id})),
@@ -2600,6 +2631,25 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
         let (key, taken) = (proxy.clone(), proxy.clone());
         let shot_root = root.clone();
         ingame::watch_online(|| GAME_PID.load(Ordering::SeqCst));
+        // The session our build of Menyoo Online says it is in, told to the page when it changes.
+        {
+            let (p, root) = (proxy.clone(), root.clone());
+            std::thread::spawn(move || {
+                let mut last = Value::Null;
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    let pid = GAME_PID.load(Ordering::SeqCst);
+                    let now = chrono::Utc::now().timestamp();
+                    let s = if pid == 0 { None } else { online::ENGINES.iter().find_map(|e| online::session(&root, e, pid, now)) }.unwrap_or(Value::Null);
+                    if s != last {
+                        if !s.is_null() {
+                            send(&p, s.clone());
+                        }
+                        last = s;
+                    }
+                }
+            });
+        }
         ingame::watch_keys(
             || GAME_PID.load(Ordering::SeqCst) != 0,
             || GAME_MANDY.load(Ordering::SeqCst),
