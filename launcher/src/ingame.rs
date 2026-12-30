@@ -435,8 +435,9 @@ extern "system" {
 /// online mod only listens on for games of the same network apart ([`QUIET`]).
 fn udp_ports(pid: u32) -> Vec<u16> {
     /// Menyoo's (and Mandy's, which took its code) search for hosts on the local network: open
-    /// from the first look at its online menu, session or not.
-    const QUIET: [u16; 1] = [27016];
+    /// from the first look at its online menu, session or not. And 3074, the console's own network
+    /// port: Mandy opens it a few seconds after every start, alone or not (seen 30/12/2026).
+    const QUIET: [u16; 2] = [27016, 3074];
     let mut ports = Vec::new();
     // (family, bytes of a row, where its port is, where its owner is): MIB_UDPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID.
     for (family, row, port_at, pid_at) in [(2u32, 12usize, 4usize, 8usize), (23, 28, 20, 24)] {
@@ -634,9 +635,11 @@ mod tests {
         if let Some(p) = six.as_ref().and_then(|s| s.local_addr().ok()).map(|a| a.port()) {
             assert!(udp_ports(me).contains(&p));
         }
-        if let Ok(quiet) = std::net::UdpSocket::bind("0.0.0.0:27016") {
-            assert!(!udp_ports(me).contains(&27016));
-            drop(quiet);
+        for q in [27016u16, 3074] {
+            if let Ok(quiet) = std::net::UdpSocket::bind(("0.0.0.0", q)) {
+                assert!(!udp_ports(me).contains(&q));
+                drop(quiet);
+            }
         }
         drop((s, six));
         assert_eq!(udp_ports(me).len(), before);
