@@ -1,5 +1,13 @@
 # Changelog
 
+## Launcher 1.0.6 (beta)
+
+**Beta.** Multiplayer was still only tried by one player. The stable version stays 1.0.4.
+
+- **Menyoo Online is installed from the Multiplayer tab.** The tab now shows as soon as Larp, Vodka or VIctory Bogdy is installed. Without the mod, a card installs it on the chosen engine: the launcher downloads its own build (a modified [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) 4.3.2 by joeplenty, MIT, from the 1.0.5 beta's page), checks the archive and the DLL against the SHA-256 it names, and records it so the Mods page can turn it off or remove it. With the author's own build there, creating is shown unavailable with an update button (his file is kept beside as `MenyooDX12.dll.before`); joining stays possible. The author's own archive is not downloaded: Windows Defender removed it as it landed on the PC it was tried on. Not tried: a real download from the card, an install on a PC without the mod.
+- **"Launcher beta versions" in the settings** (off by default): the launcher's update then offers the pre-releases too. A launcher on 1.0.5 beta does not have it and is updated by hand once.
+- **The first session created always starts from a copy of the solo save.** A new story's opening scenes with a session on stopped the game (Vodka, once). Tried after: a 145 s session on the copy, no crash, solo saves back identical.
+
 ## Launcher 1.0.5 (beta)
 
 **Beta.** Multiplayer was only tried by one player: creating a session, seeing it listed, joining the group's server. Never with two players together. The stable version stays 1.0.4; this one is not offered by the launcher's own update.
