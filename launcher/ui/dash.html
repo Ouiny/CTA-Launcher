@@ -7971,17 +7971,17 @@ function onItems(e){const srv=(S&&S.display&&S.display.online_server)||"",it=[];
   h(m);
   if(m&&["running","idle","error","finished"].includes(m.type)){ONPEND=null;if(m.type!=="running")ONS=null;}
   if(m&&["init","engine","engine_done","finished","reco_done","mods"].includes(m.type))post("online_info");};}
-Object.assign(I18N.fr,{onServer:"Rejoindre le serveur du groupe",onHost:"Héberger l'histoire à 2",onHost4:"Héberger l'histoire à 4",onFree:"Héberger en monde libre",onHostV:"Menyoo Online",onHostR:"par le relais du groupe",
+Object.assign(I18N.fr,{onServer:"Rejoindre le serveur du groupe",onHost:"Créer une session histoire à 2",onHost4:"Créer une session histoire à 4",onFree:"Créer une session en monde libre",onHostV:"Menyoo Online",onHostR:"par le relais du groupe",
   onJoin:"Rejoindre avec un code",onJoinV:"le code copié",onJoinAsk:"Rejoindre la session",onJoinAskText:"Code copié : {0}. {1} démarre et te fait entrer dans la session une fois en jeu.",onJoinYes:"Rejoindre",
   onSrvAsk:"Serveur du groupe",onSrvAskText:"Adresse copiée : {0}. Elle est gardée comme serveur du groupe et le jeu démarre dessus.",onSrvYes:"Garder et rejoindre",
   onNoCode:"Copie d'abord le code de ton ami (6 caractères, comme UDR-4ZK) ou l'adresse du serveur, puis reviens ici.",
   onLive:"En ligne · code {0} · {1} joueur(s)",onLiveNoCode:"En ligne · {1} joueur(s)",onConnecting:"Connexion à la session…",onErr:"Session en ligne : {0}"});
-Object.assign(I18N.en,{onServer:"Join the group's server",onHost:"Host the story for 2",onHost4:"Host the story for 4",onFree:"Host free roam",onHostV:"Menyoo Online",onHostR:"through the group's relay",
+Object.assign(I18N.en,{onServer:"Join the group's server",onHost:"Create a story session for 2",onHost4:"Create a story session for 4",onFree:"Create a free roam session",onHostV:"Menyoo Online",onHostR:"through the group's relay",
   onJoin:"Join with a code",onJoinV:"the copied code",onJoinAsk:"Join the session",onJoinAskText:"Copied code: {0}. {1} starts and takes you into the session once in the game.",onJoinYes:"Join",
   onSrvAsk:"The group's server",onSrvAskText:"Copied address: {0}. It is kept as the group's server and the game starts on it.",onSrvYes:"Keep and join",
   onNoCode:"Copy your friend's code first (6 characters, like UDR-4ZK) or the server's address, then come back here.",
   onLive:"Online · code {0} · {1} player(s)",onLiveNoCode:"Online · {1} player(s)",onConnecting:"Connecting to the session…",onErr:"Online session: {0}"});
-Object.assign(I18N.es,{onServer:"Unirse al servidor del grupo",onHost:"Alojar la historia para 2",onHost4:"Alojar la historia para 4",onFree:"Alojar el mundo libre",onHostV:"Menyoo Online",onHostR:"por el relé del grupo",
+Object.assign(I18N.es,{onServer:"Unirse al servidor del grupo",onHost:"Crear una sesión de historia para 2",onHost4:"Crear una sesión de historia para 4",onFree:"Crear una sesión de mundo libre",onHostV:"Menyoo Online",onHostR:"por el relé del grupo",
   onJoin:"Unirse con un código",onJoinV:"el código copiado",onJoinAsk:"Unirse a la sesión",onJoinAskText:"Código copiado: {0}. {1} se inicia y te hace entrar en la sesión una vez en el juego.",onJoinYes:"Unirse",
   onSrvAsk:"Servidor del grupo",onSrvAskText:"Dirección copiada: {0}. Se guarda como servidor del grupo y el juego se inicia en él.",onSrvYes:"Guardar y unirse",
   onNoCode:"Copia primero el código de tu amigo (6 caracteres, como UDR-4ZK) o la dirección del servidor y vuelve aquí.",
@@ -8020,7 +8020,7 @@ setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi")muAsk();},3000);
   h(m);if(m&&m.type==="online_info")rebuild();};}
 Object.assign(I18N.fr,{muTab:"Multijoueur",muGCreate:"Créer une session",muGList:"Sessions du groupe",muFree:"Monde libre",muStory:"Histoire à {0}",muOf:"Session de {0}",muDed:"Serveur permanent",
   muCreateAbout:"{0} démarre et la session se crée une fois ton personnage en jeu. Elle apparaît ici chez les autres membres du groupe.",
-  muDedAbout:"Le monde permanent du groupe : il tourne tout le temps, chacun y retrouve sa position.",muRoomAbout:"Session hébergée par un membre du groupe. Code : {0}.",
+  muDedAbout:"Le monde permanent du groupe : il tourne tout le temps, chacun y retrouve sa position.",muRoomAbout:"Session créée par un membre du groupe. Code : {0}.",
   muJoinText:"Rejoindre « {0} » : {1} démarre et te fait entrer une fois en jeu.",muLocked:"Session protégée par un mot de passe : le launcher ne sait pas encore l'envoyer.",
   muNone:"Aucune session en cours",muWait:"Recherche des sessions…",muNoneAbout:"Crée une session au-dessus, ou attends qu'un membre du groupe en ouvre une. La liste se met à jour toute seule, toutes les 3 secondes.",
   muDown:"Le relais du groupe ne répond pas",muDownAbout:"Vérifie ta connexion, ou que le serveur du groupe est allumé.",muRefresh:"Actualiser",muRefreshAbout:"Redemande la liste au relais du groupe ({0}).",
@@ -8029,7 +8029,7 @@ Object.assign(I18N.fr,{muTab:"Multijoueur",muGCreate:"Créer une session",muGLis
   muSet:"Enregistrer le serveur du groupe",muNoAddr:"Copie d'abord l'adresse du serveur du groupe, puis reviens ici."});
 Object.assign(I18N.en,{muTab:"Multiplayer",muGCreate:"Create a session",muGList:"The group's sessions",muFree:"Free roam",muStory:"Story for {0}",muOf:"{0}'s session",muDed:"Permanent server",
   muCreateAbout:"{0} starts and the session is created once your character is in the game. The group's other members see it here.",
-  muDedAbout:"The group's permanent world: it always runs, everyone finds their position again.",muRoomAbout:"A session hosted by a member of the group. Code: {0}.",
+  muDedAbout:"The group's permanent world: it always runs, everyone finds their position again.",muRoomAbout:"A session created by a member of the group. Code: {0}.",
   muJoinText:"Join \"{0}\": {1} starts and takes you in once in the game.",muLocked:"This session has a password: the launcher cannot send one yet.",
   muNone:"No session open",muWait:"Looking for sessions…",muNoneAbout:"Create a session above, or wait for a member of the group to open one. The list updates by itself.",
   muDown:"The group's relay does not answer",muDownAbout:"Check your connection, or that the group's server is on.",muRefresh:"Refresh",muRefreshAbout:"Asks the group's relay for the list again ({0}).",
@@ -8038,7 +8038,7 @@ Object.assign(I18N.en,{muTab:"Multiplayer",muGCreate:"Create a session",muGList:
   muSet:"Keep the group's server",muNoAddr:"Copy the group's server address first, then come back here."});
 Object.assign(I18N.es,{muTab:"Multijugador",muGCreate:"Crear una sesión",muGList:"Sesiones del grupo",muFree:"Mundo libre",muStory:"Historia para {0}",muOf:"Sesión de {0}",muDed:"Servidor permanente",
   muCreateAbout:"{0} se inicia y la sesión se crea cuando tu personaje está en el juego. Los demás miembros del grupo la ven aquí.",
-  muDedAbout:"El mundo permanente del grupo: funciona siempre y cada uno recupera su posición.",muRoomAbout:"Sesión alojada por un miembro del grupo. Código: {0}.",
+  muDedAbout:"El mundo permanente del grupo: funciona siempre y cada uno recupera su posición.",muRoomAbout:"Sesión creada por un miembro del grupo. Código: {0}.",
   muJoinText:"Unirse a «{0}»: {1} se inicia y te hace entrar una vez en el juego.",muLocked:"Sesión protegida con contraseña: el launcher aún no sabe enviarla.",
   muNone:"Ninguna sesión abierta",muWait:"Buscando sesiones…",muNoneAbout:"Crea una sesión arriba o espera a que un miembro del grupo abra una. La lista se actualiza sola.",
   muDown:"El relé del grupo no responde",muDownAbout:"Comprueba tu conexión o que el servidor del grupo esté encendido.",muRefresh:"Actualizar",muRefreshAbout:"Vuelve a pedir la lista al relé del grupo ({0}).",
@@ -8070,11 +8070,11 @@ function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll
   const c=at("mu_code"),l=vFocus(vEl("div","muline",null,box),c);vEl("span","",T("onJoin"),l);vEl("em","",T("onJoinV"),l);
   vBlock("create",mk,3,{down:ids.length?"list":"more"});if(ids.length)vBlock("list",ids,cols,{up:"create",down:"more"});vBlock("more",[c],1,{up:ids.length?"list":"create"});
   V.start=ids.length?"list":"create";V.fill=()=>ROWEL.forEach(d=>{if(d&&d._mu)d.classList.toggle("dis",!!RUN);});}
-Object.assign(I18N.fr,{muStoryD:"Le mode histoire en coopération.",muFreeD:"Le monde ouvert, avec circulation et piétons.",muHostBtn:"Héberger",muUp:"Relais du groupe en ligne",muPw:"mot de passe",
+Object.assign(I18N.fr,{muStoryD:"Le mode histoire en coopération.",muFreeD:"Le monde ouvert, avec circulation et piétons.",muHostBtn:"Créer la session",muUp:"Relais du groupe en ligne",muPw:"mot de passe",
   muDedShort:"Le monde du groupe, toujours allumé.",muSeats:"{0} joueurs",muSeatsMax:"jusqu'à {0} joueurs",muCode:"Code {0}"});
-Object.assign(I18N.en,{muStoryD:"The story mode in co-op.",muFreeD:"The open world, with traffic and pedestrians.",muHostBtn:"Host",muUp:"The group's relay is online",muPw:"password",
+Object.assign(I18N.en,{muStoryD:"The story mode in co-op.",muFreeD:"The open world, with traffic and pedestrians.",muHostBtn:"Create the session",muUp:"The group's relay is online",muPw:"password",
   muDedShort:"The group's world, always on.",muSeats:"{0} players",muSeatsMax:"up to {0} players",muCode:"Code {0}"});
-Object.assign(I18N.es,{muStoryD:"El modo historia en cooperativo.",muFreeD:"El mundo abierto, con tráfico y peatones.",muHostBtn:"Alojar",muUp:"Relé del grupo en línea",muPw:"contraseña",
+Object.assign(I18N.es,{muStoryD:"El modo historia en cooperativo.",muFreeD:"El mundo abierto, con tráfico y peatones.",muHostBtn:"Crear la sesión",muUp:"Relé del grupo en línea",muPw:"contraseña",
   muDedShort:"El mundo del grupo, siempre encendido.",muSeats:"{0} jugadores",muSeatsMax:"hasta {0} jugadores",muCode:"Código {0}"});
 /* end lot multi */
 </script>
