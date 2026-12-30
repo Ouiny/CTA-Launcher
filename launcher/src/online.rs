@@ -19,7 +19,7 @@ const LETTERS: &str = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /// A state older than this is of a game that no longer writes it.
 const FRESH: i64 = 15;
 
-fn mods_dirs(root: &Path, engine: &str) -> Vec<PathBuf> {
+pub(crate) fn mods_dirs(root: &Path, engine: &str) -> Vec<PathBuf> {
     match engine {
         "larp" => vec![root.join("larp").join("mods")],
         "vodka" => vec![root.join("vodka").join("mods"), root.join("vodka").join("bin").join("mods")],
@@ -197,12 +197,13 @@ pub fn session(root: &Path, engine: &str, pid: u32, now: i64) -> Option<Value> {
     }))
 }
 
-/// For the page: on which engines the mod is there.
+/// For the page: on which engines the mod is there, and `menyoo`: the engines that take it, which build each has.
 pub fn info(root: &Path) -> Value {
     let engines: Vec<&str> = ENGINES.iter().copied().filter(|e| stuff(root, e).is_some()).collect();
     let mods: serde_json::Map<String, Value> = engines.iter().map(|e| (e.to_string(), json!(shared(&crate::modsx::loaded(root, e, false, false))))).collect();
     let saves: serde_json::Map<String, Value> = engines.iter().map(|e| (e.to_string(), crate::saves::session::state(root, e))).collect();
-    json!({"type": "online_info", "engines": engines, "mods": mods, "saves": saves, "shared": SHARED.iter().map(|i| crate::modsx::name_of(i)).collect::<Vec<_>>()})
+    json!({"type": "online_info", "engines": engines, "mods": mods, "saves": saves, "shared": SHARED.iter().map(|i| crate::modsx::name_of(i)).collect::<Vec<_>>(),
+        "menyoo": crate::modsreco::menyoo::info(root)})
 }
 
 /// The mods that change the game for everyone in a session, so that a guest must have those of its creator. Each has
@@ -211,14 +212,13 @@ pub const SHARED: [&str; 10] = ["kerosene", "palmline", "vise-menu", "bogdymenu"
 /// The bit of a mod the launcher does not know: a guest is told, nothing can be compared.
 pub const OTHERS: u32 = 1 << 15;
 /// What never counts: the loaders, what only the player sees or hears (the owner's rule), the mod of the sessions itself.
-const OWN: [&str; 4] = ["vicehook", "vise", "drivehud", "spotify-radio"];
+const OWN: [&str; 5] = ["vicehook", "vise", "drivehud", "spotify-radio", crate::modsreco::menyoo::ID];
 
 /// The number of the mods an engine loads that a session's guests must have too.
 pub fn shared(on: &[(String, crate::modsx::Kind)]) -> u32 {
-    let ours = format!("file:{}", MOD.to_ascii_lowercase());
     on.iter().fold(0, |m, (id, _)| match SHARED.iter().position(|s| s == id) {
         Some(i) => m | 1 << i,
-        None if OWN.contains(&id.as_str()) || *id == ours => m,
+        None if OWN.contains(&id.as_str()) => m,
         None => m | OTHERS,
     })
 }
@@ -524,7 +524,7 @@ mod tests {
     fn the_mods_a_session_asks_of_its_guests() {
         use crate::modsx::Kind;
         let on = |l: &[&str]| l.iter().map(|i| (i.to_string(), Kind::Unknown)).collect::<Vec<_>>();
-        assert_eq!(shared(&on(&["vicehook", "vise", "drivehud", "spotify-radio", "file:menyoodx12.dll"])), 0, "loaders, what only the player sees or hears, the mod itself");
+        assert_eq!(shared(&on(&["vicehook", "vise", "drivehud", "spotify-radio", "menyoo-online"])), 0, "loaders, what only the player sees or hears, the mod itself");
         assert_eq!(tag(0), "", "nothing in the title without any");
         assert_eq!(shared(&on(&["kerosene", "homestead", "drivehud"])), 0b1_0001);
         assert_eq!(tag(shared(&on(&["kerosene", "homestead", "file:other.asi"]))), "8011", "an unknown mod has its own bit");

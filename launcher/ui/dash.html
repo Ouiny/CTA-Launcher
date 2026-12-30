@@ -7641,7 +7641,7 @@ function xfWipeRun(run,dir){const h=document.documentElement;
 // installed, shown in Installés once its line is there; RKSENT: the last request, sent again when a loader is turned off for it.
 let RKL=null,RKB=null,RKE={},RKASKED=false,RKNEW="",RKSENT=null;
 const RKENG=["larp","vodka","bogdy","mandy"],RKLOVE={"vicky-love":"mandy-love","mandy-love":"vicky-love"};
-const rkGet=id=>RKL&&Array.isArray(RKL.mods)?RKL.mods.find(m=>m.id===id)||null:null,rkName=id=>id==="vise"?"VISE":(rkGet(id)||{name:id}).name,
+const rkGet=id=>RKL&&Array.isArray(RKL.mods)?RKL.mods.find(m=>m.id===id)||null:null,rkName=id=>id==="vise"?"VISE":id==="menyoo-online"?"Menyoo Online":(rkGet(id)||{name:id}).name,
   rkEngs=(m,f)=>RKENG.filter(e=>m.engines[e]&&m.engines[e].here&&(!f||f(m.engines[e],e))),rkNames=l=>l.map(engName).join(", "),
   rkOurs=m=>rkEngs(m,x=>x.state==="ours"),rkYours=m=>rkEngs(m,x=>x.state==="yours"),
   // The engines it can be put on now: one kept from it by another file or by the other of the two Love mods is not.
@@ -8014,7 +8014,7 @@ Object.assign(I18N.es,{onServer:"Unirse al servidor del grupo",onHost:"Crear una
   onNoCode:"Copia primero el código de tu amigo (6 caracteres, como UDR-4ZK) o la dirección del servidor y vuelve aquí.",
   onLive:"En línea · código {0} · {1} jugador(es)",onLiveNoCode:"En línea · {1} jugador(es)",onConnecting:"Conectando a la sesión…",onErr:"Sesión en línea: {0}"});
 /* end lot online */
-/* lot multi: the Multijoueur tab, shown once an engine has Menyoo Online. The group's sessions as its relay lists them (its dedicated server, the rooms hosted from a
+/* lot multi: the Multijoueur tab, shown once an engine that takes Menyoo Online is there (lot menyoo puts it). The group's sessions as its relay lists them (its dedicated server, the rooms hosted from a
    launcher), one to make, one to join. MUL: the relay's last answer. */
 let MUL=null,MUAT=0,MUSAVE=false,ONMODS={},ONSHARED=[];
 TABS.splice(TABS.indexOf("eng")+1,0,"multi");TABOF.multi="multi";TABN.multi="muTab";
@@ -8046,7 +8046,7 @@ function muRows(){const e=muEng(),srv=(S&&S.display&&S.display.online_server)||"
   if(!L.length)r.push({id:"mu_none",grp:"muGList",info:true,label:T(MUL&&!MUL.ok?"muDown":MUL?"muNone":"muWait"),about:T(MUL&&!MUL.ok?"muDownAbout":"muNoneAbout"),val:()=>""});
   r.push({id:"mu_code",label:T("onJoin"),about:T("onNoCode"),val:()=>T("onJoinV"),act:()=>post("online_clip",{for:e})});
   return r;}
-{const sc=sections;sections=function(){const a=sc(),i=a.findIndex(s=>s.id==="eng");if(!ONENG.length&&!msHasMandy())return a;a.splice(i<0?1:i+1,0,{id:"multi",name:T("muTab"),rows:muRows(),tab:"multi"});return a;};}
+{const sc=sections;sections=function(){const a=sc(),i=a.findIndex(s=>s.id==="eng");if(!ONENG.length&&!msHasMandy()&&!myHere().length)return a;a.splice(i<0?1:i+1,0,{id:"multi",name:T("muTab"),rows:muRows(),tab:"multi"});return a;};}
 {const d0=draw;draw=function(){const s=SECS[sec];if(s&&s.id==="multi")muAsk();return d0.apply(this,arguments);};}
 setInterval(()=>{const s=SECS[sec];if(S&&s&&s.id==="multi")muAsk();},3000);
 {const h=window.host;window.host=m=>{
@@ -8093,13 +8093,13 @@ VISTABS.push("multi");
 function muPips(at,n,most,say){const p=vEl("div","mupips",null,at);for(let i=0;i<Math.min(most,16);i++)vEl("i",i<n?"in":"",null,p);vEl("em","",say||n+"/"+most,p);return p;}
 function vMulti(s,pg){pg.classList.add("mupg");pg.innerHTML='<div class="vscroll muscroll" id="mu-s"></div>';const box=$("mu-s"),at=id=>s.rows.findIndex(r=>r.id===id),has=id=>at(id)>=0;
   const head=(t,state)=>{const h=vEl("div","muhead",null,box);vEl("b","",t,h);if(state)vEl("span",state[0],state[1],h);};
-  msTop(s,box,head);
+  msTop(s,box,head);if(myTop(s,box,head))return msEnd(s,box,head);
   if(has("mu_nomod")||has("mu_nosrv")){const r=s.rows[0],e=vEl("div","muempty",null,box);vEl("b","",txt(r.label),e);vEl("span","",txt(r.about),e);
     if(has("mu_set")){const l=vFocus(vEl("div","muline",null,box),at("mu_set"));vEl("span","",T("muSet"),l);vEl("em","",T("onJoinV"),l);vBlock("more",[at("mu_set")],1);V.start="more";}return msEnd(s,box,head);}
   // To create: what each is, how many it takes.
   const own=muNames(ONMODS[muEng()]||0);head(T("muGCreate"),msWhy()?["plain why",msWhy()]:own.length?["plain",T("muGuests",own.join(", "))]:null);const g=vEl("div","mugrid",null,box),mk=[];
   [["mu_story2","muStory",2,"muStoryD",2],["mu_story4","muStory",4,"muStoryD",4],["mu_free","muFree",0,"muFreeD",8]].forEach(([id,name,n,about,most])=>{const i=at(id);if(i<0)return;
-    const d=vFocus(vEl("div","muc",null,g),i);d._mu=1;vEl("b","",T(name,n),d);vEl("p","",T(about),d);muPips(d,0,most,T(n?"muSeats":"muSeatsMax",most));vEl("div","mubtn",msBtn()||T("muHostBtn"),d);mk.push(i);});
+    const d=vFocus(vEl("div","muc",null,g),i);d._mu=1;vEl("b","",T(name,n),d);vEl("p","",T(about),d);muPips(d,0,most,T(n?"muSeats":"muSeatsMax",most));vEl("div","mubtn",msBtn()||T(myUp()?"myUpC":"muHostBtn"),d);mk.push(i);});
   // The group's sessions: its permanent server first, then the rooms its members host.
   const L=(MUL&&MUL.rows)||[],cols=vWide()?3:2,ids=[];
   head(T("muGList"),!MUL?["",T("muWait")]:MUL.ok?["up",T("muUp")]:["down",T("muDown")]);
@@ -8437,6 +8437,74 @@ Object.assign(I18N.es,{invBtn:"Invitar",invBtnD:"Invitado",invAsk:"Pedir unirse"
   invJoinText:"Sesión de «{0}». {1} se inicia y te hace entrar una vez en el juego.",invNoMods:"No está en la lista de tu grupo: el launcher no puede comprobar que tienes los mismos mods.",
   invNoSrv:"Esta invitación lleva al servidor permanente de un grupo: guarda antes su dirección en la pestaña Multijugador.",invLater:"Invitación aceptada: cierra el juego para unirte a la sesión.",invBack:"Invitación aceptada: vuelve al launcher para unirte a la sesión."});
 /* end lot invite */
+/* lot menyoo: Menyoo Online put on the engine chosen on Jouer, from the Multijoueur tab, and the author's build brought to ours. MY: the host's `menyoo`
+   in online_info: {here: the engines that take it, builds: {engine: {build: "ours"|"official"|"other", on, own}}, sizes: [his archive, ours]}. An older
+   host sends none: every build is then taken for ours. MYKEY: what the lines were last made from. The work itself is lot x-reco's (RKB, RKE, reco_*). */
+const MYID="menyoo-online";let MY={here:[],builds:{},sizes:[]},MYKEY="";
+const myHere=()=>MY.here||[],myOf=e=>(MY.builds||{})[e]||null,myBuild=e=>(myOf(e)||{build:"ours"}).build,myBusy=()=>!!RKB&&RKB.id===MYID;
+// The engine the mod can be put (or turned on again) on: the chosen one, else the first when none has it. "" when there is nothing to offer.
+function myEng(){const e=engChosen();if(ONENG.includes(e)||(RUN&&ONENG.length))return "";return myHere().includes(e)?e:ONENG.length?"":myHere()[0]||"";}
+const myOff=e=>!!myOf(e)&&!myOf(e).on,myUp=()=>{const e=muEng();return e&&myBuild(e)!=="ours"?e:"";};
+const mySize=i=>fsize((MY.sizes||[])[i]||0),myWhat=()=>T("myWhat",mySize(0),mySize(1));
+function myGo(){if(myBusy())return rkStop();if(rkHeld())return;const e=myEng(),u=myUp();
+  if(e&&myOff(e))return xmSend(MYID,true);
+  if(e)return ask(T("myAskT",engName(e)),myWhat()+"\n"+T("myAch"),T("rkInstall"),()=>rkHeld()||rkSend("install",MYID,Object.assign({engines:[e]},myOf(e)&&myBuild(e)==="other"?{adopt:true}:{})),T("rkCancel"),null,0);
+  if(u)ask(T("myUpT",engName(u)),T(myBuild(u)==="official"?"myUpX":"myUpXO")+"\n"+myWhat(),T("rkUpdate"),()=>rkHeld()||rkSend("install",MYID,Object.assign({engines:[u]},myBuild(u)==="other"?{adopt:true}:{})),T("rkCancel"),null,0);}
+{const r0=muRows;muRows=function(){const r=r0.apply(this,arguments),e=myEng(),u=myUp();MYKEY=myKey();
+  if(e)return [{id:"my_go",label:T(myOff(e)?"myOffT":"myT",engName(e)),about:T("myD"),val:()=>engName(e),act:myGo}].concat(r.filter(x=>/^mu_(mandy|copy|inv)$/.test(x.id)));
+  if(u){r.forEach(x=>{if(/^mu_(story\d|free)$/.test(x.id))x.act=myGo;});r.push({id:"my_go",label:T("myUpBtn"),about:T("myUpD"),val:()=>engName(u),act:myGo});}
+  return r;};}
+const myKey=()=>JSON.stringify([engChosen(),ONENG,MY,RUN]);
+{const p0=page;page=function(){if((SECS[sec]||{}).id==="multi"&&MYKEY!==myKey()){build();sec=Math.max(0,SECS.findIndex(x=>x.id==="multi"));}return p0.apply(this,arguments);};}
+// Drawn by lot multi under the running session: the card alone (true) or, over the author's build, above what it still allows.
+function myTop(s,box,head){const i=s.rows.findIndex(r=>r.id==="my_go");if(i<0)return false;const e=myEng(),u=myUp(),off=e&&myOff(e);
+  head(e?T("muTab"):T("myUpH"),["plain",engName(e||u)]);const d=vFocus(vEl("div","muc mus",null,box),i),l=vEl("div","msl",null,d);d._my=1;
+  vEl("b","",e?T(off?"myOffT":"myT",engName(e)):T(myBuild(u)==="official"?"myUpN":"myUpNO"),l);
+  if(e&&!off){vEl("p","",T("myD"),l);vEl("p","",myWhat(),l);vEl("p","",T("myAch"),l);vEl("small","",T("myBy"),l);}
+  else vEl("p","",T(off?"myOffD":"myUpD"),l);
+  if(e&&ONENG.length)vEl("p","",T("myElse",ONENG.map(engName).join(", ")),l);
+  d._e=vEl("p","muwarn","",l);d._b=vEl("div","mubtn","",vEl("div","msr",null,d));vBlock("my",[i],1);if(e)V.start="my";myFill(s);return !!e;}
+const myBtn=()=>myBusy()?rkStep():T(myEng()?myOff(myEng())?"xmTurnOn":"rkInstall":"rkUpdate");
+function myFill(s){const u=myUp(),e=RKE[MYID]||"";ROWEL.forEach((d,i)=>{if(!d)return;const r=s.rows[i]||{};
+  if(d._my){d._b.textContent=myBtn();d._e.textContent=e;d.classList.toggle("dis",!!RUN);}
+  else if(u&&/^mu_(story\d|free)$/.test(r.id))d.classList.add("dis");});}
+{const v0=vMulti;vMulti=function(s,pg){const r=v0.apply(this,arguments),j=V.blocks.findIndex(b=>b.k==="my");if(j<0)return r;
+  const n=V.blocks[j+1],f=V.fill;if(n){V.blocks[j].down=n.k;n.up="my";}V.fill=function(){if(f)f.apply(this,arguments);myFill(s);};return r;};}
+// A session asked from anywhere over a build that cannot make one: the reason, never a start for nothing.
+{const g0=onGo;onGo=function(e,o){if(o&&o.do==="host"&&myBuild(e)!=="ours"){STK=null;$("status").textContent=T("myUpD");return SND.no();}return g0.apply(this,arguments);};}
+{const i0=onItems;onItems=function(e){const l=i0.apply(this,arguments);return myBuild(e)==="ours"?l:l.filter(x=>!/^on_(host4?|free)$/.test(x.id));};}
+// Taken off from Mods (△ on its line), where the launcher put it.
+{const a0=xmActs;xmActs=function(){const a=a0.apply(this,arguments),r=(SECS[sec].rows[rcur]||{}).mx,own=myHere().filter(e=>(myOf(e)||{}).own);
+  if(r===MYID&&a&&own.length)a.items.push({id:"my_out",label:()=>T("rkRemove"),val:()=>own.map(engName).join(", "),sep:true,act:()=>{if(rkHeld())return;
+    ask(T("rkRemoveT","Menyoo Online"),T("rkRemoveX"),T("rkRemove"),()=>rkHeld()||rkSend("remove",MYID,{engines:own}),T("rkCancel"));}});
+  return a;};}
+{const h=window.host;window.host=m=>{if(m&&m.type==="online_info")MY=m.menyoo||{here:[],builds:{},sizes:[]};
+  h(m);if(!m)return;if(m.type==="modsx_done")post("online_info");
+  if(m.type==="reco_step"&&m.id===MYID&&S&&(SECS[sec]||{}).id==="multi"&&V.fill)V.fill(SECS[sec]);};}
+ERRS.push(["Menyoo est déjà là sous un autre nom, retire-le d'abord : ","Menyoo is already there under another name, remove it first: ","Menyoo ya está ahí con otro nombre, quítalo primero: "],
+  ["Menyoo est là deux fois sur ce moteur, retire d'abord : ","Menyoo is there twice on this engine, remove this one first: ","Menyoo está dos veces en este motor, quita primero: "]);
+Object.assign(I18N.fr,{myT:"Installer Menyoo Online sur {0}",myD:"C'est le mod qui fait jouer ensemble, en histoire ou en monde libre. Il ajoute aussi son menu dans le jeu (F7).",
+  myWhat:"Le launcher prend le mod chez son auteur ({0}), puis pose par-dessus sa propre version ({1}), qui sait créer les sessions d'ici. Les deux fichiers sont vérifiés, et celui de l'auteur est gardé à côté.",
+  myAch:"Tant qu'il est actif, les succès ne comptent pas. Son interrupteur est dans Mods.",myBy:"Menyoo DX12 4.3.2 par joeplenty · licence MIT",myAskT:"Installer Menyoo Online sur {0} ?",
+  myElse:"Il est déjà là sur {0} : choisis ce moteur sur Jouer pour retrouver les sessions.",myOffT:"Menyoo Online est coupé sur {0}",myOffD:"Active-le pour créer ou rejoindre une session. Le même interrupteur est dans Mods.",
+  myUpH:"Créer n'est pas possible",myUpN:"Tu as la version de l'auteur",myUpNO:"Version de Menyoo Online inconnue du launcher",myUpBtn:"Mettre à jour vers la version du launcher",
+  myUpD:"Pour créer une session d'ici, il faut la version du launcher : mets Menyoo Online à jour. Tu peux déjà rejoindre une session.",myUpC:"Version du launcher requise",
+  myUpT:"Mettre à jour Menyoo Online sur {0} ?",myUpX:"Tes réglages de Menyoo restent.",myUpXO:"Le launcher ne connaît pas le fichier qui est là : il le garde à côté (MenyooDX12.dll.before) et met le sien à la place. Tes réglages restent."});
+Object.assign(I18N.en,{myT:"Install Menyoo Online on {0}",myD:"This is the mod that lets you play together, in the story or in free roam. It also adds its own menu in the game (F7).",
+  myWhat:"The launcher takes the mod from its author ({0}), then puts its own build over it ({1}), which can create the sessions from here. Both files are checked, and the author's is kept beside.",
+  myAch:"While it is on, achievements do not count. Its switch is in Mods.",myBy:"Menyoo DX12 4.3.2 by joeplenty · MIT licence",myAskT:"Install Menyoo Online on {0}?",
+  myElse:"It is already there on {0}: choose that engine on Play to find the sessions again.",myOffT:"Menyoo Online is off on {0}",myOffD:"Turn it on to create or join a session. The same switch is in Mods.",
+  myUpH:"Creating is not possible",myUpN:"You have the author's build",myUpNO:"A build of Menyoo Online the launcher does not know",myUpBtn:"Update to the launcher's build",
+  myUpD:"To create a session from here you need the launcher's build: update Menyoo Online. You can already join a session.",myUpC:"Launcher's build needed",
+  myUpT:"Update Menyoo Online on {0}?",myUpX:"Your Menyoo settings stay.",myUpXO:"The launcher does not know the file that is there: it keeps it beside (MenyooDX12.dll.before) and puts its own in its place. Your settings stay."});
+Object.assign(I18N.es,{myT:"Instalar Menyoo Online en {0}",myD:"Es el mod que permite jugar juntos, en la historia o en mundo libre. También añade su menú en el juego (F7).",
+  myWhat:"El launcher toma el mod de su autor ({0}) y pone encima su propia versión ({1}), que sabe crear las sesiones desde aquí. Los dos archivos se comprueban y el del autor se guarda al lado.",
+  myAch:"Mientras está activo, los logros no cuentan. Su interruptor está en Mods.",myBy:"Menyoo DX12 4.3.2 de joeplenty · licencia MIT",myAskT:"¿Instalar Menyoo Online en {0}?",
+  myElse:"Ya está en {0}: elige ese motor en Jugar para volver a ver las sesiones.",myOffT:"Menyoo Online está desactivado en {0}",myOffD:"Actívalo para crear o unirte a una sesión. El mismo interruptor está en Mods.",
+  myUpH:"No se puede crear",myUpN:"Tienes la versión del autor",myUpNO:"Versión de Menyoo Online desconocida para el launcher",myUpBtn:"Actualizar a la versión del launcher",
+  myUpD:"Para crear una sesión desde aquí necesitas la versión del launcher: actualiza Menyoo Online. Ya puedes unirte a una sesión.",myUpC:"Falta la versión del launcher",
+  myUpT:"¿Actualizar Menyoo Online en {0}?",myUpX:"Tus ajustes de Menyoo se conservan.",myUpXO:"El launcher no conoce el archivo que hay: lo guarda al lado (MenyooDX12.dll.before) y pone el suyo en su lugar. Tus ajustes se conservan."});
+/* end lot menyoo */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>
