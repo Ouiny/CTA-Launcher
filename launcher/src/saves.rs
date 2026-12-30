@@ -31,6 +31,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub mod session;
 pub mod share;
 
 /// The title the launcher runs (Larp names its data folder after it).
@@ -288,7 +289,7 @@ pub fn engine_saves(root: &Path, engine: &str) -> EngineSaves {
     if !ENGINES.contains(&engine) {
         return EngineSaves::default();
     }
-    let saves = title_dir_of(root, engine).join("saves");
+    let saves = session::solo_dir(root, engine);
     let safe = inside(root, &saves).is_ok();
     let current = if safe && saves.is_dir() {
         let (size, modified, print) = measure(&saves);
@@ -345,8 +346,10 @@ pub fn backups(root: &Path) -> Vec<Backup> {
 
 /// Takes back what an interrupted restore or copy left: the saves put back
 /// where they were when the new ones did not take their place, and the
-/// half-made folders removed.
-fn recover(root: &Path) {
+/// half-made folders removed. First, the player's own saves put back when a session's were left in
+/// their place ([`session`]); `Err` while a game still runs on those: nothing may be done to the saves then.
+fn recover(root: &Path) -> Result<(), String> {
+    session::settle(root)?;
     for engine in ENGINES {
         let t = title_dir_of(root, engine);
         let (saves, old, new) = (t.join("saves"), t.join(".cta-saves-old"), t.join(".cta-saves-new"));
@@ -373,6 +376,7 @@ fn recover(root: &Path) {
             }
         }
     }
+    Ok(())
 }
 
 /// Copies the saves folder `from` into a new copy of this kind and label; its id.
@@ -425,7 +429,7 @@ fn current_saves(root: &Path) -> Result<PathBuf, String> {
 
 /// A copy of the saves now (by hand); its id.
 pub fn backup(root: &Path, label: &str) -> Result<String, String> {
-    recover(root);
+    recover(root)?;
     let saves = current_saves(root)?;
     store(root, &saves, "manual", label)
 }
@@ -465,7 +469,7 @@ pub fn auto_backup_of(root: &Path, engine: &str, keep: usize) -> Result<Option<S
     if !ENGINES.contains(&engine) {
         return Err("Moteur inconnu".into());
     }
-    recover(root);
+    recover(root)?;
     let saves = inside(root, &title_dir_of(root, engine).join("saves"))?;
     let print = measure(&saves).2;
     if print.is_empty() || backups(root).iter().any(|b| b.meta.print == print) {
@@ -485,8 +489,9 @@ pub fn keep_copy_of(root: &Path, engine: &str) -> Result<Option<String>, String>
     if !ENGINES.contains(&engine) {
         return Err("Moteur inconnu".into());
     }
-    recover(root);
+    recover(root)?;
     let saves = inside(root, &title_dir_of(root, engine).join("saves"))?;
+    session::keep_copies(root, engine)?;
     let print = measure(&saves).2;
     if print.is_empty() || backups(root).iter().any(|b| b.meta.print == print && !b.meta.automatic()) {
         return Ok(None);
@@ -508,7 +513,7 @@ fn backup_path(root: &Path, id: &str) -> Result<PathBuf, String> {
 /// replaced, the engine's settings beside it are not touched. The id of that
 /// copy, if one was made.
 pub fn restore(root: &Path, id: &str, keep: usize) -> Result<Option<String>, String> {
-    recover(root);
+    recover(root)?;
     let from = backup_path(root, id)?.join("saves");
     let whose = backups(root).into_iter().find(|b| b.id == id).map(|b| b.meta.engine).filter(|e| ENGINES.contains(&e.as_str()));
     let engine = whose.as_deref().unwrap_or(ENGINES[0]);
@@ -559,7 +564,7 @@ pub fn restore(root: &Path, id: &str, keep: usize) -> Result<Option<String>, Str
 
 /// Whether an engine holds saves of this game (a file at least, laid out as the game's).
 pub fn held(root: &Path, engine: &str) -> bool {
-    ENGINES.contains(&engine) && inside(root, &title_dir_of(root, engine).join("saves")).is_ok_and(|s| !measure(&s).2.is_empty() && looks_like_saves(&s))
+    ENGINES.contains(&engine) && inside(root, &session::solo_dir(root, engine)).is_ok_and(|s| !measure(&s).2.is_empty() && looks_like_saves(&s))
 }
 
 /// Puts the saves of engine `from` in place of engine `to`'s: both keep them
@@ -572,7 +577,7 @@ pub fn transfer(root: &Path, from: &str, to: &str) -> Result<Option<String>, Str
     if from == to || ![from, to].iter().all(|e| ENGINES.contains(e)) {
         return Err("Moteur inconnu".into());
     }
-    recover(root);
+    recover(root)?;
     if !held(root, from) {
         return Err(format!("Aucune sauvegarde à transférer depuis {}.", engine_name(from)));
     }
@@ -671,7 +676,7 @@ pub fn looks_like_saves(dir: &Path) -> bool {
 /// checking they are this title's. Nothing is put back: the copy is listed
 /// and restored as any other. Its id.
 pub fn import(root: &Path, from: &Path) -> Result<String, String> {
-    recover(root);
+    recover(root)?;
     let found = [from.to_path_buf(), from.join("saves"), from.join(TITLE).join("saves"), from.join("data").join(TITLE).join("saves")]
         .into_iter()
         .find(|p| fs::symlink_metadata(p).is_ok_and(|m| !link(&m)) && looks_like_saves(p))

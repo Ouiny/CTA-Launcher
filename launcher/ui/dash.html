@@ -1650,6 +1650,8 @@ html[data-motion="none"] .rkimg img{transition:none}
 .muline{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:1.2rem;padding:.8rem 1.2rem;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--line2);cursor:pointer;font:600 1.08rem var(--display);color:var(--tx2)}
 .muline em{font-style:normal;color:var(--tx3);font-weight:500}
 .muline.on{background:var(--fill2);color:var(--tx1)}
+.muline.still{cursor:default}
+.muline+.muline{margin-top:.5rem}
 </style>
 </head>
 <body>
@@ -8099,6 +8101,56 @@ Object.assign(I18N.es,{muStoryD:"El modo historia en cooperativo.",muFreeD:"El m
   muMissT:"Te faltan mods",muMissText:"{0} juega con mods que cambian el juego: también los necesitas para entrar.\nTe falta en {2}: {1}.\nInstálalos desde la pestaña Mods y vuelve.",muMissGo:"Ver los mods",
   muGuests:"Tus invitados necesitarán: {0}",muSeats:"{0} jugadores",muSeatsMax:"hasta {0} jugadores",muCode:"Código {0}"});
 /* end lot multi */
+/* lot save: the saves a session plays on, apart from the solo save (the host's `saves` in online_info: {engine: {host: {there, saved}, guest, solo}}).
+   SES: that. An older host sends none and nothing of it shows. */
+let SES={};
+const seOf=e=>SES[e]||null;
+// The first session created on an engine: from a copy of the solo save, or a new story; asked before the start, never again while its save is there.
+{const g0=onGo;onGo=function(e,o){const s=seOf(e);if(RUN||WARMING||!o||o.do!=="host"||o.save||!s||s.host.there||!s.solo)return g0(e,o);
+  const go=save=>()=>g0(e,Object.assign({},o,{save}));ask(T("seAskT"),T("seAskText"),T("seAskSolo"),go("solo"),T("seAskNew"),go("new"),0);};}
+function seReset(e,who){if(RUN||WARMING)return busyNo();ask(T("seResetT"),T(who==="host"?"seResetHost":"seResetGuest"),T("seResetYes"),()=>{SND.pick();post("session_reset",{engine:e,who});},T("askNo"),null,0);}
+{const f=muRows;muRows=function(){const r=f(),e=muEng(),s=seOf(e);if(!s||!r.some(x=>x.id==="mu_code"))return r;
+  [["mu_svh","host","seHost","seHostAbout",s.solo?"seHostFirst":"seFirstNew"],["mu_svg","guest","seGuest","seGuestAbout",s.solo?"seGuestFirst":"seFirstNew"]].forEach(([id,who,label,about,first],i)=>{const x=s[who]||{};
+    r.push(Object.assign({id,grp:i?null:"seGrp",label:T(label),about:T(about,engName(e)),val:()=>x.there?T("seLast",svWhen(x.saved)):T(first)},x.there?{act:()=>seReset(e,who)}:{info:true}));});
+  return r;};}
+{const f=vMulti;vMulti=function(s,pg){f.apply(this,arguments);const at=["mu_svh","mu_svg"].map(id=>s.rows.findIndex(r=>r.id===id)),box=$("mu-s");if(at[0]<0||!box)return;
+  const h=vEl("div","muhead",null,box);vEl("b","",T("seGrp"),h);vEl("span","plain",T("seSafe"),h);const go=[];
+  at.forEach(i=>{const r=s.rows[i],l=vEl("div","muline",null,box);if(!r.info){vFocus(l,i);go.push(i);}else l.classList.add("still");vEl("span","",txt(r.label),l);vEl("em","",r.val()+(r.info?"":" · "+T("seResetYes")),l);});
+  if(go.length){const m=V.blocks.find(b=>b.k==="more");if(m)m.down="saves";vBlock("saves",go,1,{up:"more"});}};}
+// A copy of a session's save put back goes over the solo save of its engine: said before.
+{const f=svPick;svPick=function(b,row,what){if(!b||b.kind!=="session"||what!=="restore"||RUN||WARMING||SVBUSY||EST)return f.apply(this,arguments);
+  ask(T("svRestore"),T("seCopyAsk",vname(b.engine)),T("svRestore"),()=>svDo("save_restore",{id:b.id}),T("askNo"),null,0);};}
+{const h=window.host;window.host=m=>{if(m&&m.type==="online_info")SES=m.saves||{};
+  if(m&&m.type==="session_reset"){STK=null;$("status").textContent=m.error?said(m.error):T("seResetDone");if(m.error)SND.no();return;}
+  h(m);};}
+Object.assign(I18N.fr,{seGrp:"Sauvegardes des sessions",seSafe:"Ta partie solo n'est jamais touchée",seHost:"Quand tu crées une session",seGuest:"Quand tu rejoins une session",
+  seHostAbout:"Les sessions que tu crées sur {0} ont leur propre sauvegarde : ce que vous faites ensemble y reste, et ta partie solo revient telle quelle quand tu fermes le jeu. Choisis cette ligne pour repartir de ta partie solo.",
+  seGuestAbout:"Quand tu rejoins quelqu'un sur {0}, tu joues sur une copie de ta partie solo : l'argent ou la position donnés par un serveur n'y arrivent jamais. Tu retrouves cette copie la fois d'après. Choisis cette ligne pour repartir de ta partie solo.",
+  seHostFirst:"À choisir à la première session",seGuestFirst:"Copie de ta partie solo la première fois",seFirstNew:"Nouvelle partie",seLast:"Continue celle du {0}",
+  seAskT:"Première session",seAskText:"Les sessions que tu crées ont leur propre sauvegarde, ta partie solo n'est pas touchée.\nTu veux commencer avec quoi ? Avec une nouvelle partie, la session se crée une fois ton personnage en jeu.",
+  seAskSolo:"Une copie de ma partie solo",seAskNew:"Une nouvelle partie",
+  seResetT:"Repartir de ta partie solo ?",seResetHost:"La sauvegarde de tes sessions est mise de côté (une copie reste dans Sauvegardes) et la prochaine session que tu crées te redemande avec quoi commencer.",
+  seResetGuest:"La sauvegarde des sessions que tu rejoins est mise de côté (une copie reste dans Sauvegardes) et la prochaine repart d'une copie de ta partie solo.",seResetYes:"Repartir du solo",seResetDone:"C'est fait : la prochaine session repart de ta partie solo.",svK_session:"d'une session",seCopyAsk:"Cette copie vient d'une session en ligne. La remettre remplace ta partie solo de {0} ; celle d'aujourd'hui est copiée d'abord."});
+Object.assign(I18N.en,{seGrp:"Session saves",seSafe:"Your solo save is never touched",seHost:"When you create a session",seGuest:"When you join a session",
+  seHostAbout:"The sessions you create on {0} have a save of their own: what you do together stays there, and your solo save comes back as it was when you close the game. Choose this line to start again from your solo save.",
+  seGuestAbout:"When you join someone on {0}, you play on a copy of your solo save: the money or position a server gives never reaches it. You find that copy again the next time. Choose this line to start again from your solo save.",
+  seHostFirst:"Chosen at the first session",seGuestFirst:"A copy of your solo save the first time",seFirstNew:"New story",seLast:"Goes on from {0}",
+  seAskT:"First session",seAskText:"The sessions you create have a save of their own, your solo save is not touched.\nWhat do you want to start with? With a new story, the session is created once your character is in the game.",
+  seAskSolo:"A copy of my solo save",seAskNew:"A new story",
+  seResetT:"Start again from your solo save?",seResetHost:"The save of your sessions is put aside (a copy stays in Saves) and the next session you create asks again what to start with.",
+  seResetGuest:"The save of the sessions you join is put aside (a copy stays in Saves) and the next one starts from a copy of your solo save.",seResetYes:"Start from solo",seResetDone:"Done: the next session starts from your solo save.",svK_session:"from a session",seCopyAsk:"This copy comes from an online session. Putting it back replaces your solo save of {0}; today's is copied first."});
+Object.assign(I18N.es,{seGrp:"Partidas de las sesiones",seSafe:"Tu partida en solitario nunca se toca",seHost:"Cuando creas una sesión",seGuest:"Cuando te unes a una sesión",
+  seHostAbout:"Las sesiones que creas en {0} tienen su propia partida guardada: lo que hacéis juntos se queda ahí, y tu partida en solitario vuelve tal cual al cerrar el juego. Elige esta línea para volver a empezar desde tu partida en solitario.",
+  seGuestAbout:"Cuando te unes a alguien en {0}, juegas con una copia de tu partida en solitario: el dinero o la posición que da un servidor nunca llegan a ella. La próxima vez recuperas esa copia. Elige esta línea para volver a empezar desde tu partida en solitario.",
+  seHostFirst:"Se elige en la primera sesión",seGuestFirst:"Una copia de tu partida en solitario la primera vez",seFirstNew:"Partida nueva",seLast:"Continúa la del {0}",
+  seAskT:"Primera sesión",seAskText:"Las sesiones que creas tienen su propia partida guardada, tu partida en solitario no se toca.\n¿Con qué quieres empezar? Con una partida nueva, la sesión se crea cuando tu personaje está en el juego.",
+  seAskSolo:"Una copia de mi partida",seAskNew:"Una partida nueva",
+  seResetT:"¿Volver a empezar desde tu partida en solitario?",seResetHost:"La partida de tus sesiones se aparta (queda una copia en Partidas guardadas) y la próxima sesión que crees te preguntará de nuevo con qué empezar.",
+  seResetGuest:"La partida de las sesiones a las que te unes se aparta (queda una copia en Partidas guardadas) y la próxima empieza con una copia de tu partida en solitario.",seResetYes:"Empezar desde el solitario",seResetDone:"Listo: la próxima sesión empieza desde tu partida en solitario.",svK_session:"de una sesión",seCopyAsk:"Esta copia viene de una sesión en línea. Restaurarla reemplaza tu partida en solitario de {0}; la de hoy se copia antes."});
+ERRS.push(["Une session tourne encore avec sa propre sauvegarde : ferme le jeu d'abord.","A session still runs on its own save: close the game first.","Una sesión sigue abierta con su propia partida: cierra el juego primero."],
+  ["Sauvegarde des sessions : la copie ne correspond pas à l'original","Session save: the copy does not match the original","Partida de las sesiones: la copia no coincide con el original"],
+  ["Sauvegarde des sessions : ","Session save: ","Partida de las sesiones: "]);
+/* end lot save */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>
 </body>

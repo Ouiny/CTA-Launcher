@@ -101,7 +101,7 @@ pub struct Side {
 }
 
 fn saves_of(root: &Path, engine: &str) -> Option<PathBuf> {
-    ENGINES.contains(&engine).then(|| inside(root, &title_dir_of(root, engine).join("saves")).ok()).flatten()
+    ENGINES.contains(&engine).then(|| inside(root, &session::solo_dir(root, engine)).ok()).flatten()
 }
 
 /// What one engine's saves are now (nothing when outside the game's folder or reached through a link). Reads only.
@@ -287,7 +287,7 @@ pub enum Step {
 }
 
 /// Copies `from` into `to` (made), links skipped, each file flushed to the disk; the bytes copied.
-fn copy_flushed(from: &Path, to: &Path) -> std::io::Result<u64> {
+pub(super) fn copy_flushed(from: &Path, to: &Path) -> std::io::Result<u64> {
     fs::create_dir_all(to)?;
     let mut bytes = 0;
     for e in fs::read_dir(from)? {
@@ -325,7 +325,7 @@ pub fn take_cut(root: &Path, from: &str, to: &str, keep: usize, cut: &mut dyn Fn
     }
     let failed = |e: String| format!("Sauvegarde commune non faite : {e}");
     let cutted = || Err("cut".to_string());
-    recover(root);
+    recover(root)?;
     if !held(root, from) {
         return Err(failed(format!("aucune sauvegarde de {}", engine_name(from))));
     }
@@ -418,7 +418,9 @@ pub fn before_start(root: &Path, to: &str, on: bool, choice: &str) -> Before {
     if !on || !ENGINES.contains(&to) {
         return Before::Go(None);
     }
-    recover(root);
+    if let Err(e) = recover(root) {
+        return Before::Go(Some(json!({"type": "share_done", "to": to, "error": e})));
+    }
     let mut book = load(root);
     let now = sides(root);
     let taken = |from: &str, played: u64| match take(root, from, to, KEEP_EACH) {
@@ -487,7 +489,7 @@ pub fn end_after(root: &Path, b: Began, seconds: u64, safety: bool) -> Option<Re
 
 /// A safety copy of an engine's saves now (kind `safety`), the ones past [`KEEP_EACH`] of that engine removed.
 pub fn safety_copy(root: &Path, engine: &str) -> Result<String, String> {
-    recover(root);
+    recover(root)?;
     let saves = saves_of(root, engine).ok_or_else(|| "Moteur inconnu".to_string())?;
     if measure(&saves).2.is_empty() {
         return Err("Aucune sauvegarde à copier.".into());
@@ -726,7 +728,7 @@ mod tests {
             let now = set(&r, "vodka");
             assert!(now == old || now == new || (now.is_empty() && t.join(".cta-saves-old").is_dir()), "{step:?}: {now:?}");
             // The next start puts it right, before anything else.
-            recover(&r);
+            recover(&r).unwrap();
             let after = set(&r, "vodka");
             let want = if step == Step::NewIn { &new } else { &old };
             assert_eq!(&after, want, "{step:?}");

@@ -1613,6 +1613,20 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "online_info" => {
             std::thread::spawn(move || send(&proxy, online::info(&root)));
         }
+        // The saves of the sessions created or joined on an engine forgotten (a copy kept): the next starts from the solo save.
+        "session_reset" => {
+            let (engine, who) = (v["engine"].as_str().unwrap_or("").to_string(), saves::session::Who::of(v["who"].as_str().unwrap_or("")));
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = who.ok_or_else(|| "Moteur inconnu".to_string()).and_then(|w| saves::session::reset(&root, &engine, w));
+                RUNNING.store(false, Ordering::SeqCst);
+                send(&proxy, json!({"type": "session_reset", "error": res.err()}));
+                send(&proxy, online::info(&root));
+                send(&proxy, saves_info(&root));
+            });
+        }
         // What the clipboard holds for a session (a friend's room code, a server's address): asked when
         // the player chooses to join, never read otherwise, and nothing else of it is told.
         "online_clip" => {
@@ -1660,7 +1674,14 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 let after = s.clone();
                 // The shared save before the game (not for a timed benchmark); asked first, the start is not made.
                 let which = run_engine(&root, &s, &engine);
-                if !timed && !share_before_start(&root, &proxy, &s, which, &choice) {
+                // Never a start on the saves of a session that ended badly: the player's own first.
+                if let Err(e) = saves::session::settle(&root) {
+                    RUNNING.store(false, Ordering::SeqCst);
+                    error(&proxy, e);
+                    return send(&proxy, json!({"type": "idle"}));
+                }
+                // A session plays on saves of its own (`saves::session`): nothing to share there.
+                if together.is_none() && !timed && !share_before_start(&root, &proxy, &s, which, &choice) {
                     RUNNING.store(false, Ordering::SeqCst);
                     return send(&proxy, json!({"type": "idle"}));
                 }
@@ -1674,13 +1695,31 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                         return send(&proxy, json!({"type": "idle"}));
                     }
                 }
+                let apart = match &together {
+                    Some((ask, _)) => match session_saves(&root, &proxy, &s, which, ask, v["online"]["save"].as_str() == Some("new")) {
+                        Ok(h) => Some(h),
+                        Err(e) => {
+                            online::clear(&root, which);
+                            RUNNING.store(false, Ordering::SeqCst);
+                            error(&proxy, e);
+                            return send(&proxy, json!({"type": "idle"}));
+                        }
+                    },
+                    None => None,
+                };
                 let safety = s.display.get("save_safety").map(String::as_str) == Some("1");
-                let began = saves::share::begin(&root, which);
+                let began = apart.is_none().then(|| saves::share::begin(&root, which));
                 run_game(&root, &proxy, s, &engine, mods_off);
                 online::clear(&root, which);
                 send(&proxy, json!({"type": "online", "active": false, "ended": true}));
+                if let Some(h) = apart {
+                    if let Err(e) = h.end() {
+                        error(&proxy, e);
+                    }
+                    send(&proxy, online::info(&root));
+                }
                 // The game recorded for the next start's shared save, and its safety copy after a long one.
-                match saves::share::end(&root, began, safety) {
+                match began.and_then(|b| saves::share::end(&root, b, safety)) {
                     Some(Ok(id)) => send(&proxy, json!({"type": "safety_done", "id": id})),
                     Some(Err(e)) => send(&proxy, json!({"type": "safety_done", "error": e})),
                     None => {}
@@ -1989,6 +2028,22 @@ fn share_before_start(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settin
     }
 }
 
+/// Before a start with a session: its own saves in place of the player's ([`saves::session`]), these
+/// first copied as before any start. A session's first saves come from the solo's: with the shared
+/// save on, those it would take for this engine.
+fn session_saves(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings, engine: &str, ask: &online::Ask, new: bool) -> Result<saves::session::Held, String> {
+    use saves::{session::Who, share};
+    saves_before_start_of(root, proxy, s, engine);
+    let who = if matches!(ask, online::Ask::Host { .. }) { Who::Host } else { Who::Guest };
+    let book = share::load(root);
+    let on = s.display.get("save_share").map(String::as_str) == Some("1");
+    let from = match share::decide(on, engine, &book.sessions, &share::sides(root), &book.kept) {
+        share::Decision::Take { from, .. } => from,
+        _ => engine.to_string(),
+    };
+    saves::session::begin(root, engine, who, &from, new && who == Who::Host)
+}
+
 /// How many automatic copies of the saves are kept (`display.save_keep`).
 fn saves_keep(s: Option<&Settings>) -> usize {
     s.and_then(|s| s.display.get("save_keep")).and_then(|k| k.parse().ok()).filter(|k| *k > 0).unwrap_or(saves::KEEP_DEFAULT)
@@ -2027,7 +2082,8 @@ fn saves_before_start_of(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Set
         "mandy" => mandy::dir(root).is_some(),
         _ => backend::larp_dir(root).is_some(),
     };
-    if s.display.get("save_auto").map(String::as_str) == Some("0") || !there {
+    // A session's own saves in place: the player's were copied before they were put aside.
+    if s.display.get("save_auto").map(String::as_str) == Some("0") || !there || saves::session::on(root, engine) {
         return;
     }
     match saves::auto_backup_of(root, engine, saves_keep(Some(s))) {
@@ -2452,6 +2508,8 @@ fn main() -> wry::Result<()> {
     let root = backend::find_root();
     // A mods loader put aside for a benchmark or a run without mods and not put back (launcher closed during the run).
     modsx::back_all(&root);
+    // The player's own saves, when a session's were left in their place the same way (tried again below while its game still runs).
+    let _ = saves::session::settle(&root);
     if std::env::args().any(|a| a == "--test-self") {
         // Check: this launcher's version against its newest release, and with `--update` the swap, to a file.
         let mut lines = vec![format!("{} {:?}", backend::launcher_version(), backend::launcher_latest())];
@@ -2631,6 +2689,21 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
     {
         use tao::platform::windows::WindowExtWindows;
         pointer::start(window.hwnd());
+    }
+    // A session's saves left in place while its game outlived the launcher: the player's own back once it is closed.
+    {
+        let (p, root) = (proxy.clone(), root.clone());
+        std::thread::spawn(move || loop {
+            if saves::session::pending(&root) && !RUNNING.swap(true, Ordering::SeqCst) {
+                let done = saves::session::settle(&root).is_ok();
+                RUNNING.store(false, Ordering::SeqCst);
+                if done {
+                    send(&p, online::info(&root));
+                    send(&p, saves_info(&root));
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        });
     }
     if console_mode() {
         // The pad's kind and battery, for the top bar.
