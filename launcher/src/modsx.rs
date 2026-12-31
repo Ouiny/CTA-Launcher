@@ -62,7 +62,7 @@ use serde_json::{json, Value};
 
 use crate::backend::Settings;
 
-pub const ENGINES: [&str; 4] = ["larp", "vodka", "bogdy", "mandy"];
+pub const ENGINES: [&str; 5] = ["larp", "vodka", "bogdy", "mandy", "enginehook"];
 /// A mod's file turned off.
 pub(crate) const OFF: &str = ".off";
 /// What a loader or a mod is refused with when the other loader is the one in use on that engine.
@@ -138,7 +138,8 @@ const KNOWN: &[Known] = &[
 ];
 
 /// The engines' own keys a mod's may fall on (research of 2026-12-21).
-const ENGINE_KEYS: &[(&str, &[&str])] = &[("larp", &["F8", "F5"]), ("vodka", &["F8", "F5"]), ("mandy", &["F1", "F3", "F4", "1"])];
+const ENGINE_KEYS: &[(&str, &[&str])] = &[("larp", &["F8", "F5"]), ("vodka", &["F8", "F5"]), ("mandy", &["F1", "F3", "F4", "1"]),
+    ("enginehook", &["F6", "F7", "F8", "F9", "F10", "F11", "[", "]"])];
 
 /// The exact `winmm.dll` files of Vicky Love and Mandy Love as their repositories hold them (size and
 /// git blob SHA-1: no SHA-256 is published).
@@ -269,6 +270,8 @@ fn dirs(root: &Path, engine: &str, local: Option<&Path>) -> Vec<Dir> {
         "vodka" => vec![d(root.join("vodka").join("mods"), Place::Mods), d(b.join("mods"), Place::Mods)],
         "bogdy" => vec![d(b.join("mods"), Place::Mods)],
         "mandy" => vec![d(b.join("mods"), Place::Mods), d(root.join("mandy").join("mods"), Place::Mods)],
+        // EngineHook: the programs loose in its data folder's `mods` (its own folder or zip mods are not files of this kind).
+        "enginehook" => vec![d(crate::enginehook::mods_dir(root), Place::Mods)],
         _ => return Vec::new(),
     };
     if engine == "mandy" {
@@ -371,6 +374,7 @@ fn installed(root: &Path, engine: &str) -> bool {
         "vodka" => crate::vodka::dir(root).is_some(),
         "bogdy" => crate::bogdy::dir(root).is_some(),
         "mandy" => crate::mandy::dir(root).is_some(),
+        "enginehook" => crate::enginehook::dir(root).is_some(),
         _ => false,
     }
 }

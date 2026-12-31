@@ -438,6 +438,14 @@ fn command(root: &Path) -> Result<(Command, PathBuf), String> {
 pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     let (mut cmd, game) = command(root)?;
     cmd.args(run_args(&game, crate::modsx::run_off(s)));
+    // The achievements, when asked for: our file among the programs of its mods folder (it loads the
+    // loose `.dll` and `.asi` there itself) keeps them in the file the engines share; taken out
+    // otherwise. The game's own photos are left to the engine, which writes them itself.
+    if let Some(file) = crate::succes::ready_in(&mods_dir(root), achievements_kept(root, s), root)? {
+        cmd.env(crate::succes::WHERE, file);
+        cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
+        cmd.env(crate::succes::PHOTO_GAME, "0");
+    }
     let logs = root.join("enginehook").join("logs");
     let log = logs.join("play.log");
     backend::keep_logs(&logs);
@@ -446,6 +454,101 @@ pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     cmd.stdin(Stdio::null()).stdout(out).stderr(err);
     cmd.creation_flags(backend::CREATE_NO_WINDOW);
     cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
+}
+
+/// Where it reads mods: `mods` in its data folder (a folder or a zip per mod of its own kind, and
+/// the programs, `.dll` and `.asi`, loose in it).
+pub fn mods_dir(root: &Path) -> PathBuf {
+    root.join("enginehook").join("data").join("mods")
+}
+
+/// Whether a run keeps achievements: asked for, not a run without mods (`--no-mods` leaves our
+/// file out too), not while it holds the mods off, and what it loads allowed by the owner's rule (`modsx`).
+pub fn achievements_kept(root: &Path, s: &Settings) -> bool {
+    s.display.get("larp_achievements").map(String::as_str) == Some("1")
+        && !crate::modsx::run_off(s)
+        && !mods_held(root)
+        && crate::modsx::achievements_with("enginehook", &crate::modsx::loaded(root, "enginehook", false, false)).0
+}
+
+fn held_file(root: &Path) -> PathBuf {
+    mods_dir(root).join(".enginehook").join("held-off")
+}
+
+/// Whether it holds every mod off: after a run that ended badly it writes `held-off` in
+/// `mods\.enginehook`, and loads none until that file is gone (its `docs/modding.md`).
+pub fn mods_held(root: &Path) -> bool {
+    held_file(root).is_file()
+}
+
+/// Lets it load the mods again: its `held-off` file removed, as its author says to.
+pub fn mods_release(root: &Path) -> Result<(), String> {
+    let f = held_file(root);
+    if f.is_file() {
+        fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+    }
+    Ok(())
+}
+
+/// How far a preparation is, from a line it writes: the step (`textures`, `shaders`, `pipelines`,
+/// the first word) and its count (`<done> / <total>` at the line's end, as its `pipelines` line
+/// has it each second).
+pub fn progress(line: &str) -> Option<(&'static str, u64, u64)> {
+    let line = line.trim();
+    let step = ["textures", "shaders", "pipelines", "prewarm"].into_iter().find(|s| line.strip_prefix(s).is_some_and(|r| r.starts_with(' ')))?;
+    let (before, total) = line.rsplit_once(" / ")?;
+    let total: u64 = total.split_whitespace().next()?.parse().ok()?;
+    let done: u64 = before.rsplit(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
+    (total > 0).then_some((step, done.min(total), total))
+}
+
+/// Prepares the game's textures, shaders and pipelines without the game (`enginehook.exe prewarm
+/// <game exe>`, what its own launcher's « Prepare now » does), each line it writes given to `said`.
+/// `started` is given its process id. The exit code once it has ended (`None` when it was killed:
+/// it says itself that the next one resumes where it left off).
+pub fn prepare(root: &Path, started: impl FnOnce(u32), mut said: impl FnMut(&str)) -> Result<Option<i32>, String> {
+    use std::io::{BufRead, BufReader};
+    let (mut cmd, game) = command(root)?;
+    cmd.arg("prewarm").arg(&game);
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(backend::CREATE_NO_WINDOW);
+    let mut child = cmd.spawn().map_err(|e| format!("Préparation des shaders impossible : {e}"))?;
+    started(child.id());
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let mut readers = Vec::new();
+    if let Some(out) = child.stdout.take() {
+        let tx = tx.clone();
+        readers.push(std::thread::spawn(move || BufReader::new(out).split(b'\n').map_while(Result::ok).for_each(|l| String::from_utf8_lossy(&l).split('\r').for_each(|p| drop(tx.send(p.to_string()))))));
+    }
+    if let Some(err) = child.stderr.take() {
+        let tx = tx.clone();
+        readers.push(std::thread::spawn(move || BufReader::new(err).split(b'\n').map_while(Result::ok).for_each(|l| String::from_utf8_lossy(&l).split('\r').for_each(|p| drop(tx.send(p.to_string()))))));
+    }
+    drop(tx);
+    for line in rx {
+        said(&line);
+    }
+    for r in readers {
+        let _ = r.join();
+    }
+    child.wait().map(|s| s.code()).map_err(|e| format!("Préparation des shaders impossible : {e}"))
+}
+
+fn prepared_file(root: &Path) -> PathBuf {
+    root.join("enginehook").join("prepared.json")
+}
+
+/// Keeps that a preparation of ours ended well, with the engine's version and the cache it filled.
+pub fn prepared_keep(root: &Path, pipelines: u64) {
+    let cache = dir(root).map(|h| cache_dir(&h).to_string_lossy().to_string()).unwrap_or_default();
+    let _ = fs::write(prepared_file(root), json!({"tag": installed(root), "cache": cache, "pipelines": pipelines}).to_string());
+}
+
+/// The last preparation of ours that ended well, while the version installed and the cache read
+/// are still the ones it was made with.
+pub fn prepared(root: &Path) -> Option<Value> {
+    let v: Value = serde_json::from_str(&fs::read_to_string(prepared_file(root)).ok()?).ok()?;
+    let (tag, cache) = (installed(root), cache_dir(&dir(root)?).to_string_lossy().to_string());
+    (!tag.is_empty() && v["tag"] == tag.as_str() && v["cache"] == cache.as_str()).then_some(v)
 }
 
 /// The log the engine itself wrote of a run started at `since` or after
@@ -775,6 +878,64 @@ pub fn set_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Our achievements file is among its mods only when achievements are kept, and never while it holds the mods off.
+    #[test]
+    fn our_file_is_in_its_mods_when_achievements_are_kept() {
+        let root = std::env::temp_dir().join(format!("cta-hook-succes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("enginehook").join("bin")).unwrap();
+        fs::write(root.join("enginehook").join("bin").join(EXE), b"x").unwrap();
+        let new = || Settings { profile: String::new(), framegen: false, safe: false, cpu_path: String::new(), console: "series-x".into(), overrides: Default::default(), display: Default::default() };
+        let (mut on, off) = (new(), new());
+        on.display.insert("larp_achievements".into(), "1".into());
+        assert!(achievements_kept(&root, &on) && !achievements_kept(&root, &off));
+        let ours = mods_dir(&root).join(crate::succes::NAME);
+        assert!(crate::succes::ready_in(&mods_dir(&root), true, &root).unwrap().is_some() && ours.is_file());
+        // Ours is no mod of the player's; a program of theirs the launcher does not know ends them.
+        assert!(achievements_kept(&root, &on));
+        fs::write(mods_dir(&root).join("trainer.asi"), b"x").unwrap();
+        assert!(!achievements_kept(&root, &on));
+        fs::rename(mods_dir(&root).join("trainer.asi"), mods_dir(&root).join("trainer.asi.off")).unwrap();
+        assert!(achievements_kept(&root, &on));
+        // Held off by the engine after a bad end: none kept, until it is let go.
+        fs::create_dir_all(mods_dir(&root).join(".enginehook")).unwrap();
+        fs::write(held_file(&root), b"").unwrap();
+        assert!(mods_held(&root) && !achievements_kept(&root, &on));
+        mods_release(&root).unwrap();
+        assert!(!mods_held(&root) && achievements_kept(&root, &on) && mods_release(&root).is_ok());
+        let mut once = new();
+        once.display.insert("larp_achievements".into(), "1".into());
+        once.display.insert(crate::modsx::RUN_KEY.into(), "off".into());
+        assert!(!achievements_kept(&root, &once));
+        assert!(crate::succes::ready_in(&mods_dir(&root), false, &root).unwrap().is_none() && !ours.exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A preparation's lines: the step and its count where a line gives one.
+    #[test]
+    fn a_preparation_says_how_far_it_is() {
+        assert_eq!(progress("pipelines        120 / 4042"), Some(("pipelines", 120, 4042)));
+        assert_eq!(progress("prewarm          stores: 12 / 57\r"), Some(("prewarm", 12, 57)));
+        assert_eq!(progress("textures         358274 / 358274 records"), Some(("textures", 358274, 358274)));
+        assert_eq!(progress("shaders          9 / 5"), Some(("shaders", 5, 5)));
+        for none in ["pipelines      prepared in 12.0 s", "prewarm        done in 3.1 s (a / b)", "Log: C:\\x / 3", "pipelines 1 / 0", "pipelinesx 1 / 2", ""] {
+            assert_eq!(progress(none), None, "{none}");
+        }
+        // Kept only for the version and the cache it was made with.
+        let root = std::env::temp_dir().join(format!("cta-hook-prepared-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let home = root.join("enginehook");
+        fs::create_dir_all(home.join("bin")).unwrap();
+        fs::write(home.join("bin").join(EXE), b"x").unwrap();
+        fs::write(home.join("engine.txt"), b"enginehook 3.3.0 amd").unwrap();
+        assert!(prepared(&root).is_none());
+        prepared_keep(&root, 4042);
+        assert_eq!(prepared(&root).unwrap()["pipelines"], 4042);
+        fs::write(home.join("engine.txt"), b"enginehook 3.4.0 amd").unwrap();
+        assert!(prepared(&root).is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
 
     /// Its release as its Forgejo describes it: the archive of the variant and the file of sums, on its own addresses only.
     #[test]

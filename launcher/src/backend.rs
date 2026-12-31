@@ -687,6 +687,7 @@ pub fn engine_mods_dir(root: &Path, engine: &str) -> Option<PathBuf> {
         "vodka" => crate::vodka::dir(root).map(|d| d.join("mods")),
         "bogdy" => crate::bogdy::dir(root).map(|_| crate::bogdy::mods_dir(root)),
         "mandy" => crate::mandy::dir(root).map(|_| crate::mandy::mods_dir(root)),
+        "enginehook" => crate::enginehook::dir(root).map(|_| crate::enginehook::mods_dir(root)),
         _ => None,
     }
 }
@@ -697,7 +698,7 @@ const BOGDY_HOST: &str = "vicehook.dll";
 
 /// The mods of the other engines installed, each by its word, listed as Larp's are.
 pub fn other_mods(root: &Path) -> BTreeMap<&'static str, Vec<(String, bool)>> {
-    ["vodka", "bogdy", "mandy"]
+    ["vodka", "bogdy", "mandy", "enginehook"]
         .into_iter()
         .filter_map(|e| Some((e, mods_in(&engine_mods_dir(root, e)?).into_iter().filter(|(n, _)| e != "bogdy" || !n.eq_ignore_ascii_case(BOGDY_HOST)).collect())))
         .collect()
@@ -758,7 +759,7 @@ fn no_achievements_with_a_mod_loaded() {
 /// notes; a file is not run.
 pub fn mods_about(root: &Path) -> BTreeMap<String, serde_json::Value> {
     let mut all = mods_about_in(&mods_dir(root));
-    for engine in ["vodka", "bogdy", "mandy"] {
+    for engine in ["vodka", "bogdy", "mandy", "enginehook"] {
         if let Some(dir) = engine_mods_dir(root, engine) {
             all.extend(mods_about_in(&dir).into_iter().map(|(name, about)| (format!("{engine}/{name}"), about)));
         }

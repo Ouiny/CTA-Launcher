@@ -50,7 +50,7 @@ for(const lang of ["fr","en","es"]){
   ok(c._f[0][2].textContent==="3.3.0"&&!c.classList.contains("off")&&!c.classList.contains("up"),lang+" installed, its version "+c._f[0][2].textContent);
   ok(c._var.textContent.includes("AMD")&&c._var.textContent.includes("F:\\VI")&&/162/.test(c._var.textContent),lang+" its variant and its cache "+c._var.textContent);
   ok(c._hintt.textContent===R(`T("xpH_enginehook")`),lang+" its hint");
-  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehinst",false],["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehinst","ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
+  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehinst",false],["ehwarm",false],["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehinst","ehwarm","ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
   ok(R(`xsEngItems("enginehook").find(x=>x.id==="ehrm").bad`)===true,lang+" its removal apart");
   // Chosen: the page wears its green identity, and Play starts with it.
   R(`engChoose("enginehook")`);ok(eng()==="enginehook"&&ids["echip-t"].textContent==="EngineHook"&&ids["ew-now"].textContent==="HOOK",lang+" chosen: its identity "+eng()+" "+ids["ew-now"].textContent);
@@ -75,7 +75,7 @@ for(const lang of ["fr","en","es"]){
   if(lang!=="fr")for(const m of FR){const lit=m.replace(/\{[^}]*\}/g,"X");ok(R(`said(${J(lit)})`)!==lit,lang+" not said: "+lit);}
 }
 ok(/\[data-engine="enginehook"\]\{--e-night:/.test(html)&&/\/\* lot enginehook \*\//.test(html),"identity block enginehook");
-ok(R(`ETHEMES.includes("enginehook")&&EACTS.enginehook.length===4&&DETE.includes("enginehook")&&vname("enginehook")==="EngineHook"`),"in the engine lists");
+ok(R(`ETHEMES.includes("enginehook")&&EACTS.enginehook.length===6&&DETE.includes("enginehook")&&vname("enginehook")==="EngineHook"`),"in the engine lists");
 // Its options in Réglages: its own texts and value words, each placed in a group, the launcher's lines that are other engines' left out;
 // a change posted as any engine's option. Its keys in Touches: its own actions by family, a key moved within one place only.
 const ITEMS=[{key:"internal_resolution",section:"picture",label:"Internal resolution",about:"",values:["1080p","1440p","2160p","2880p"],value:"1440p",when:"reset"},
@@ -172,6 +172,41 @@ for(const lang of ["fr","en","es"]){
   clear();R(`askNav("left");askNav("a")`);ok(last().cmd==="enginehook_install",lang+" downloaded on a yes "+J(last()));host({type:"enginehook_done",tag:"3.4.0"});
   ok(R(`xwEngs().includes("enginehook")&&T("eWhoEnginehook")!=="eWhoEnginehook"`),lang+" in the first-start window's engines");
   host({type:"storage",engine:0,vodka:null,bogdy:null,bogdy_cache:null,mandy:null,mandy_cache:null,items:[],free:1});host({type:"saves",there:false,current:{containers:[],size:0,modified:0,print:""},backups:[],engines:{}});host(E());
+}
+// Lot 4. Its preparation: asked first when nothing is ready (long, large), started at once otherwise; its step and count said; stopped; its end said.
+for(const lang of ["fr","en","es"]){
+  host({type:"init",settings:{console:"series-x",display:{lang,engine_run:"enginehook"},overrides:{}},root:"C:\\g",running:false});
+  host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd"})}));goEng();
+  const card=()=>R(`engList().find(e=>e.id==="enginehook")`);
+  ok(card().shaders&&!card().shaders.ok&&R(erow("ehwarm")+".val()")===R(`T("vwNever")`),lang+" nothing ready: to prepare");
+  clear();R(erow("ehwarm")+".act()");ok(R("!!ASK")&&ids["a-text"].textContent===R(`T("hwAsk","enginehook\\\\cache")`)&&!sent.some(m=>m.cmd==="enginehook_warm"),lang+" its first preparation asked "+ids["a-text"].textContent);
+  R(`askNav("left");askNav("a")`);ok(last().cmd==="enginehook_warm"&&R("WARMING&&HWARM")&&R(`xpWarming()`)==="enginehook",lang+" started "+J(last()));
+  host({type:"enginehook_warm_progress",step:"textures",done:1200,of:358274});
+  ok(R(erow("ehwarm")+".val()").startsWith(R(`T("hw_textures")`)+" · ")&&/358/.test(R(erow("ehwarm")+".val()"))&&card().busy===R(`T("mwRun")`),lang+" its step and count "+R(erow("ehwarm")+".val()"));
+  clear();R(`xpWarmStop()`);ok(last().cmd==="vodka_warm_stop",lang+" stopped as the others' "+J(last()));
+  host({type:"enginehook_warm_done",code:null,error:null,stopped:true});ok(!R("WARMING||HWARM")&&ids.status.textContent===R(`T("bwStopped")`),lang+" stopped, said");
+  R(erow("ehwarm")+`.act();askNav("left");askNav("a")`);host({type:"enginehook_warm_done",code:1,error:null,stopped:false});ok(ids.status.textContent===R(`T("hwFail",1)`),lang+" a failure said "+ids.status.textContent);
+  // Ready (a preparation of ours, or the cache of the folder it came from): no question, and said ready.
+  host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd",prepared:{tag:"3.3.0",pipelines:4042}})}));
+  ok(card().shaders.ok&&card().shaders.n===4042&&R(erow("ehwarm")+".val()")===R(`T("eShOk")`),lang+" prepared: ready");
+  host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd",cache:{path:"F:\\VI",size:173307007293}})}));
+  ok(card().shaders.ok&&R(`warmEng()`)==="enginehook"&&R(`warmRow().val()`)===R(`T("eShOk")`),lang+" its cache taken with it: ready, also on Jouer's line");
+  clear();R(`startWarm()`);ok(!R("!!ASK")&&last().cmd==="enginehook_warm",lang+" started at once from Jouer "+J(last()));
+  host({type:"enginehook_warm_done",code:0,error:null,stopped:false});ok(ids.status.textContent===R(`T("hwDone")`)&&!R("WARMING"),lang+" done, said");
+  host(E());
+}
+// Its mods: among the Mods page's engines; held off by itself after a bad end, said on its card and let go on a yes only.
+for(const lang of ["fr","en","es"]){
+  host({type:"init",settings:{console:"series-x",display:{lang},overrides:{}},root:"C:\\g",running:false});
+  host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd"})}));goEng();
+  ok(R(`XMENG.includes("enginehook")&&modEngs().includes("enginehook")`),lang+" its mods among the engines'");
+  ok(!R(`engList().find(e=>e.id==="enginehook").warn`)&&!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="ehmods")`),lang+" nothing held: nothing said");
+  host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd",mods_held:true})}));goEng();
+  ok(R(`engList().find(e=>e.id==="enginehook").warn`)===R(`T("hHeld")`)&&R(erow("ehmods")+".val()")===R(`T("hHeld")`),lang+" held: said on its card and its line");
+  clear();R(erow("ehmods")+".act()");ok(R("!!ASK")&&ids["a-text"].textContent===R(`T("hHeldAsk")`)&&!sent.some(m=>m.cmd==="enginehook_mods_release"),lang+" asked first");
+  R(`askNav("b")`);ok(!sent.some(m=>m.cmd==="enginehook_mods_release"),lang+" a no leaves them held");
+  R(erow("ehmods")+`.act();askNav("left");askNav("a")`);ok(sent.some(m=>m.cmd==="enginehook_mods_release")&&ids.status.textContent===R(`T("hHeldDone")`),lang+" let go on a yes "+ids.status.textContent);
+  host(E());
 }
 // The Rust keys file's messages too.
 {const s2=fs.readFileSync(path.join(process.argv[2]||path.join(__dirname,"..","src"),"enginehook_keys.rs"),"utf8").split("#[cfg(test)]")[0];

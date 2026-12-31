@@ -2402,7 +2402,7 @@ function pickGame(){SND.pick();setStatus("gdirPicking");post("pick_game");}
 function homeRows(){const r=[];
   if(WARMING)r.push({id:"min",icon:"min",label:()=>T("wMin"),sub:()=>T("wMinSub"),act:mini,bar:()=>VWARM?(VWP[1]?VWP[0]/VWP[1]:0):WM[1]?WM[0]/WM[1]:0,
       head:()=>VWARM?[T("vwRun"),VWP[1]?T("warmCount",num(VWP[0]),num(VWP[1]),Math.floor(VWP[0]*100/VWP[1])):VWL||T("warmStart")]:[T(BWARM?"bwRun":"warmRun"),WM[1]?T("warmCount",num(WM[0]),num(WM[1]),Math.floor(WM[0]*100/WM[1])):WM[0]?T("warmMade",num(WM[0])):T(ENG.preload?"warmPreload":"warmStart")]},
-    {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:()=>BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop()});
+    {id:"wstop",icon:"stop",label:()=>T("warmStop"),sub:()=>T("wStopSub"),act:()=>HWARM?hwarmStop():BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop()});
   if(!ENG.installed&&!eOffer()){if(!engIds().length)r.push({id:"vinst",main:true,icon:"folder",off:()=>!!VST,label:()=>T(VST||"vodInstall"),sub:()=>T("vodInstallSub"),act:vodInstall,head:()=>[T("engMissing"),T("engMissingAny")]});}
   else if(!ENG.installed&&!engIds().length)r.push({id:"einst",main:true,icon:"folder",off:()=>!!EST,label:()=>T(EST||"engInstall"),sub:()=>T("engInstallSub",eName(esrc()))+(eHasFork()&&eCard()==="city-arc"?" · "+T("engArcShort"):""),
     act:()=>{if(EST)return SND.no();SND.pick();EST="engDl";S.display.larp_source=eHasFork()?eFork():eCard();post("engine_update",{source:S.display.larp_source});rebuild();},head:()=>[T("engMissing"),T("engMissingSub")]});
@@ -2422,7 +2422,7 @@ function homeRows(){const r=[];
   if(!LATER&&!WARMING&&!RUN&&vNeed())r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,head:()=>[T("vwNeed"),T("vwNeedSub")]},
     {id:"wlater",icon:"later",label:()=>T("wLater"),sub:()=>T("wLaterSub"),act:()=>{SND.back();LATER=true;rebuild();}});
   // Larp's count of shaders left, proposed only when Larp may start the game (named when the engine is asked at each start).
-  if(PROPOSE&&!LATER&&!WARMING&&!RUN&&!["vodka","bogdy","mandy"].includes(warmEng()))r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,
+  if(PROPOSE&&!LATER&&!WARMING&&!RUN&&!["vodka","bogdy","mandy","enginehook"].includes(warmEng()))r.push({id:"wnow",icon:"warm",label:()=>T("wNow"),sub:()=>T("wNowSub"),act:startWarm,
       head:()=>[T("wPropose",num(PROPOSE[0]))+(warmEng()?"":" · Larp"),T("wProposeSub")]},
     {id:"wlater",icon:"later",label:()=>T("wLater"),sub:()=>T("wLaterSub"),act:()=>{SND.back();LATER=true;rebuild();}});
   if(RECASK&&!RUN&&!WARMING&&recTodo().length)r.push({id:"recnow",icon:"sliders",label:()=>T("recNow"),sub:()=>T("recNowSub"),act:recApply,head:()=>[T("recPropose"),recList()]},
@@ -2444,7 +2444,7 @@ function engStep(d){if(!manyEng()||RUN)return SND.no();const o=[""].concat(engId
   S.display.engine_run=o[(i+d+o.length)%o.length];post("save");SND.move();draw();}
 // The home screen's state: its key and the colour of its dot (none: ready or running, warn: something to do first, off: cannot start).
 function homeState(){if(RUN)return ["hsRun",""];if(!engIds().length)return ["hsNoEngine","off"];if(GAME&&!GAME.ok)return ["hsNoGame","off"];
-  if(WARMING)return ["hsWarm","warn"];if(PROPOSE&&!["vodka","bogdy","mandy"].includes(warmEng()))return ["hsShaders","warn"];if(vNeed())return ["vwNeed","warn"];
+  if(WARMING)return ["hsWarm","warn"];if(PROPOSE&&!["vodka","bogdy","mandy","enginehook"].includes(warmEng()))return ["hsShaders","warn"];if(vNeed())return ["vwNeed","warn"];
   {const c=engChosen();if(SELF.newer||SELF.done||(ENG.installed&&(!c||c==="larp")&&LATEST&&!LATEST.error&&!eSame())||(vod().installed&&(!c||c==="vodka")&&vNew()))return ["hsUpdate","warn"];}return ["hsReady",""];}
 // The three cards of the "what's new" panel: the first three points of the version's notes, each its title (before the
 // first colon) over the rest.
@@ -4406,7 +4406,7 @@ ERRS.push(["Aucun moteur précédent n'est gardé.","No engine from before is ke
   ["Aucun journal à mettre dans le rapport.","No log to put in the report.","Ningún registro que poner en el informe."],["Capture non faite : ","Capture not made: ","Captura no hecha: "],["Succès non remis à zéro : le jeu tourne.","Achievements not started over: the game is running.","Logros no reiniciados: el juego está en marcha."],["Succès non remis à zéro : ","Achievements not started over: ","Logros no reiniciados: "],["Carte non dessinée : ","Card not drawn: ","Tarjeta no dibujada: "],["Capture introuvable : ","Capture not found: ","Captura no encontrada: "]);
 // What a mod's file says of itself, after its line's own text.
 let MODABOUT={};
-const modEngs=()=>["vodka","bogdy","mandy"].filter(e=>OMODS[e]||(e==="vodka"?vod().installed:!!(ENG[e]&&ENG[e].installed))),
+const modEngs=()=>["vodka","bogdy","mandy","enginehook"].filter(e=>OMODS[e]||(e==="vodka"?vod().installed:!!(ENG[e]&&ENG[e].installed))),
 // A mod by its row's key: its name (Larp's) or `<engine>/<name>` (another engine's).
 modGet=k=>{const i=k.indexOf("/");return (i<0?MODS:OMODS[k.slice(0,i)]||[]).find(x=>x[0]===(i<0?k:k.slice(i+1)));},
 bmNote=k=>/^bogdy\/bogdymenu\.asi$/i.test(k)?T("modAboutBM")+"\n\n":"",
@@ -4548,19 +4548,20 @@ let VWARM="",VWL="",VWGOT=false,VRMB=false,WPICK="",VWP=[0,0];
 const VWMODES=["full","balanced","fast"],vwMode=()=>VWMODES.includes(S.display.vodka_prep)?S.display.vodka_prep:"full",
   // Vodka will run the game and holds no preparation made by its installed version.
   vNeed=()=>warmEng()==="vodka"&&!vod().prepared,vCount=()=>VWP[1]?num(VWP[0])+" / "+num(VWP[1]):"",
-  engOk=e=>e==="larp"?!!ENG.installed:e==="vodka"?!!vod().installed:e==="bogdy"||e==="mandy"?!!(ENG[e]&&ENG[e].installed):false,
-  warmEng=()=>[WPICK,PLAYENG,S&&S.display.engine_run].find(engOk)||(engIds().length===1&&["bogdy","mandy"].includes(engIds()[0])?engIds()[0]:vod().installed&&!ENG.installed?"vodka":ENG.installed&&vod().installed?"":"larp");
+  engOk=e=>e==="larp"?!!ENG.installed:e==="vodka"?!!vod().installed:e==="bogdy"||e==="mandy"||e==="enginehook"?!!(ENG[e]&&ENG[e].installed):false,
+  warmEng=()=>[WPICK,PLAYENG,S&&S.display.engine_run].find(engOk)||(engIds().length===1&&["bogdy","mandy","enginehook"].includes(engIds()[0])?engIds()[0]:vod().installed&&!ENG.installed?"vodka":ENG.installed&&vod().installed?"":"larp");
 // The line of Réglages, Moteurs: Larp's warm-up started at once, Vodka's by its mode (the remembered one, else full, preselected).
 function warmRow(){const e=warmEng(),name=()=>bothEngines()&&warmEng()?" · "+vname(warmEng()):"";
   const base={id:"warm",grp:bothEngines()?"grpRun":"",label:()=>T(WARMING?"warmStop":"warm")+name(),isSet:()=>WARMING,
-    about:()=>warmEng()==="mandy"?T("mwAbout"):warmEng()==="bogdy"?T("bwAbout"):warmEng()==="vodka"?T("vwAbout"):warmEng()?T("warmAbout"):T("warmAboutAsk")};
+    about:()=>warmEng()==="enginehook"?T("hwAbout"):warmEng()==="mandy"?T("mwAbout"):warmEng()==="bogdy"?T("bwAbout"):warmEng()==="vodka"?T("vwAbout"):warmEng()?T("warmAbout"):T("warmAboutAsk")};
   if(e==="bogdy"&&!WARMING)return Object.assign(base,{val:()=>ENG.bogdy.prepared?T("eShOk"):T("vwNever"),act:bwarmGo});
   if(e==="mandy"&&!WARMING)return Object.assign(base,{val:()=>ENG.mandy.prepared?T("eShOk"):T("vwNever"),act:mwarmGo});
-  if(WARMING)return Object.assign(base,{val:()=>VWARM?(vCount()||VWL||"…"):WM[1]?num(WM[0])+" / "+num(WM[1]):WM[0]?num(WM[0]):"…",act:()=>BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop()});
+  if(e==="enginehook"&&!WARMING)return Object.assign(base,{val:()=>hReady()?T("eShOk"):T("vwNever"),act:hwarmGo});
+  if(WARMING)return Object.assign(base,{val:()=>VWARM?(vCount()||VWL||"…"):WM[1]?num(WM[0])+" / "+num(WM[1]):WM[0]?num(WM[0]):"…",act:()=>HWARM?hwarmStop():BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop()});
   if(e==="vodka")return Object.assign(base,{val:()=>T("vw_"+vwMode())+" · "+(vod().prepared?(vod().prepared.mode==="imported"?T("eShOk"):T("vwOk",num(vod().prepared.shaders))):T("vwNever")),opts:()=>VWMODES.map(m=>[m,T("vw_"+m),T("vw_"+m+"Sub"),false,m==="full"?T("vwRec"):""]),get:vwMode,set:v=>vwarmGo(v)});
   return Object.assign(base,{val:()=>e==="larp"&&!ENG.warm?T("warmNo"):T("warmGo"),act:startWarm});}
 // A warm-up asked from anywhere: the engine asked first when it is asked at each start; Vodka's modes opened on its line.
-function startWarm(){if(RUN)return SND.no();if(WARMING)return busyNo();const e=warmEng();if(e==="larp")return warmGo();if(e==="vodka")return vwarmOpen();if(e==="bogdy")return bwarmGo();if(e==="mandy")return mwarmGo();
+function startWarm(){if(RUN)return SND.no();if(WARMING)return busyNo();const e=warmEng();if(e==="larp")return warmGo();if(e==="vodka")return vwarmOpen();if(e==="bogdy")return bwarmGo();if(e==="mandy")return mwarmGo();if(e==="enginehook")return hwarmGo();
   ask(T("engPick"),T("vwWhich"),"Vodka",()=>{WPICK="vodka";vwarmOpen();},"Larp",()=>{WPICK="larp";rebuild();warmGo();});}
 function vwarmOpen(){rebuild();const i=SECS.findIndex(s=>s.id==="eng");if(i<0)return SND.no();sec=i;zone="list";rcur=Math.max(0,SECS[i].rows.findIndex(r=>r.id==="warm"));draw();enter();}
 function vwarmGo(m){if(VST||EST||VRTBUSY||VRMB)return SND.no();if(RUN||WARMING)return busyNo();
@@ -6073,8 +6074,8 @@ let XPRET="",XPLAST="";
 // Larp's button asks the warm-up our fork alone has: greyed with the original engine, said why, as the line it replaces.
 FORKONLY["em:larp"]=()=>xpMain("larp").w==="fork";
 // The engine whose shaders are being prepared ("" when none).
-function xpWarming(){return !WARMING?"":BWARM?"bogdy":MWARM?"mandy":VWARM?"vodka":"larp";}
-function xpWarmStop(){return BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop();}
+function xpWarming(){return !WARMING?"":HWARM?"enginehook":BWARM?"bogdy":MWARM?"mandy":VWARM?"vodka":"larp";}
+function xpWarmStop(){return HWARM?hwarmStop():BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop();}
 // An update's size when its release gives it.
 function xpUpdSize(id){const l=({larp:typeof LATEST!=="undefined"?LATEST:null,vodka:VLATEST,bogdy:BLATEST,mandy:MLATEST,enginehook:HLATEST})[id];return l&&!l.error&&l.size>0?fsize(l.size):"";}
 // A card's one button: what its engine's state asks (being prepared, busy, to install, to update, its shaders to prepare), else its options.
@@ -6090,7 +6091,7 @@ function xpMain(id){const e=engList().find(x=>x.id===id);if(!e)return {t:"",k:"q
 function xpWarm(id){if(RUN)return SND.no();if(WARMING)return busyNo();
   if(id==="larp"){WPICK="larp";return warmGo();}
   if(id==="vodka")return xsShow("acts",{title:T("warm"),sub:"Vodka",items:VWMODES.map(m=>({id:"xp_vw:"+m,label:()=>T("vw_"+m),val:()=>m==="full"?T("vwRec"):"",act:()=>vwarmGo(m)}))});
-  if(id==="bogdy")return bwarmGo();if(id==="mandy")return mwarmGo();return SND.no();}
+  if(id==="bogdy")return bwarmGo();if(id==="mandy")return mwarmGo();if(id==="enginehook")return hwarmGo();return SND.no();}
 function xpActsOf(id){const items=xsEngItems(id);if(!items.length)return SND.no();xsShow("acts",{title:engName(id),sub:"",items});}
 // The shaders of an engine, in words.
 function xpShTxt(e){if(!e.installed||!e.shaders)return ["—",""];if(e.shaders.ok)return [T("xpShOk"),"ok"];
@@ -6169,7 +6170,7 @@ function xpEngFill(s){const L=engList(),ch=engChosen(),r=s.rows[rcur]||{},foc=zo
 // ===== Mods =====
 // MX: the launcher's view of every engine's mods (modsx_list); XMB: the mod whose change is under way.
 let MX=null,XMB="";
-const XMENG=["larp","vodka","bogdy","mandy"],XMLOAD={vicehook:"ViceHook",vise:"VISE",windows:"Windows"};
+const XMENG=["larp","vodka","bogdy","mandy","enginehook"],XMLOAD={vicehook:"ViceHook",vise:"VISE",windows:"Windows"};
 const xmGet=id=>MX&&Array.isArray(MX.mods)?MX.mods.find(m=>m.id===id)||null:null,
   xmName=id=>{const m=xmGet(id);return m?m.name:String(id||"").replace(/^file:/,"");},
   xmMods=()=>MX&&Array.isArray(MX.mods)?MX.mods.filter(m=>m.kind!=="loader"):[],
@@ -8544,7 +8545,7 @@ Object.assign(I18N.es,{nmT:"Tu apodo",nmType:"Es el nombre que los demás ven en
 // EngineHook, the fifth engine: its card on the Engines page in its green identity, taken from where it already is on this PC
 // (lot m-detect: no download of it yet), another version taken the same way, its removal. Its options, keys, saves and sizes
 // have no page yet. HRMB: its removal under way.
-var HRMB=false,HLATEST=null,HST="",HPCT=0,HCHK=false;
+var HRMB=false,HLATEST=null,HST="",HPCT=0,HCHK=false,HWARM=false,HWSTEP="";
 const hok=()=>ENG.enginehook||null;
 ETHEMES.push("enginehook");EWHO.enginehook="eWhoHook";DETE.push("enginehook");
 XPSTR.enginehook=["xpS_enginehook1","xpS_enginehook2"];
@@ -8557,18 +8558,20 @@ ERRS.push(["Ce dossier ne contient pas EngineHook (enginehook.exe).", "This fold
 {const f=engList;engList=function(){const L=f(),h=hok();if(!h)return L;const hl=HLATEST&&!HLATEST.error?HLATEST.tag||"":"",at=L.findIndex(e=>e.extra),c=h.cache&&h.cache.path?T("hCache",String(h.cache.path),fsize(h.cache.size||0)):"";
   const v=h.variant?T("hVar",h.variant==="standard"?"standard":h.variant==="intel"?"Intel":h.variant.toUpperCase()):"";
   L.splice(at<0?L.length:at,0,{id:"enginehook",name:"EngineHook",word:"HOOK",installed:!!h.installed,tag:h.installed?h.tag||"":"",latest:hl,isNew:!!h.installed&&!!hl&&!!HLATEST.newer,checking:!HLATEST,
-    busy:HST?hStep():HRMB?T("vrmBusy"):"",variant:h.installed?[v,c].filter(Boolean).join(" · "):"",shaders:null,warn:""});return L;};}
+    busy:HST?hStep():HRMB?T("vrmBusy"):HWARM?T("mwRun"):"",variant:h.installed?[v,c].filter(Boolean).join(" · "):"",shaders:!h.installed?null:hReady()?{ok:true,n:h.prepared&&h.prepared.pipelines||0}:{ok:false,n:0},warn:h.mods_held?T("hHeld"):""});return L;};}
 {const f=engAbout;engAbout=function(id){return id==="enginehook"?T("hookAbout"):f(id);};}
 // Not installed: looked for on this PC, its folder shown when it is found nowhere.
 function hTake(){if(!hok()||engBusy())return SND.no();if(RUN||WARMING)return busyNo();return engWant("enginehook",hInstall);}
 {const f=engCardAct;engCardAct=function(id){if(id!=="enginehook")return f(id);const h=hok();if(!h)return SND.no();if(h.installed)return f(id);return hTake();};}
 function hRemove(){if(engBusy())return SND.no();if(RUN||WARMING)return busyNo();const go=k=>{SND.pick();HRMB=true;post("enginehook_remove",{keep_saves:k});draw();};
   ask(T("hRemove"),T("hRmAsk"),T("hRemove"),()=>{const h=hok();if(h&&h.saves)return ask(T("bKeepT"),T("hKeepX"),T("hKeep"),()=>go(true),T("bNoKeep"),()=>go(false),0);go(false);});}
-EACTS.enginehook=["ech:enginehook","ehinst","ehtake","ehrm"];ESETS.enginehook=[];
+EACTS.enginehook=["ech:enginehook","ehinst","ehwarm","ehmods","ehtake","ehrm"];ESETS.enginehook=[];
 {const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="eng"),h=hok();if(!s||!h||!h.installed)return a;
   const e1=()=>engList().find(x=>x.id==="enginehook")||{};
   s.rows.push({id:"ehinst",label:()=>HST?hStep():T("eUpdBtn"),about:T("hUpdAbout"),isSet:()=>!!e1().isNew,
     val:()=>{const x=e1();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.latest?T("eUpToDate"):x.tag;},act:hInstall});
+  s.rows.push({id:"ehwarm",label:()=>T(HWARM?"warmStop":"warm"),about:T("hwAbout"),isSet:()=>HWARM,val:()=>HWARM?hwSay():hReady()?T("eShOk"):T("vwNever"),act:()=>HWARM?hwarmStop():hwarmGo()});
+  if(h.mods_held)s.rows.push({id:"ehmods",label:T("hHeldBtn"),about:T("hHeldAbout"),val:()=>T("hHeld"),act:hHeldGo});
   s.rows.push({id:"ehtake",label:T("hTake"),about:T("hTakeAbout"),val:()=>"",act:hTake},{id:"ehrm",label:T("hRemove"),about:T("hRmAsk"),val:()=>HRMB?T("vrmBusy"):"",act:hRemove});return a;};}
 {const h0=window.host;window.host=m=>{h0(m);
   if(m.type==="enginehook_removed"){HRMB=false;STK=null;$("status").textContent=m.error?said(m.error):T(m.kept?"hRmDoneKept":"hRmDone");m.error?SND.no():SND.pick();post("storage");rebuild();}
@@ -8640,6 +8643,23 @@ function hInstall(){const h=hok();if(!h||engBusy())return SND.no();if(RUN||WARMI
   if(m.type==="enginehook_done"){HST="";STK=null;$("status").textContent=m.error?said(m.error):m.tag?T("hDone",m.tag):T("hDoneAny");m.error?SND.no():SND.pick();HLATEST=null;post("enginehook_check");
     post("saves");post("storage");post("settings_engine",{engine:S&&S.display?S.display.engine_run||"":""});post("larp_bindings");rebuild();}
   if(m.type==="error"&&HST){HST="";draw();}};}
+// lot enginehook: its preparation ahead of a run (`enginehook.exe prewarm`), its step and count said as it goes, held and stopped
+// as the others' are. Ready: a preparation of ours that ended well, or the filled cache of the folder it was taken from.
+Object.assign(I18N.fr,{"hwAbout":"Prépare les textures, les shaders et les pipelines du jeu pour EngineHook sans lancer le jeu, comme le « Prepare now » de son propre launcher. La première fois, il convertit les textures du jeu : c'est long (une demi-heure ou plus) et son cache prend plusieurs dizaines de Go. Arrêtée, la préparation reprend où elle en était.","hwAsk":"EngineHook va convertir les textures du jeu, puis préparer ses shaders et ses pipelines. La première fois, compte une demi-heure ou plus et plusieurs dizaines de Go dans son cache ({0}). Tu peux arrêter : la suite reprendra où elle en était.","hwGo":"Préparer","hw_textures":"Textures","hw_shaders":"Shaders","hw_pipelines":"Pipelines","hw_prewarm":"Préparation","hwDone":"EngineHook est prêt.","hwFail":"La préparation d'EngineHook s'est arrêtée (code {0}). Son journal est dans enginehook\\data\\logs."});Object.assign(I18N.en,{"hwAbout":"Prepares the game's textures, shaders and pipelines for EngineHook without starting the game, as its own launcher's “Prepare now” does. The first time, it converts the game's textures: this is long (half an hour or more) and its cache takes several tens of GB. Stopped, the preparation resumes where it was.","hwAsk":"EngineHook will convert the game's textures, then prepare its shaders and pipelines. The first time, allow half an hour or more and several tens of GB in its cache ({0}). You can stop: it will resume where it was.","hwGo":"Prepare","hw_textures":"Textures","hw_shaders":"Shaders","hw_pipelines":"Pipelines","hw_prewarm":"Preparation","hwDone":"EngineHook is ready.","hwFail":"EngineHook's preparation stopped (code {0}). Its log is in enginehook\\data\\logs."});Object.assign(I18N.es,{"hwAbout":"Prepara las texturas, los shaders y los pipelines del juego para EngineHook sin iniciar el juego, como el «Prepare now» de su propio launcher. La primera vez convierte las texturas del juego: es largo (media hora o más) y su caché ocupa varias decenas de GB. Si se detiene, la preparación continúa donde estaba.","hwAsk":"EngineHook va a convertir las texturas del juego y luego preparar sus shaders y pipelines. La primera vez, cuenta con media hora o más y varias decenas de GB en su caché ({0}). Puedes detenerla: continuará donde estaba.","hwGo":"Preparar","hw_textures":"Texturas","hw_shaders":"Shaders","hw_pipelines":"Pipelines","hw_prewarm":"Preparación","hwDone":"EngineHook está listo.","hwFail":"La preparación de EngineHook se detuvo (código {0}). Su registro está en enginehook\\data\\logs."});
+function hReady(){const h=hok();return !!h&&(!!h.prepared||!!(h.cache&&h.cache.size>1073741824));}
+function hwSay(){const s=HWSTEP?T("hw_"+HWSTEP):"";return WM[1]?(s?s+" · ":"")+num(WM[0])+" / "+num(WM[1]):s||"…";}
+function hwarmGo(){const h=hok();if(!h||!h.installed||engBusy())return SND.no();if(RUN)return SND.no();if(WARMING)return busyNo();
+  const go=()=>{SND.pick();WARMING=true;HWARM=true;HWSTEP="";WM=[0,0];PROPOSE=null;setStatus("");post("enginehook_warm");if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();};
+  if(hReady())return go();ask(T("warm")+" · EngineHook",T("hwAsk",h.cache&&h.cache.path?String(h.cache.path):"enginehook\\cache"),T("hwGo"),go);}
+function hwarmStop(){SND.back();post("vodka_warm_stop");}
+{const h0=window.host;window.host=m=>{h0(m);
+  if(m.type==="enginehook_warm_progress"){HWSTEP=String(m.step||"");WM=[m.done|0,m.of|0];draw();}
+  if(m.type==="enginehook_warm_done"){HWARM=false;WARMING=false;HWSTEP="";STK=null;$("status").textContent=m.error?said(m.error):m.stopped?T("bwStopped"):m.code===0?T("hwDone"):T("hwFail",m.code==null?"?":m.code);
+    m.error||(!m.stopped&&m.code!==0)?SND.no():SND.pick();if(SECS[sec]&&SECS[sec].id==="home")rcur=0;rebuild();post("storage");}
+  if(m.type==="error"&&HWARM&&!WM[1]){HWARM=false;WARMING=false;rebuild();}};}
+// lot enginehook: its mods held off by itself after a bad end (its `held-off` file), said on its card and let go on a yes.
+Object.assign(I18N.fr,{"hHeld":"Mods coupés par EngineHook après un arrêt anormal","hHeldBtn":"Réactiver les mods","hHeldAbout":"Après une partie qui s'est mal terminée, EngineHook ne charge plus aucun mod, ni notre fichier des succès, tant qu'on ne le lui redemande pas. Ce bouton le lui redemande pour la prochaine partie.","hHeldAsk":"EngineHook a coupé tous les mods après un arrêt anormal. Les réactiver pour la prochaine partie ? Si un mod est en cause, coupe-le d'abord dans la page Mods.","hHeldDone":"EngineHook chargera de nouveau les mods."});Object.assign(I18N.en,{"hHeld":"Mods held off by EngineHook after an abnormal end","hHeldBtn":"Turn mods back on","hHeldAbout":"After a game that ended badly, EngineHook loads no mod at all, nor our achievements file, until it is asked to again. This button asks it to, for the next game.","hHeldAsk":"EngineHook has held every mod off after an abnormal end. Turn them back on for the next game? If a mod is the cause, turn it off first in the Mods page.","hHeldDone":"EngineHook will load mods again."});Object.assign(I18N.es,{"hHeld":"Mods desactivados por EngineHook tras un cierre anormal","hHeldBtn":"Reactivar los mods","hHeldAbout":"Tras una partida que terminó mal, EngineHook no carga ningún mod, ni nuestro archivo de logros, hasta que se le vuelva a pedir. Este botón se lo pide para la próxima partida.","hHeldAsk":"EngineHook ha desactivado todos los mods tras un cierre anormal. ¿Reactivarlos para la próxima partida? Si un mod es la causa, desactívalo antes en la página Mods.","hHeldDone":"EngineHook volverá a cargar los mods."});
+function hHeldGo(){const h=hok();if(!h||!h.mods_held||RUN||engBusy())return SND.no();ask(T("hHeldBtn"),T("hHeldAsk"),T("hHeldBtn"),()=>{SND.pick();post("enginehook_mods_release");setStatus("hHeldDone");post("modsx");});}
 /* end lot enginehook */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>

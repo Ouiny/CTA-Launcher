@@ -382,7 +382,7 @@ fn engine_info(root: &Path) -> Value {
         // Mandy, the fourth engine. The engines already on this PC are told apart (`detect`).
         "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root)},
         // EngineHook, the fifth engine: taken from a folder of this PC, in the variant that folder holds.
-        "enginehook": {"installed": enginehook::dir(root).is_some(), "tag": enginehook::installed(root), "variant": enginehook::variant(root), "saves": saves::held(root, "enginehook"),
+        "enginehook": {"installed": enginehook::dir(root).is_some(), "tag": enginehook::installed(root), "variant": enginehook::variant(root), "saves": saves::held(root, "enginehook"), "prepared": enginehook::prepared(root), "mods_held": enginehook::mods_held(root),
             "cache": enginehook::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}))}})
 }
 
@@ -1031,7 +1031,6 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, engine_info(&root));
             });
         }
-        // EngineHook, the fifth engine: its removal (it is taken from this PC by `engine_import`).
         // EngineHook's newest release (the variant installed, else the one for this PC's card), its
         // install or update on the player's click from its own Forgejo, as Mandy's.
         "enginehook_check" => {
@@ -1061,6 +1060,50 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 send(&proxy, engine_info(&root));
             });
         }
+        // Its textures, shaders and pipelines prepared ahead of a run (`enginehook.exe prewarm`), its step and
+        // count told as it goes; held and stopped as Vodka's is (`vodka_warm_stop`).
+        "enginehook_warm" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let (mut pipelines, mut last) = (0, (String::new(), u64::MAX));
+                discord::warming(true);
+                let res = enginehook::prepare(&root, |pid| VODKA_WARM_PID.store(pid, Ordering::SeqCst), |line| {
+                    if let Some((step, done, total)) = enginehook::progress(line) {
+                        if step == "pipelines" {
+                            pipelines = total;
+                        }
+                        // Told when the step or its thousandth changes: its texture step counts a million pieces.
+                        let now = (step.to_string(), done * 1000 / total);
+                        if now != last {
+                            send(&proxy, json!({"type": "enginehook_warm_progress", "step": step, "done": done, "of": total}));
+                            last = now;
+                        }
+                    }
+                });
+                if let Ok(Some(0)) = &res {
+                    enginehook::prepared_keep(&root, pipelines);
+                }
+                let stopped = VODKA_WARM_PID.swap(0, Ordering::SeqCst) == 0;
+                discord::warming(false);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(code) => send(&proxy, json!({"type": "enginehook_warm_done", "code": code, "error": Value::Null, "stopped": stopped})),
+                    Err(e) => send(&proxy, json!({"type": "enginehook_warm_done", "code": Value::Null, "error": e, "stopped": false})),
+                }
+                send(&proxy, engine_info(&root));
+                let _ = proxy.send_event(UserEvent::Attention);
+            });
+        }
+        // Its mods let go after it held them off (a run that ended badly): its own `held-off` file removed.
+        "enginehook_mods_release" => {
+            if let Err(e) = enginehook::mods_release(&root) {
+                return error(&proxy, e);
+            }
+            send(&proxy, engine_info(&root));
+        }
+        // EngineHook's removal (it is taken from this PC by `engine_import`, or downloaded).
         "enginehook_remove" => {
             let keep = v["keep_saves"].as_bool().unwrap_or(true);
             if RUNNING.swap(true, Ordering::SeqCst) {
@@ -2317,8 +2360,8 @@ fn enginehook_for_run(asked: &str, s: &Settings, others: bool, here: bool) -> bo
 }
 
 /// A run with EngineHook: its program started (the process is the game's own), waited for, and its
-/// end told to the page with what the engine's own log says of the whole run. Our achievements
-/// file and the pictures are not part of it yet: nothing of ours is loaded into this engine.
+/// end told to the page with what the engine's own log says of the whole run. The achievements
+/// are kept by our file among its mods (`enginehook\data\mods`), which the engine loads itself.
 fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
     run_settings(root, "enginehook");
@@ -2333,12 +2376,19 @@ fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) 
         "keys": ingame::keys(false).map(|k| k.2),
         "started": chrono::Local::now().to_rfc3339(),
     }));
-    discord::playing("EngineHook", &s.console, None);
+    // The achievements are kept by our file among its mods when this run keeps them.
+    let counted = enginehook::achievements_kept(root, s);
+    discord::playing("EngineHook", &s.console, counted.then(|| achievements_unlocked(root)));
+    if let Some(t) = achievements::story(root) {
+        discord::story(t);
+    }
     quick::set_log(None);
     LIVE_SET.store(false, Ordering::SeqCst);
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     STOP_ASKED.store(false, Ordering::SeqCst);
+    // A picture at each achievement when asked; the game's own photos are the engine's.
+    watch_shots(root, proxy, succes::log(root), counted && s.display.get("shot_ach").map_or(false, |v| v == "1"), None, false);
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());
     GAME_PID.store(0, Ordering::SeqCst);
