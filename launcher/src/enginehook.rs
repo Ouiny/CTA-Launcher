@@ -514,6 +514,131 @@ pub fn remove(root: &Path, keep_saves: bool) -> Result<Option<String>, String> {
     Ok(kept)
 }
 
+const TABLE: &str = include_str!("enginehook-settings-3.3.json");
+
+/// One line of its settings file that holds a value: the key, the value, and the comment lines
+/// right above it (what the program itself says of the option).
+fn file_lines(text: &str) -> Vec<(String, String, String)> {
+    let (mut out, mut said) = (Vec::new(), Vec::<&str>::new());
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        let l = line.trim();
+        if let Some(c) = l.strip_prefix('#') {
+            said.push(c.trim());
+        } else if let Some((k, v)) = l.split_once('=') {
+            out.push((k.trim().to_string(), v.split('#').next().unwrap_or("").trim().to_string(), said.join(" ")));
+            said.clear();
+        } else {
+            said.clear();
+        }
+    }
+    out
+}
+
+/// The options it reports paid content as owned with: never shown, never written by the launcher.
+fn left_alone(key: &str) -> bool {
+    key.starts_with("unlock_")
+}
+
+/// Its options, with what its file holds (`data\enginehook-settings.ini`): those of the table
+/// (`enginehook-settings-3.3.json`: the accepted words and when a change takes effect, from its
+/// source), then the screen effects and the fixes of the title the file itself lists (`on`/`off`,
+/// each with the program's own comment). The title's members are named `title.<member>` as in the
+/// file; `default` stands for its word `title` (the game's own value). The file is read strictly by
+/// the program (one word outside an option's list and the whole file is left unused), so nothing
+/// outside these lists is ever written.
+fn settings_of(held: &str) -> Vec<backend::LarpSetting> {
+    let table: Value = serde_json::from_str(TABLE).unwrap_or(Value::Null);
+    let lines = file_lines(held);
+    let now = |key: &str| lines.iter().find(|(k, _, _)| k == key);
+    let list = |s: &Value| -> Vec<String> { s["values"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default() };
+    let words = |key: &str| {
+        let w = key.trim_start_matches("title.").replace('_', " ");
+        let mut c = w.chars();
+        c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    };
+    let mut out = Vec::new();
+    let mut one = |key: String, section: &str, mut values: Vec<String>, value: String, when: &str, about: &str| {
+        // A word the file holds and the list does not name stays shown (the program's `first_start`, a frame rate typed by hand).
+        if !values.contains(&value) {
+            values.push(value.clone());
+        }
+        out.push(backend::LarpSetting { label: words(&key), key, section: section.into(), about: about.into(), values, value, when: when.into() });
+    };
+    for s in table["settings"].as_array().map(|a| a.as_slice()).unwrap_or_default() {
+        let Some(key) = s["key"].as_str() else { continue };
+        let value = now(key).map(|l| l.1.clone()).filter(|v| !v.is_empty()).unwrap_or_else(|| s["default"].as_str().unwrap_or("").to_string());
+        one(key.into(), if s["adv"] == true { "untested" } else { "picture" }, list(s), value, s["when"].as_str().unwrap_or(""), "");
+    }
+    for (key, value, about) in lines.iter().filter(|(k, v, _)| k.starts_with("effect_") && ["on", "off"].contains(&v.as_str())) {
+        one(key.clone(), "picture", vec!["off".into(), "on".into()], value.clone(), "start", about);
+    }
+    for s in table["title"].as_array().map(|a| a.as_slice()).unwrap_or_default() {
+        let Some(member) = s["key"].as_str() else { continue };
+        let key = format!("title.{member}");
+        let value = match now(&key).map(|l| l.1.as_str()) {
+            None | Some("title") | Some("") => "default".to_string(),
+            Some(v) => v.to_string(),
+        };
+        let mut values = vec!["default".to_string()];
+        values.extend(list(s));
+        one(key, if s["adv"] == true { "untested" } else { "picture" }, values, value, s["when"].as_str().unwrap_or(""), "");
+    }
+    for (key, value, about) in lines.iter().filter(|(k, v, _)| k.starts_with("fix_") && ["on", "off"].contains(&v.as_str())) {
+        one(key.clone(), "untested", vec!["off".into(), "on".into()], value.clone(), "start", about);
+    }
+    out
+}
+
+fn settings_file(root: &Path) -> Option<PathBuf> {
+    Some(dir(root)?.join("data").join(SETTINGS))
+}
+
+/// Its options with their values. Empty until its file is there (the program writes it at its
+/// first start, an import brings it).
+pub fn settings(root: &Path) -> Option<Vec<backend::LarpSetting>> {
+    let file = settings_file(root)?;
+    Some(fs::read_to_string(file).map(|held| settings_of(&held)).unwrap_or_default())
+}
+
+/// `text` with `key` at `value`: its line changed (the comments and every other line kept as they
+/// are), or a new line at the end when the file has none for it. A key is never written twice: the
+/// program then leaves the whole file unused.
+fn written(text: &str, key: &str, value: &str) -> String {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let is = |l: &str| !l.trim_start().starts_with('#') && l.split_once('=').is_some_and(|(k, _)| k.trim() == key);
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let line = format!("{key} = {value}");
+    match lines.iter().position(|l| is(l)) {
+        Some(i) => lines[i] = line,
+        None => lines.push(line),
+    }
+    format!("{}{nl}", lines.join(nl))
+}
+
+/// Writes one option in its file, through a new file put in its place; the file as it was before
+/// the launcher's first change is kept beside (`.avant_launcher`). Refused for an option or a word
+/// its list does not have, and while the file is not there yet.
+pub fn set_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
+    let path = settings_file(root).ok_or("Moteur EngineHook introuvable (enginehook\\bin\\enginehook.exe)")?;
+    let text = fs::read_to_string(&path).map_err(|_| "EngineHook n'a pas encore écrit ses réglages : lance le jeu une fois avec lui.".to_string())?;
+    if left_alone(key) {
+        return Err("Réglage inconnu".into());
+    }
+    let known = settings_of(&text);
+    let s = known.iter().find(|s| s.key == key).ok_or("Réglage inconnu")?;
+    if !s.values.iter().any(|v| v == value) {
+        return Err(format!("Valeur refusée pour {key} : {value}"));
+    }
+    let word = if value == "default" && key.starts_with("title.") { "title" } else { value };
+    let before = path.with_extension("ini.avant_launcher");
+    if !before.exists() {
+        let _ = fs::copy(&path, &before);
+    }
+    let new = path.with_extension("ini.cta");
+    fs::write(&new, written(&text, key, word)).map_err(|e| e.to_string())?;
+    fs::rename(&new, &path).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -679,5 +804,56 @@ mod tests {
         put(&root.join("game.exe"), b"g");
         assert!(command(&root).is_err());
         let _ = fs::remove_dir_all(&base);
+    }
+    #[test]
+    fn its_options_are_read_from_its_file_and_one_line_is_written_back() {
+        let held = "# EngineHook settings (F10 in game)\r\ndefaults = 2\r\n# Frames per second\r\nfps_cap = 59.94\r\npresent = tearing\r\ninternal_resolution = first_start\r\nrender_scale = 50\r\n# Blur of what is out of focus,\r\n# also in cutscenes\r\neffect_depth_of_field = on\r\n# Reported as owned (next launch): on/off\r\nunlock_gta_plus = on\r\n# The sound mixer gives its lock back\r\nfix_mixer_lock = on\r\nconsole_profile = series-s\r\ntitle.lighting = medium\r\ntitle.decals = title\r\ntitle.mip_bias = -1.5\r\n";
+        let list = settings_of(held);
+        let of = |k: &str| list.iter().find(|s| s.key == k).unwrap_or_else(|| panic!("{k} missing"));
+        assert!(!list.iter().any(|s| s.key.starts_with("unlock_") || s.key == "defaults" || s.key == "console_profile"), "what the launcher leaves alone is not listed");
+        assert_eq!((of("fps_cap").value.as_str(), of("fps_cap").values.last().unwrap().as_str(), of("fps_cap").when.as_str()), ("59.94", "59.94", "now"));
+        assert_eq!((of("internal_resolution").value.as_str(), of("internal_resolution").values.contains(&"first_start".to_string())), ("first_start", true));
+        assert_eq!((of("render_scale").value.as_str(), of("upscaler").value.as_str(), of("anti_lag").value.as_str()), ("50", "native", "off"), "held, else its own default");
+        assert_eq!((of("effect_depth_of_field").about.as_str(), of("effect_depth_of_field").values.len(), of("effect_depth_of_field").section.as_str()), ("Blur of what is out of focus, also in cutscenes", 2, "picture"));
+        assert_eq!((of("fix_mixer_lock").about.as_str(), of("fix_mixer_lock").section.as_str(), of("fix_mixer_lock").when.as_str()), ("The sound mixer gives its lock back", "untested", "start"));
+        assert_eq!((of("title.lighting").value.as_str(), of("title.lighting").values.join(","), of("title.lighting").label.as_str()), ("medium", "default,low,medium,high,ultra".to_string(), "Lighting"));
+        assert_eq!((of("title.decals").value.as_str(), of("title.taa").value.as_str(), of("title.mip_bias").value.as_str(), of("title.mip_bias").section.as_str()), ("default", "default", "-1.5", "untested"));
+        // Every list of the table is there, each option once.
+        let mut keys: Vec<&str> = list.iter().map(|s| s.key.as_str()).collect();
+        let n = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert!(n == keys.len() && n == 22 + 1 + 81 + 1, "{n}");
+
+        assert_eq!(written(held, "present", "vsync"), held.replace("present = tearing", "present = vsync"));
+        assert_eq!(written("a = 1\n# x = 2\n", "x", "3"), "a = 1\n# x = 2\nx = 3\n");
+
+        let root = temp("settings");
+        assert!(settings(&root).is_none() && set_setting(&root, "present", "vsync").is_err());
+        put(&root.join("enginehook").join("bin").join(EXE), PROGRAM);
+        assert!(settings(&root).is_some_and(|l| l.is_empty()), "no file yet: nothing to show");
+        assert!(set_setting(&root, "present", "vsync").unwrap_err().contains("lance le jeu"));
+        let file = root.join("enginehook").join("data").join(SETTINGS);
+        put(&file, held.as_bytes());
+        set_setting(&root, "present", "vsync").unwrap();
+        set_setting(&root, "title.lighting", "default").unwrap();
+        set_setting(&root, "title.taa", "reduced").unwrap();
+        set_setting(&root, "fix_mixer_lock", "off").unwrap();
+        let now = fs::read_to_string(&file).unwrap();
+        assert_eq!(now, held.replace("present = tearing", "present = vsync").replace("title.lighting = medium", "title.lighting = title").replace("fix_mixer_lock = on", "fix_mixer_lock = off") + "title.taa = reduced\r\n");
+        assert_eq!(fs::read_to_string(file.with_extension("ini.avant_launcher")).unwrap(), held, "the file as it was is kept once");
+        for (k, v) in [("present", "fast"), ("unlock_gta_plus", "off"), ("unlock_dlc_packs", "on"), ("defaults", "3"), ("title.lighting", "title"), ("title.nothing", "low"), ("fix_unknown", "on")] {
+            assert!(set_setting(&root, k, v).is_err(), "{k} = {v} refused");
+        }
+        assert_eq!(fs::read_to_string(&file).unwrap(), now, "a refusal writes nothing");
+        let _ = fs::remove_dir_all(&root);
+    }
+    /// The list the page gets for a real settings file (`CTA_EH_SETTINGS`), as JSON: read only.
+    #[test]
+    #[ignore]
+    fn what_a_real_file_gives() {
+        let Ok(file) = std::env::var("CTA_EH_SETTINGS") else { return };
+        let list = settings_of(&fs::read_to_string(file).unwrap());
+        println!("JSON{}", serde_json::to_string(&list).unwrap());
     }
 }

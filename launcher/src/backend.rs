@@ -1106,7 +1106,7 @@ static SETTINGS_WISH: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8:
 
 /// Asks for `engine`'s settings file from now on (anything else: no wish).
 pub fn settings_engine_ask(engine: &str) {
-    SETTINGS_WISH.store(match engine { "larp" => 1, "vodka" => 2, "bogdy" => 3, "mandy" => 4, _ => 0 }, std::sync::atomic::Ordering::SeqCst);
+    SETTINGS_WISH.store(match engine { "larp" => 1, "vodka" => 2, "bogdy" => 3, "mandy" => 4, "enginehook" => 5, _ => 0 }, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// The engine whose settings file is read and written: the one asked for when
@@ -1116,6 +1116,10 @@ pub fn settings_engine(root: &Path) -> &'static str {
     let (wish, larp, vodka) = (SETTINGS_WISH.load(std::sync::atomic::Ordering::SeqCst), larp_dir(root).is_some(), crate::vodka::dir(root).is_some());
     // Mandy's are its own list too, the same way.
     let bogdy = crate::bogdy::dir(root).is_some();
+    // EngineHook's too: when it is asked for, or the only engine there.
+    if crate::enginehook::dir(root).is_some() && (wish == 5 || (!larp && !vodka && !bogdy && crate::mandy::dir(root).is_none())) {
+        return "enginehook";
+    }
     if crate::mandy::dir(root).is_some() && (wish == 4 || (!larp && !vodka && !bogdy)) {
         return "mandy";
     }
@@ -1327,6 +1331,10 @@ fn engines_with_settings(root: &Path) -> Vec<&'static str> {
 pub fn settings_shared(root: &Path) -> (Vec<&'static str>, BTreeMap<String, Vec<&'static str>>) {
     let shown = settings_engine(root);
     let have = engines_with_settings(root);
+    // An engine whose options are kept apart from the others' (EngineHook): nothing to mark.
+    if !have.contains(&shown) {
+        return (have, BTreeMap::new());
+    }
     let others: Vec<(&'static str, Vec<String>)> = have.iter().copied().filter(|e| *e != shown).map(|e| (e, engine_settings(root, e).into_iter().map(|s| s.key).collect())).collect();
     let keys: Vec<String> = larp_settings(root).into_iter().map(|s| s.key).collect();
     (have, shared_of(shown, &keys, &others))
@@ -1578,6 +1586,9 @@ pub fn engine_settings(root: &Path, engine: &str) -> Vec<LarpSetting> {
     }
     if engine == "mandy" {
         return crate::mandy::settings(root).unwrap_or_default();
+    }
+    if engine == "enginehook" {
+        return crate::enginehook::settings(root).unwrap_or_default();
     }
     let mut out = engine_settings_file(root, engine).and_then(|p| fs::read_to_string(p).ok()).map(|text| parse_larp_settings(&text)).unwrap_or_default();
     if engine == "vodka" || engine == "bogdy" || engine == VODKA_KEPT || engine == LARP_KEPT {
@@ -1841,6 +1852,9 @@ fn vodkas_ps5_pro_profile_goes_on_and_back_to_the_players_own_settings() {
 pub fn set_engine_setting(root: &Path, engine: &str, key: &str, value: &str) -> Result<(), String> {
     if engine == "mandy" {
         return crate::mandy::set_setting(root, key, value);
+    }
+    if engine == "enginehook" {
+        return crate::enginehook::set_setting(root, key, value);
     }
     if engine == "bogdy" {
         let amd = crate::vodka::card_of(engine_for_gpu()) == "amd";

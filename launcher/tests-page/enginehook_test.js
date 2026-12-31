@@ -76,4 +76,62 @@ for(const lang of ["fr","en","es"]){
 }
 ok(/\[data-engine="enginehook"\]\{--e-night:/.test(html)&&/\/\* lot enginehook \*\//.test(html),"identity block enginehook");
 ok(R(`ETHEMES.includes("enginehook")&&EACTS.enginehook.length===3&&DETE.includes("enginehook")&&vname("enginehook")==="EngineHook"`),"in the engine lists");
+// Its options in Réglages: its own texts and value words, each placed in a group, the launcher's lines that are other engines' left out;
+// a change posted as any engine's option. Its keys in Touches: its own actions by family, a key moved within one place only.
+const ITEMS=[{key:"internal_resolution",section:"picture",label:"Internal resolution",about:"",values:["1080p","1440p","2160p","2880p"],value:"1440p",when:"reset"},
+  {key:"upscaler",section:"picture",label:"Upscaler",about:"",values:["native","rockstar","fsr"],value:"fsr",when:"reset"},
+  {key:"render_scale",section:"picture",label:"Render scale",about:"",values:["100","77","67","59","50"],value:"50",when:"reset"},
+  {key:"language",section:"picture",label:"Language",about:"",values:["auto","en","fr"],value:"fr",when:"start"},
+  {key:"effect_vignette",section:"picture",label:"Effect vignette",about:"Darker corners all the time",values:["off","on"],value:"off",when:"start"},
+  {key:"title.lighting",section:"picture",label:"Lighting",about:"",values:["default","low","medium","high","ultra"],value:"default",when:"now"},
+  {key:"title.mip_bias",section:"untested",label:"Mip bias",about:"",values:["default","-1.5","-1"],value:"-1",when:"start"},
+  {key:"fix_mixer_lock",section:"untested",label:"Fix mixer lock",about:"The sound mixer gives its lock back",values:["off","on"],value:"on",when:"start"},
+  {key:"fix_new_one",section:"untested",label:"Fix new one",about:"A fix this page has no text for",values:["off","on"],value:"on",when:"start"}];
+const KEYS=[["MoveUp","all",["W"]],["Jump","all",["Space"]],["Handbrake","drive",["Space"]],["Shoulder","foot",["X"]],["Duck","ride",["X"]],["RadioNext","ride",["0xBE"]],["RB","all",["Q","Mouse5"]],["SwitchToJason","choose",["Q","Mouse4"]],["Reel","fish",["Space"]]];
+for(const lang of ["fr","en","es"]){
+  host({type:"init",settings:{console:"series-x",display:{lang,engine_run:"enginehook"},overrides:{}},root:"C:\\g",running:false});
+  host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd"})}));clear();
+  host({type:"larp_settings",engine:"enginehook",items:JSON.parse(J(ITEMS)),queued:{},live:false,sharing:["larp"],shared:{}});
+  const row=id=>`SECS.filter(s=>s.tab==="set").map(s=>s.rows.find(r=>r.id===${J(id)})).find(Boolean)`,grp=id=>R(`(SECS.find(s=>s.tab==="set"&&s.id!=="xrfind"&&s.rows.some(r=>r.id===${J(id)}))||{}).id`),txt=x=>R(`(r=>typeof r==="function"?r():r)(${x})`);
+  ok(R("SENG")==="enginehook","its options are the ones shown");
+  // Its texts are asked of the launcher once, the program's own words shown until they come.
+  if(lang==="fr"){ok(sent.some(m=>m.cmd==="enginehook_texts"),"its texts asked for");ok(txt(row("internal_resolution")+".label")==="Internal resolution"&&R(row("title.lighting")+".val()")===R(`lv("default")`),"the program's words before they come");
+    host({type:"enginehook_texts",data:JSON.parse(fs.readFileSync(path.join(__dirname,"..","ui","enginehook-texts.json"),"utf8"))});}
+  else ok(!sent.some(m=>m.cmd==="enginehook_texts"),lang+" asked once only");
+  ok(grp("internal_resolution")==="perf"&&grp("render_scale")==="perf"&&grp("language")==="game"&&grp("effect_vignette")==="image"&&grp("title.lighting")==="rt"&&grp("title.mip_bias")==="rt"&&grp("fix_mixer_lock")==="game"&&grp("fix_new_one")==="game",
+    lang+" each option in its group "+["internal_resolution","render_scale","language","effect_vignette","title.lighting","title.mip_bias","fix_mixer_lock","fix_new_one"].map(grp));
+  ok(R(`!${row("title.lighting")}.fine&&${row("title.mip_bias")}.fine==="rt"&&${row("fix_mixer_lock")}.fine==="game"`),lang+" the rare ones folded");
+  ok(!R(`SECS.some(s=>s.tab==="set"&&s.rows.some(r=>["console","ovl","intro"].includes(r.id)))`),lang+" the other engines' launcher lines left out");
+  const want={fr:["Résolution du jeu","Valeur du jeu","Aucune","50 %","Français","Coins sombres","Blocage du son"],en:["Game resolution","The game's value","None","50 %","Français","Vignette","Sound mixer lock"],es:["Resolución del juego","Valor del juego","Ninguno","50 %","Français","Viñeta","Bloqueo del sonido"]}[lang];
+  const got=[txt(row("internal_resolution")+".label"),R(row("title.lighting")+".val()"),R(row("upscaler")+".opts()[0][1]"),R(row("render_scale")+".val()"),R(row("language")+".val()"),txt(row("effect_vignette")+".label"),txt(row("fix_mixer_lock")+".label")];
+  ok(J(got)===J(want),lang+" its texts and value words "+J(got));
+  ok(txt(row("fix_new_one")+".about")==="A fix this page has no text for"&&txt(row("fix_new_one")+".label")==="Fix new one",lang+" an option without a text keeps the program's own");
+  ok(lang==="fr"?/verrou/.test(txt(row("fix_mixer_lock")+".about")):lang==="en"?txt(row("fix_mixer_lock")+".about")==="The sound mixer gives its lock back":/cerrojo/.test(txt(row("fix_mixer_lock")+".about")),lang+" a fix's help "+txt(row("fix_mixer_lock")+".about"));
+  clear();R(row("title.lighting")+`.set("high")`);ok(last().cmd==="larp_set"&&last().key==="title.lighting"&&last().value==="high",lang+" a change posted "+J(last()));
+  // Another engine's options afterwards: nothing of its placement stays.
+  host({type:"larp_settings",engine:"larp",items:[{key:"render_scale",section:"untested",label:"x",about:"",values:["default","1"],value:"default",when:""}],queued:{},live:false,sharing:["larp"],shared:{}});
+  ok(R(`!XRAT["render_scale"]&&!XRAT["title.lighting"]&&!XRDEP["render_scale"]&&!!XRAT["resolution"]`),lang+" its placement gone with another engine's options");
+  host({type:"larp_settings",engine:"enginehook",items:JSON.parse(J(ITEMS)),queued:{},live:false,sharing:["larp"],shared:{}});
+  // Keys.
+  host({type:"larp_bindings",data:{items:KEYS.map(([control,note,keys])=>({control,note,keys})),file:true,problem:"11 : Jump = F7",model:"hook"},done:false,both:false,alone:false,reset:false,error:null,engine:"enginehook"});
+  const kb=id=>`SECS.find(s=>s.id==="kb").rows.find(r=>r.id===${J(id)})`;
+  ok(R("kbHook()&&kbCity()")&&R(`!!${kb("kb_Handbrake")}&&!${kb("kcdrive")}&&!${kb("kcprofile")}`),lang+" its actions listed, LarpCity's own lines left out");
+  const lab={fr:["Frein à main","Passer à Jason","Pêche"],en:["Handbrake","Switch to Jason","Fishing"],es:["Freno de mano","Cambiar a Jason","Pesca"]}[lang];
+  ok(txt(kb("kb_Handbrake")+".label")===lab[0]&&txt(kb("kb_SwitchToJason")+".label")===lab[1]&&R(`T(${kb("kb_Reel")}.grp)`)===lab[2],lang+" its actions' names "+txt(kb("kb_Handbrake")+".label")+" / "+R(`T(${kb("kb_Reel")}.grp||"")`));
+  ok(txt(kb("kb_Handbrake")+".about").includes(R(`T("kcCtx_drive")`))&&txt(kb("kb_Jump")+".about").includes(R(`T("kcCtx_all")`)),lang+" where an action acts is said");
+  ok(R(`kmeet("Shoulder","Duck")`)===false&&R(`kmeet("Jump","Handbrake")`)===false&&R(`kmeet("Duck","RadioNext")`)===true,lang+" two actions meet in the same place only");
+  ok(R(`kpl("M")&&kpl("W")&&!kpl("5")&&kres("0x7A")&&kres("0x75")&&!kres("0x74")&&!kres("1")`),lang+" all letters by place, its own keys kept");
+  ok(txt(kb("kbbad")+".label")===R(`T("hkProblem")`)&&/11/.test(txt(kb("kbbad")+".about")),lang+" a refused line said in its words");
+  clear();R(kb("kbreset")+`.act();askNav("left");askNav("a")`);ok(last().cmd==="larp_bind_reset"&&last().engine==="enginehook",lang+" its defaults asked back "+J(last()));
+  host({type:"larp_bindings",data:{items:[],file:true,problem:null,model:"hook"},done:true,both:false,alone:false,reset:true,error:null,engine:"enginehook"});
+  ok(ids.status.textContent===R(`T("hkResetDone")`),lang+" said "+ids.status.textContent);
+  host({type:"larp_bindings",data:{items:[],file:false,problem:null},done:false,both:false,alone:false,reset:false,error:null});
+  host({type:"larp_settings",engine:"larp",items:[],queued:{},live:false,sharing:[],shared:{}});host(E());
+}
+// The Rust keys file's messages too.
+{const s2=fs.readFileSync(path.join(process.argv[2]||path.join(__dirname,"..","src"),"enginehook_keys.rs"),"utf8").split("#[cfg(test)]")[0];
+ const F2=[...s2.matchAll(/(?:Err\(|ok_or\(|ok_or_else\(\|\| )(?:format!\()?"((?:[^"\\]|\\.)*)"/g)].map(m=>m[1].replace(/\\\\/g,"\\")).filter(s=>/[a-zà-ü]{4}/i.test(s));
+ ok(F2.length>=4,"its keys' messages read "+F2.length);
+ for(const lang of ["en","es"]){host({type:"init",settings:{console:"series-s",display:{lang},overrides:{}},root:"C:\\g",running:false});
+   for(const m of F2){const lit=m.replace(/\{[^}]*\}/g,"X");ok(R(`said(${J(lit)})`)!==lit,lang+" not said: "+lit);}}}
 console.log(bad.length?"PROBLEMS:\n"+bad.join("\n"):"NO PROBLEMS");

@@ -15,6 +15,7 @@ mod capture;
 mod discord;
 mod discord_sdk;
 mod enginehook;
+mod enginehook_keys;
 mod friends;
 
 mod ingame;
@@ -1516,6 +1517,8 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         }
         // The engine whose options the settings pages show (the one the next start uses).
         // While a game runs it stays the running engine.
+        // The texts of EngineHook's options (three languages), kept out of the page for its size: sent when its options are first shown.
+        "enginehook_texts" => send(&proxy, json!({"type": "enginehook_texts", "data": serde_json::from_str::<Value>(include_str!("../ui/enginehook-texts.json")).unwrap_or(Value::Null)})),
         "settings_engine" => {
             if GAME_PID.load(Ordering::SeqCst) == 0 {
                 backend::settings_engine_ask(v["engine"].as_str().unwrap_or(""));
@@ -1584,6 +1587,23 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         "larp_bindings" | "larp_bind" | "larp_bind_reset" => {
             // Mandy's keys when Mandy is the engine whose options are shown (or the page names it): its own
             // file, of LarpCity's kind, under the same actions; no other engine's file follows it.
+            // EngineHook's the same way: its own file and its own actions (the page's model `hook`).
+            if v["engine"] == "enginehook" || (v["engine"].is_null() && backend::settings_engine(&root) == "enginehook") {
+                let res = match cmd.as_str() {
+                    "larp_bindings" => Ok(()),
+                    _ if GAME_PID.load(Ordering::SeqCst) != 0 => Err("Ferme le jeu avant de changer les touches.".to_string()),
+                    "larp_bind_reset" => enginehook_keys::reset(&root),
+                    _ => {
+                        let changes: Vec<(String, Vec<String>)> = v["changes"]
+                            .as_array()
+                            .map(|a| a.iter().map(|c| (c["control"].as_str().unwrap_or("").to_string(), serde_json::from_value(c["keys"].clone()).unwrap_or_default())).collect())
+                            .unwrap_or_default();
+                        enginehook_keys::set(&root, &changes)
+                    }
+                };
+                return send(&proxy, json!({"type": "larp_bindings", "data": enginehook_keys::bindings(&root), "done": cmd != "larp_bindings" && res.is_ok(), "both": false, "alone": false,
+                                    "reset": cmd == "larp_bind_reset", "error": res.err(), "engine": "enginehook"}));
+            }
             if v["engine"] == "mandy" || (v["engine"].is_null() && backend::settings_engine(&root) == "mandy") {
                 let res = match cmd.as_str() {
                     "larp_bindings" => Ok(()),
@@ -2271,6 +2291,7 @@ fn enginehook_for_run(asked: &str, s: &Settings, others: bool, here: bool) -> bo
 /// file and the pictures are not part of it yet: nothing of ours is loaded into this engine.
 fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
+    run_settings(root, "enginehook");
     let (mut child, log) = match enginehook::launch(root, s) {
         Ok(c) => c,
         Err(e) => return error(proxy, e),

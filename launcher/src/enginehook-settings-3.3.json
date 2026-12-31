@@ -1,0 +1,1158 @@
+{
+ "engine": "EngineHook 3.3",
+ "from": "crates/enginehook-settings/src/{file,model,knobs,cap}.rs at tag 3.3 (GPL-3.0-or-later), and the comments of the file the program writes",
+ "settings": [
+  {
+   "key": "internal_resolution",
+   "values": [
+    "1080p",
+    "1440p",
+    "2160p",
+    "2880p"
+   ],
+   "default": "1440p",
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "wide_output",
+   "values": [
+    "off",
+    "2560x1080",
+    "3440x1440",
+    "5120x2160",
+    "3840x1600",
+    "3840x1080",
+    "5120x1440"
+   ],
+   "default": "off",
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "fps_cap",
+   "values": [
+    "uncapped",
+    "auto",
+    "30",
+    "40",
+    "60",
+    "72",
+    "90",
+    "100",
+    "120",
+    "144",
+    "165",
+    "240"
+   ],
+   "default": "60",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "present",
+   "values": [
+    "tearing",
+    "vsync"
+   ],
+   "default": "tearing",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "anti_lag",
+   "values": [
+    "off",
+    "on"
+   ],
+   "default": "off",
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "upscaler",
+   "values": [
+    "native",
+    "rockstar",
+    "fsr"
+   ],
+   "default": "native",
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "render_scale",
+   "values": [
+    "100",
+    "77",
+    "67",
+    "59",
+    "50"
+   ],
+   "default": "67",
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "fsr4_model",
+   "values": [
+    "auto",
+    "int8",
+    "int8-lite"
+   ],
+   "default": "auto",
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "hdr",
+   "values": [
+    "off",
+    "on"
+   ],
+   "default": "off",
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "perf_overlay",
+   "values": [
+    "off",
+    "fps",
+    "compact",
+    "full"
+   ],
+   "default": "fps",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "overlay_corner",
+   "values": [
+    "top_left",
+    "top_right",
+    "bottom_left",
+    "bottom_right"
+   ],
+   "default": "top_left",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "counter_size",
+   "values": [
+    "small",
+    "medium",
+    "large"
+   ],
+   "default": "medium",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "overlay_scale",
+   "values": [
+    "1",
+    "2",
+    "3"
+   ],
+   "default": "2",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "language",
+   "values": [
+    "auto",
+    "en",
+    "fr",
+    "de",
+    "it",
+    "es",
+    "es-mx",
+    "pt",
+    "pt-br",
+    "pl",
+    "ru",
+    "ja",
+    "ko",
+    "zh-cn",
+    "zh-tw"
+   ],
+   "default": "auto",
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "interface_language",
+   "values": [
+    "en",
+    "it",
+    "fr",
+    "de",
+    "es",
+    "pt-br",
+    "pl",
+    "ru",
+    "ja",
+    "ko",
+    "zh-cn",
+    "zh-tw"
+   ],
+   "default": "en",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "subtitles",
+   "values": [
+    "off",
+    "on"
+   ],
+   "default": "on",
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "first_person",
+   "values": [
+    "off",
+    "on"
+   ],
+   "default": "off",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "first_person_fov",
+   "values": [
+    "title",
+    "90",
+    "95",
+    "100",
+    "105",
+    "110",
+    "120"
+   ],
+   "default": "title",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "exit_game",
+   "values": [
+    "off",
+    "on"
+   ],
+   "default": "on",
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "fast_startup",
+   "values": [
+    "off",
+    "on"
+   ],
+   "default": "on",
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "texture_detail",
+   "values": [
+    "100",
+    "90",
+    "80",
+    "70",
+    "60",
+    "50"
+   ],
+   "default": "100",
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "conversion_threads",
+   "values": [
+    "auto",
+    "2",
+    "4",
+    "6",
+    "8",
+    "12",
+    "16"
+   ],
+   "default": "auto",
+   "when": "start",
+   "adv": true
+  }
+ ],
+ "title": [
+  {
+   "key": "ambient_lighting",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "sun_cascades",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "global_illumination",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "hair",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "lighting",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "local_light_maps",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "planar_reflections",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "particles",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "reflections",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "taa",
+   "values": [
+    "off",
+    "reduced",
+    "on"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "tessellation",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "decals",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "particle_lighting",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "terrain",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "trees",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "imposters",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "volumetrics_lighting",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "volumetrics_raymarch",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "water_lighting",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "water_simulation",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": false
+  },
+  {
+   "key": "water_tessellation",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "rt_structure",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "rt_sun",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "alpha_transmission",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "hair_simulation",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "texture_streaming",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "grass_sun_occlusion",
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "draw_distance",
+   "values": [
+    "0.5",
+    "0.75",
+    "1",
+    "1.25",
+    "1.5",
+    "2"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance",
+   "values": [
+    "0.5",
+    "0.75",
+    "1",
+    "1.5",
+    "2"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "small_cull",
+   "values": [
+    "0",
+    "0.5",
+    "1",
+    "2",
+    "4"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "texture_upgrades",
+   "values": [
+    "1",
+    "2",
+    "5",
+    "10",
+    "20",
+    "40"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "vehicle_detail_bias",
+   "values": [
+    "-1",
+    "-0.5",
+    "0",
+    "+0.5",
+    "+1"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "screen_space_sun",
+   "values": [
+    "0",
+    "0.25",
+    "0.5",
+    "0.75",
+    "1"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "height_map_sun",
+   "values": [
+    "0",
+    "0.25",
+    "0.5",
+    "0.75",
+    "1"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "tinted_alpha_occlusion",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "particle_occlusion",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "start",
+   "adv": false
+  },
+  {
+   "key": "tree_tessellation",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "now",
+   "adv": false
+  },
+  {
+   "key": "variable_rate_shading",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "title_upscaler_level",
+   "values": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "when": "reset",
+   "adv": true
+  },
+  {
+   "key": "skin_scattering",
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "when": "reset",
+   "adv": true
+  },
+  {
+   "key": "damage_models",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "decoration_size",
+   "values": [
+    "full",
+    "half"
+   ],
+   "when": "reset",
+   "adv": true
+  },
+  {
+   "key": "deep_surface",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": true
+  },
+  {
+   "key": "hair_memory",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "motion_blur",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "reset",
+   "adv": true
+  },
+  {
+   "key": "motion_blur_limit",
+   "values": [
+    "8",
+    "16",
+    "24",
+    "32"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "motion_blur_strength",
+   "values": [
+    "0.5",
+    "1",
+    "1.5",
+    "2",
+    "4"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "rt_local",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "rt_far_lights",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "see_through_shadows",
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "soft_shadows",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "reset",
+   "adv": true
+  },
+  {
+   "key": "sharpening",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "vehicle_textures",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "hd_vehicles",
+   "values": [
+    "0",
+    "1",
+    "2",
+    "4",
+    "10"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "fog_full_size",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "reset",
+   "adv": true
+  },
+  {
+   "key": "water_reflection_width",
+   "values": [
+    "256",
+    "512",
+    "1024"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "water_reflection_height",
+   "values": [
+    "128",
+    "256",
+    "512"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "water_waves",
+   "values": [
+    "medium",
+    "high"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "weapon_textures",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "time_cycle",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "mip_bias",
+   "values": [
+    "-1.5",
+    "-1",
+    "-0.5",
+    "0",
+    "+0.5"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_near",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_medium",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_low",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_buildings",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_objects",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_hd",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_orphan_hd",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_lod",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_slod1",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_slod2",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_slod3",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "texture_distance_slod4",
+   "values": [
+    "half",
+    "normal",
+    "double"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "lens_flare_size",
+   "values": [
+    "full",
+    "half",
+    "quarter",
+    "eighth"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "triple_buffering",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "ai_time_slices",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "physics",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "fur",
+   "values": [
+    "medium",
+    "high"
+   ],
+   "when": "now",
+   "adv": true
+  },
+  {
+   "key": "people_prop_textures",
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "ultra"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "rt_moving_things",
+   "values": [
+    "off",
+    "on"
+   ],
+   "when": "start",
+   "adv": true
+  },
+  {
+   "key": "scene_scale",
+   "values": [
+    "1/1",
+    "1/2",
+    "2/3",
+    "3/4",
+    "4/5",
+    "5/6",
+    "7/8",
+    "9/10",
+    "11/12",
+    "14/15",
+    "29/30"
+   ],
+   "when": "reset",
+   "adv": true
+  }
+ ]
+}
