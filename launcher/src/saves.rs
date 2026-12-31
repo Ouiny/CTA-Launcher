@@ -45,7 +45,7 @@ pub const KEEP_DEFAULT: usize = 5;
 
 /// The engines that keep saves, by the folder each has in the game's; the
 /// first is the one the copies are made for.
-pub const ENGINES: [&str; 4] = ["larp", "vodka", "bogdy", "mandy"];
+pub const ENGINES: [&str; 5] = ["larp", "vodka", "bogdy", "mandy", "enginehook"];
 
 /// The title's data folder (`larp\data\<title>`).
 pub fn title_dir(root: &Path) -> PathBuf {
@@ -53,9 +53,14 @@ pub fn title_dir(root: &Path) -> PathBuf {
 }
 
 /// The title's data folder as an engine keeps it (`<engine>\data\<title>`):
-/// Vodka, derived from Larp, lays it out the same.
+/// Vodka, derived from Larp, lays it out the same. EngineHook keeps it one
+/// folder further (`enginehook\data\saves\<title>`), with the same `saves`
+/// inside: a version it writes carries a `check` file where the others
+/// write `blobs`, and each reads the other's (Larp takes a version without
+/// its count, EngineHook took over versions written by the others).
 fn title_dir_of(root: &Path, engine: &str) -> PathBuf {
-    root.join(engine).join("data").join(TITLE)
+    let data = root.join(engine).join("data");
+    if engine == "enginehook" { data.join("saves").join(TITLE) } else { data.join(TITLE) }
 }
 
 /// Where the game's saves are.
@@ -459,6 +464,7 @@ fn engine_name(engine: &str) -> &'static str {
         "vodka" => "Vodka",
         "bogdy" => "VIctory Bogdy",
         "mandy" => "Mandy",
+        "enginehook" => "EngineHook",
         _ => "Larp",
     }
 }
@@ -773,7 +779,7 @@ mod tests {
     fn each_engines_saves_are_told_apart_beside_the_current_ones() {
         let root = tree("engines");
         let s = scan(&root);
-        assert_eq!(s.engines.keys().copied().collect::<Vec<_>>(), ["bogdy", "larp", "mandy", "vodka"]);
+        assert_eq!(s.engines.keys().copied().collect::<Vec<_>>(), ["bogdy", "enginehook", "larp", "mandy", "vodka"]);
         let (larp, vodka) = (&s.engines["larp"], &s.engines["vodka"]);
         assert!(larp.there && larp.held);
         assert_eq!((larp.current.size, larp.current.print.as_str()), (s.current.size, s.current.print.as_str()), "Larp's are the current ones");

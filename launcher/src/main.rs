@@ -382,7 +382,7 @@ fn engine_info(root: &Path) -> Value {
         // Mandy, the fourth engine. The engines already on this PC are told apart (`detect`).
         "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root)},
         // EngineHook, the fifth engine: taken from a folder of this PC, in the variant that folder holds.
-        "enginehook": {"installed": enginehook::dir(root).is_some(), "tag": enginehook::installed(root), "variant": enginehook::variant(root), "saves": enginehook::saves_held(root),
+        "enginehook": {"installed": enginehook::dir(root).is_some(), "tag": enginehook::installed(root), "variant": enginehook::variant(root), "saves": saves::held(root, "enginehook"),
             "cache": enginehook::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}))}})
 }
 
@@ -394,7 +394,8 @@ fn storage_info(root: &Path) -> Value {
     // Mandy's, the same way.
     let mandy_outside = mandy::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}));
     // The space left on the game's disk, for the Diagnostic page's checks (null when Windows does not say).
-    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "bogdy": found.bogdy, "bogdy_cache": outside, "mandy": found.mandy, "mandy_cache": mandy_outside, "items": found.items, "free": storage::free_space(root)})
+    json!({"type": "storage", "engine": found.engine, "vodka": found.vodka, "bogdy": found.bogdy, "bogdy_cache": outside, "mandy": found.mandy, "mandy_cache": mandy_outside,
+        "enginehook": found.enginehook, "enginehook_cache": enginehook::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size})), "items": found.items, "free": storage::free_space(root)})
 }
 
 /// The console interface, the one made for Larp, unless the classic one
@@ -1031,6 +1032,35 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             });
         }
         // EngineHook, the fifth engine: its removal (it is taken from this PC by `engine_import`).
+        // EngineHook's newest release (the variant installed, else the one for this PC's card), its
+        // install or update on the player's click from its own Forgejo, as Mandy's.
+        "enginehook_check" => {
+            std::thread::spawn(move || match enginehook::latest(&root) {
+                Ok((tag, variant, size)) => send(&proxy, json!({"type": "enginehook_latest", "newer": enginehook::newer(&tag, &enginehook::installed(&root)), "tag": tag, "variant": variant, "size": size})),
+                Err(e) => send(&proxy, json!({"type": "enginehook_latest", "error": e})),
+            });
+        }
+        "enginehook_install" => {
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let mut last = (String::new(), u64::MAX);
+                let res = enginehook::install(&root, |step, done, of| {
+                    let now = (step.to_string(), if of > 0 { done * 100 / of } else { 0 });
+                    if now != last {
+                        send(&proxy, json!({"type": "enginehook_step", "step": step, "percent": now.1}));
+                        last = now;
+                    }
+                });
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(tag) => send(&proxy, json!({"type": "enginehook_done", "tag": tag})),
+                    Err(e) => send(&proxy, json!({"type": "enginehook_done", "error": e})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
         "enginehook_remove" => {
             let keep = v["keep_saves"].as_bool().unwrap_or(true);
             if RUNNING.swap(true, Ordering::SeqCst) {

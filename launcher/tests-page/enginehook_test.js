@@ -37,12 +37,12 @@ for(const lang of ["fr","en","es"]){
   clear();R(`rcur=SECS[sec].rows.findIndex(r=>r.id==="ec:enginehook");draw();nav("a")`);ok(last().cmd==="detect"&&last().engine==="enginehook",lang+" the card looks first "+J(last()));
   const F=(folder,version,saves)=>({engine:"enginehook",folder,short:folder,version,saves,settings:true,keys:true,cache:5,same:false,from:"common"});
   host({type:"detected",engine:"enginehook",capped:false,finds:[F("C:\\Users\\x\\Desktop\\enginehook-3.3-amd","3.3.0",true)]});
-  ok(R("SUI.map(x=>x.id).join()")==="imp:0,pick,later"&&ids["su-title"].textContent===R(`T("dtWantT","EngineHook")`),lang+" its place offered, no download "+R("SUI.map(x=>x.id).join()"));
+  ok(R("SUI.map(x=>x.id).join()")==="imp:0,dl,pick,later"&&ids["su-title"].textContent===R(`T("dtWantT","EngineHook")`),lang+" its place offered, a download beside "+R("SUI.map(x=>x.id).join()"));
   clear();R(`nav("a")`);ok(last().cmd==="engine_import"&&last().engine==="enginehook"&&last().from==="C:\\Users\\x\\Desktop\\enginehook-3.3-amd"&&last().saves===""&&R("ATT"),lang+" taken "+J(last()));
   clear();host({type:"engine_imported",engine:"enginehook",tag:"3.3.0",brought:["saves","settings","controls","cache"],kept:null});
   ok(!R("ATT")&&ids.status.textContent.startsWith(R(`T("dtDone","EngineHook","3.3.0")`)),lang+" imported, said "+ids.status.textContent);
   clear();R(`engWant("enginehook",null)`);host({type:"detected",engine:"enginehook",capped:false,finds:[]});
-  ok(R("!!ASK")&&ids["a-text"].textContent===R(`T("dtNoneNoDl","EngineHook")`),lang+" found nowhere: its folder asked "+ids["a-text"].textContent);
+  ok(R("!!ASK")&&ids["a-text"].textContent===R(`T("dtNoneNoDl","EngineHook")`),lang+" found nowhere, no download given: its folder asked "+ids["a-text"].textContent);
   clear();R(`askNav("left");askNav("a")`);ok(last().cmd==="engine_import"&&last().from==="pick"&&last().engine==="enginehook",lang+" the folder shown by hand "+J(last()));host({type:"engine_imported",engine:"enginehook",cancelled:true});
   // Installed: its version, its variant and where its cache is on its card; its actions.
   host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd",saves:true,cache:{path:"F:\\VI",size:173946175488}})}));goEng();
@@ -50,7 +50,7 @@ for(const lang of ["fr","en","es"]){
   ok(c._f[0][2].textContent==="3.3.0"&&!c.classList.contains("off")&&!c.classList.contains("up"),lang+" installed, its version "+c._f[0][2].textContent);
   ok(c._var.textContent.includes("AMD")&&c._var.textContent.includes("F:\\VI")&&/162/.test(c._var.textContent),lang+" its variant and its cache "+c._var.textContent);
   ok(c._hintt.textContent===R(`T("xpH_enginehook")`),lang+" its hint");
-  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
+  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehinst",false],["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehinst","ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
   ok(R(`xsEngItems("enginehook").find(x=>x.id==="ehrm").bad`)===true,lang+" its removal apart");
   // Chosen: the page wears its green identity, and Play starts with it.
   R(`engChoose("enginehook")`);ok(eng()==="enginehook"&&ids["echip-t"].textContent==="EngineHook"&&ids["ew-now"].textContent==="HOOK",lang+" chosen: its identity "+eng()+" "+ids["ew-now"].textContent);
@@ -75,7 +75,7 @@ for(const lang of ["fr","en","es"]){
   if(lang!=="fr")for(const m of FR){const lit=m.replace(/\{[^}]*\}/g,"X");ok(R(`said(${J(lit)})`)!==lit,lang+" not said: "+lit);}
 }
 ok(/\[data-engine="enginehook"\]\{--e-night:/.test(html)&&/\/\* lot enginehook \*\//.test(html),"identity block enginehook");
-ok(R(`ETHEMES.includes("enginehook")&&EACTS.enginehook.length===3&&DETE.includes("enginehook")&&vname("enginehook")==="EngineHook"`),"in the engine lists");
+ok(R(`ETHEMES.includes("enginehook")&&EACTS.enginehook.length===4&&DETE.includes("enginehook")&&vname("enginehook")==="EngineHook"`),"in the engine lists");
 // Its options in Réglages: its own texts and value words, each placed in a group, the launcher's lines that are other engines' left out;
 // a change posted as any engine's option. Its keys in Touches: its own actions by family, a key moved within one place only.
 const ITEMS=[{key:"internal_resolution",section:"picture",label:"Internal resolution",about:"",values:["1080p","1440p","2160p","2880p"],value:"1440p",when:"reset"},
@@ -127,6 +127,51 @@ for(const lang of ["fr","en","es"]){
   ok(ids.status.textContent===R(`T("hkResetDone")`),lang+" said "+ids.status.textContent);
   host({type:"larp_bindings",data:{items:[],file:false,problem:null},done:false,both:false,alone:false,reset:false,error:null});
   host({type:"larp_settings",engine:"larp",items:[],queued:{},live:false,sharing:[],shared:{}});host(E());
+}
+// Lot 3. Its release asked once it is named; installed and behind, an update offered on its card and its line, asked before anything,
+// its steps said, its end said; not installed, its download offered beside its place on this PC. Its saves among the others', its sizes in Stockage.
+for(const lang of ["fr","en","es"]){
+  host({type:"init",settings:{console:"series-x",display:{lang},overrides:{}},root:"C:\\g",running:false});R('HCHK=false;HLATEST=null;HST=""');clear();
+  host(E({enginehook:HOOK({installed:true,tag:"3.3.0",variant:"amd",saves:true}),vodka:{installed:true,tag:"v0.8.1",saves:true,prepared:null}}));
+  ok(sent.filter(m=>m.cmd==="enginehook_check").length===1,lang+" its release asked once");
+  const card=()=>R(`engList().find(e=>e.id==="enginehook")`);
+  ok(card().checking&&!card().isNew,lang+" checking first");
+  host({type:"enginehook_latest",newer:false,tag:"3.3",variant:"amd",size:49425044});goEng();
+  ok(!card().isNew&&!card().checking&&R(erow("ehinst")+".val()")===R(`T("eUpToDate")`),lang+" 3.3 is 3.3.0: up to date "+R(erow("ehinst")+".val()"));
+  clear();R(erow("ehinst")+".act()");ok(!R("!!ASK")&&!sent.some(m=>m.cmd==="enginehook_install"),lang+" nothing to install when up to date");
+  host({type:"enginehook_latest",newer:true,tag:"3.4",variant:"amd",size:52428800});
+  ok(card().isNew&&card().latest==="3.4"&&R(erow("ehinst")+".val()")==="3.3.0 → 3.4"&&!!R(`xpUpdSize("enginehook")`),lang+" an update offered "+R(erow("ehinst")+".val()"));
+  clear();R(erow("ehinst")+".act()");ok(R("!!ASK")&&ids["a-text"].textContent===R(`T("askHook","3.4","AMD",50)`)&&!sent.some(m=>m.cmd==="enginehook_install"),lang+" asked first "+ids["a-text"].textContent);
+  R(`askNav("left");askNav("a")`);ok(last().cmd==="enginehook_install"&&R("HST")==="engDl"&&R("engBusy()"),lang+" started "+J(last()));
+  host({type:"enginehook_step",step:"download",percent:42});ok(card().busy===R(`T("engDl")`)+" 42 %",lang+" its download said "+card().busy);
+  host({type:"enginehook_step",step:"install",percent:0});ok(card().busy===R(`T("engInst")`),lang+" its install said");
+  clear();host({type:"enginehook_done",tag:"3.4.0"});
+  ok(!R("HST")&&!R("engBusy()")&&ids.status.textContent===R(`T("hDone","3.4.0")`)&&["enginehook_check","saves","storage","larp_bindings"].every(c=>sent.some(m=>m.cmd===c)),lang+" done, said "+ids.status.textContent);
+  host({type:"enginehook_latest",newer:true,tag:"3.4",variant:"nvidia",size:52428800});R(erow("ehinst")+".act()");
+  ok(ids["a-text"].textContent.includes(R(`T("askHookExp")`))&&ids["a-text"].textContent.includes("NVIDIA"),lang+" an experimental variant said so");R(`askNav("b")`);
+  R(erow("ehinst")+".act();askNav('left');askNav('a')");host({type:"enginehook_done",error:"Archive illisible."});ok(!R("HST")&&ids.status.textContent===R(`said("Archive illisible.")`),lang+" a failure said "+ids.status.textContent);
+  host({type:"enginehook_latest",newer:true,tag:"3.4",variant:"amd",size:52428800});R(erow("ehinst")+".act();askNav('left');askNav('a')");host({type:"error",message:"Le jeu tourne déjà."});ok(!R("HST"),lang+" an error ends the step");
+  // Its saves among the others'.
+  ok(R(`svEngs().includes("enginehook")&&svHeld("enginehook")`),lang+" its saves among the others'");
+  host({type:"saves",there:true,current:{containers:[],size:0,modified:0,print:""},backups:[],engines:{larp:{there:true,held:false,current:{size:0}},vodka:{there:true,held:true,modified:5,size:9},enginehook:{there:true,held:true,modified:9,size:9}}});
+  clear();R(`xpCopyFrom("enginehook")`);ok(R(`XS&&XS.items.some(i=>i.id==="xp_to:vodka")`),lang+" its saves offered to another engine");
+  R(`xsClose(true);xpCopyAsk("vodka",["enginehook"]);askNav("left");askNav("a")`);ok(last().cmd==="save_transfer"&&last().from==="vodka"&&last().to==="enginehook",lang+" another engine's saves put in its place "+J(last()));
+  // Its sizes.
+  host({type:"storage",engine:10,vodka:20,bogdy:null,bogdy_cache:null,mandy:null,mandy_cache:null,enginehook:93000000,enginehook_cache:{path:"F:\\VI",size:173307007293},free:1,
+    items:[{id:"enginehook\\data\\logs",kind:"logs",state:"other",size:600000,engine:"enginehook"},{id:"enginehook\\bin_avant_maj",kind:"engine",state:"old",size:93000000,engine:"enginehook"}]});
+  const st=R(`stRows().filter(r=>r.whose==="enginehook").map(r=>[r.id,!!r.info,r.grp||""])`);
+  ok(J(st)===J([["st_enginehook",true,"hookHead"],["st:enginehook\\data\\logs",false,""],["st:enginehook\\bin_avant_maj",false,""],["st_enginehook_cache",true,""]]),lang+" its lines in Stockage "+J(st));
+  ok(R(`stRows().find(r=>r.id==="st_enginehook").val()`).startsWith("EngineHook 3.3.0 · ")&&R(`stRows().find(r=>r.id==="st_enginehook_cache").about`).includes("F:\\VI")&&R(`T("hookHead")`)==="EngineHook",lang+" its engine and its cache said");
+  ok(R(`xpStCats().find(c=>c[0]==="eng")[2]`)===10+20+93000000&&R(`xpStCats().find(c=>c[0]==="cache")[2]`)===173307007293,lang+" counted in the bar");
+  // Not installed: a download beside its place on this PC; found nowhere, the download or its folder.
+  host(E({enginehook:HOOK()}));host({type:"enginehook_latest",newer:true,tag:"3.4",variant:"amd",size:52428800});goEng();
+  ok(!card().isNew&&card().latest==="3.4"&&!R(`SECS.find(s=>s.id==="eng").rows.some(r=>r.id==="ehinst")`),lang+" not installed: no update line");
+  clear();R(`hTake()`);host({type:"detected",engine:"enginehook",capped:false,finds:[]});
+  ok(R("!!ASK")&&ids["a-text"].textContent===R(`T("dtNoneX","EngineHook")`),lang+" found nowhere: download or folder "+ids["a-text"].textContent);
+  R(`askNav("a")`);ok(R("!!ASK")&&ids["a-text"].textContent.startsWith(R(`T("askHook","3.4","AMD",50)`))&&ids["a-text"].textContent.includes(R(`T("askHookFirst")`)),lang+" its download asked "+ids["a-text"].textContent);
+  clear();R(`askNav("left");askNav("a")`);ok(last().cmd==="enginehook_install",lang+" downloaded on a yes "+J(last()));host({type:"enginehook_done",tag:"3.4.0"});
+  ok(R(`xwEngs().includes("enginehook")&&T("eWhoEnginehook")!=="eWhoEnginehook"`),lang+" in the first-start window's engines");
+  host({type:"storage",engine:0,vodka:null,bogdy:null,bogdy_cache:null,mandy:null,mandy_cache:null,items:[],free:1});host({type:"saves",there:false,current:{containers:[],size:0,modified:0,print:""},backups:[],engines:{}});host(E());
 }
 // The Rust keys file's messages too.
 {const s2=fs.readFileSync(path.join(process.argv[2]||path.join(__dirname,"..","src"),"enginehook_keys.rs"),"utf8").split("#[cfg(test)]")[0];

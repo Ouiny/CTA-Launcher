@@ -2366,9 +2366,9 @@ const vod=()=>ENG.vodka||{installed:false,tag:"",saves:false},vNew=()=>!!VLATEST
     const mb=l.every(x=>x.size)?T("askVrtSize",Math.max(1,Math.round(l.reduce((a,x)=>a+x.size,0)/1048576))):T("askVrtNoSize");
     ask("Vodka",T("askVrtAll",l.map(x=>x.label).join(", "),[...new Set(l.map(x=>x.source))].join(", "),mb)+(l.every(x=>x.signed)?"":" "+T("vrtUnsigned")),T("askVrtGo"),()=>{VRTQ=l.map(x=>x.id);SND.pick();vrtNext();},then?T("askVrtPlay"):"",then||null,0);return true;},
   // The saves of one engine in place of the other's, asked first.
-  svHeld=e=>!!(e==="larp"?ENG.larp_saves:e==="bogdy"?ENG.bogdy&&ENG.bogdy.saves:e==="mandy"?ENG.mandy&&ENG.mandy.saves:vod().saves),
+  svHeld=e=>!!(e==="larp"?ENG.larp_saves:e==="bogdy"?ENG.bogdy&&ENG.bogdy.saves:e==="mandy"?ENG.mandy&&ENG.mandy.saves:e==="enginehook"?ENG.enginehook&&ENG.enginehook.saves:vod().saves),
   // The engines installed, and every way saves can go between two of them (Larp and Vodka's two keep their names).
-  svEngs=()=>[ENG.installed?"larp":"",vod().installed?"vodka":"",ENG.bogdy&&ENG.bogdy.installed?"bogdy":"",ENG.mandy&&ENG.mandy.installed?"mandy":""].filter(Boolean),
+  svEngs=()=>[ENG.installed?"larp":"",vod().installed?"vodka":"",ENG.bogdy&&ENG.bogdy.installed?"bogdy":"",ENG.mandy&&ENG.mandy.installed?"mandy":"",ENG.enginehook&&ENG.enginehook.installed?"enginehook":""].filter(Boolean),
   svPairs=()=>{const e=svEngs(),o=[];e.forEach(a=>e.forEach(b=>{if(a!==b)o.push({id:a==="larp"&&b==="vodka"?"trflv":a==="vodka"&&b==="larp"?"trfvl":"trf_"+a+"_"+b,a,b});}));return o;},
   trf=(a,b,more)=>{if(EST||VST)return SND.no();if(RUN||WARMING)return busyNo();if(!svHeld(a))return SND.no();const to=[b,...(more||[])],names=to.map(vname).join(T("trfAnd"));
     ask(T("trfAB",vname(a),names),T("askTrf",vname(a),names),"",()=>{SND.pick();post("save_transfer",{from:a,to:b,also:to.slice(1)});});},
@@ -3224,6 +3224,8 @@ function stRows(){if(!STORE){if(!STASK&&ROOT){STASK=true;post("storage");}return
       ...(STORE.bogdy_cache?[{id:"st_bogdy_cache",whose:"bogdy",info:true,label:T("stBogdyCache"),about:T("stBogdyCacheAbout")+"\n\n"+STORE.bogdy_cache.path,val:()=>fsize(STORE.bogdy_cache.size)+" · "+T("stCurrent")}]:[])],"bogdyHead"):[]),
     ...(STORE.mandy!=null||by("mandy").length?first([...(STORE.mandy!=null?[{id:"st_mandy",whose:"mandy",info:true,label:T("stMandy"),about:T("stMandyAbout"),val:()=>(ENG.mandy&&ENG.mandy.tag?"Mandy "+ENG.mandy.tag+" · ":"")+fsize(STORE.mandy)}]:[]),...by("mandy").map(line),
       ...(STORE.mandy_cache?[{id:"st_mandy_cache",whose:"mandy",info:true,label:T("stMandyCache"),about:T("stMandyCacheAbout")+"\n\n"+STORE.mandy_cache.path,val:()=>fsize(STORE.mandy_cache.size)+" · "+T("stCurrent")}]:[])],"mandyHead"):[]),
+    ...(STORE.enginehook!=null||by("enginehook").length?first([...(STORE.enginehook!=null?[{id:"st_enginehook",whose:"enginehook",info:true,label:T("stHook"),about:T("stHookAbout"),val:()=>(ENG.enginehook&&ENG.enginehook.tag?"EngineHook "+ENG.enginehook.tag+" · ":"")+fsize(STORE.enginehook)}]:[]),...by("enginehook").map(line),
+      ...(STORE.enginehook_cache?[{id:"st_enginehook_cache",whose:"enginehook",info:true,label:T("stHookCache"),about:T("stHookCacheAbout")+"\n\n"+STORE.enginehook_cache.path,val:()=>fsize(STORE.enginehook_cache.size)+" · "+T("stCurrent")}]:[])],"hookHead"):[]),
     ...first(by("").map(line),"stShared"),
     {id:"st_all",grp:"stOldHead",label:()=>T("stAll"),about:T("stAllAbout"),val:()=>STBUSY?T("stBusy"):old.length?fsize(sum):T("stNone"),isSet:()=>!!old.length,
       act:()=>old.length?stDel("st_all",{all:true},T("stAll"),T("askStAll",old.length,fsize(sum))):SND.no()}];}
@@ -4769,7 +4771,7 @@ const VCACHE=["shaders","pipelines","images","dstorage","cache","blobs","family"
 // The bar's kinds: [key, colour, size], the empty ones left out; what no kind takes is with the engines.
 function vStCats(){const it=STORE?STORE.items:[],sum=f=>it.filter(f).reduce((a,i)=>a+(i.size||0),0),copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0,
     larp=sum(i=>i.engine==="larp"&&VCACHE.includes(i.kind)),vodka=sum(i=>i.engine==="vodka"&&VCACHE.includes(i.kind)),out=STORE&&STORE.bogdy_cache?STORE.bogdy_cache.size||0:0,bogdy=sum(i=>i.engine==="bogdy"&&VCACHE.includes(i.kind))+out,mout=STORE&&STORE.mandy_cache?STORE.mandy_cache.size||0:0,mandy=sum(i=>i.engine==="mandy"&&VCACHE.includes(i.kind))+mout,shots=sum(i=>i.kind==="captures"),
-    all=sum(()=>true)+(STORE?(STORE.engine||0)+(STORE.vodka||0)+(STORE.bogdy||0)+(STORE.mandy||0)+out+mout:0);
+    all=sum(()=>true)+(STORE?(STORE.engine||0)+(STORE.vodka||0)+(STORE.bogdy||0)+(STORE.mandy||0)+(STORE.enginehook||0)+((STORE.enginehook_cache||{}).size||0)+out+mout:0);
   return [["larp","var(--flamingo)",larp],["vodka","var(--mango)",vodka],["bogdy","#ff3a4c",bogdy],["mandy","#ff5f8a",mandy],["shots","var(--lagoon)",shots],["copies","#8b6fd6",copies],["rest","var(--faint)",all-larp-vodka-bogdy-mandy-shots]].filter(c=>c[2]>0);}
 const vStWhat=it=>it.state==="current"?"vStC_cur":VCACHE.includes(it.kind)?"vStC_cache":it.kind==="engine"?"vStC_engine":["exe","update","launcher"].includes(it.kind)?"vStC_file":
   ["backup","folder"].includes(it.kind)?"vStC_kept":["captures","reports","logs"].includes(it.kind)?"vStC_"+it.kind:"vStC_file";
@@ -4788,6 +4790,8 @@ function vStore(s,pg){pg.innerHTML='<div class="vp" id="v-top"><div class="vhead
     if(r.id==="st_bogdy_cache")return line(txt(r.label),T("vStC_cur"),fsize(STORE.bogdy_cache.size),i);
     if(r.id==="st_mandy")return line(txt(r.label),T("vStC_eng"),fsize(STORE.mandy),i);
     if(r.id==="st_mandy_cache")return line(txt(r.label),T("vStC_cur"),fsize(STORE.mandy_cache.size),i);
+    if(r.id==="st_enginehook")return line(txt(r.label),T("vStC_eng"),fsize(STORE.enginehook),i);
+    if(r.id==="st_enginehook_cache")return line(txt(r.label),T("vStC_cur"),fsize(STORE.enginehook_cache.size),i);
     const it=STORE.items.find(x=>"st:"+x.id===r.id);if(it)line(txt(r.label),T(vStWhat(it)),fsize(it.size),i);});
   // The launcher's copies of the saves, counted in the bar: they are managed in Sauvegardes.
   const copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0;
@@ -4880,7 +4884,7 @@ ERRS.push(["VIctory Bogdy non retiré, ferme ce qui utilise ses fichiers : ","VI
 // ETHEME: the identity on the page's root; EWORD: the name drawn behind it; EVIEW: the engine whose actions the page shows.
 let BLATEST=null,BST="",BPCT=0,BRMB=false,BWARM=false,BCHK=false,LWC=null,ETHEME="",EWORD="",EVIEW="";
 const ETHEMES=["larp","vodka","bogdy"],EWHO={larp:"eWhoLarp",vodka:"eWhoVodka",bogdy:"eWhoBogdy"},
-  bog=()=>ENG.bogdy||null,engBusy=()=>!!(EST||VST||BST||ATT||VRMB||BRMB||VRTBUSY||MST||MRMB||HRMB),
+  bog=()=>ENG.bogdy||null,engBusy=()=>!!(EST||VST||BST||ATT||VRMB||BRMB||VRTBUSY||MST||MRMB||HRMB||HST),
   engTheme=id=>!id?"none":ETHEMES.includes(id)?id:"other";
 // Every engine the page knows, installed or not, in a fixed order: name, who it is for, the version installed and the one
 // available (the update named "vA → vB"), whether its shaders are prepared when the page knows it, what it is doing.
@@ -5573,7 +5577,7 @@ function detDone(m){ATT=false;STK=null;const e=typeof m.engine==="string"?m.engi
     if(S&&(m.console==="series-s"||m.console==="series-x")&&S.console!==m.console){S.console=m.console;post("save");
       $("status").textContent+=" "+T("dtConsole",m.console==="series-x"?"Series X":"Series S");}
     SND.pick();if(SETUP)SUERR="";}
-  if(!m.cancelled){if(e==="mandy"){MLATEST=null;post("mandy_check");}if(e==="bogdy"){BLATEST=null;post("bogdy_check");}
+  if(!m.cancelled){if(e==="mandy"){MLATEST=null;post("mandy_check");}if(e==="enginehook"){HLATEST=null;post("enginehook_check");}if(e==="bogdy"){BLATEST=null;post("bogdy_check");}
     post("saves");post("storage");post("mods");post("settings_engine",{engine:S&&S.display?S.display.engine_run||"":""});post("larp_bindings");}
   if(DET.queue.length&&!m.error&&!m.cancelled)return detNext();DET.queue=[];DET.mode="";if(SETUP)setupDraw();rebuild();}
 // The first-start window draws the finds when they are shown; closed, it comes back under them when it was open.
@@ -6072,7 +6076,7 @@ FORKONLY["em:larp"]=()=>xpMain("larp").w==="fork";
 function xpWarming(){return !WARMING?"":BWARM?"bogdy":MWARM?"mandy":VWARM?"vodka":"larp";}
 function xpWarmStop(){return BWARM?bwarmStop():MWARM?mwarmStop():VWARM?vwarmStop():warmStop();}
 // An update's size when its release gives it.
-function xpUpdSize(id){const l=({larp:typeof LATEST!=="undefined"?LATEST:null,vodka:VLATEST,bogdy:BLATEST,mandy:MLATEST})[id];return l&&!l.error&&l.size>0?fsize(l.size):"";}
+function xpUpdSize(id){const l=({larp:typeof LATEST!=="undefined"?LATEST:null,vodka:VLATEST,bogdy:BLATEST,mandy:MLATEST,enginehook:HLATEST})[id];return l&&!l.error&&l.size>0?fsize(l.size):"";}
 // A card's one button: what its engine's state asks (being prepared, busy, to install, to update, its shaders to prepare), else its options.
 function xpMain(id){const e=engList().find(x=>x.id===id);if(!e)return {t:"",k:"quiet",w:"none",act:()=>SND.no()};
   if(xpWarming()===id){const c=WM[1]?num(WM[0])+" / "+num(WM[1]):VWARM&&vCount()?vCount():"";return {t:T("warmStop")+(c?" · "+c:""),k:"busy",w:"stop",act:xpWarmStop};}
@@ -6263,7 +6267,7 @@ function xmActs(){const s=SECS[sec],r=s.rows[rcur]||{},items=[],m=r.mx?xmGet(r.m
   return n0.apply(this,arguments);};}
 // The view asked at the start, when the window comes back, after a game and when the engines change.
 {const h=window.host;window.host=m=>{if(m&&(m.type==="init"||m.type==="idle"))post("modsx");h(m);if(!m)return;
-  if(m.type==="engine_imported"||m.type==="bogdy_done"||m.type==="mandy_done"||m.type==="vodka_done")post("modsx");
+  if(m.type==="engine_imported"||m.type==="bogdy_done"||m.type==="mandy_done"||m.type==="enginehook_done"||m.type==="vodka_done")post("modsx");
   if(m.type==="modsx_list"){MX=m;XMB="";rebuild();}
   if(m.type==="modsx_done"){xmDone(m);draw();}
   if(m.type==="modsx_run"){STK=null;const a=xpNMAch(m.engine);$("status").textContent=T("xpNMStart",engName(m.engine)||"",a?", "+a:"");}};}
@@ -7154,7 +7158,7 @@ vBench=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpbn");
 // ===== Stockage =====
 // The bar's kinds: [key, colour, size], the empty ones left out.
 function xpStCats(){const it=STORE?STORE.items||[]:[],sum=f=>it.filter(f).reduce((a,i)=>a+(i.size||0),0),copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0,
-    out=STORE?((STORE.bogdy_cache||{}).size||0)+((STORE.mandy_cache||{}).size||0):0,eng=STORE?(STORE.engine||0)+(STORE.vodka||0)+(STORE.bogdy||0)+(STORE.mandy||0):0,
+    out=STORE?((STORE.bogdy_cache||{}).size||0)+((STORE.mandy_cache||{}).size||0)+((STORE.enginehook_cache||{}).size||0):0,eng=STORE?(STORE.engine||0)+(STORE.vodka||0)+(STORE.bogdy||0)+(STORE.mandy||0)+(STORE.enginehook||0):0,
     cache=sum(i=>VCACHE.includes(i.kind))+out,logs=sum(i=>["logs","reports"].includes(i.kind)),shots=sum(i=>i.kind==="captures"),
     old=sum(i=>i.state==="old"&&!VCACHE.includes(i.kind)&&!["logs","reports","captures"].includes(i.kind)),rest=sum(()=>true)+out-cache-logs-shots-old;
   return [["eng","#8fb4ff",eng],["cache","#33e0d2",cache],["old","#ffb35c",old],["copies","#b08cff",copies],["shots","#7fe0a0",shots],["logs","#ff7fa6",logs],["other","rgba(255,255,255,.3)",rest]].filter(c=>c[2]>0);}
@@ -7170,7 +7174,7 @@ vStore=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpstp");
     if(!list.length)vEl("div","vempty",T("xpStNothing"),box);
     vEl("h4","",T("xpStStays"),box);
     s.rows.forEach(r=>{if(!/^st[_:]/.test(r.id)||r.act||r.id==="st_wait")return;const it=STORE.items.find(x=>"st:"+x.id===r.id);
-      const sz=r.id==="st_engine"?STORE.engine:r.id==="st_vodka"?STORE.vodka:r.id==="st_bogdy"?STORE.bogdy:r.id==="st_mandy"?STORE.mandy:r.id==="st_bogdy_cache"?(STORE.bogdy_cache||{}).size:r.id==="st_mandy_cache"?(STORE.mandy_cache||{}).size:it?it.size:0;
+      const sz=r.id==="st_engine"?STORE.engine:r.id==="st_vodka"?STORE.vodka:r.id==="st_bogdy"?STORE.bogdy:r.id==="st_mandy"?STORE.mandy:r.id==="st_enginehook"?STORE.enginehook:r.id==="st_enginehook_cache"?(STORE.enginehook_cache||{}).size:r.id==="st_bogdy_cache"?(STORE.bogdy_cache||{}).size:r.id==="st_mandy_cache"?(STORE.mandy_cache||{}).size:it?it.size:0;
       const d=vEl("div","xpst info",null,box);V.xpshown.push(r.id);const w=vEl("div","",null,d);vEl("b","",txt(r.label),w);vEl("small","",it?T(vStWhat(it)):T(/cache/.test(r.id)?"vStC_cur":"vStC_eng"),w);vEl("em","",fsize(sz||0),d);stays.push(r.id);});
     const copies=SAVES?(SAVES.backups||[]).reduce((a,b)=>a+(b.size||0),0):0;
     if(copies){const d=vEl("div","xpst info",null,box),w=vEl("div","",null,d);vEl("b","",T("vStCat_copies"),w);vEl("small","",T("xpStCopies"),w);vEl("em","",fsize(copies),d);}}
@@ -7273,9 +7277,9 @@ if(document.addEventListener)document.addEventListener("visibilitychange",()=>vi
 // XW: the screen (1 to 4; 0: the block alone), what each find becomes (take: brought into the launcher; saves: its saves
 // with it), the engines asked to be installed, the finds of the first look, the queue of what was asked and where each stands.
 var XW={step:0,first:false,finds:null,capped:false,pick:[],inst:{},queue:[],res:[],cur:-1,from:0};
-const XWE=["larp","vodka","bogdy","mandy"],xwCap=s=>s.charAt(0).toUpperCase()+s.slice(1),
+const XWE=["larp","vodka","bogdy","mandy","enginehook"],xwCap=s=>s.charAt(0).toUpperCase()+s.slice(1),
   // The engines the launcher can offer here: Larp, Vodka always; VIctory Bogdy and Mandy where the host knows them.
-  xwEngs=()=>XWE.filter(e=>e==="bogdy"?!!bog():e==="mandy"?!!man():true),
+  xwEngs=()=>XWE.filter(e=>e==="bogdy"?!!bog():e==="mandy"?!!man():e==="enginehook"?!!hok():true),
   // Larp's line names the build its install takes (the one for this card), as Jouer's install line did.
   xwWho=e=>T("eWho"+xwCap(e))+(e==="larp"&&eOffer()?" · "+T("engInstallSub",eName(esrc())):"")+(e==="larp"&&eHasFork()&&eCard()==="city-arc"?" · "+T("engArcShort"):""),xwCanDl=e=>e==="larp"?eOffer():true,
   xwJoin=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" "+T("xwAnd")+" "+a[a.length-1],
@@ -7350,7 +7354,7 @@ function xwBlock(list,ctx,finds,pick){const want=ctx==="want",only=want?[DET.eng
     nf.appendChild(r);n++;});
   if(n)list.appendChild(nf);}
 // The install of an engine, as each one's own line does it.
-function xwInstall(e){if(e==="larp")return eOffer()?suInstall(esrc()):SND.no();if(e==="vodka")return vodInstall();if(e==="bogdy")return bInstall();if(e==="mandy")return mInstall();SND.no();}
+function xwInstall(e){if(e==="larp")return eOffer()?suInstall(esrc()):SND.no();if(e==="vodka")return vodInstall();if(e==="bogdy")return bInstall();if(e==="mandy")return mInstall();if(e==="enginehook")return hInstall();SND.no();}
 // What the engines' screen will do, said on its button.
 function xwPlan(){const f=XW.finds||[],take=f.filter((x,i)=>XW.pick[i]&&XW.pick[i].take).map(x=>engName(x.engine)),inst=xwEngs().filter(e=>XW.inst[e]&&!detHas(e)&&!take.includes(engName(e))).map(engName);
   return {take,inst,label:[take.length?T("xwTakeN",xwJoin(take)):"",inst.length?T("xwInstN",xwJoin(inst)):""].filter(Boolean).join(", ")};}
@@ -7390,8 +7394,8 @@ function xwS4(){const left=XW.res.some(r=>r.st==="wait"||r.st==="busy"),bad=XW.r
   const a=xwBtns();suItem(a,"done",xwDone,"main",d=>{d.textContent=T("xwPlay");});return "done";}
 const xwWarmLeft=()=>engIds().length>0;
 function xwStepOf(q){if(q.k==="imp")return T(STK&&/^dtSt_|^attCopying$/.test(STK)?STK:"attCopying");
-  return q.e==="larp"?T(EST||"engDl"):q.e==="vodka"?T(VST||"engDl"):q.e==="bogdy"?(BST?bStep():T("engDl")):MST?mStep():T("engDl");}
-const xwPct=q=>q.k!=="inst"?0:q.e==="bogdy"&&BST==="engDl"?BPCT||0:q.e==="mandy"&&MST==="engDl"?MPCT||0:0;
+  return q.e==="larp"?T(EST||"engDl"):q.e==="vodka"?T(VST||"engDl"):q.e==="bogdy"?(BST?bStep():T("engDl")):q.e==="enginehook"?(HST?hStep():T("engDl")):MST?mStep():T("engDl");}
+const xwPct=q=>q.k!=="inst"?0:q.e==="bogdy"&&BST==="engDl"?BPCT||0:q.e==="mandy"&&MST==="engDl"?MPCT||0:q.e==="enginehook"&&HST==="engDl"?HPCT||0:0;
 function xwGo(n){if(n===XW.step)return;SND.move();XW.dir=n>XW.step?1:-1;XW.step=n;SUFID="";if(n===3&&ENG.installed&&!REC)post("larp_recommend");setupDraw();xwSlide();}
 // Moving between screens: the content slides in from the side it comes from (not again on a redraw of the same screen).
 function xwSlide(){const l=$("su-list"),t=$("su-title");if(motionLevel()!=="full")return;const d=XW.dir||1;XW.dir=0;
@@ -7417,7 +7421,7 @@ function xwEnd(i,st,msg){if(i<0||!XW.res[i])return;XW.res[i]={st,msg:msg||""};if
 // The host's answers to what the queue asked.
 {const h=window.host;window.host=m=>{h(m);if(!m||XW.cur<0)return;const q=XW.queue[XW.cur],i=XW.cur;if(!q)return;
   if(q.k==="imp"&&m.type==="engine_imported")return xwEnd(i,m.cancelled?"skip":m.error?"err":"done",m.error?said(m.error):"");
-  const done={larp:"engine_done",vodka:"vodka_done",bogdy:"bogdy_done",mandy:"mandy_done"}[q.e];
+  const done={larp:"engine_done",vodka:"vodka_done",bogdy:"bogdy_done",mandy:"mandy_done",enginehook:"enginehook_done"}[q.e];
   if(q.k==="inst"&&m.type===done&&!m.back)return xwEnd(i,m.error?"err":"done",m.error?said(m.error):"");
   if(m.type==="error"&&!engBusy()&&!ATT)return xwEnd(i,"err",said(m.message));
   if(SETUP&&XW.step===4&&/_step$|^engine_import_step$/.test(m.type||""))setupDraw();};}
@@ -8540,7 +8544,7 @@ Object.assign(I18N.es,{nmT:"Tu apodo",nmType:"Es el nombre que los demás ven en
 // EngineHook, the fifth engine: its card on the Engines page in its green identity, taken from where it already is on this PC
 // (lot m-detect: no download of it yet), another version taken the same way, its removal. Its options, keys, saves and sizes
 // have no page yet. HRMB: its removal under way.
-var HRMB=false;
+var HRMB=false,HLATEST=null,HST="",HPCT=0,HCHK=false;
 const hok=()=>ENG.enginehook||null;
 ETHEMES.push("enginehook");EWHO.enginehook="eWhoHook";DETE.push("enginehook");
 XPSTR.enginehook=["xpS_enginehook1","xpS_enginehook2"];
@@ -8550,18 +8554,21 @@ Object.assign(I18N.en,{eWhoHook:"Descended from Larp, in AMD, NVIDIA and Intel v
 Object.assign(I18N.es,{eWhoHook:"Descendiente de Larp, en variantes AMD, NVIDIA e Intel",hook:"Motor EngineHook",hookAbout:"Otro motor para el juego, descendiente de Larp. El launcher importa el que ya está en este PC: sus archivos se copian al launcher, con sus partidas guardadas, ajustes y teclas. Su caché, muy grande, no se copia: se usa donde está.",xpS_enginehook1:"Texturas del juego preparadas de antemano",xpS_enginehook2:"Variantes AMD, NVIDIA e Intel",xpH_enginehook:"Importar otra versión, quitar…",hTake:"Importar desde este PC",hTakeAbout:"Busca EngineHook en este PC, o indica su carpeta. Otra versión sustituye a la del launcher, que se guarda al lado.",hRemove:"Quitar EngineHook",hRmAsk:"Quita EngineHook del launcher. Los demás motores, la carpeta de donde se importó y su caché no se tocan.",hKeepX:"Sus partidas guardadas se quedan en la carpeta del launcher: la próxima importación de EngineHook las recupera.",hKeep:"Conservar",hRmDone:"EngineHook quitado.",hRmDoneKept:"EngineHook quitado, sus partidas guardadas conservadas.",hVar:"Variante {0}",hCache:"Caché en {0} ({1})",hRun:"Partida con EngineHook: {0} imágenes por segundo de media, según su registro.",dtRowSub:"Larp, Vodka, VIctory Bogdy, Mandy o EngineHook ya en este PC: el launcher los busca y los importa."});
 ERRS.push(["Ce dossier ne contient pas EngineHook (enginehook.exe).", "This folder does not hold EngineHook (enginehook.exe).", "Esta carpeta no contiene EngineHook (enginehook.exe)."],["EngineHook non installé : ", "EngineHook not installed: ", "EngineHook no instalado: "],["Moteur EngineHook introuvable (enginehook\\bin\\enginehook.exe)", "EngineHook engine not found (enginehook\\bin\\enginehook.exe)", "Motor EngineHook no encontrado (enginehook\\bin\\enginehook.exe)"],["EngineHook ne peut pas être dans le dossier du jeu : déplace le dossier du jeu ou celui du launcher.", "EngineHook cannot be inside the game's folder: move the game's folder or the launcher's.", "EngineHook no puede estar dentro de la carpeta del juego: mueve la carpeta del juego o la del launcher."],["EngineHook non retiré, ferme ce qui utilise ses fichiers : ", "EngineHook not removed, close what uses its files: ", "EngineHook no quitado, cierra lo que usa sus archivos: "],["Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe, leonida.exe ou enginehook.exe, ou le dossier qui le contient.", "No engine here: it takes larp.exe, vodka.exe, victory-amd.exe, leonida.exe or enginehook.exe, or the folder that holds it.", "Aquí no hay motor: hace falta larp.exe, vodka.exe, victory-amd.exe, leonida.exe o enginehook.exe, o la carpeta que lo contiene."]);
 // Its card, after Mandy's: the variant taken, and where its cache is when it is the one of the folder it came from.
-{const f=engList;engList=function(){const L=f(),h=hok();if(!h)return L;const at=L.findIndex(e=>e.extra),c=h.cache&&h.cache.path?T("hCache",String(h.cache.path),fsize(h.cache.size||0)):"";
+{const f=engList;engList=function(){const L=f(),h=hok();if(!h)return L;const hl=HLATEST&&!HLATEST.error?HLATEST.tag||"":"",at=L.findIndex(e=>e.extra),c=h.cache&&h.cache.path?T("hCache",String(h.cache.path),fsize(h.cache.size||0)):"";
   const v=h.variant?T("hVar",h.variant==="standard"?"standard":h.variant==="intel"?"Intel":h.variant.toUpperCase()):"";
-  L.splice(at<0?L.length:at,0,{id:"enginehook",name:"EngineHook",word:"HOOK",installed:!!h.installed,tag:h.installed?h.tag||"":"",latest:"",isNew:false,checking:false,
-    busy:HRMB?T("vrmBusy"):"",variant:h.installed?[v,c].filter(Boolean).join(" · "):"",shaders:null,warn:""});return L;};}
+  L.splice(at<0?L.length:at,0,{id:"enginehook",name:"EngineHook",word:"HOOK",installed:!!h.installed,tag:h.installed?h.tag||"":"",latest:hl,isNew:!!h.installed&&!!hl&&!!HLATEST.newer,checking:!HLATEST,
+    busy:HST?hStep():HRMB?T("vrmBusy"):"",variant:h.installed?[v,c].filter(Boolean).join(" · "):"",shaders:null,warn:""});return L;};}
 {const f=engAbout;engAbout=function(id){return id==="enginehook"?T("hookAbout"):f(id);};}
 // Not installed: looked for on this PC, its folder shown when it is found nowhere.
-function hTake(){if(!hok()||engBusy())return SND.no();if(RUN||WARMING)return busyNo();return engWant("enginehook",null);}
+function hTake(){if(!hok()||engBusy())return SND.no();if(RUN||WARMING)return busyNo();return engWant("enginehook",hInstall);}
 {const f=engCardAct;engCardAct=function(id){if(id!=="enginehook")return f(id);const h=hok();if(!h)return SND.no();if(h.installed)return f(id);return hTake();};}
 function hRemove(){if(engBusy())return SND.no();if(RUN||WARMING)return busyNo();const go=k=>{SND.pick();HRMB=true;post("enginehook_remove",{keep_saves:k});draw();};
   ask(T("hRemove"),T("hRmAsk"),T("hRemove"),()=>{const h=hok();if(h&&h.saves)return ask(T("bKeepT"),T("hKeepX"),T("hKeep"),()=>go(true),T("bNoKeep"),()=>go(false),0);go(false);});}
-EACTS.enginehook=["ech:enginehook","ehtake","ehrm"];ESETS.enginehook=[];
+EACTS.enginehook=["ech:enginehook","ehinst","ehtake","ehrm"];ESETS.enginehook=[];
 {const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="eng"),h=hok();if(!s||!h||!h.installed)return a;
+  const e1=()=>engList().find(x=>x.id==="enginehook")||{};
+  s.rows.push({id:"ehinst",label:()=>HST?hStep():T("eUpdBtn"),about:T("hUpdAbout"),isSet:()=>!!e1().isNew,
+    val:()=>{const x=e1();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.latest?T("eUpToDate"):x.tag;},act:hInstall});
   s.rows.push({id:"ehtake",label:T("hTake"),about:T("hTakeAbout"),val:()=>"",act:hTake},{id:"ehrm",label:T("hRemove"),about:T("hRmAsk"),val:()=>HRMB?T("vrmBusy"):"",act:hRemove});return a;};}
 {const h0=window.host;window.host=m=>{h0(m);
   if(m.type==="enginehook_removed"){HRMB=false;STK=null;$("status").textContent=m.error?said(m.error):T(m.kept?"hRmDoneKept":"hRmDone");m.error?SND.no():SND.pick();post("storage");rebuild();}
@@ -8614,6 +8621,25 @@ ERRS.push(["Quatre touches au plus pour ","Four keys at most for ","Cuatro tecla
     else if(x.id==="kbreset"){x.label=()=>T("hkReset");x.about=T("hkResetAbout");x.act=()=>{if(RUN){SND.no();return setStatus("kbRun");}ask(T("hkReset"),T("hkResetAbout"),"",()=>{SND.pick();post("larp_bind_reset",{engine:"enginehook"});draw();});};}
     else if(x.id==="kbbad"){x.label=T("hkProblem");x.about=T("hkProblemAbout",BIND.problem.split(" :")[0]);}return x;});};}
 {const h0=window.host;window.host=m=>{h0(m);if(m&&m.type==="larp_bindings"&&m.engine==="enginehook"&&m.done&&!m.error)setStatus(m.reset?"hkResetDone":"hkSaved");};}
+// lot enginehook: its saves beside the others' (the same `saves` inside, one folder further) and its lines in Stockage.
+Object.assign(I18N.fr,{"stHook":"Moteur EngineHook","stHookAbout":"Le moteur EngineHook (enginehook\\bin), avec ses fichiers. Il se retire dans Moteurs.","stHookCache":"Cache de shaders d'EngineHook","stHookCacheAbout":"Les shaders et pipelines préparés dans le dossier d'où EngineHook a été importé, utilisés là où ils sont pour ne pas les préparer deux fois. Le launcher ne les retire pas.","hookHead":"EngineHook"});Object.assign(I18N.en,{"stHook":"EngineHook engine","stHookAbout":"The EngineHook engine (enginehook\\bin), with its files. It is removed in Engines.","stHookCache":"EngineHook's shader cache","stHookCacheAbout":"The shaders and pipelines prepared in the folder EngineHook was imported from, used where they are so that nothing is prepared twice. The launcher does not remove them.","hookHead":"EngineHook"});Object.assign(I18N.es,{"stHook":"Motor EngineHook","stHookAbout":"El motor EngineHook (enginehook\\bin), con sus archivos. Se quita en Motores.","stHookCache":"Caché de shaders de EngineHook","stHookCacheAbout":"Los shaders y pipelines preparados en la carpeta desde la que se importó EngineHook, usados donde están para no prepararlos dos veces. El launcher no los quita.","hookHead":"EngineHook"});
+// lot enginehook: its newest release (the variant installed, else the one for this PC's card) asked of its author's Forgejo, its
+// install or update on the player's click, as Mandy's. HLATEST: that release; HST: the step of an install under way.
+Object.assign(I18N.fr,{"eWhoEnginehook":"Descendant de Larp, en variantes AMD, NVIDIA et Intel","hInstall":"Installer EngineHook","hUpdAbout":"Télécharge la dernière version d'EngineHook depuis la page de son auteur (git.gtahub.st) et l'installe. Tes sauvegardes, réglages, touches et cache ne sont pas touchés ; le moteur d'avant est gardé à côté.","askHook":"Télécharge EngineHook {0}, variante {1} ({2} Mo), depuis la page de son auteur et l'installe à côté des autres moteurs. Ils ne sont pas touchés.","askHookAny":"Télécharge la dernière version d'EngineHook depuis la page de son auteur et l'installe à côté des autres moteurs. Ils ne sont pas touchés.","askHookExp":"Son auteur dit cette variante expérimentale : seule celle pour cartes AMD est annoncée comme aboutie.","askHookFirst":"Au premier lancement il prépare le jeu, ce qui est long et prend beaucoup de place sur le disque.","hDone":"EngineHook {0} installé.","hDoneAny":"EngineHook installé."});Object.assign(I18N.en,{"eWhoEnginehook":"Descended from Larp, in AMD, NVIDIA and Intel variants","hInstall":"Install EngineHook","hUpdAbout":"Downloads the latest version of EngineHook from its author's page (git.gtahub.st) and installs it. Your saves, settings, keys and cache are not touched; the engine before is kept beside.","askHook":"Downloads EngineHook {0}, {1} variant ({2} MB), from its author's page and installs it beside the other engines. They are not touched.","askHookAny":"Downloads the latest version of EngineHook from its author's page and installs it beside the other engines. They are not touched.","askHookExp":"Its author calls this variant experimental: only the one for AMD cards is announced as finished.","askHookFirst":"At its first start it prepares the game, which is long and takes a lot of disk space.","hDone":"EngineHook {0} installed.","hDoneAny":"EngineHook installed."});Object.assign(I18N.es,{"eWhoEnginehook":"Descendiente de Larp, en variantes AMD, NVIDIA e Intel","hInstall":"Instalar EngineHook","hUpdAbout":"Descarga la última versión de EngineHook desde la página de su autor (git.gtahub.st) y la instala. Tus partidas guardadas, ajustes, teclas y caché no se tocan; el motor anterior se guarda al lado.","askHook":"Descarga EngineHook {0}, variante {1} ({2} MB), desde la página de su autor y lo instala junto a los demás motores, sin tocarlos.","askHookAny":"Descarga la última versión de EngineHook desde la página de su autor y la instala junto a los demás motores, sin tocarlos.","askHookExp":"Su autor llama experimental a esta variante: solo la de tarjetas AMD se anuncia como terminada.","askHookFirst":"En su primer inicio prepara el juego, lo que es largo y ocupa mucho espacio en el disco.","hDone":"EngineHook {0} instalado.","hDoneAny":"EngineHook instalado."});
+ERRS.push(["La version publiée ne donne pas l'empreinte de son archive : rien n'a été installé.","The published version does not give its archive's checksum: nothing was installed.","La versión publicada no da la huella de su archivo: no se ha instalado nada."]);
+function hStep(){return T(HST)+(HST==="engDl"&&HPCT?" "+HPCT+" %":"");}
+const hVarName=v=>v==="standard"?"standard":v==="intel"?"Intel":String(v||"").toUpperCase();
+function hInstall(){const h=hok();if(!h||engBusy())return SND.no();if(RUN||WARMING)return busyNo();const l=HLATEST&&!HLATEST.error?HLATEST:null;
+  if(h.installed&&!(l&&l.newer)){SND.no();if(!HLATEST||HLATEST.error){HLATEST=null;post("enginehook_check");draw();}return;}
+  ask(T("hook"),(l?T("askHook",l.tag,hVarName(l.variant),Math.max(1,Math.round((l.size||0)/1048576))):T("askHookAny"))+(l&&l.variant!=="amd"&&l.variant!=="standard"?"\n\n"+T("askHookExp"):"")+(h.installed?"":"\n\n"+T("askHookFirst")),"",
+    ()=>{HST="engDl";HPCT=0;SND.pick();post("enginehook_install");rebuild();});}
+{const h0=window.host;window.host=m=>{h0(m);
+  if(m.type==="engine"&&m.enginehook&&!HCHK){HCHK=true;post("enginehook_check");}
+  if(m.type==="enginehook_latest"){HLATEST=m;draw();}
+  if(m.type==="enginehook_step"){HST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||HST;HPCT=HST==="engDl"?(m.percent|0):0;rebuild();}
+  if(m.type==="enginehook_done"){HST="";STK=null;$("status").textContent=m.error?said(m.error):m.tag?T("hDone",m.tag):T("hDoneAny");m.error?SND.no():SND.pick();HLATEST=null;post("enginehook_check");
+    post("saves");post("storage");post("settings_engine",{engine:S&&S.display?S.display.engine_run||"":""});post("larp_bindings");rebuild();}
+  if(m.type==="error"&&HST){HST="";draw();}};}
 /* end lot enginehook */
 </script>
 <svg class="ptr" id="ptr" viewBox="0 0 20 26" aria-hidden="true"><path d="M1.5 1.5v19.6l5-4.9 3.4 7.7 3.3-1.4-3.3-7.6h7z"/></svg>

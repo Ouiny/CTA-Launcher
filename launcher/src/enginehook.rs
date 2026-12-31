@@ -482,6 +482,139 @@ pub fn why(code: Option<i32>, asked: bool) -> Option<Value> {
     Some(json!({"kind": kind, "detail": "", "code": code}))
 }
 
+/// Its newest release, as its Forgejo describes it.
+const LATEST: &str = "https://git.gtahub.st/api/v1/repos/SavageCore/EngineHook/releases/latest";
+/// The file of a release that holds the SHA-256 of each archive.
+const SUMS: &str = "SHA256SUMS.txt";
+/// The largest archive taken (3.3's are 49 MB each).
+const MAX_ZIP: u64 = 256 * 1024 * 1024;
+
+/// A release: its tag, the variant taken, where its archive is, how large, and where the file of
+/// its SHA-256 is.
+#[derive(Debug, PartialEq)]
+pub struct Release {
+    pub tag: String,
+    pub variant: &'static str,
+    pub size: u64,
+    name: String,
+    zip: String,
+    sums: String,
+}
+
+/// Whether a download address is one of its releases', on its own Forgejo.
+fn url_ok(url: &str) -> bool {
+    !url.contains("..") && !url.contains(['\\', ' ', '"', '\'', '?', '#']) && url.len() <= 300 && url.starts_with("https://git.gtahub.st/SavageCore/EngineHook/releases/download/")
+}
+
+/// The release a description names (`tag_name`, `assets`: `name`, `browser_download_url`, `size`)
+/// in `variant`: its archive (`enginehook-<tag>-<variant>.zip`) and the file of sums, both on its
+/// own addresses, the size within bounds. Drafts and pre-releases are not taken.
+pub fn pick(release: &Value, variant: &str) -> Option<Release> {
+    let tag = release["tag_name"].as_str().filter(|t| version_ok(t))?.to_string();
+    let variant = VARIANTS.iter().find(|v| **v == variant).copied()?;
+    if release["draft"] == true || release["prerelease"] == true {
+        return None;
+    }
+    let asset = |name: &str| release["assets"].as_array()?.iter().find(|a| a["name"] == name).and_then(|a| Some((a["browser_download_url"].as_str().filter(|u| url_ok(u))?.to_string(), a["size"].as_u64().unwrap_or(0))));
+    let name = format!("enginehook-{tag}-{variant}.zip");
+    let (zip, size) = asset(&name)?;
+    let (sums, _) = asset(SUMS)?;
+    (size > 0 && size <= MAX_ZIP).then_some(Release { tag, variant, size, name, zip, sums })
+}
+
+/// The SHA-256 a file of sums names for `name` (`<64 hex> <name>`, the name after a `*` or not).
+fn sum_of(sums: &str, name: &str) -> Option<String> {
+    sums.lines().find_map(|l| {
+        let (hash, file) = l.trim().split_once(char::is_whitespace)?;
+        (hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) && file.trim().trim_start_matches('*') == name).then(|| hash.to_ascii_lowercase())
+    })
+}
+
+/// The variant a download takes: the one installed, else the one its release names for this PC's
+/// graphics card (AMD's own for an AMD card, its NVIDIA and Intel ones, which it calls experimental).
+pub fn variant_wanted(root: &Path) -> &'static str {
+    let have = variant(root);
+    VARIANTS.iter().find(|v| **v == have).copied().unwrap_or(match crate::vodka::card_of(backend::engine_for_gpu()) {
+        "nv" => "nvidia",
+        "arc" => "intel",
+        _ => "amd",
+    })
+}
+
+fn numbers(v: &str) -> Vec<u32> {
+    let mut n: Vec<u32> = v.split('.').map(|n| n.parse().unwrap_or(0)).collect();
+    while n.last() == Some(&0) {
+        n.pop();
+    }
+    n
+}
+
+/// Whether `latest` is a newer version than `have` (`3.3` is `3.3.0`; none installed: any is).
+pub fn newer(latest: &str, have: &str) -> bool {
+    version_ok(latest) && (!version_ok(have) || numbers(latest) > numbers(have))
+}
+
+fn release(root: &Path) -> Result<Release, String> {
+    let none = || "Aucune version publiée à cette adresse (ou pas de connexion).".to_string();
+    serde_json::from_str::<Value>(&backend::text_at(LATEST)?).ok().as_ref().and_then(|r| pick(r, variant_wanted(root))).ok_or_else(none)
+}
+
+/// The newest release for this PC: its tag, its variant and the size of its archive. Network.
+pub fn latest(root: &Path) -> Result<(String, &'static str, u64), String> {
+    release(root).map(|r| (r.tag, r.variant, r.size))
+}
+
+/// The engine folder an unpacked archive holds: its top, or the one folder at its top.
+fn unpacked_engine(at: &Path) -> Option<PathBuf> {
+    if at.join(EXE).is_file() {
+        return Some(at.to_path_buf());
+    }
+    let mut dirs = fs::read_dir(at).ok()?.flatten().map(|e| e.path()).filter(|p| fs::symlink_metadata(p).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink()));
+    let only = dirs.next().filter(|d| d.join(EXE).is_file())?;
+    dirs.next().is_none().then_some(only)
+}
+
+/// Lays the unpacked release in `fresh` as the launcher's engine: the engine before kept whole
+/// (`bin_avant_maj`), the file of its folders carried over. Saves, settings, keys and cache are
+/// in `data` and beside, which an update does not touch.
+fn lay_release(home: &Path, fresh: &Path, tag: &str, variant: &str) -> Result<String, String> {
+    let engine = unpacked_engine(fresh).ok_or("Archive illisible.")?;
+    let version = program_version(&engine.join(EXE)).unwrap_or_else(|| tag.to_string());
+    lay(home, &engine, &version, variant)?;
+    let (old, new) = (home.join("bin_avant_maj").join(TOML), home.join("bin").join(TOML));
+    if old.is_file() {
+        let _ = fs::copy(&old, &new);
+    }
+    Ok(version)
+}
+
+/// Installs its newest release, or updates to it: the archive of the variant downloaded from its
+/// Forgejo and checked against the SHA-256 its release names, unpacked, then swapped. Nothing of
+/// an install already there is touched before everything is ready. `said` hears each step, and
+/// during the download the bytes got of how many. The version.
+pub fn install(root: &Path, mut said: impl FnMut(&str, u64, u64)) -> Result<String, String> {
+    let new = release(root)?;
+    let sha256 = sum_of(&backend::text_at(&new.sums)?, &new.name).ok_or("La version publiée ne donne pas l'empreinte de son archive : rien n'a été installé.")?;
+    let home = root.join("enginehook");
+    let tmp = home.join("update");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("x")).map_err(|e| format!("EngineHook non installé : {e}"))?;
+    let done = (|| {
+        said("download", 0, new.size);
+        let zip = tmp.join("enginehook.zip");
+        backend::fetch_watched(&new.zip, &zip, &sha256, &mut |n| said("download", n, new.size), None)?;
+        said("unpack", 0, 0);
+        let unpacked = Command::new(backend::system32("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(tmp.join("x")).creation_flags(backend::CREATE_NO_WINDOW).status().is_ok_and(|s| s.success());
+        if !unpacked {
+            return Err("Archive illisible.".to_string());
+        }
+        said("install", 0, 0);
+        lay_release(&home, &tmp.join("x"), &new.tag, new.variant)
+    })();
+    let _ = fs::remove_dir_all(&tmp);
+    done
+}
+
 /// Removes EngineHook from the game's folder: the engine, our cache, its logs, its settings; the
 /// cache of the folder it was taken from, elsewhere on the PC, is never touched. With `keep_saves`
 /// its saves stay where they are (`enginehook\data\saves`), found again by the next install; said
@@ -642,6 +775,81 @@ pub fn set_setting(root: &Path, key: &str, value: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Its release as its Forgejo describes it: the archive of the variant and the file of sums, on its own addresses only.
+    #[test]
+    fn a_release_is_taken_in_the_variant_wanted_from_its_own_addresses() {
+        let at = "https://git.gtahub.st/SavageCore/EngineHook/releases/download/3.3/";
+        let asset = |n: &str, size: u64| json!({"name": n, "size": size, "browser_download_url": format!("{at}{n}")});
+        let rel = json!({"tag_name": "3.3", "draft": false, "prerelease": false, "assets": [asset("enginehook-3.3-amd.zip", 49425044), asset("enginehook-3.3-nvidia.zip", 49325252), asset("SHA256SUMS.txt", 370)]});
+        let r = pick(&rel, "amd").unwrap();
+        assert_eq!((r.tag.as_str(), r.variant, r.size, r.name.as_str(), r.zip.as_str()), ("3.3", "amd", 49425044, "enginehook-3.3-amd.zip", "https://git.gtahub.st/SavageCore/EngineHook/releases/download/3.3/enginehook-3.3-amd.zip"));
+        assert_eq!(pick(&rel, "nvidia").unwrap().size, 49325252);
+        // No archive of that variant, an unknown variant, a pre-release, a draft, an address elsewhere, a size out of bounds, no sums.
+        assert!(pick(&rel, "intel").is_none() && pick(&rel, "x").is_none());
+        for (k, v) in [("prerelease", json!(true)), ("draft", json!(true)), ("tag_name", json!("v3.3")), ("tag_name", json!("../3.3"))] {
+            let mut bad = rel.clone();
+            bad[k] = v;
+            assert!(pick(&bad, "amd").is_none(), "{k}");
+        }
+        for url in ["http://git.gtahub.st/SavageCore/EngineHook/releases/download/3.3/enginehook-3.3-amd.zip", "https://example.org/SavageCore/EngineHook/releases/download/3.3/enginehook-3.3-amd.zip", "https://git.gtahub.st/Other/EngineHook/releases/download/3.3/enginehook-3.3-amd.zip", "https://git.gtahub.st/SavageCore/EngineHook/releases/download/../../x/enginehook-3.3-amd.zip"] {
+            let mut bad = rel.clone();
+            bad["assets"][0]["browser_download_url"] = json!(url);
+            assert!(pick(&bad, "amd").is_none(), "{url}");
+        }
+        let mut bad = rel.clone();
+        bad["assets"][0]["size"] = json!(MAX_ZIP + 1);
+        assert!(pick(&bad, "amd").is_none());
+        bad = rel.clone();
+        bad["assets"].as_array_mut().unwrap().pop();
+        assert!(pick(&bad, "amd").is_none());
+        let h = "ab".repeat(32);
+        assert_eq!(sum_of(&format!("{}  enginehook-3.3-intel.zip\n{h} *enginehook-3.3-amd.zip\n", "cd".repeat(32)), "enginehook-3.3-amd.zip"), Some(h));
+        assert_eq!(sum_of("abc  enginehook-3.3-amd.zip", "enginehook-3.3-amd.zip"), None);
+        assert!(newer("3.4", "3.3.0") && newer("3.3.1", "3.3") && newer("3.3", "") && newer("3.3", "?") && !newer("3.3", "3.3.0") && !newer("3.3.0", "3.3") && !newer("3.2.9", "3.3.0") && !newer("x", "3.3"));
+    }
+
+    /// An unpacked release laid over the engine: the one before kept, the file of its folders and everything in `data` still there.
+    #[test]
+    fn an_update_keeps_the_engine_before_and_what_the_player_has() {
+        let root = std::env::temp_dir().join(format!("cta-hook-update-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let put = |p: &Path, b: &[u8]| {
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, b).unwrap();
+        };
+        let home = root.join("enginehook");
+        put(&home.join("bin").join(EXE), b"old");
+        put(&home.join("bin").join(TOML), b"game_dir = 'G'\n");
+        put(&home.join("engine.txt"), b"enginehook 3.3.0 amd");
+        put(&home.join("cache.txt"), b"X:\\c\n1");
+        put(&home.join("data").join(SETTINGS), b"fps_cap = 60\n");
+        put(&home.join("data").join("saves").join("7952987A").join("saves").join("u").join("slot"), b"s");
+        // The archive holds one folder (or the engine at its top), with a `data` of its own that is not taken.
+        let x = home.join("update").join("x");
+        put(&x.join("enginehook-3.4-amd").join(EXE), b"new program version=3.4.0 commit=abc");
+        put(&x.join("enginehook-3.4-amd").join("dstorage.dll"), b"d");
+        put(&x.join("enginehook-3.4-amd").join("data").join(SETTINGS), b"theirs");
+        assert_eq!(lay_release(&home, &x, "3.4", "amd").unwrap(), "3.4.0");
+        assert_eq!(fs::read(home.join("bin").join(EXE)).unwrap(), b"new program version=3.4.0 commit=abc");
+        assert_eq!(fs::read(home.join("bin_avant_maj").join(EXE)).unwrap(), b"old");
+        assert_eq!(fs::read(home.join("bin").join(TOML)).unwrap(), b"game_dir = 'G'\n");
+        assert!(home.join("bin").join("dstorage.dll").is_file() && !home.join("bin").join("data").exists());
+        assert_eq!((installed(&root), variant(&root)), ("3.4.0".to_string(), "amd".to_string()));
+        assert_eq!(fs::read(home.join("data").join(SETTINGS)).unwrap(), b"fps_cap = 60\n");
+        assert!(home.join("data").join("saves").join("7952987A").join("saves").join("u").join("slot").is_file() && home.join("cache.txt").is_file());
+        assert_eq!(variant_wanted(&root), "amd");
+        // The engine at the archive's top; two folders, or none with the program: refused, the engine left as it is.
+        let y = root.join("y");
+        put(&y.join(EXE), b"flat");
+        assert_eq!(lay_release(&home, &y, "3.5", "amd").unwrap(), "3.5");
+        let z = root.join("z");
+        put(&z.join("a").join(EXE), b"a");
+        put(&z.join("b").join("x"), b"b");
+        assert!(lay_release(&home, &z, "3.6", "amd").is_err() && lay_release(&home, &root.join("none"), "3.6", "amd").is_err());
+        assert_eq!(fs::read(home.join("bin").join(EXE)).unwrap(), b"flat");
+        let _ = fs::remove_dir_all(&root);
+    }
 
     fn temp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("cta-enginehook-{name}-{}", std::process::id()));

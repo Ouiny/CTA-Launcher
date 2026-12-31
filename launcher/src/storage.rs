@@ -53,6 +53,7 @@ pub struct Storage {
     pub vodka: Option<u64>,
     pub bogdy: Option<u64>,
     pub mandy: Option<u64>,
+    pub enginehook: Option<u64>,
     pub items: Vec<Item>,
 }
 
@@ -60,7 +61,15 @@ pub struct Storage {
 /// launcher's copies of them, the mods, the logs of Larp and of the launcher
 /// (its settings are among them), each engine itself and its settings.
 /// Vodka's and VIctory Bogdy's logs may go: they hold their runs' output only.
-const KEPT: [&str; 29] = [
+/// EngineHook keeps its saves, their copies, its settings and its keys in `data`, beside its logs.
+const KEPT: [&str; 36] = [
+    "enginehook\\data\\saves",
+    "enginehook\\data\\save-copies",
+    "enginehook\\data\\enginehook-settings.ini",
+    "enginehook\\data\\enginehook-keys.ini",
+    "enginehook\\bin\\enginehook.exe",
+    "enginehook\\engine.txt",
+    "enginehook\\cache.txt",
     "larp\\data",
     "larp\\save-backups",
     "larp\\mods",
@@ -186,6 +195,7 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
             Some(&"vodka") => "vodka",
             Some(&"bogdy") => "bogdy",
             Some(&"mandy") => "mandy",
+            Some(&"enginehook") => "enginehook",
             _ => "",
         };
         items.push(Item { id: rel.join("\\"), kind, state, size, engine });
@@ -218,7 +228,7 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
     // them while they are installed, left behind otherwise), the engine an update replaced and
     // what an interrupted one left (old), and their logs, which only the player removes. Their
     // saves, settings and mods are never listed.
-    let mut others = [("vodka", "vodka.exe", None), ("bogdy", "victory-amd.exe", None), ("mandy", "leonida.exe", None)];
+    let mut others = [("vodka", "vodka.exe", None), ("bogdy", "victory-amd.exe", None), ("mandy", "leonida.exe", None), ("enginehook", "enginehook.exe", None)];
     for (name, exe, size) in &mut others {
         let home = root.join(*name);
         if !fs::symlink_metadata(&home).is_ok_and(|md| md.is_dir() && !link(&md)) {
@@ -236,9 +246,16 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
                 }
             }
         }
+        // EngineHook writes its own logs beside its saves (`data\logs`): a run's output only.
+        if *name == "enginehook" {
+            let size = measure(&home.join("data").join("logs")).0;
+            if size > 0 {
+                add(&[name, "data", "logs"], "logs", State::Other, size);
+            }
+        }
         *size = here.then(|| measure(&bin).0);
     }
-    let (vodka_engine, bogdy_engine, mandy_engine) = (others[0].2, others[1].2, others[2].2);
+    let (vodka_engine, bogdy_engine, mandy_engine, enginehook_engine) = (others[0].2, others[1].2, others[2].2, others[3].2);
 
     // Beside the launcher: the engine family from before, launchers from before, backups made by hand.
     let family = if installed { State::Old } else { State::Current };
@@ -272,7 +289,7 @@ pub fn scan(root: &Path, exe: Option<&Path>) -> Storage {
             }
         }
     }
-    Storage { engine, vodka: vodka_engine, bogdy: bogdy_engine, mandy: mandy_engine, items }
+    Storage { engine, vodka: vodka_engine, bogdy: bogdy_engine, mandy: mandy_engine, enginehook: enginehook_engine, items }
 }
 
 /// An engine's caches (`<engine>\cache`): each folder as what it is, in
@@ -404,6 +421,45 @@ pub fn free_space(dir: &Path) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// EngineHook's folder: its engine measured, its logs offered, its saves, settings and keys never.
+    #[test]
+    fn enginehook_is_measured_and_only_its_logs_may_go() {
+        let root = std::env::temp_dir().join(format!("cta-storage-hook-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let put = |rel: &str, bytes: usize| {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, vec![0u8; bytes]).unwrap();
+        };
+        put("larp\\bin\\larp.exe", 10);
+        put("enginehook\\bin\\enginehook.exe", 40);
+        put("enginehook\\bin\\enginehook.toml", 2);
+        put("enginehook\\engine.txt", 3);
+        put("enginehook\\cache.txt", 3);
+        put("enginehook\\logs\\play.log", 5);
+        put("enginehook\\data\\logs\\enginehook-play-1.log", 7);
+        put("enginehook\\data\\enginehook-settings.ini", 9);
+        put("enginehook\\data\\enginehook-keys.ini", 9);
+        put("enginehook\\data\\saves\\7952987A\\saves\\u\\slot", 11);
+        put("enginehook\\data\\save-copies\\a", 1);
+        put("enginehook\\cache\\shaders\\a", 13);
+        let s = scan(&root, None);
+        assert_eq!(s.enginehook, Some(42));
+        let of: Vec<_> = s.items.iter().filter(|i| i.engine == "enginehook").map(|i| (i.id.as_str(), i.kind, i.state, i.size)).collect();
+        assert_eq!(of, [("enginehook\\cache\\shaders", "shaders", State::Current, 13), ("enginehook\\logs", "logs", State::Other, 5), ("enginehook\\data\\logs", "logs", State::Other, 7)]);
+        for bad in ["enginehook", "enginehook\\bin", "enginehook\\data", "enginehook\\data\\saves", "enginehook\\data\\save-copies", "enginehook\\data\\enginehook-settings.ini", "enginehook\\data\\enginehook-keys.ini", "enginehook\\engine.txt", "enginehook\\cache.txt"] {
+            assert!(checked(&root, bad).is_err(), "{bad}");
+            assert!(remove(&root, None, &[bad.to_string()], false).is_err(), "{bad}");
+        }
+        assert_eq!(remove(&root, None, &["enginehook\\data\\logs".to_string(), "enginehook\\logs".to_string()], false).unwrap(), 12);
+        assert!(root.join("enginehook").join("data").join("saves").join("7952987A").join("saves").join("u").join("slot").is_file() && !root.join("enginehook").join("data").join("logs").exists());
+        // Without its program, what its folder still holds of caches is left behind: old.
+        fs::remove_file(root.join("enginehook").join("bin").join("enginehook.exe")).unwrap();
+        let s = scan(&root, None);
+        assert!(s.enginehook.is_none() && s.items.iter().any(|i| i.id == "enginehook\\cache\\shaders" && i.state == State::Old));
+        let _ = fs::remove_dir_all(&root);
+    }
 
     /// A game folder as an install that went through updates leaves it.
     fn tree(name: &str) -> PathBuf {
