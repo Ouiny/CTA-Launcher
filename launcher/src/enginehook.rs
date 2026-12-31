@@ -1,0 +1,683 @@
+//! EngineHook (git.gtahub.st/SavageCore/EngineHook), a fifth engine beside Larp, Vodka, VIctory
+//! Bogdy and Mandy: `enginehook.exe`, published by other people under the GPL-3.0, taken as they
+//! publish it. Its notices say where it comes from: VIctory, then Larp, then Leila.
+//!
+//! It lives in `<root>\enginehook`, laid out as the others: `bin` (the package as published: the
+//! program, the libraries beside it, its licences, and the loose `.dll` and `.asi` mods a player
+//! put there), `data` (all it writes: `enginehook-settings.ini`, `enginehook-keys.ini`, `saves`,
+//! `save-copies`, `mods`, its own `logs`), `cache` (unless the cache of the folder it was taken
+//! from is used where it is, see [`cache_dir`]), `logs` (what a run of ours says) and `engine.txt`
+//! (the version and the variant installed).
+//!
+//! It reads where its folders are from `enginehook.toml` beside the program (`[paths]`: `game_dir`,
+//! `data_dir`, `cache_dir`; its own `enginehook.example.toml`). The launcher writes that section
+//! before each start and leaves the file's other sections as they are.
+//!
+//! It is started as its own help says (read in the program, 3.3.0): `enginehook.exe play <game exe>`,
+//! `--no-mods` for one start with every mod off. Its cache is large (the game's files converted,
+//! some 160 GB on the owner's PC), so an import never copies it.
+//!
+//! Three of its options report paid content as owned (`unlock_dlc_packs`, `unlock_gta_plus`,
+//! `unlock_rsg_reward`). The launcher neither shows nor writes them.
+
+use crate::backend::{self, Settings};
+use serde_json::{json, Value};
+use std::fs;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+/// Its program, and the file beside it that names its folders.
+pub const EXE: &str = "enginehook.exe";
+const TOML: &str = "enginehook.toml";
+/// Its settings and its keys, in its data folder.
+pub const SETTINGS: &str = "enginehook-settings.ini";
+pub const KEYS: &str = "enginehook-keys.ini";
+/// What may lie beside the program and is not the engine's: what it writes (`data`, `cache`,
+/// `logs`) and the game itself, which it looks for in `game` beside it when nothing names another.
+const LEFT_OUT: [&str; 5] = ["data", "cache", "game", "logs", "EngineHook-play"];
+/// The variants its releases come in (`enginehook-<version>-<variant>.zip`).
+const VARIANTS: [&str; 4] = ["amd", "standard", "nvidia", "intel"];
+
+/// The engine's folder in the game's, when the engine is there.
+pub fn dir(root: &Path) -> Option<PathBuf> {
+    let d = root.join("enginehook");
+    d.join("bin").join(EXE).is_file().then_some(d)
+}
+
+/// What `engine.txt` says: the version and the variant. Empty words for none.
+fn noted(root: &Path) -> (String, String) {
+    let text = fs::read_to_string(root.join("enginehook").join("engine.txt")).unwrap_or_default();
+    let mut words = text.split_whitespace();
+    match (words.next(), words.next(), words.next()) {
+        (Some("enginehook"), Some(v), variant) if version_ok(v) && dir(root).is_some() => (v.to_string(), variant.filter(|x| VARIANTS.contains(x)).unwrap_or("").to_string()),
+        _ => Default::default(),
+    }
+}
+
+/// The version installed, as an import of ours noted it. Empty for none.
+pub fn installed(root: &Path) -> String {
+    noted(root).0
+}
+
+/// The variant installed (`amd`, `standard`, `nvidia`, `intel`). Empty when it could not be told.
+pub fn variant(root: &Path) -> String {
+    noted(root).1
+}
+
+/// A version as the program writes its own: numbers and dots (`3.3.0`).
+fn version_ok(v: &str) -> bool {
+    v.len() <= 20 && v.split('.').count() <= 4 && v.split('.').all(|n| !n.is_empty() && n.len() <= 5 && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The version a program names in the first line of every log it writes (`... version=3.3.0
+/// commit=...`), read from its bytes.
+fn version_in(exe: &[u8]) -> Option<String> {
+    const KEY: &[u8] = b" version=";
+    const AFTER: &[u8] = b" commit=";
+    let mut from = 0;
+    while let Some(at) = exe[from..].windows(KEY.len()).position(|w| w == KEY).map(|p| p + from + KEY.len()) {
+        let end = exe[at..].iter().take(21).position(|b| !(b.is_ascii_digit() || *b == b'.')).map(|n| at + n)?;
+        let v = std::str::from_utf8(&exe[at..end]).ok().filter(|v| version_ok(v));
+        if let Some(v) = v.filter(|_| exe[end..].starts_with(AFTER)) {
+            return Some(v.to_string());
+        }
+        from = at;
+    }
+    None
+}
+
+/// [`version_in`] of a program, read once for each state of the file (it is some 20 MB, and the
+/// page asks for the engines often).
+fn program_version(exe: &Path) -> Option<String> {
+    use std::sync::Mutex;
+    static SEEN: Mutex<Option<(PathBuf, u64, Option<std::time::SystemTime>, Option<String>)>> = Mutex::new(None);
+    let md = fs::metadata(exe).ok()?;
+    let (size, at) = (md.len(), md.modified().ok());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((p, s, m, v)) = seen.as_ref() {
+        if p == exe && *s == size && *m == at {
+            return v.clone();
+        }
+    }
+    let v = fs::read(exe).ok().and_then(|b| version_in(&b));
+    *seen = Some((exe.to_path_buf(), size, at, v.clone()));
+    v
+}
+
+/// What the name of a folder says when it is the one a release unpacks to
+/// (`enginehook-3.3-amd`): the version and the variant.
+fn named(folder: &Path) -> (Option<String>, Option<&'static str>) {
+    let name = folder.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let Some(rest) = name.strip_prefix("enginehook-") else { return (None, None) };
+    let mut parts = rest.split('-');
+    let version = parts.next().filter(|v| version_ok(v)).map(str::to_string);
+    let variant = parts.next().and_then(|v| VARIANTS.iter().find(|x| **x == v).copied());
+    (version, variant)
+}
+
+/// The version of the engine in `bin`: what its program names, else what its folder's name says. Empty when neither does.
+pub(crate) fn version_of(bin: &Path) -> String {
+    program_version(&bin.join(EXE)).or_else(|| named(bin).0).unwrap_or_default()
+}
+
+/// The variant of the engine in `bin`: what its folder's name says, else AMD's when AMD's own
+/// library is beside the program (only that variant carries it). Empty when neither tells.
+pub(crate) fn variant_of(bin: &Path) -> &'static str {
+    named(bin).1.unwrap_or(if bin.join("amd_ags_x64.dll").is_file() { "amd" } else { "" })
+}
+
+/// The folders an engine folder uses, as its `enginehook.toml` names them or by its defaults:
+/// `data` beside the program, `cache` in the data folder.
+#[derive(Debug, PartialEq, Clone)]
+pub struct Paths {
+    pub data: PathBuf,
+    pub cache: PathBuf,
+}
+
+/// One value of the `[paths]` section of its file: a literal text in single quotes, or one in
+/// double quotes with its escapes. A path that is not whole starts at `base`, the file's folder.
+fn path_value(raw: &str, base: &Path) -> Option<PathBuf> {
+    let raw = raw.trim();
+    let text = if let Some(rest) = raw.strip_prefix('\'') {
+        rest[..rest.find('\'')?].to_string()
+    } else if let Some(rest) = raw.strip_prefix('"') {
+        let (mut out, mut chars) = (String::new(), rest.chars());
+        loop {
+            match chars.next()? {
+                '"' => break,
+                '\\' => out.push(match chars.next()? {
+                    'n' | 'r' | 't' => return None,
+                    c => c,
+                }),
+                c => out.push(c),
+            }
+        }
+        out
+    } else {
+        return None;
+    };
+    let p = PathBuf::from(text.trim());
+    (!p.as_os_str().is_empty()).then(|| if p.is_absolute() { p } else { base.join(p) })
+}
+
+/// The values of the `[paths]` section of a file's text, by their keys.
+fn paths_in(text: &str, base: &Path) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let mut inside = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            inside = line == "[paths]";
+        } else if inside && !line.starts_with('#') {
+            if let Some((k, v)) = line.split_once('=') {
+                out.extend(path_value(v, base).map(|p| (k.trim().to_string(), p)));
+            }
+        }
+    }
+    out
+}
+
+/// [`Paths`] of the engine folder `bin`.
+pub(crate) fn paths_of(bin: &Path) -> Paths {
+    let named = paths_in(&fs::read_to_string(bin.join(TOML)).unwrap_or_default(), bin);
+    let of = |k: &str| named.iter().find(|(key, _)| key == k).map(|(_, p)| p.clone());
+    let data = of("data_dir").unwrap_or_else(|| bin.join("data"));
+    let cache = of("cache_dir").unwrap_or_else(|| data.join("cache"));
+    Paths { data, cache }
+}
+
+/// A path as a value of its file: literal when it can be, else escaped.
+fn quoted(p: &Path) -> String {
+    let s = p.display().to_string();
+    if s.contains('\'') {
+        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+    } else {
+        format!("'{s}'")
+    }
+}
+
+/// Its file's text with our folders in `[paths]`: that section written anew, first, every other
+/// section left as the player has it, with the comments above it.
+fn toml_text(old: &str, game: &Path, data: &Path, cache: &Path) -> String {
+    let mut rest: Vec<&str> = Vec::new();
+    // The comments that end `[paths]` are the next section's heading: they stay above it.
+    let mut heading: Vec<&str> = Vec::new();
+    let mut inside = false;
+    for line in old.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            inside = t == "[paths]";
+            rest.extend(heading.drain(..).skip_while(|l| l.trim().is_empty()));
+        }
+        if !inside {
+            rest.push(line);
+        } else if t.is_empty() || t.starts_with('#') {
+            heading.push(line);
+        } else {
+            heading.clear();
+        }
+    }
+    while rest.first().is_some_and(|l| l.trim().is_empty()) {
+        rest.remove(0);
+    }
+    let mut text = format!("[paths]\ngame_dir = {}\ndata_dir = {}\ncache_dir = {}\n", quoted(game), quoted(data), quoted(cache));
+    if !rest.is_empty() {
+        text.push('\n');
+        text.push_str(&rest.join("\n"));
+        text.push('\n');
+    }
+    text
+}
+
+/// What an engine folder must hold to be started.
+fn whole(fresh: &Path) -> Result<(), String> {
+    if !fresh.join(EXE).is_file() {
+        return Err("Ce dossier ne contient pas EngineHook (enginehook.exe).".into());
+    }
+    Ok(())
+}
+
+/// Copies an engine folder without what it writes beside its program ([`LEFT_OUT`]).
+fn copy_engine(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for e in fs::read_dir(from)?.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if LEFT_OUT.iter().any(|n| name.eq_ignore_ascii_case(n)) {
+            continue;
+        }
+        let (src, dst) = (e.path(), to.join(&name));
+        if src.is_dir() {
+            backend::copy_dir(&src, &dst)?;
+        } else {
+            fs::copy(&src, &dst)?;
+        }
+    }
+    Ok(())
+}
+
+/// Lays the engine folder `fresh` as `<home>\bin`, the one before kept whole in `bin_avant_maj`.
+fn lay(home: &Path, fresh: &Path, version: &str, variant: &str) -> Result<(), String> {
+    whole(fresh)?;
+    fs::create_dir_all(home).map_err(|e| format!("EngineHook non installé : {e}"))?;
+    let (bin, before) = (home.join("bin"), home.join("bin_avant_maj"));
+    let _ = fs::remove_dir_all(&before);
+    if bin.exists() {
+        fs::rename(&bin, &before).map_err(|e| format!("Moteur en cours d'utilisation : {e}"))?;
+    }
+    if let Err(e) = copy_engine(fresh, &bin) {
+        let _ = fs::remove_dir_all(&bin);
+        let _ = fs::rename(&before, &bin);
+        return Err(format!("EngineHook non installé : {e}"));
+    }
+    fs::write(home.join("engine.txt"), format!("enginehook {} {variant}", if version.is_empty() { "?" } else { version }).trim_end()).map_err(|e| e.to_string())
+}
+
+/// Takes the engine in `from` (a folder the player named or the launcher found) as the launcher's:
+/// a copy, `from` left as it is, the engine that was there kept beside. Refused when `from` is the
+/// launcher's own folder for it. The version.
+pub fn take(root: &Path, from: &Path) -> Result<String, String> {
+    let home = root.join("enginehook");
+    if matches!((from.canonicalize(), home.join("bin").canonicalize()), (Ok(a), Ok(b)) if a == b) {
+        return Err("Ce dossier est déjà celui du launcher pour ce moteur.".into());
+    }
+    let version = version_of(from);
+    lay(&home, from, &version, variant_of(from))?;
+    Ok(version)
+}
+
+fn holds_file(d: &Path) -> bool {
+    fs::read_dir(d).is_ok_and(|r| r.flatten().any(|e| if e.path().is_dir() { holds_file(&e.path()) } else { true }))
+}
+
+/// Whether the launcher's EngineHook holds saves.
+pub fn saves_held(root: &Path) -> bool {
+    holds_file(&root.join("enginehook").join("data").join("saves"))
+}
+
+/// The files of `from` that `to` lacks, copied under it; none of `to`'s replaced.
+fn add_missing(from: &Path, to: &Path) -> u64 {
+    if fs::create_dir_all(to).is_err() {
+        return 0;
+    }
+    let mut n = 0;
+    for e in fs::read_dir(from).into_iter().flatten().flatten() {
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            n += add_missing(&src, &dst);
+        } else if !dst.exists() && fs::copy(&src, &dst).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// What an import brings beside the program, from the folders the engine it came from used
+/// (`theirs`), nothing of them changed:
+/// - its saves, when ours holds none; when ours holds some, as the player chose (`take`: ours
+///   first put aside whole as `saves.avant_reprise_<date>`, named back; `keep`: ours stay). With
+///   `leave` they are not brought at all;
+/// - its settings and its keys in place of ours, ours kept beside (`.avant_reprise`);
+/// - its mods, those ours lacks;
+/// - its cache, never copied: noted to be used where it is (`cache.txt`: its path, then its size).
+///
+/// What came (`saves`, `settings`, `controls`, `cache`), and the folder ours were put aside in.
+pub fn bring(root: &Path, theirs: &Paths, choice: &str) -> Result<(Vec<&'static str>, Option<String>), String> {
+    let home = root.join("enginehook");
+    let ours = home.join("data");
+    fs::create_dir_all(&ours).map_err(|e| format!("{}: {e}", ours.display()))?;
+    let (mut brought, mut kept) = (Vec::new(), None);
+    let (from, to) = (theirs.data.join("saves"), ours.join("saves"));
+    if choice != "leave" && holds_file(&from) {
+        let conflict = holds_file(&to);
+        if !conflict || choice == "take" {
+            if conflict {
+                let aside = format!("saves.avant_reprise_{}", chrono::Local::now().format("%Y-%m-%d_%H-%M-%S"));
+                fs::rename(&to, ours.join(&aside)).map_err(|e| format!("Sauvegardes non reprises : {e}"))?;
+                kept = Some(aside);
+            } else {
+                // Only empty folders are there: the engine made them at a first start.
+                let _ = fs::remove_dir_all(&to);
+            }
+            backend::copy_dir(&from, &to).map_err(|e| format!("Sauvegardes non reprises : {e}"))?;
+            brought.push("saves");
+        }
+    }
+    for (word, name) in [("settings", SETTINGS), ("controls", KEYS)] {
+        let (from, to) = (theirs.data.join(name), ours.join(name));
+        if !from.is_file() {
+            continue;
+        }
+        if to.is_file() {
+            let _ = fs::copy(&to, ours.join(format!("{name}.avant_reprise")));
+        }
+        if fs::copy(&from, &to).is_ok() {
+            brought.push(word);
+        }
+    }
+    if theirs.data.join("mods").is_dir() {
+        add_missing(&theirs.data.join("mods"), &ours.join("mods"));
+    }
+    if theirs.cache.is_dir() && holds_file(&theirs.cache) {
+        let size = crate::storage::measure(&theirs.cache).0;
+        if fs::write(home.join("cache.txt"), format!("{}\n{size}\n", theirs.cache.display())).is_ok() {
+            brought.push("cache");
+        }
+    }
+    Ok((brought, kept))
+}
+
+fn cache_noted(home: &Path) -> Option<(PathBuf, u64)> {
+    let text = fs::read_to_string(home.join("cache.txt")).ok()?;
+    let mut lines = text.lines();
+    let path = PathBuf::from(lines.next()?.trim());
+    let size = lines.next().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+    (path.is_absolute() && path.is_dir()).then_some((path, size))
+}
+
+/// The cache a run uses: the one of the folder the engine was taken from, when an import noted it
+/// and it is still there; ours otherwise.
+fn cache_dir(home: &Path) -> PathBuf {
+    cache_noted(home).map(|(p, _)| p).unwrap_or_else(|| home.join("cache"))
+}
+
+/// The cache a run reads when it is outside the launcher's folder for the engine: where it is and
+/// what it took when it was noted. None when the engine is not here or reads ours.
+pub fn cache_outside(root: &Path) -> Option<(PathBuf, u64)> {
+    cache_noted(&dir(root)?)
+}
+
+fn game(root: &Path) -> Result<PathBuf, String> {
+    let (game, ok) = backend::game_exe(root);
+    game.filter(|_| ok).map(PathBuf::from).ok_or_else(|| "Exe du jeu introuvable".to_string())
+}
+
+/// A run's arguments: `play`, the game, and its switch for a start without any mod.
+fn run_args(game: &Path, mods_off: bool) -> Vec<std::ffi::OsString> {
+    let mut a: Vec<std::ffi::OsString> = vec!["play".into()];
+    if mods_off {
+        a.push("--no-mods".into());
+    }
+    a.push(game.into());
+    a
+}
+
+/// The engine's command: its folders written in its file first, nothing inherited of another
+/// engine's environment nor of its own test variables.
+fn command(root: &Path) -> Result<(Command, PathBuf), String> {
+    let home = dir(root).ok_or("Moteur EngineHook introuvable (enginehook\\bin\\enginehook.exe)")?;
+    let (bin, game) = (home.join("bin"), game(root)?);
+    let folder = game.parent().ok_or("Exe du jeu introuvable")?;
+    // It refuses to keep its files in the game's folder, where it writes nothing.
+    if bin.starts_with(folder) {
+        return Err("EngineHook ne peut pas être dans le dossier du jeu : déplace le dossier du jeu ou celui du launcher.".into());
+    }
+    let (data, cache) = (home.join("data"), cache_dir(&home));
+    for d in [&data, &home.join("logs"), &cache] {
+        fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    let file = bin.join(TOML);
+    let text = toml_text(&fs::read_to_string(&file).unwrap_or_default(), folder, &data, &cache);
+    if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
+        let new = bin.join(format!("{TOML}.cta"));
+        fs::write(&new, &text).and_then(|_| fs::rename(&new, &file)).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    let mut cmd = Command::new(bin.join(EXE));
+    cmd.current_dir(&bin);
+    for (k, _) in std::env::vars() {
+        if ["ENGINEHOOK_", "LEONIDA_", "LARP_", "VICTORY_", "BOGDY_", "MANDY_"].iter().any(|p| k.starts_with(p)) {
+            cmd.env_remove(k);
+        }
+    }
+    cmd.env("NO_COLOR", "1");
+    Ok((cmd, game))
+}
+
+/// Starts the game with EngineHook, what it says in `<enginehook>\logs\play.log` (its own log of
+/// the run is in its data folder, see [`run_log`]). The process is the game's own. The log's path
+/// is returned.
+pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
+    let (mut cmd, game) = command(root)?;
+    cmd.args(run_args(&game, crate::modsx::run_off(s)));
+    let logs = root.join("enginehook").join("logs");
+    let log = logs.join("play.log");
+    backend::keep_logs(&logs);
+    let out = fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    cmd.stdin(Stdio::null()).stdout(out).stderr(err);
+    cmd.creation_flags(backend::CREATE_NO_WINDOW);
+    cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
+}
+
+/// The log the engine itself wrote of a run started at `since` or after
+/// (`data\logs\enginehook-play-<date>-<time>-<pid>.log`): the newest one.
+pub fn run_log(root: &Path, since: std::time::SystemTime) -> Option<PathBuf> {
+    let logs = root.join("enginehook").join("data").join("logs");
+    fs::read_dir(logs).ok()?.flatten()
+        .filter(|e| { let n = e.file_name().to_string_lossy().to_ascii_lowercase(); n.starts_with("enginehook-play-") && n.ends_with(".log") })
+        .filter_map(|e| e.metadata().ok().and_then(|m| m.modified().ok()).filter(|t| *t >= since).map(|t| (t, e.path())))
+        .max_by_key(|(t, _)| *t).map(|(_, p)| p)
+}
+
+/// What the engine says of a whole run in the last lines of its log (`frames, whole run: 40712 in
+/// play, mean 12.2 ms, ...`): the frames drawn and the mean time of one, in milliseconds.
+pub fn run_frames(log: &str) -> Option<(u64, f64)> {
+    let line = log.lines().rev().find(|l| l.contains("frames, whole run: "))?;
+    let rest = &line[line.find("frames, whole run: ")? + "frames, whole run: ".len()..];
+    let frames = rest.split_whitespace().next()?.parse().ok()?;
+    let mean = rest[rest.find("mean ")? + 5..].split_whitespace().next()?.parse().ok()?;
+    Some((frames, mean))
+}
+
+/// Why a run ended by itself, as the page says it (`why_<kind>`). Its exit codes are not
+/// documented: only Windows' own are told apart. None for a run that ended well or was stopped.
+pub fn why(code: Option<i32>, asked: bool) -> Option<Value> {
+    if asked || code == Some(0) {
+        return None;
+    }
+    let kind = match code.map(|c| c as u32) {
+        Some(0x887A_0005 | 0x887A_0006 | 0x887A_0007) => "gpu_lost",
+        Some(0xC000_0005 | 0xC000_0409 | 0xE06D_7363) => "engine",
+        _ => "unknown",
+    };
+    Some(json!({"kind": kind, "detail": "", "code": code}))
+}
+
+/// Removes EngineHook from the game's folder: the engine, our cache, its logs, its settings; the
+/// cache of the folder it was taken from, elsewhere on the PC, is never touched. With `keep_saves`
+/// its saves stay where they are (`enginehook\data\saves`), found again by the next install; said
+/// back. Refused when the folder is reached through a link or is not inside the game's folder.
+pub fn remove(root: &Path, keep_saves: bool) -> Result<Option<String>, String> {
+    use crate::saves;
+    let (home, going) = (root.join("enginehook"), root.join(".enginehook-retire"));
+    if saves::inside(root, &going).is_ok() && fs::symlink_metadata(&going).is_ok_and(|m| m.is_dir()) {
+        let _ = fs::remove_dir_all(&going);
+    }
+    let Ok(md) = fs::symlink_metadata(&home) else { return Ok(None) };
+    if saves::inside(root, &home).is_err() || !md.is_dir() {
+        return Err(format!("Suppression refusée : {}", home.display()));
+    }
+    let busy = |e: std::io::Error| format!("EngineHook non retiré, ferme ce qui utilise ses fichiers : {e}");
+    fs::rename(&home, &going).map_err(busy)?;
+    let mut kept = None;
+    let saves = going.join("data").join("saves");
+    if keep_saves && holds_file(&saves) {
+        let to = home.join("data");
+        if let Err(e) = fs::create_dir_all(&to).and_then(|_| fs::rename(&saves, to.join("saves"))) {
+            // Nothing is removed when the saves cannot stay.
+            let _ = fs::remove_dir_all(&home);
+            let _ = fs::rename(&going, &home);
+            return Err(busy(e));
+        }
+        kept = Some("enginehook\\data\\saves".to_string());
+    }
+    fs::remove_dir_all(&going).map_err(busy)?;
+    Ok(kept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("cta-enginehook-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn put(path: &Path, bytes: &[u8]) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+
+    const PROGRAM: &[u8] = b"\0x version=9 y\0# run=\xc0> build=release options=none version=3.3.0 commit=0cbed3c879ae\n\0";
+
+    #[test]
+    fn the_version_and_the_variant_are_read_from_the_program_and_the_folder() {
+        assert_eq!(version_in(PROGRAM).as_deref(), Some("3.3.0"));
+        assert_eq!(version_in(b"nothing version=abc commit=1"), None);
+        assert_eq!(version_in(b" version=3.3.0"), None);
+        let base = temp("version");
+        let (named_one, plain) = (base.join("enginehook-3.4-nvidia"), base.join("stuff"));
+        put(&named_one.join(EXE), b"no version here");
+        put(&plain.join(EXE), PROGRAM);
+        put(&plain.join("amd_ags_x64.dll"), b"x");
+        assert_eq!((version_of(&named_one).as_str(), variant_of(&named_one)), ("3.4", "nvidia"));
+        assert_eq!((version_of(&plain).as_str(), variant_of(&plain)), ("3.3.0", "amd"));
+        assert_eq!(named(Path::new("C:\\x\\EngineHook-3.3-AMD")), (Some("3.3".to_string()), Some("amd")));
+        assert_eq!(named(Path::new("C:\\x\\enginehook-..-evil")), (None, None));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn its_folders_are_read_from_its_file_and_written_back_with_the_other_sections_kept() {
+        let base = Path::new("C:\\eh");
+        let text = "# note\n[paths]\ngame_dir = 'F:\\Dump XS\\GTAVI'\n# data_dir = 'E:\\no'\ncache_dir = \"F:\\\\VI\"\nrel = 'sub\\x'\nbad = nothing\n\n[shaders.savings]\nneighbours = false\n";
+        let got = paths_in(text, base);
+        assert_eq!(got, [("game_dir".to_string(), PathBuf::from("F:\\Dump XS\\GTAVI")), ("cache_dir".into(), PathBuf::from("F:\\VI")), ("rel".into(), base.join("sub\\x"))]);
+        let new = toml_text(text, Path::new("D:\\Game"), Path::new("C:\\l\\data"), Path::new("F:\\it's"));
+        assert_eq!(new, "[paths]\ngame_dir = 'D:\\Game'\ndata_dir = 'C:\\l\\data'\ncache_dir = \"F:\\\\it's\"\n\n# note\n[shaders.savings]\nneighbours = false\n");
+        assert_eq!(paths_in(&new, base), [("game_dir".to_string(), PathBuf::from("D:\\Game")), ("data_dir".into(), PathBuf::from("C:\\l\\data")), ("cache_dir".into(), PathBuf::from("F:\\it's"))]);
+        // Written twice, it is the same text; from nothing, only our section.
+        assert_eq!(toml_text(&new, Path::new("D:\\Game"), Path::new("C:\\l\\data"), Path::new("F:\\it's")), new);
+        assert_eq!(toml_text("", Path::new("a"), Path::new("b"), Path::new("c")), "[paths]\ngame_dir = 'a'\ndata_dir = 'b'\ncache_dir = 'c'\n");
+        // Without a file: `data` beside the program, `cache` in it.
+        let d = temp("paths");
+        assert_eq!(paths_of(&d), Paths { data: d.join("data"), cache: d.join("data").join("cache") });
+        fs::write(d.join(TOML), "[paths]\ndata_dir = 'elsewhere'\n").unwrap();
+        assert_eq!(paths_of(&d), Paths { data: d.join("elsewhere"), cache: d.join("elsewhere").join("cache") });
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn it_is_taken_as_a_copy_with_what_the_player_has_and_its_cache_left_where_it_is() {
+        let base = temp("take");
+        let (root, theirs, far) = (base.join("game"), base.join("enginehook-3.3-amd"), base.join("far-cache"));
+        put(&theirs.join(EXE), PROGRAM);
+        put(&theirs.join("amd_ags_x64.dll"), b"x");
+        put(&theirs.join("licenses").join("EngineHook").join("LICENSE"), b"gpl");
+        put(&theirs.join("loose.asi"), b"mod");
+        put(&theirs.join("game").join("big.rpf"), b"the game itself");
+        put(&theirs.join("data").join("logs").join("enginehook-play-1.log"), b"log");
+        put(&theirs.join("data").join("saves").join("7952987A").join("saves").join("u").join("slot"), b"theirs");
+        put(&theirs.join("data").join(SETTINGS), b"fps_cap = 60\nunlock_gta_plus = on\n");
+        put(&theirs.join("data").join(KEYS), b"Format = 4\n");
+        put(&theirs.join("data").join("mods").join("VISE").join("vise.ini"), b"v");
+        put(&far.join("images").join("a"), b"12345");
+        fs::write(theirs.join(TOML), format!("[paths]\ngame_dir = 'F:\\x'\ncache_dir = '{}'\n", far.display())).unwrap();
+        assert!(dir(&root).is_none() && installed(&root).is_empty() && !saves_held(&root));
+
+        assert_eq!(take(&root, &theirs).as_deref(), Ok("3.3.0"));
+        let home = dir(&root).unwrap();
+        let bin = home.join("bin");
+        assert_eq!((installed(&root).as_str(), variant(&root).as_str()), ("3.3.0", "amd"));
+        assert!(bin.join("licenses").join("EngineHook").join("LICENSE").is_file() && bin.join("loose.asi").is_file(), "its notices and the loose mods come along");
+        assert!(!bin.join("game").exists() && !bin.join("data").exists(), "neither the game nor what it wrote is copied as the program");
+        assert!(take(&root, &bin).is_err(), "its own folder is not taken from itself");
+
+        let p = paths_of(&theirs);
+        assert_eq!(p, Paths { data: theirs.join("data"), cache: far.clone() });
+        assert_eq!(bring(&root, &p, "").unwrap(), (vec!["saves", "settings", "controls", "cache"], None));
+        let ours = home.join("data");
+        let slot = Path::new("saves").join("7952987A").join("saves").join("u").join("slot");
+        assert_eq!(fs::read(ours.join(&slot)).unwrap(), b"theirs");
+        // Its file is brought as it is: the launcher changes none of its lines.
+        assert_eq!(fs::read(ours.join(SETTINGS)).unwrap(), b"fps_cap = 60\nunlock_gta_plus = on\n");
+        assert!(ours.join(KEYS).is_file() && ours.join("mods").join("VISE").join("vise.ini").is_file() && !ours.join("logs").exists());
+        assert!(saves_held(&root));
+        assert_eq!(cache_outside(&root), Some((far.clone(), 5)));
+        assert_eq!(cache_dir(&home), far);
+        assert!(!home.join("cache").exists(), "nothing of its cache is copied");
+        // Again, ours holding saves: kept unless theirs are asked for, and then put aside whole first.
+        fs::write(ours.join(&slot), b"mine").unwrap();
+        assert_eq!(bring(&root, &p, "keep").unwrap().0, ["settings", "controls", "cache"]);
+        assert_eq!(bring(&root, &p, "leave").unwrap().0, ["settings", "controls", "cache"]);
+        assert_eq!(fs::read(ours.join(&slot)).unwrap(), b"mine");
+        let (brought, kept) = bring(&root, &p, "take").unwrap();
+        let kept = kept.expect("ours put aside");
+        assert_eq!((brought[0], fs::read(ours.join(&slot)).unwrap(), fs::read(ours.join(&kept).join("7952987A").join("saves").join("u").join("slot")).unwrap()), ("saves", b"theirs".to_vec(), b"mine".to_vec()));
+        assert_eq!(fs::read(ours.join(format!("{SETTINGS}.avant_reprise"))).unwrap(), b"fps_cap = 60\nunlock_gta_plus = on\n");
+        assert_eq!(fs::read(theirs.join("data").join(&slot)).unwrap(), b"theirs", "theirs are left as they are");
+        // A cache that is gone is no longer read: ours takes over.
+        fs::remove_dir_all(&far).unwrap();
+        assert_eq!((cache_outside(&root), cache_dir(&home)), (None, home.join("cache")));
+
+        // An update keeps the engine before; a folder without the program changes nothing.
+        let empty = base.join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        assert!(take(&root, &empty).is_err() && installed(&root) == "3.3.0");
+        let newer = base.join("enginehook-3.4-standard");
+        put(&newer.join(EXE), b"new");
+        assert_eq!(take(&root, &newer).as_deref(), Ok("3.4"));
+        assert_eq!((installed(&root).as_str(), variant(&root).as_str(), fs::read(home.join("bin_avant_maj").join(EXE)).unwrap()), ("3.4", "standard", PROGRAM.to_vec()));
+        fs::write(home.join("engine.txt"), "enginehook ..\\x amd").unwrap();
+        assert!(installed(&root).is_empty());
+
+        // Removed with its saves kept where they are, then whole.
+        assert_eq!(remove(&root, true), Ok(Some("enginehook\\data\\saves".to_string())));
+        assert!(dir(&root).is_none() && saves_held(&root) && !root.join("enginehook").join("bin").exists() && !root.join(".enginehook-retire").exists());
+        assert_eq!(remove(&root, false), Ok(None));
+        assert!(!root.join("enginehook").exists() && theirs.join(EXE).is_file());
+        assert_eq!(remove(&root, false), Ok(None));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn it_is_started_by_play_with_its_folders_written_in_its_file() {
+        let base = temp("start");
+        let root = base.join("launcher");
+        let game = base.join("dump").join("game_scarlett_master.exe");
+        put(&game, b"g");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("config.bat"), format!("set \"GAME_DIR={}\"\r\nset \"GAME_EXE=%GAME_DIR%\\game_scarlett_master.exe\"\r\n", base.join("dump").display())).unwrap();
+        assert!(command(&root).is_err(), "no engine, no start");
+        let bin = root.join("enginehook").join("bin");
+        put(&bin.join(EXE), PROGRAM);
+        fs::write(bin.join(TOML), "[paths]\ngame_dir = 'old'\n\n[diagnostics]\ngpu_events = true\n").unwrap();
+        let (cmd, found) = command(&root).unwrap();
+        let home = root.join("enginehook");
+        assert_eq!((found.clone(), cmd.get_program().to_os_string(), cmd.get_current_dir()), (game.clone(), bin.join(EXE).into_os_string(), Some(bin.as_path())));
+        assert_eq!(fs::read_to_string(bin.join(TOML)).unwrap(), format!("[paths]\ngame_dir = '{}'\ndata_dir = '{}'\ncache_dir = '{}'\n\n[diagnostics]\ngpu_events = true\n",
+            base.join("dump").display(), home.join("data").display(), home.join("cache").display()));
+        assert!(home.join("data").is_dir() && home.join("logs").is_dir() && home.join("cache").is_dir());
+        let args = |off| run_args(&game, off).into_iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        assert_eq!(args(false), ["play".to_string(), game.display().to_string()]);
+        assert_eq!(args(true), ["play".to_string(), "--no-mods".into(), game.display().to_string()]);
+        // Its own log of a run, and what it says of the whole run.
+        let logs = home.join("data").join("logs");
+        put(&logs.join("enginehook-prepare-20261231-135148-11248.log"), b"p");
+        put(&logs.join("enginehook-play-20261231-135148-10192.log"), b"a");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(5);
+        assert_eq!(run_log(&root, old), Some(logs.join("enginehook-play-20261231-135148-10192.log")));
+        assert_eq!(run_log(&root, std::time::SystemTime::now() + std::time::Duration::from_secs(60)), None);
+        let said = "  510.959 #000866  INFO [hle] x: title suspended; ending the title\n  510.959 #000867  INFO [perf] enginehook_d3d12::present::late: frames, whole run: 40712 in play, mean 12.2 ms, the GPU the limit in 16 %; 83 late\n";
+        assert_eq!(run_frames(said), Some((40712, 12.2)));
+        assert_eq!(run_frames("nothing"), None);
+        assert_eq!((why(Some(0), false), why(Some(1), true), why(Some(1), false).map(|v| v["kind"].clone())), (None, None, Some(json!("unknown"))));
+        // In the game's folder it is not started: it refuses to keep its files there.
+        fs::write(root.join("config.bat"), format!("set \"GAME_DIR={}\"\r\nset \"GAME_EXE=%GAME_DIR%\\game.exe\"\r\n", root.display())).unwrap();
+        put(&root.join("game.exe"), b"g");
+        assert!(command(&root).is_err());
+        let _ = fs::remove_dir_all(&base);
+    }
+}

@@ -1,5 +1,5 @@
 //! An engine the player already has on this PC: the folder named is looked at
-//! for one of the four engines' programs ([`find`], what a file dialog's choice
+//! for one of the engines' programs ([`find`], what a file dialog's choice
 //! and every place `detect.rs` reads are checked with), and its program files
 //! are copied where the launcher keeps that engine ([`attach`]). Nothing is
 //! downloaded and nothing of the folder named is changed; what the player has
@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The engines by the launcher's folder for each and the program inside `bin`.
-const ENGINES: [(&str, &str); 4] = [("larp", "larp.exe"), ("vodka", "vodka.exe"), ("bogdy", "victory-amd.exe"), ("mandy", "leonida.exe")];
+const ENGINES: [(&str, &str); 5] = [("larp", "larp.exe"), ("vodka", "vodka.exe"), ("bogdy", "victory-amd.exe"), ("mandy", "leonida.exe"), ("enginehook", "enginehook.exe")];
 
 /// An engine found: which one, the folder of its program files, and the folder that may hold `engine.txt`.
 #[derive(Debug, PartialEq, Clone)]
@@ -37,7 +37,7 @@ pub fn find(named: &Path) -> Option<Found> {
 /// that were there kept beside as `bin.bak_<date>`, and `engine.txt` (which build it is) copied when
 /// there is one, removed otherwise: the launcher then shows an engine put there by hand. Which engine.
 pub fn attach(root: &Path, named: &Path) -> Result<&'static str, String> {
-    let Found { engine, bin: from, home } = find(named).ok_or("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe ou leonida.exe, ou le dossier qui le contient.")?;
+    let Found { engine, bin: from, home } = find(named).ok_or("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe, leonida.exe ou enginehook.exe, ou le dossier qui le contient.")?;
     // VIctory Bogdy is a package kept whole, with its scripts, and Mandy is taken without its own
     // launcher: each laid as an install of it is (what comes with them is `detect::import`'s).
     if engine == "bogdy" {
@@ -45,6 +45,9 @@ pub fn attach(root: &Path, named: &Path) -> Result<&'static str, String> {
     }
     if engine == "mandy" {
         return crate::mandy::take(root, &from).map(|_| engine);
+    }
+    if engine == "enginehook" {
+        return crate::enginehook::take(root, &from).map(|_| engine);
     }
     let to = root.join(engine);
     let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);

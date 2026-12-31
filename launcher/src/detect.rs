@@ -1,5 +1,5 @@
-//! The engines already on this PC, and their import: one service for the four engines (Larp, Vodka,
-//! VIctory Bogdy, Mandy), used before any install and by the first configuration.
+//! The engines already on this PC, and their import: one service for the five engines (Larp, Vodka,
+//! VIctory Bogdy, Mandy, EngineHook), used before any install and by the first configuration.
 //!
 //! [`look`] reads, in order, the places each engine is known to be: what its own launcher's settings
 //! name, the folders its own installer uses by default, the uninstall entries Windows keeps for it,
@@ -15,7 +15,7 @@
 //! from changed. The saves are taken when ours holds none; when ours holds some, the player chose
 //! first: ours kept, or theirs taken with ours kept as a copy in the Saves page.
 
-use crate::{attach, backend, bogdy, mandy, saves, vodka};
+use crate::{attach, backend, bogdy, enginehook, mandy, saves, vodka};
 use serde::Serialize;
 use serde_json::Value;
 use std::fs;
@@ -24,7 +24,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// The engines, by the launcher's folder for each and the program that is the engine.
-pub const ENGINES: [(&str, &str); 4] = [("larp", "larp.exe"), ("vodka", "vodka.exe"), ("bogdy", "victory-amd.exe"), ("mandy", "leonida.exe")];
+pub const ENGINES: [(&str, &str); 5] = [("larp", "larp.exe"), ("vodka", "vodka.exe"), ("bogdy", "victory-amd.exe"), ("mandy", "leonida.exe"), ("enginehook", "enginehook.exe")];
 
 /// How long the look at the common folders may take, and how many folders it opens at most.
 const BUDGET: Duration = Duration::from_millis(1500);
@@ -280,6 +280,7 @@ fn version(engine: &str, bin: &Path, home: Option<&Path>) -> String {
     match engine {
         "mandy" => mandy::version_of(bin, home),
         "bogdy" => bogdy::tag_of(bin),
+        "enginehook" => enginehook::version_of(bin),
         "vodka" => fs::read_to_string(bin.join("CHANGELOG.md")).ok().and_then(|t| vodka::changelog_tag(&t)).unwrap_or_default(),
         // Larp's, as an install of ours notes it beside `bin` (`city-amd v1.4-rc.2`).
         _ => [bin.parent().map(|d| d.join("engine.txt")), Some(bin.join("engine.txt"))]
@@ -366,6 +367,34 @@ fn find_at(engine: &str, seed: &Seed, root: &Path, p: &Places) -> Option<Find> {
         return None;
     }
     let exe = f.bin.join(exe_of(engine));
+    if engine == "enginehook" {
+        // All it writes is in one folder its own file names: its saves, its settings and keys
+        // beside them, its cache (never copied: `enginehook::bring`).
+        let paths = enginehook::paths_of(&f.bin);
+        let cache_dir = Some(paths.cache.clone()).filter(|c| c.is_dir());
+        let cache = cache_dir.as_deref().map_or((0, true), |c| cache_size(c, CACHE_BUDGET));
+        let keys_file = Some(paths.data.join(enginehook::KEYS)).filter(|k| k.is_file());
+        return Some(Find {
+            engine: ENGINES.iter().find(|e| e.0 == engine)?.0,
+            folder: f.home.display().to_string(),
+            short: short(&f.home, p.profile.as_deref()),
+            version: version(engine, &f.bin, None),
+            saves: holds_file(&paths.data.join("saves")),
+            settings: paths.data.join(enginehook::SETTINGS).is_file(),
+            keys: keys_file.is_some(),
+            cache: cache.0,
+            cache_whole: cache.1,
+            same: same_file(&exe, &ours_bin.join(exe_of(engine))),
+            ours: ours_bin.join(exe_of(engine)).is_file(),
+            from: seed.from,
+            bin: f.bin,
+            data: Some(paths.data).filter(|d| d.is_dir()),
+            cache_dir,
+            keys_file,
+            console: None,
+            passed: Vec::new(),
+        });
+    }
     let data = seed.data.clone().or_else(|| Some(f.home.join("data"))).filter(|d| d.join(saves::TITLE).is_dir());
     let title = data.as_ref().map(|d| d.join(saves::TITLE));
     let cache_dir = seed.cache.clone().or_else(|| (engine == "larp").then(|| f.home.join("cache"))).filter(|c| c.is_dir() && c != &f.bin);
@@ -453,7 +482,7 @@ pub fn remembered(engine: Option<&str>, folder: &str) -> Option<Find> {
 
 /// The find a folder or a program the player named makes (the file dialog), as the look would make it.
 pub fn of_named(root: &Path, named: &Path) -> Result<Find, String> {
-    let f = attach::find(named).ok_or("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe ou leonida.exe, ou le dossier qui le contient.")?;
+    let f = attach::find(named).ok_or("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe, leonida.exe ou enginehook.exe, ou le dossier qui le contient.")?;
     if same_place(&f.bin, &root.join(f.engine).join("bin")) {
         return Err("Ce dossier est déjà celui du launcher pour ce moteur.".into());
     }
@@ -461,11 +490,14 @@ pub fn of_named(root: &Path, named: &Path) -> Result<Find, String> {
     // Its own launcher's data come along when it is that launcher's engine.
     let seed = seeds(f.engine, root, &p).into_iter().find(|s| s.from == "theirs" && attach::find(&s.folder).is_some_and(|x| same_place(&x.bin, &f.bin)));
     let seed = seed.unwrap_or(Seed { folder: f.home.clone(), from: "common", ..Seed::default() });
-    find_at(f.engine, &Seed { folder: f.home.clone(), ..seed }, root, &p).ok_or_else(|| "Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe ou leonida.exe, ou le dossier qui le contient.".to_string())
+    find_at(f.engine, &Seed { folder: f.home.clone(), ..seed }, root, &p).ok_or_else(|| "Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe, leonida.exe ou enginehook.exe, ou le dossier qui le contient.".to_string())
 }
 
 /// Whether importing `f` needs the player's choice of saves: it has some, and ours has some too.
 pub fn needs_choice(root: &Path, f: &Find) -> bool {
+    if f.engine == "enginehook" {
+        return f.saves && enginehook::saves_held(root);
+    }
     f.saves && saves_in(&root.join(f.engine).join("data").join(saves::TITLE).join("saves"))
 }
 
@@ -543,11 +575,18 @@ pub fn import(root: &Path, f: &Find, choice: &str, mut said: impl FnMut(&str)) -
         return Err("Choisis d'abord quelles sauvegardes garder.".into());
     }
     if !f.bin.join(exe_of(f.engine)).is_file() {
-        return Err("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe ou leonida.exe, ou le dossier qui le contient.".into());
+        return Err("Aucun moteur ici : il faut larp.exe, vodka.exe, victory-amd.exe, leonida.exe ou enginehook.exe, ou le dossier qui le contient.".into());
     }
     // 1. The program files, by each engine's own way of laying them.
     said("copy");
     let home = root.join(f.engine);
+    if f.engine == "enginehook" {
+        // Its program, then what it wrote beside: one folder of its own, brought by its own rule.
+        let tag = enginehook::take(root, &f.bin)?;
+        said("saves");
+        let (brought, kept) = enginehook::bring(root, &enginehook::paths_of(&f.bin), choice)?;
+        return Ok(Imported { engine: f.engine, tag, brought, kept, console: None });
+    }
     let tag = match f.engine {
         "bogdy" => bogdy::take(root, &f.bin).map(|_| f.version.clone())?,
         "mandy" => mandy::take(root, &f.bin)?,
@@ -706,7 +745,9 @@ pub fn note(root: &Path, f: &Find, choice: &str, conflict: bool, res: &Result<Im
         let (a, b) = (theirs.as_deref().map(weight), weight(&ours));
         format!("  {what}: theirs={} ours={} files / {} MB\n", a.map_or("-".to_string(), |(n, s)| format!("{n} files / {} MB", s / 1_048_576)), b.0, b.1 / 1_048_576)
     };
-    t += &line("saves", f.data.as_ref().map(|d| d.join(saves::TITLE).join("saves")), home.join("data").join(saves::TITLE).join("saves"));
+    // EngineHook keeps its saves one folder above the title's (`data\saves\<title>`).
+    let saves_of = |d: &Path| if f.engine == "enginehook" { d.join("saves") } else { d.join(saves::TITLE).join("saves") };
+    t += &line("saves", f.data.as_deref().map(saves_of), saves_of(&home.join("data")));
     if let Some(c) = &f.cache_dir {
         for e in fs::read_dir(c).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
             let name = e.file_name().to_string_lossy().to_string();
@@ -1071,6 +1112,43 @@ mod tests {
         assert!(needs_choice(&root, &f));
         let l = import(&root, &f, "leave", |_| {}).unwrap();
         assert!(!l.brought.contains(&"saves") && l.kept.is_none() && fs::read(ours.join(SLOT)).unwrap() == b"mine");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn enginehook_is_found_where_it_was_unpacked_and_taken_with_what_it_wrote() {
+        let d = temp("enginehook");
+        let (p, root) = (pc(&d), d.join("game"));
+        let theirs = d.join("User").join("Desktop").join("enginehook-3.3-amd");
+        put(&theirs.join("enginehook.exe"), b"x build=release options=none version=3.3.0 commit=0cbed3c879ae\n");
+        put(&theirs.join("amd_ags_x64.dll"), b"a");
+        let slot = Path::new("saves").join(saves::TITLE).join("saves").join("u").join("slot");
+        put(&theirs.join("data").join(&slot), b"theirs");
+        put(&theirs.join("data").join(enginehook::SETTINGS), b"fps_cap = 60\n");
+        put(&theirs.join("data").join(enginehook::KEYS), b"Format = 4\n");
+        put(&d.join("far").join("images").join("a"), b"1234567");
+        fs::write(theirs.join("enginehook.toml"), format!("[paths]\ngame_dir = 'F:\\x'\ncache_dir = '{}'\n", d.join("far").display())).unwrap();
+        let look = look_in(&root, &p, None, BUDGET);
+        assert_eq!(look.finds.iter().map(|f| f.engine).collect::<Vec<_>>(), ["enginehook"], "{:#?}", look.finds);
+        let f = look.finds[0].clone();
+        assert_eq!((f.version.as_str(), f.from, f.saves, f.settings, f.keys, f.cache, f.ours, f.short.as_str()), ("3.3.0", "common", true, true, true, 7, false, "~\\Desktop\\enginehook-3.3-amd"));
+        assert!(!needs_choice(&root, &f));
+        let done = import(&root, &f, "", |_| {}).unwrap();
+        assert_eq!((done.engine, done.tag.as_str(), done.brought.clone(), done.kept.clone()), ("enginehook", "3.3.0", vec!["saves", "settings", "controls", "cache"], None));
+        let home = root.join("enginehook");
+        assert!(home.join("bin").join("enginehook.exe").is_file() && !home.join("bin").join("data").exists() && !home.join("cache").exists());
+        assert_eq!(fs::read(home.join("data").join(&slot)).unwrap(), b"theirs");
+        assert_eq!((enginehook::installed(&root).as_str(), enginehook::variant(&root).as_str(), enginehook::cache_outside(&root)), ("3.3.0", "amd", Some((d.join("far"), 7))));
+        // Looked at again: the same program as ours, and its saves now ask before they replace ours.
+        let f = look_in(&root, &p, Some("enginehook"), BUDGET).finds.remove(0);
+        assert!(f.same && f.ours && needs_choice(&root, &f));
+        assert!(import(&root, &f, "", |_| {}).is_err(), "never unasked over saves of ours");
+        fs::write(home.join("data").join(&slot), b"mine").unwrap();
+        let kept = import(&root, &f, "take", |_| {}).unwrap().kept.expect("ours put aside");
+        assert_eq!((fs::read(home.join("data").join(&slot)).unwrap(), fs::read(home.join("data").join(&kept).join(saves::TITLE).join("saves").join("u").join("slot")).unwrap()), (b"theirs".to_vec(), b"mine".to_vec()));
+        // The folder or the program named in the file dialog is the same find.
+        assert_eq!(attach::find(&theirs.join("enginehook.exe")).map(|x| x.engine), Some("enginehook"));
+        assert!(look_in(&root, &p, Some("mandy"), BUDGET).finds.is_empty());
         let _ = fs::remove_dir_all(&d);
     }
 

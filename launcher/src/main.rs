@@ -14,6 +14,7 @@ mod modsx;
 mod capture;
 mod discord;
 mod discord_sdk;
+mod enginehook;
 mod friends;
 
 mod ingame;
@@ -378,7 +379,10 @@ fn engine_info(root: &Path) -> Value {
         "bogdy": {"adopted": bogdy::adopt_theirs(root), "installed": bogdy::dir(root).is_some(), "tag": bogdy::installed(root), "saves": saves::held(root, "bogdy"), "prepared": bogdy::prepared(root),
             "amd": vodka::card_of(backend::engine_for_gpu()) == "amd"},
         // Mandy, the fourth engine. The engines already on this PC are told apart (`detect`).
-        "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root)}})
+        "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root)},
+        // EngineHook, the fifth engine: taken from a folder of this PC, in the variant that folder holds.
+        "enginehook": {"installed": enginehook::dir(root).is_some(), "tag": enginehook::installed(root), "variant": enginehook::variant(root), "saves": enginehook::saves_held(root),
+            "cache": enginehook::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}))}})
 }
 
 /// The sizes on disk as the UI shows them.
@@ -1021,6 +1025,22 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 match res {
                     Ok(kept) => send(&proxy, json!({"type": "mandy_removed", "error": Value::Null, "kept": kept})),
                     Err(e) => send(&proxy, json!({"type": "mandy_removed", "error": e, "kept": Value::Null})),
+                }
+                send(&proxy, engine_info(&root));
+            });
+        }
+        // EngineHook, the fifth engine: its removal (it is taken from this PC by `engine_import`).
+        "enginehook_remove" => {
+            let keep = v["keep_saves"].as_bool().unwrap_or(true);
+            if RUNNING.swap(true, Ordering::SeqCst) {
+                return error(&proxy, "Le jeu tourne déjà.");
+            }
+            std::thread::spawn(move || {
+                let res = enginehook::remove(&root, keep);
+                RUNNING.store(false, Ordering::SeqCst);
+                match res {
+                    Ok(kept) => send(&proxy, json!({"type": "enginehook_removed", "error": Value::Null, "kept": kept})),
+                    Err(e) => send(&proxy, json!({"type": "enginehook_removed", "error": e, "kept": Value::Null})),
                 }
                 send(&proxy, engine_info(&root));
             });
@@ -2020,7 +2040,9 @@ fn saves_info(root: &Path) -> Value {
 /// The engine a start runs, as [`run_game`] picks it.
 fn run_engine(root: &Path, s: &Settings, engine: &str) -> &'static str {
     let (larp, vodka, bogdy, mandy) = (backend::larp_dir(root).is_some(), vodka::dir(root).is_some(), bogdy::dir(root).is_some(), mandy::dir(root).is_some());
-    if mandy_for_run(engine, s, larp || vodka || bogdy, mandy) {
+    if enginehook_for_run(engine, s, larp || vodka || bogdy || mandy, enginehook::dir(root).is_some()) {
+        "enginehook"
+    } else if mandy_for_run(engine, s, larp || vodka || bogdy, mandy) {
         "mandy"
     } else if bogdy_for_run(engine, s, larp, vodka, bogdy) {
         "bogdy"
@@ -2237,6 +2259,49 @@ fn mandy_for_run(asked: &str, s: &Settings, others: bool, mandy: bool) -> bool {
     mandy && (named == "mandy" || !others)
 }
 
+/// Whether a start uses EngineHook: asked for (by the page for this start, else named by the
+/// settings) and installed, or the only engine installed.
+fn enginehook_for_run(asked: &str, s: &Settings, others: bool, here: bool) -> bool {
+    let named = [asked, s.display.get("engine_run").map_or("", String::as_str)].into_iter().find(|e| !e.is_empty()).unwrap_or("");
+    here && (named == "enginehook" || !others)
+}
+
+/// A run with EngineHook: its program started (the process is the game's own), waited for, and its
+/// end told to the page with what the engine's own log says of the whole run. Our achievements
+/// file and the pictures are not part of it yet: nothing of ours is loaded into this engine.
+fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
+    let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
+    let (mut child, log) = match enginehook::launch(root, s) {
+        Ok(c) => c,
+        Err(e) => return error(proxy, e),
+    };
+    send(proxy, json!({
+        "type": "running",
+        "exe": enginehook::EXE,
+        "variant": "EngineHook",
+        "keys": ingame::keys(false).map(|k| k.2),
+        "started": chrono::Local::now().to_rfc3339(),
+    }));
+    discord::playing("EngineHook", &s.console, None);
+    quick::set_log(None);
+    LIVE_SET.store(false, Ordering::SeqCst);
+    RUN_BEHIND.store(false, Ordering::SeqCst);
+    GAME_PID.store(child.id(), Ordering::SeqCst);
+    STOP_ASKED.store(false, Ordering::SeqCst);
+    let began = std::time::Instant::now();
+    let code = child.wait().ok().and_then(|s| s.code());
+    GAME_PID.store(0, Ordering::SeqCst);
+    game_ended(root, proxy);
+    let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
+    let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
+    let seconds = began.elapsed().as_secs();
+    // Its own log of this run, when it wrote one: the one shown, and its last words on the frames.
+    let own = enginehook::run_log(root, since);
+    let frames = own.as_ref().and_then(|p| fs::read(p).ok()).and_then(|b| enginehook::run_frames(&String::from_utf8_lossy(&b[b.len().saturating_sub(16384)..])));
+    send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": own.unwrap_or(log).display().to_string(),
+        "summary": Value::Null, "why": enginehook::why(code, stopped), "engine": "enginehook", "frames": frames.map(|(n, ms)| json!({"count": n, "mean_ms": ms}))}));
+}
+
 /// A run with Mandy: its engine started (the process is the game's own), waited for, and its end
 /// told to the page, with why it ended when it ended by itself. The launcher's menu over the game
 /// reads what our Larp build writes: not here. The achievements are kept by our file in its mods
@@ -2403,6 +2468,9 @@ fn run_game(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: Settings, engine:
     if mods_off {
         let files: Vec<String> = _aside.iter().flat_map(|a| a.files.iter().map(|f| f.display().to_string())).collect();
         send(proxy, json!({"type": "modsx_run", "engine": which, "aside": files}));
+    }
+    if which == "enginehook" {
+        return run_enginehook(root, proxy, &s);
     }
     if which == "mandy" {
         saves_before_start_of(root, proxy, &s, "mandy");
@@ -3006,7 +3074,7 @@ played {} s", serde_json::to_string_pretty(&stats::machine()).unwrap_or_default(
 mod tests {
     #[test]
     fn the_engine_of_a_start_is_the_one_asked_then_the_one_fixed_among_those_installed() {
-        use super::{bogdy_for_run, engine_for_run, mandy_for_run, BTreeMap, Settings};
+        use super::{bogdy_for_run, engine_for_run, enginehook_for_run, mandy_for_run, BTreeMap, Settings};
         let s = |fixed: &str| Settings {
             profile: String::new(),
             framegen: false,
@@ -3025,6 +3093,9 @@ mod tests {
         // Mandy the same way: asked for and installed, or the only engine there.
         assert!(mandy_for_run("mandy", &s(""), true, true) && mandy_for_run("", &s("mandy"), true, true) && mandy_for_run("", &s(""), false, true));
         assert!(!mandy_for_run("mandy", &s(""), true, false) && !mandy_for_run("", &s(""), true, true) && !mandy_for_run("bogdy", &s("mandy"), true, true));
+        // EngineHook the same way.
+        assert!(enginehook_for_run("enginehook", &s(""), true, true) && enginehook_for_run("", &s("enginehook"), true, true) && enginehook_for_run("", &s(""), false, true));
+        assert!(!enginehook_for_run("enginehook", &s(""), true, false) && !enginehook_for_run("", &s(""), true, true) && !enginehook_for_run("mandy", &s("enginehook"), true, true));
         // Fixed in the settings, and the answer to the question going before it.
         assert_eq!(engine_for_run("", &s("vodka"), true, true), "vodka");
         assert_eq!(engine_for_run("larp", &s("vodka"), true, true), "larp");
