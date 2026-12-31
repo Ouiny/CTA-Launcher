@@ -687,7 +687,7 @@ pub fn engine_mods_dir(root: &Path, engine: &str) -> Option<PathBuf> {
         "vodka" => crate::vodka::dir(root).map(|d| d.join("mods")),
         "bogdy" => crate::bogdy::dir(root).map(|_| crate::bogdy::mods_dir(root)),
         "mandy" => crate::mandy::dir(root).map(|_| crate::mandy::mods_dir(root)),
-        "enginehook" => crate::enginehook::dir(root).map(|_| crate::enginehook::mods_dir(root)),
+        "enginehook" => crate::enginehook::dir(root).map(|_| crate::enginehook::programs_dir(root)),
         _ => None,
     }
 }

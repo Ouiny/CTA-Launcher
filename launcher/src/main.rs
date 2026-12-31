@@ -2361,7 +2361,7 @@ fn enginehook_for_run(asked: &str, s: &Settings, others: bool, here: bool) -> bo
 
 /// A run with EngineHook: its program started (the process is the game's own), waited for, and its
 /// end told to the page with what the engine's own log says of the whole run. The achievements
-/// are kept by our file among its mods (`enginehook\data\mods`), which the engine loads itself.
+/// are kept by our file among the programs beside it (`enginehook\bin\mods`), which the engine loads itself.
 fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
     run_settings(root, "enginehook");

@@ -270,8 +270,8 @@ fn dirs(root: &Path, engine: &str, local: Option<&Path>) -> Vec<Dir> {
         "vodka" => vec![d(root.join("vodka").join("mods"), Place::Mods), d(b.join("mods"), Place::Mods)],
         "bogdy" => vec![d(b.join("mods"), Place::Mods)],
         "mandy" => vec![d(b.join("mods"), Place::Mods), d(root.join("mandy").join("mods"), Place::Mods)],
-        // EngineHook: the programs loose in its data folder's `mods` (its own folder or zip mods are not files of this kind).
-        "enginehook" => vec![d(crate::enginehook::mods_dir(root), Place::Mods)],
+        // EngineHook: the programs loose in `mods` beside it (its data folder's mods are data only, never programs).
+        "enginehook" => vec![d(b.join("mods"), Place::Mods)],
         _ => return Vec::new(),
     };
     if engine == "mandy" {

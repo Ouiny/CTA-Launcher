@@ -269,6 +269,10 @@ fn lay(home: &Path, fresh: &Path, version: &str, variant: &str) -> Result<(), St
         let _ = fs::rename(&before, &bin);
         return Err(format!("EngineHook non installé : {e}"));
     }
+    // The programs the player had beside it (`bin\mods`) go on with the new engine when it brings none.
+    if before.join("mods").is_dir() && !bin.join("mods").exists() {
+        backend::copy_dir(&before.join("mods"), &bin.join("mods")).map_err(|e| format!("Les mods du moteur d'avant n'ont pas pu être repris : {e}"))?;
+    }
     fs::write(home.join("engine.txt"), format!("enginehook {} {variant}", if version.is_empty() { "?" } else { version }).trim_end()).map_err(|e| e.to_string())
 }
 
@@ -438,10 +442,12 @@ fn command(root: &Path) -> Result<(Command, PathBuf), String> {
 pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     let (mut cmd, game) = command(root)?;
     cmd.args(run_args(&game, crate::modsx::run_off(s)));
-    // The achievements, when asked for: our file among the programs of its mods folder (it loads the
-    // loose `.dll` and `.asi` there itself) keeps them in the file the engines share; taken out
-    // otherwise. The game's own photos are left to the engine, which writes them itself.
-    if let Some(file) = crate::succes::ready_in(&mods_dir(root), achievements_kept(root, s), root)? {
+    // The achievements, when asked for: our file among the programs beside it (`bin\mods`, where it
+    // loads the loose `.dll` and `.asi` itself; never from its data folder's mods) keeps them in the
+    // file the engines share; taken out otherwise. The game's own photos are left to the engine,
+    // which writes them itself. A file of ours an earlier build put in the data folder's mods is removed.
+    let _ = crate::succes::ready_in(&mods_dir(root), false, root);
+    if let Some(file) = crate::succes::ready_in(&programs_dir(root), achievements_kept(root, s), root)? {
         cmd.env(crate::succes::WHERE, file);
         cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
         cmd.env(crate::succes::PHOTO_GAME, "0");
@@ -456,10 +462,15 @@ pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
 }
 
-/// Where it reads mods: `mods` in its data folder (a folder or a zip per mod of its own kind, and
-/// the programs, `.dll` and `.asi`, loose in it).
+/// Where it reads its own kind of mods: `mods` in its data folder (a folder or a zip per mod, data
+/// only: its own words are "EngineHook does not load code from mods"), and where it keeps `.enginehook`.
 pub fn mods_dir(root: &Path) -> PathBuf {
     root.join("enginehook").join("data").join("mods")
+}
+
+/// Where it loads programs from: the `.dll` and `.asi` loose in `mods` beside the program.
+pub fn programs_dir(root: &Path) -> PathBuf {
+    root.join("enginehook").join("bin").join("mods")
 }
 
 /// Whether a run keeps achievements: asked for, not a run without mods (`--no-mods` leaves our
@@ -890,14 +901,20 @@ mod tests {
         let (mut on, off) = (new(), new());
         on.display.insert("larp_achievements".into(), "1".into());
         assert!(achievements_kept(&root, &on) && !achievements_kept(&root, &off));
-        let ours = mods_dir(&root).join(crate::succes::NAME);
-        assert!(crate::succes::ready_in(&mods_dir(&root), true, &root).unwrap().is_some() && ours.is_file());
+        let ours = programs_dir(&root).join(crate::succes::NAME);
+        assert!(crate::succes::ready_in(&programs_dir(&root), true, &root).unwrap().is_some() && ours.is_file());
         // Ours is no mod of the player's; a program of theirs the launcher does not know ends them.
         assert!(achievements_kept(&root, &on));
-        fs::write(mods_dir(&root).join("trainer.asi"), b"x").unwrap();
+        fs::write(programs_dir(&root).join("trainer.asi"), b"x").unwrap();
         assert!(!achievements_kept(&root, &on));
-        fs::rename(mods_dir(&root).join("trainer.asi"), mods_dir(&root).join("trainer.asi.off")).unwrap();
+        fs::rename(programs_dir(&root).join("trainer.asi"), programs_dir(&root).join("trainer.asi.off")).unwrap();
         assert!(achievements_kept(&root, &on));
+        // An update keeps the programs beside the engine.
+        let fresh = root.join("fresh");
+        fs::create_dir_all(&fresh).unwrap();
+        fs::write(fresh.join(EXE), b"new").unwrap();
+        lay(&root.join("enginehook"), &fresh, "3.4", "amd").unwrap();
+        assert!(ours.is_file() && programs_dir(&root).join("trainer.asi.off").is_file() && fs::read(root.join("enginehook").join("bin").join(EXE)).unwrap() == b"new");
         // Held off by the engine after a bad end: none kept, until it is let go.
         fs::create_dir_all(mods_dir(&root).join(".enginehook")).unwrap();
         fs::write(held_file(&root), b"").unwrap();
@@ -908,7 +925,7 @@ mod tests {
         once.display.insert("larp_achievements".into(), "1".into());
         once.display.insert(crate::modsx::RUN_KEY.into(), "off".into());
         assert!(!achievements_kept(&root, &once));
-        assert!(crate::succes::ready_in(&mods_dir(&root), false, &root).unwrap().is_none() && !ours.exists());
+        assert!(crate::succes::ready_in(&programs_dir(&root), false, &root).unwrap().is_none() && !ours.exists());
         let _ = fs::remove_dir_all(&root);
     }
 
