@@ -235,6 +235,8 @@ enum Place {
     Plugins,
     Scripts,
     Proxy,
+    /// EngineHook's own mods: a folder or a zip each, game data only, in its data folder.
+    Data,
 }
 
 impl Place {
@@ -244,6 +246,7 @@ impl Place {
             Place::Plugins => "plugins",
             Place::Scripts => "scripts",
             Place::Proxy => "proxy",
+            Place::Data => "data",
         }
     }
 }
@@ -280,6 +283,9 @@ fn dirs(root: &Path, engine: &str, local: Option<&Path>) -> Vec<Dir> {
         if let Some(l) = local {
             out.push(Dir { path: l.to_path_buf(), place: Place::Mods, fixed: true });
         }
+    }
+    if engine == "enginehook" {
+        out.push(d(crate::enginehook::mods_dir(root), Place::Data));
     }
     out.push(d(b.join("plugins"), Place::Plugins));
     out.push(d(b.join("scripts"), Place::Scripts));
@@ -321,7 +327,7 @@ fn loaded_name(file: &str, place: Place) -> Option<(&str, bool)> {
     let ok = match place {
         Place::Mods | Place::Plugins => lower.ends_with(".dll") || lower.ends_with(".asi"),
         Place::Scripts => lower.ends_with(".luau"),
-        Place::Proxy => false,
+        Place::Proxy | Place::Data => false,
     };
     ok.then_some((name, on))
 }
@@ -342,6 +348,9 @@ fn found_in(engine: &'static str, dir: &Dir) -> Vec<Found> {
         }
         return out;
     }
+    if dir.place == Place::Data {
+        return data_found(engine, dir);
+    }
     for e in fs::read_dir(&dir.path).into_iter().flatten().flatten() {
         let Ok(meta) = e.metadata() else { continue };
         if !meta.is_file() {
@@ -356,6 +365,137 @@ fn found_in(engine: &'static str, dir: &Dir) -> Vec<Found> {
         // VIctory Bogdy's package brings its own ViceHook: never turned off by the launcher.
         let fixed = dir.fixed || (engine == "bogdy" && name.eq_ignore_ascii_case("vicehook.dll"));
         out.push(Found { engine, dir: dir.path.clone(), place: dir.place, fixed, name: name.to_string(), file, on, aside: false, size: meta.len(), owner: None });
+    }
+    out.sort_by_key(|f| f.file.to_lowercase());
+    out
+}
+
+// --- EngineHook's own mods (its `docs/modding.md` and `crates/enginehook-mods`, read 2027-01-01) ---
+
+/// What their ids begin with in the launcher's list.
+pub const DATA: &str = "data:";
+/// Its list of the mods' order and switches, in its mods folder.
+const ORDER: &str = "load_order.json";
+const ORDER_UNREADABLE: &str = "load_order.json illisible : rien n'a été changé.";
+/// What it adds to a folder's or a zip's name to leave it out.
+const PARKED: &str = ".disabled";
+/// A zip is opened to read its `mod.json` up to this size; past it, it is named after its file.
+const MOST_ZIP_READ: u64 = 64 << 20;
+
+/// A name without its `.disabled` and `.zip` endings, as the engine takes them off.
+fn data_stem(name: &str) -> &str {
+    let lower = name.to_ascii_lowercase();
+    for ending in [PARKED, ".zip"] {
+        if lower.ends_with(ending) {
+            return data_stem(&name[..name.len() - ending.len()]);
+        }
+    }
+    name
+}
+
+/// The engine's id for a name: lower case, letters, digits, `.`, `_` and `-` kept, the rest one `-`, none at the ends.
+fn data_norm(name: &str) -> String {
+    let mut id = String::new();
+    for c in name.trim().chars().map(|c| c.to_ascii_lowercase()) {
+        let c = if c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-') { c } else { '-' };
+        if !(c == '-' && id.ends_with('-')) {
+            id.push(c);
+        }
+    }
+    let id = id.trim_matches('-');
+    if id.is_empty() { "mod".into() } else { id.into() }
+}
+
+/// A mod's `mod.json`: at the top of its folder or one folder down; in a zip, the one nearest the top.
+fn data_manifest(at: &Path) -> Option<Value> {
+    let named = |p: &Path| p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("mod.json"));
+    let text = if at.is_dir() {
+        let inside = |d: &Path| fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
+        let top = inside(at);
+        let file = top.iter().find(|p| p.is_file() && named(p)).cloned()
+            .or_else(|| top.iter().filter(|p| p.is_dir()).flat_map(|d| inside(d)).find(|p| p.is_file() && named(p)))?;
+        fs::read(file).ok()?
+    } else {
+        if fs::metadata(at).ok()?.len() > MOST_ZIP_READ {
+            return None;
+        }
+        let z = fs::read(at).ok()?;
+        let all = crate::modsreco::zip_entries(&z).ok()?;
+        let e = all.iter().filter(|e| named(Path::new(&e.name))).min_by_key(|e| e.name.matches('/').count())?;
+        crate::modsreco::zip_unpack(&z, e).ok()?
+    };
+    serde_json::from_slice::<Value>(text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&text)).ok().filter(Value::is_object)
+}
+
+/// The id the engine gives a mod: its `mod.json`'s, else its folder's or zip's name.
+fn data_id(at: &Path) -> String {
+    let file = at.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    match data_manifest(at).as_ref().and_then(|m| m["id"].as_str()) {
+        Some(id) => data_norm(id),
+        None => data_norm(data_stem(&file)),
+    }
+}
+
+/// What its list says of each mod: on, off, or nothing (a plain name leaves the mod as it is). `None`: a list that cannot be read.
+fn order_read(dir: &Path) -> Option<(Vec<Value>, BTreeMap<String, bool>)> {
+    let Ok(raw) = fs::read(dir.join(ORDER)) else { return Some((Vec::new(), BTreeMap::new())) };
+    let v: Value = serde_json::from_slice(raw.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&raw)).ok()?;
+    let order = v.get("order").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut said = BTreeMap::new();
+    for item in &order {
+        if let (Some(id), Some(on)) = (item["id"].as_str(), item["enabled"].as_bool()) {
+            said.entry(data_norm(id)).or_insert(on);
+        }
+    }
+    Some((order, said))
+}
+
+/// Turns a mod on or off as the engine's own window does: its line of the list says so, which wins over the
+/// folder's name and the mod's own word. The other lines stay as they are; a list that cannot be read is left alone.
+fn order_set(dir: &Path, id: &str, on: bool) -> Result<(), String> {
+    let (mut order, _) = order_read(dir).ok_or(ORDER_UNREADABLE)?;
+    let line = json!({"id": id, "enabled": on});
+    let is = |item: &Value| item.as_str().or_else(|| item["id"].as_str()).is_some_and(|i| data_norm(i) == id);
+    match order.iter_mut().find(|i| is(i)) {
+        Some(item) => *item = line,
+        None => order.push(line),
+    }
+    let text = serde_json::to_string_pretty(&json!({"schema": "openrage-load-order/1", "order": order})).map_err(|e| e.to_string())?;
+    let (to, tmp) = (dir.join(ORDER), dir.join(format!("{ORDER}.cta-new")));
+    fs::write(&tmp, text).and_then(|()| fs::rename(&tmp, &to)).map_err(|e| format!("Mod non changé : {e}"))
+}
+
+fn folder_size(d: &Path, left: &mut u32) -> u64 {
+    let mut n = 0;
+    for e in fs::read_dir(d).into_iter().flatten().flatten() {
+        if *left == 0 {
+            break;
+        }
+        *left -= 1;
+        let Ok(t) = e.file_type() else { continue };
+        n += if t.is_dir() { folder_size(&e.path(), left) } else if t.is_file() { e.metadata().map_or(0, |m| m.len()) } else { 0 };
+    }
+    n
+}
+
+/// Its mods as it finds them: every folder and zip at the top of its mods folder, but the names beginning
+/// with a dot, the links and `VISE`. On: what its list says, else neither `.disabled` nor off by its own `mod.json`.
+fn data_found(engine: &'static str, dir: &Dir) -> Vec<Found> {
+    let said = order_read(&dir.path).map(|(_, s)| s).unwrap_or_default();
+    let mut out = Vec::new();
+    for e in fs::read_dir(&dir.path).into_iter().flatten().flatten() {
+        let (Ok(t), file) = (e.file_type(), e.file_name().to_string_lossy().into_owned()) else { continue };
+        let lower = file.to_ascii_lowercase();
+        if t.is_symlink() || file.starts_with('.') || lower == "vise" || !(t.is_dir() || lower.ends_with(".zip") || lower.ends_with(".zip.disabled")) {
+            continue;
+        }
+        let at = e.path();
+        let m = data_manifest(&at);
+        let id = m.as_ref().and_then(|m| m["id"].as_str()).map_or_else(|| data_norm(data_stem(&file)), data_norm);
+        let own = !lower.ends_with(PARKED) && m.as_ref().and_then(|m| m["enabled"].as_bool()).unwrap_or(true);
+        let name = m.as_ref().and_then(|m| m["name"].as_str()).map(str::trim).filter(|n| !n.is_empty()).map_or_else(|| data_stem(&file).to_string(), str::to_string);
+        let size = if t.is_dir() { folder_size(&at, &mut 20_000) } else { e.metadata().map_or(0, |m| m.len()) };
+        out.push(Found { engine, dir: dir.path.clone(), place: Place::Data, fixed: false, name, on: said.get(&id).copied().unwrap_or(own), file, aside: false, size, owner: None });
     }
     out.sort_by_key(|f| f.file.to_lowercase());
     out
@@ -404,6 +544,9 @@ fn id_of(root: &Path, f: &Found, rec: &BTreeMap<String, String>) -> String {
     // One place, two files turned off (`.off`, `.vise.off`): each proxy is what it says it is.
     if let Some(owner) = f.owner {
         return owner.to_string();
+    }
+    if f.place == Place::Data {
+        return format!("{DATA}{}", data_id(&f.dir.join(&f.file)));
     }
     if let Some(id) = rec.get(&path_key(&shown(root, &f.path()))) {
         return id.clone();
@@ -478,6 +621,7 @@ pub struct Mod {
 fn by_of(f: &Found, all: &[Found]) -> String {
     match f.place {
         Place::Proxy => "windows".into(),
+        Place::Data => f.engine.into(),
         Place::Plugins | Place::Scripts => "vise".into(),
         Place::Mods => {
             let beside = all.iter().any(|g| g.dir == f.dir && g.on && g.name.eq_ignore_ascii_case("vicehook.dll"));
@@ -698,6 +842,7 @@ fn loaded_with(root: &Path, engine: &str, native_off: bool, proxies_off: bool, l
     for f in all.iter().filter(|f| f.on) {
         let loads = match f.place {
             Place::Proxy => !proxies_off,
+            Place::Data => !native_off,
             Place::Plugins | Place::Scripts => vise,
             Place::Mods => !native_off || (vh_proxy && vh_in(&f.dir) && f.name.to_ascii_lowercase().ends_with(".asi")),
         };
@@ -838,6 +983,14 @@ pub struct Report {
 /// old switch does; a proxy is never turned on over another file of its name.
 fn switch(root: &Path, f: &Found, on: bool, report: &mut Report) {
     if f.on == on || f.aside {
+        return;
+    }
+    if f.place == Place::Data {
+        let list = f.dir.join(ORDER);
+        match order_set(&f.dir, &data_id(&f.path()), on) {
+            Ok(()) => report.renamed.push(json!({"from": shown(root, &f.path()), "to": shown(root, &list)})),
+            Err(e) => report.failed.push(json!({"path": shown(root, &f.path()), "error": e})),
+        }
         return;
     }
     let from = f.path();
@@ -1336,6 +1489,50 @@ mod tests {
         assert!(!crate::backend::larp_mods_off(&s));
         s.display.insert("larp_mods".into(), "off".into());
         assert!(crate::backend::larp_mods_off(&s) && run_env("larp", &s).is_empty());
+    }
+
+    #[test]
+    fn enginehooks_own_mods_are_listed_and_switched_through_its_list() {
+        let root = scratch("ehdata");
+        engines(&root);
+        put(&root, "enginehook\\bin\\enginehook.exe", b"x");
+        assert!(installed(&root, "enginehook"));
+        let mods = crate::enginehook::mods_dir(&root);
+        put(&root, "enginehook\\data\\mods\\My Pack (v2)\\data\\common\\x.xml", b"1234");
+        put(&root, "enginehook\\data\\mods\\named\\inner\\mod.json", br#"{"schema":"openrage-mod/1","id":"Example Values","name":"Example Values"}"#);
+        put(&root, "enginehook\\data\\mods\\old.disabled\\data\\a", b"1");
+        put(&root, "enginehook\\data\\mods\\shy\\mod.json", br#"{"enabled":false}"#);
+        put(&root, "enginehook\\data\\mods\\Pack.zip.disabled", b"not a zip");
+        // Never mods: its own folder, VISE, a loose program, a loose file.
+        put(&root, "enginehook\\data\\mods\\.enginehook\\held-off", b"");
+        put(&root, "enginehook\\data\\mods\\VISE\\x.asi", b"x");
+        put(&root, "enginehook\\data\\mods\\loose.asi", b"x");
+        put(&root, "enginehook\\data\\mods\\readme.txt", b"x");
+        assert_eq!((data_norm(" My Pack (v2) "), data_norm("Été"), data_norm("()"), data_stem("Cool_Pack.zip.disabled")), ("my-pack-v2".into(), "t".into(), "mod".into(), "Cool_Pack"));
+        let state = |root: &Path| scan_with(root, None).into_iter().filter(|m| m.id.starts_with(DATA)).map(|m| (m.id, m.name, m.state)).collect::<Vec<_>>();
+        let s = |a: &str, b: &str, c: &'static str| (a.to_string(), b.to_string(), c);
+        assert_eq!(state(&root), [s("data:example-values", "Example Values", "on"), s("data:my-pack-v2", "My Pack (v2)", "on"), s("data:old", "old", "off"),
+            s("data:pack", "Pack", "off"), s("data:shy", "shy", "off")]);
+        // Unknown to the launcher: the achievements do not count while one is in use; none is with the engine's mods off.
+        assert!(!achievements_with("enginehook", &loaded_with(&root, "enginehook", false, false, None)).0);
+        assert!(loaded_with(&root, "enginehook", true, false, None).is_empty());
+        // Its list wins over the name and the mod's own word; the lines already there stay, in their order.
+        fs::write(mods.join(ORDER), br#"{"schema":"openrage-load-order/1","order":["gone","Old",{"id":"my-pack-v2","enabled":false}]}"#).unwrap();
+        assert_eq!(state(&root)[1].2, "off");
+        for (id, on) in [("data:old", true), ("data:shy", true), ("data:example-values", false), ("data:my-pack-v2", true)] {
+            let r = set_with(&root, id, on, false, None).unwrap();
+            assert!(r.failed.is_empty(), "{id}: {:?}", r.failed);
+        }
+        assert_eq!(state(&root).iter().map(|m| m.2).collect::<Vec<_>>(), ["off", "on", "on", "off", "on"]);
+        let list: Value = serde_json::from_slice(&fs::read(mods.join(ORDER)).unwrap()).unwrap();
+        assert_eq!(list, json!({"schema": "openrage-load-order/1", "order": ["gone", {"id": "old", "enabled": true}, {"id": "my-pack-v2", "enabled": true},
+            {"id": "shy", "enabled": true}, {"id": "example-values", "enabled": false}]}));
+        assert!(mods.join("old.disabled").is_dir());
+        // A list that cannot be read is left as it is, and said.
+        fs::write(mods.join(ORDER), b"{ not json").unwrap();
+        let r = set_with(&root, "data:shy", true, false, None).unwrap();
+        assert!(r.failed.len() == 1 && r.failed[0]["error"] == ORDER_UNREADABLE && fs::read(mods.join(ORDER)).unwrap() == b"{ not json");
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

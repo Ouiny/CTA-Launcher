@@ -527,8 +527,8 @@ const MOST_ENTRIES: usize = 20_000;
 
 /// One file of an archive, not yet unpacked.
 #[derive(Clone, Debug)]
-struct Entry {
-    name: String,
+pub(crate) struct Entry {
+    pub(crate) name: String,
     method: u16,
     crc: u32,
     packed: usize,
@@ -559,6 +559,15 @@ fn device(s: &str) -> bool {
 
 /// The files of a zip archive from its central directory. The whole archive is refused for one path that
 /// goes elsewhere, one link, one encrypted or unknown entry, or sizes past the limits.
+/// A zip's entries and one of them unpacked, for the other lists of mods.
+pub(crate) fn zip_entries(z: &[u8]) -> Result<Vec<Entry>, String> {
+    entries(z)
+}
+
+pub(crate) fn zip_unpack(z: &[u8], e: &Entry) -> Result<Vec<u8>, String> {
+    unpack(z, e)
+}
+
 fn entries(z: &[u8]) -> Result<Vec<Entry>, String> {
     let bad = || UNSAFE.to_string();
     let from = z.len().saturating_sub(22 + 65_535);

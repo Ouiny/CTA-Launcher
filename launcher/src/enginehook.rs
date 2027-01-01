@@ -498,6 +498,8 @@ pub fn mods_release(root: &Path) -> Result<(), String> {
     if f.is_file() {
         fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
     }
+    // Its mark of a start with mods, left by a game that did not end: it would hold them off again at the next start.
+    let _ = fs::remove_file(f.with_file_name("starting"));
     Ok(())
 }
 
