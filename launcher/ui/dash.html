@@ -8570,12 +8570,21 @@ function hTake(){if(!hok()||engBusy())return SND.no();if(RUN||WARMING)return bus
 {const f=engCardAct;engCardAct=function(id){if(id!=="enginehook")return f(id);const h=hok();if(!h)return SND.no();if(h.installed)return f(id);return hTake();};}
 function hRemove(){if(engBusy())return SND.no();if(RUN||WARMING)return busyNo();const go=k=>{SND.pick();HRMB=true;post("enginehook_remove",{keep_saves:k});draw();};
   ask(T("hRemove"),T("hRmAsk"),T("hRemove"),()=>{const h=hok();if(h&&h.saves)return ask(T("bKeepT"),T("hKeepX"),T("hKeep"),()=>go(true),T("bNoKeep"),()=>go(false),0);go(false);});}
-EACTS.enginehook=["ech:enginehook","ehinst","ehwarm","ehmods","ehtake","ehrm"];ESETS.enginehook=[];
+Object.assign(I18N.fr,{hBench:"Benchmark d'EngineHook",hBenchAbout:"Le benchmark propre à EngineHook : le même endroit, 15 h, ciel dégagé, un trajet de caméra fixe, sans limite d'images. Il ne touche pas à ta sauvegarde. À comparer entre résultats du même trajet, sur deux ou trois passages.",hBenchAsk:"Le jeu démarre, la caméra suit son trajet dès que la ville est chargée, puis le résultat s'affiche ici à la fermeture. Ne mets pas le jeu en pause et n'ouvre pas son menu : le résultat serait refusé.",hBenchYes:"Lancer le benchmark",hBenchT:"Résultat du benchmark",hBenchNone:"EngineHook n'a écrit aucun résultat : le jeu a été fermé avant la fin, ou le passage n'était pas valide.",hBenchFile:"Fichier : {0}"});
+Object.assign(I18N.en,{hBench:"EngineHook's benchmark",hBenchAbout:"EngineHook's own benchmark: the same place, 15:00, clear sky, a fixed camera route, no frame cap. It does not touch your save. Compare results of the same route only, over two or three runs.",hBenchAsk:"The game starts, the camera follows its route once the city is there, then the result is shown here when it closes. Do not pause the game or open its menu: the result would be refused.",hBenchYes:"Start the benchmark",hBenchT:"Benchmark result",hBenchNone:"EngineHook wrote no result: the game was closed before the end, or the run was not valid.",hBenchFile:"File: {0}"});
+Object.assign(I18N.es,{hBench:"Benchmark de EngineHook",hBenchAbout:"El benchmark propio de EngineHook: el mismo lugar, las 15:00, cielo despejado, un recorrido de cámara fijo, sin límite de imágenes. No toca tu partida guardada. Compara solo resultados del mismo recorrido, en dos o tres pasadas.",hBenchAsk:"El juego arranca, la cámara sigue su recorrido cuando la ciudad está cargada y el resultado se muestra aquí al cerrarse. No pongas el juego en pausa ni abras su menú: el resultado sería rechazado.",hBenchYes:"Lanzar el benchmark",hBenchT:"Resultado del benchmark",hBenchNone:"EngineHook no escribió ningún resultado: el juego se cerró antes del final, o la pasada no era válida.",hBenchFile:"Archivo: {0}"});
+// Its own benchmark: its camera route, started as a game is; its result shown as it wrote it.
+function hBenchGo(){if(engBusy())return SND.no();if(RUN||WARMING)return busyNo();
+  ask(T("hBench"),T("hBenchAsk"),T("hBenchYes"),()=>{SND.pick();RUN=true;stage("starting");PLAYENG="enginehook";post("launch",{engine:"enginehook",route:true});draw();});}
+{const h0=window.host;window.host=m=>{h0(m);
+  if(m.type==="finished"&&m.engine==="enginehook"&&m.route){if(ASK)askEnd(false);tell(T("hBenchT"),m.route.text?m.route.text+"\n\n"+T("hBenchFile",m.route.file||""):T("hBenchNone"));}};}
+EACTS.enginehook=["ech:enginehook","ehinst","ehwarm","ehbench","ehmods","ehtake","ehrm"];ESETS.enginehook=[];
 {const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="eng"),h=hok();if(!s||!h||!h.installed)return a;
   const e1=()=>engList().find(x=>x.id==="enginehook")||{};
   s.rows.push({id:"ehinst",label:()=>HST?hStep():T("eUpdBtn"),about:T("hUpdAbout"),isSet:()=>!!e1().isNew,
     val:()=>{const x=e1();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.latest?T("eUpToDate"):x.tag;},act:hInstall});
   s.rows.push({id:"ehwarm",label:()=>T(HWARM?"warmStop":"warm"),about:T("hwAbout"),isSet:()=>HWARM,val:()=>HWARM?hwSay():hReady()?T("eShOk"):T("vwNever"),act:()=>HWARM?hwarmStop():hwarmGo()});
+  s.rows.push({id:"ehbench",label:T("hBench"),about:T("hBenchAbout"),val:()=>"",act:hBenchGo});
   if(h.mods_held)s.rows.push({id:"ehmods",label:T("hHeldBtn"),about:T("hHeldAbout"),val:()=>T("hHeld"),act:hHeldGo});
   s.rows.push({id:"ehtake",label:T("hTake"),about:T("hTakeAbout"),val:()=>"",act:hTake},{id:"ehrm",label:T("hRemove"),about:T("hRmAsk"),val:()=>HRMB?T("vrmBusy"):"",act:hRemove});return a;};}
 {const h0=window.host;window.host=m=>{h0(m);

@@ -455,6 +455,8 @@ static GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::ne
 static GAME_MANDY: AtomicBool = AtomicBool::new(false);
 /// Set when the launcher itself closes the game: that end is not a crash.
 static STOP_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The start asked is EngineHook's own benchmark (its camera route), not a game.
+static EH_ROUTE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// The warm-up this launcher started (`larp warm`), 0 with none.
 /// The console mode is shown in a window, not over the whole screen.
 static WINDOWED: AtomicBool = AtomicBool::new(false);
@@ -1791,7 +1793,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
             bench::launching(&root, { let p = proxy.clone(); move |m| send(&p, m) });
             // The player's answer to the shared save's question, when this start follows one.
             let choice = v["share"].as_str().unwrap_or("").to_string();
-            let timed = v["bench"].is_u64();
+            // EngineHook's own benchmark: its route, which saves nothing (no shared save asked before it).
+            let route = engine == "enginehook" && v["route"] == true;
+            EH_ROUTE.store(route, Ordering::SeqCst);
+            let timed = v["bench"].is_u64() || route;
             // This start only, without any mod (`modsx`): the settings' own say is left as it is.
             let mods_off = v["mods"].as_str() == Some("off");
             // A start asked to host or to join a session (`online`): its request left for the mod.
@@ -2369,7 +2374,8 @@ fn enginehook_for_run(asked: &str, s: &Settings, others: bool, here: bool) -> bo
 fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) {
     let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
     run_settings(root, "enginehook");
-    let (mut child, log) = match enginehook::launch(root, s) {
+    let route = EH_ROUTE.swap(false, Ordering::SeqCst);
+    let (mut child, log) = match enginehook::launch(root, s, route) {
         Ok(c) => c,
         Err(e) => return error(proxy, e),
     };
@@ -2381,7 +2387,7 @@ fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) 
         "started": chrono::Local::now().to_rfc3339(),
     }));
     // The achievements are kept by our file among its mods when this run keeps them.
-    let counted = enginehook::achievements_kept(root, s);
+    let counted = !route && enginehook::achievements_kept(root, s);
     discord::playing("EngineHook", &s.console, counted.then(|| achievements_unlocked(root)));
     if let Some(t) = achievements::story(root) {
         discord::story(t);
@@ -2404,7 +2410,9 @@ fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) 
     let own = enginehook::run_log(root, since);
     let frames = own.as_ref().and_then(|p| fs::read(p).ok()).and_then(|b| enginehook::run_frames(&String::from_utf8_lossy(&b[b.len().saturating_sub(16384)..])));
     send(proxy, json!({"type": "finished", "entry": Value::Null, "code": code, "asked": stopped, "seconds": seconds, "played": stats::add_played(root, seconds), "log": own.unwrap_or(log).display().to_string(),
-        "summary": Value::Null, "why": enginehook::why(code, stopped), "engine": "enginehook", "frames": frames.map(|(n, ms)| json!({"count": n, "mean_ms": ms}))}));
+        "summary": Value::Null, "why": enginehook::why(code, stopped), "engine": "enginehook", "frames": frames.map(|(n, ms)| json!({"count": n, "mean_ms": ms})),
+        // Its benchmark's own words, when this start was one and it wrote them.
+        "route": if route { enginehook::route_result(root, since).map_or(json!({}), |(f, t)| json!({"file": f.display().to_string(), "text": t})) } else { Value::Null }}));
 }
 
 /// A run with Mandy: its engine started (the process is the game's own), waited for, and its end

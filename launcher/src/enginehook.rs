@@ -396,8 +396,8 @@ fn game(root: &Path) -> Result<PathBuf, String> {
 }
 
 /// A run's arguments: `play`, the game, and its switch for a start without any mod.
-fn run_args(game: &Path, mods_off: bool) -> Vec<std::ffi::OsString> {
-    let mut a: Vec<std::ffi::OsString> = vec!["play".into()];
+fn run_args(game: &Path, mods_off: bool, route: bool) -> Vec<std::ffi::OsString> {
+    let mut a: Vec<std::ffi::OsString> = vec![if route { "benchmark" } else { "play" }.into()];
     if mods_off {
         a.push("--no-mods".into());
     }
@@ -439,15 +439,16 @@ fn command(root: &Path) -> Result<(Command, PathBuf), String> {
 /// Starts the game with EngineHook, what it says in `<enginehook>\logs\play.log` (its own log of
 /// the run is in its data folder, see [`run_log`]). The process is the game's own. The log's path
 /// is returned.
-pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
+pub fn launch(root: &Path, s: &Settings, route: bool) -> Result<(Child, PathBuf), String> {
     let (mut cmd, game) = command(root)?;
-    cmd.args(run_args(&game, crate::modsx::run_off(s)));
+    // Its own benchmark (`benchmark`, the same options as `play`): its fixed camera route, which saves nothing.
+    cmd.args(run_args(&game, crate::modsx::run_off(s), route));
     // The achievements, when asked for: our file among the programs beside it (`bin\mods`, where it
     // loads the loose `.dll` and `.asi` itself; never from its data folder's mods) keeps them in the
     // file the engines share; taken out otherwise. The game's own photos are left to the engine,
     // which writes them itself. A file of ours an earlier build put in the data folder's mods is removed.
     let _ = crate::succes::ready_in(&mods_dir(root), false, root);
-    if let Some(file) = crate::succes::ready_in(&programs_dir(root), achievements_kept(root, s), root)? {
+    if let Some(file) = crate::succes::ready_in(&programs_dir(root), !route && achievements_kept(root, s), root)? {
         cmd.env(crate::succes::WHERE, file);
         cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
         cmd.env(crate::succes::PHOTO_GAME, "0");
@@ -460,6 +461,35 @@ pub fn launch(root: &Path, s: &Settings) -> Result<(Child, PathBuf), String> {
     cmd.stdin(Stdio::null()).stdout(out).stderr(err);
     cmd.creation_flags(backend::CREATE_NO_WINDOW);
     cmd.spawn().map(|c| (c, log)).map_err(|e| format!("Lancement impossible : {e}"))
+}
+
+/// What its benchmark wrote since `since`: the newest file of a `benchmark\results` folder under the engine's own
+/// (its data folder or beside the program; the caches and the saves are not walked), and its text.
+pub fn route_result(root: &Path, since: std::time::SystemTime) -> Option<(PathBuf, String)> {
+    fn walk(d: &Path, depth: u32, since: std::time::SystemTime, best: &mut Option<(std::time::SystemTime, PathBuf)>) {
+        let here = d.file_name().is_some_and(|n| n.eq_ignore_ascii_case("results")) && d.parent().and_then(Path::file_name).is_some_and(|n| n.eq_ignore_ascii_case("benchmark"));
+        for e in fs::read_dir(d).into_iter().flatten().flatten() {
+            let (p, Ok(t)) = (e.path(), e.file_type()) else { continue };
+            if t.is_dir() {
+                let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+                if depth > 0 && !["cache", "saves", "save-copies", "mods", "d3d12"].contains(&name.as_str()) {
+                    walk(&p, depth - 1, since, best);
+                }
+            } else if here && t.is_file() {
+                if let Some(m) = e.metadata().ok().and_then(|m| m.modified().ok()).filter(|m| *m >= since) {
+                    if best.as_ref().is_none_or(|b| m > b.0) {
+                        *best = Some((m, p));
+                    }
+                }
+            }
+        }
+    }
+    let mut best = None;
+    walk(&root.join("enginehook"), 5, since, &mut best);
+    let (_, file) = best?;
+    let raw = fs::read(&file).ok()?;
+    let text = String::from_utf8_lossy(&raw[..raw.len().min(8192)]).trim().to_string();
+    Some((file, text))
 }
 
 /// Where it reads its own kind of mods: `mods` in its data folder (a folder or a zip per mod, data
@@ -1173,9 +1203,17 @@ mod tests {
         assert_eq!(fs::read_to_string(bin.join(TOML)).unwrap(), format!("[paths]\ngame_dir = '{}'\ndata_dir = '{}'\ncache_dir = '{}'\n\n[diagnostics]\ngpu_events = true\n",
             base.join("dump").display(), home.join("data").display(), home.join("cache").display()));
         assert!(home.join("data").is_dir() && home.join("logs").is_dir() && home.join("cache").is_dir());
-        let args = |off| run_args(&game, off).into_iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let args = |off| run_args(&game, off, false).into_iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
         assert_eq!(args(false), ["play".to_string(), game.display().to_string()]);
         assert_eq!(args(true), ["play".to_string(), "--no-mods".into(), game.display().to_string()]);
+        // Its own benchmark: the same options; its result is the newest file of a `benchmark\\results` folder written since.
+        assert_eq!(run_args(&game, true, true)[0], "benchmark");
+        let before = std::time::SystemTime::now() - std::time::Duration::from_secs(5);
+        assert!(route_result(&root, before).is_none());
+        put(&home.join("data").join("benchmark").join("results").join("r1.txt"), b"EngineHook benchmark, route 1\n 61.2 fps\n");
+        put(&home.join("data").join("saves").join("benchmark").join("results").join("x.txt"), b"no");
+        assert_eq!(route_result(&root, before).map(|r| r.1).as_deref(), Some("EngineHook benchmark, route 1\n 61.2 fps"));
+        assert!(route_result(&root, std::time::SystemTime::now() + std::time::Duration::from_secs(60)).is_none());
         // Its own log of a run, and what it says of the whole run.
         let logs = home.join("data").join("logs");
         put(&logs.join("enginehook-prepare-20261231-135148-11248.log"), b"p");
