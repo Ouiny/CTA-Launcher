@@ -1,0 +1,11 @@
+cta-trainer - logiciel libre, GPL-3.0-or-later (licences/GPL-3.0.txt)
+
+- Mandy 2.2.6 (https://git.getmandy.ch/Mandy/Mandy), GPL-3.0-or-later : les motifs du code du jeu, la lecture des
+  fonctions du jeu, la façon de prendre un tour dans sa mise à jour, la façon de demander chaque action. Réécrit et
+  raccourci ici ; chaque fichier de src/ dit de quel fichier de Mandy il vient.
+- kylepelham/El1xr, GPL-3.0 : la forme des fonctions du jeu et la clé des modèles (à travers Mandy).
+- ViceHook (https://github.com/0x000NULL/vicehook), MIT, (c) 2026 Ethan Aldrich : les départs de missions et le principe du
+  vol libre (licences/ViceHook-MIT.txt).
+- Base de natives de modpapi/scripthook-vi, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) : noms et numéros des
+  fonctions du jeu, véhicules, météos (à travers Mandy ; tableaux convertis, titres et météos traduits).
+- MurmurHash3, Austin Appleby, domaine public. windows-sys, Microsoft, MIT ou Apache-2.0.

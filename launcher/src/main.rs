@@ -31,6 +31,7 @@ mod session;
 mod settings_sync;
 mod storage;
 mod succes;
+mod trainer;
 mod sysstats;
 mod toast;
 mod virage;
@@ -1902,7 +1903,10 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
         // One switch per mod, on every engine that has it; not while a game runs (it holds the files it loaded).
         "modsx_set" => {
             let running = GAME_PID.load(Ordering::SeqCst) != 0 || RUNNING.load(Ordering::SeqCst);
-            match modsx::set(&root, v["id"].as_str().unwrap_or(""), v["on"] == true, running) {
+            let id = v["id"].as_str().unwrap_or("");
+            // Our test menu is put on the engines the first time it is turned on.
+            let put = if id == trainer::ID && v["on"] == true && !running { trainer::put(&root) } else { Ok(()) };
+            match put.and_then(|()| modsx::set(&root, id, v["on"] == true, running)) {
                 Ok(report) => send(&proxy, json!({"type": "modsx_done", "report": report, "error": Value::Null})),
                 Err(e) => send(&proxy, json!({"type": "modsx_done", "report": Value::Null, "error": e})),
             }
@@ -2697,6 +2701,8 @@ fn main() -> wry::Result<()> {
     let root = backend::find_root();
     // A mods loader put aside for a benchmark or a run without mods and not put back (launcher closed during the run).
     modsx::back_all(&root);
+    // Our test menu, where it is: this launcher's build.
+    trainer::refresh(&root);
     // The player's own saves, when a session's were left in their place the same way (tried again below while its game still runs).
     let _ = saves::session::settle(&root);
     if std::env::args().any(|a| a == "--test-self") {

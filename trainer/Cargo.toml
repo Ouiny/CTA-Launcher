@@ -1,0 +1,22 @@
+[package]
+name = "cta-trainer"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "A test menu for the game run on this PC, with any engine that loads the mods folder"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Diagnostics_Debug", "Win32_System_LibraryLoader",
+    "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_Input", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+# "unwind" and not "abort": a fault of ours in the game's thread is caught and the menu stops, the game does not.
+panic = "unwind"

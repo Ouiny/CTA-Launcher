@@ -131,6 +131,8 @@ const KNOWN: &[Known] = &[
     Known { id: "menyoo-online", name: "Menyoo Online", kind: Kind::Menu, files: &["menyoodx12.dll"], needs: &[], keys: &["F7"] },
     // VISE's bundled trainer: a menu by the rule.
     Known { id: "vise-menu", name: "VISE Menu", kind: Kind::Menu, files: &["vise-menu.asi"], needs: &["vise"], keys: &["Insert", "F4", "RB+left"] },
+    // Our own test menu (`trainer`): a menu by the rule. F12 until the player changes it.
+    Known { id: "cta-trainer", name: "Menu de test CTA", kind: Kind::Menu, files: &["cta-trainer.asi"], needs: &[], keys: &["F12", "L3+R3"] },
     // VIctory Bogdy's own menu, in its package.
     Known { id: "bogdymenu", name: "BogdyMenu", kind: Kind::Menu, files: &["bogdymenu.asi"], needs: &["vicehook"], keys: &["F4", "Insert"] },
     Known { id: "vicehook", name: "ViceHook", kind: Kind::Loader, files: &["vicehook.dll"], needs: &[], keys: &[] },
@@ -561,6 +563,11 @@ fn scan_with(root: &Path, local: Option<&Path>) -> Vec<Mod> {
             }
         })
         .collect();
+    // Our test menu is listed before it is anywhere: turning it on puts it on the engines (`trainer::put`).
+    if let Some(k) = known(crate::trainer::ID).filter(|k| !mods.iter().any(|m| m.id == k.id)) {
+        mods.push(Mod { id: k.id.into(), name: k.name.into(), kind: k.kind.word(), known: true, switchable: true, state: "off", version: None,
+            keys: k.keys.iter().map(|s| s.to_string()).collect(), engines: BTreeMap::new(), conflicts: Vec::new() });
+    }
     let all = conflicts(&mods, &record);
     for m in &mut mods {
         m.conflicts = all.iter().filter(|c| c.ids.contains(&m.id)).cloned().collect();
@@ -1181,7 +1188,7 @@ mod tests {
         engines(&root);
         put(&root, "vodka\\bin\\xinput1_4.dll", b"XInputGetState");
         put(&root, "mandy\\bin\\winmm.dll", b"MFG Unlocker timeGetTime");
-        assert!(scan_with(&root, None).is_empty());
+        assert!(scan_with(&root, None).iter().all(|m| m.id == crate::trainer::ID));
         assert!(aside(&bin(&root, "vodka")).is_none() && aside(&bin(&root, "mandy")).is_none());
         assert!(root.join("vodka\\bin\\xinput1_4.dll").is_file() && root.join("mandy\\bin\\winmm.dll").is_file());
         let _ = fs::remove_dir_all(&root);
@@ -1209,7 +1216,7 @@ mod tests {
         let mods = scan_with(&root, None);
         assert!(mods.iter().all(|m| !m.id.contains("cta-succes") && !m.id.contains("palmline_core") && !m.id.contains(".ps1") && !m.id.contains(".log")));
         let ids: Vec<&str> = mods.iter().map(|m| m.id.as_str()).collect();
-        assert_eq!(ids, ["bogdymenu", "file:heavyweight.asi", "kerosene", "palmline", "vicehook"]);
+        assert_eq!(ids, ["bogdymenu", "file:heavyweight.asi", "kerosene", "cta-trainer", "palmline", "vicehook"]);
         let pl = get(&mods, "palmline");
         assert_eq!((pl.state, pl.kind, pl.engines.keys().cloned().collect::<Vec<_>>()), ("mixed", "menu", vec!["larp".to_string(), "mandy".into(), "vodka".into()]));
         assert!(!pl.engines["larp"].on && pl.engines["vodka"].on && pl.engines["vodka"].files[0].path == "vodka\\mods\\palmline.dll");
