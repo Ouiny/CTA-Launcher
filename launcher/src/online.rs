@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The engines the mod runs on.
-pub const ENGINES: [&str; 3] = ["larp", "vodka", "bogdy"];
+pub const ENGINES: [&str; 4] = ["larp", "vodka", "bogdy", "enginehook"];
 const MOD: &str = "MenyooDX12.dll";
 /// What a room code is made of: no 0, 1, I or O (upstream's `ROOM_CODE_ALPHABET`).
 const LETTERS: &str = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -24,6 +24,8 @@ pub(crate) fn mods_dirs(root: &Path, engine: &str) -> Vec<PathBuf> {
         "larp" => vec![root.join("larp").join("mods")],
         "vodka" => vec![root.join("vodka").join("mods"), root.join("vodka").join("bin").join("mods")],
         "bogdy" => vec![root.join("bogdy").join("bin").join("mods")],
+        // EngineHook loads the programs loose beside it (never tried with the mod when written, 2027-01-01).
+        "enginehook" => vec![crate::enginehook::programs_dir(root)],
         _ => Vec::new(),
     }
 }

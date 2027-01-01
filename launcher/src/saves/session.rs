@@ -86,6 +86,7 @@ fn running(engine: &str) -> bool {
         "vodka" => "vodka.exe",
         "bogdy" => "victory-amd.exe",
         "mandy" => "leonida.exe",
+        "enginehook" => crate::enginehook::EXE,
         _ => "larp.exe",
     };
     crate::sysstats::processes().iter().any(|(_, _, name)| name.eq_ignore_ascii_case(exe))

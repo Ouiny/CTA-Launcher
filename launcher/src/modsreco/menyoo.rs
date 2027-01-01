@@ -18,7 +18,7 @@ const VERSION: &str = "v4.3.2 + launcher";
 pub const RECO: Reco = Reco {
     id: ID, kind: "menu", author: "joeplenty", repo: "https://github.com/joeplenty/menyoo-dx12", licence: "MIT", images: &[], flags: &[],
     source: Source::GitHub("joeplenty/menyoo-dx12"), assets: &[], size: 3_737_439,
-    engines: &[("larp", Yes), ("vodka", Seen), ("bogdy", Yes)], vise: &[], rules: &[], skip: &[],
+    engines: &[("larp", Yes), ("vodka", Seen), ("bogdy", Yes), ("enginehook", Unknown)], vise: &[], rules: &[], skip: &[],
 };
 
 /// Our archive and the DLL it must hold: never "the latest", the bridge is made for one version.
