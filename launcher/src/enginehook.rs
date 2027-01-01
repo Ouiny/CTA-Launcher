@@ -533,6 +533,12 @@ pub fn mods_release(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The game was ended by the launcher's own Stop, not by a fault: its mark of a start with mods is removed, or it
+/// would take that end for a crash and hold every mod off at the next start. A hold already there is left.
+pub fn ended_on_request(root: &Path) {
+    let _ = fs::remove_file(held_file(root).with_file_name("starting"));
+}
+
 /// How far a preparation is, from a line it writes: the step (`textures`, `shaders`, `pipelines`,
 /// the first word) and its count (`<done> / <total>` at the line's end, as its `pipelines` line
 /// has it each second).
@@ -953,6 +959,13 @@ mod tests {
         assert!(mods_held(&root) && !achievements_kept(&root, &on));
         mods_release(&root).unwrap();
         assert!(!mods_held(&root) && achievements_kept(&root, &on) && mods_release(&root).is_ok());
+        // Ended by the launcher's own Stop: its mark of a start is removed, a hold already there is left.
+        let mark = held_file(&root).with_file_name("starting");
+        put(&mark, b"MenyooDX12");
+        put(&held_file(&root), b"x");
+        ended_on_request(&root);
+        assert!(!mark.exists() && mods_held(&root));
+        mods_release(&root).unwrap();
         let mut once = new();
         once.display.insert("larp_achievements".into(), "1".into());
         once.display.insert(crate::modsx::RUN_KEY.into(), "off".into());

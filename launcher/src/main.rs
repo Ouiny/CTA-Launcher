@@ -2405,6 +2405,9 @@ fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) 
     game_ended(root, proxy);
     let _ = proxy.send_event(UserEvent::Overlay("ended".into()));
     let stopped = STOP_ASKED.swap(false, Ordering::SeqCst);
+    if stopped {
+        enginehook::ended_on_request(root);
+    }
     let seconds = began.elapsed().as_secs();
     // Its own log of this run, when it wrote one: the one shown, and its last words on the frames.
     let own = enginehook::run_log(root, since);
