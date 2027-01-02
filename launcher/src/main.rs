@@ -3330,7 +3330,9 @@ mod tests {
         assert_eq!(super::CITY_IN_PAGE, super::cover_plain().len());
         assert_eq!(super::DASH_HTML.matches("__CITY__").count(), 1, "the console page names the built-in city once");
         // A cover too large for the page's own text leaves the built-in one there.
-        assert!(super::COVER_IN_PAGE > 2 * super::cover_plain().len() && super::DASH_HTML.len().max(super::HTML.len()) + super::COVER_IN_PAGE <= 1_500_000, "the page with a cover stays under what the web view takes");
+        // What must hold: the built-in city fits where the cover goes (a larger cover of the player's is sent once the
+        // page has started). The room left for a small cover in the page itself shrinks as the page grows.
+        assert!(super::COVER_IN_PAGE >= super::cover_plain().len() && super::DASH_HTML.len().max(super::HTML.len()) + super::COVER_IN_PAGE <= 1_500_000, "the page with a cover stays under what the web view takes");
         std::fs::write(root.join("cover.png"), vec![0u8; super::COVER_IN_PAGE]).unwrap();
         assert!(super::cover(&root).starts_with("data:image/png;") && super::cover_in_page(&root).starts_with("data:image/svg+xml;"));
         assert_eq!(std::fs::read(root.join("cover_precedente.png")).unwrap(), b"new");

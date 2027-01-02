@@ -345,8 +345,38 @@ pub fn backups(root: &Path) -> Vec<Backup> {
             Some(Backup { id, meta, size })
         })
         .collect();
+    out.extend(engine_copies(root).into_iter().map(|(b, _)| b));
     out.sort_by(|a, b| b.meta.made.cmp(&a.meta.made).then(b.id.cmp(&a.id)));
     out
+}
+
+pub const ENGINE_OWN: &str = "Suppression non faite : cette copie est celle du moteur, il la gère lui-même.";
+
+/// The kind of the copies an engine made by itself: listed and put back as ours are, never removed by the launcher.
+pub const ENGINE_KIND: &str = "engine";
+
+/// The copies EngineHook makes of its saves by itself (`enginehook\data\save-copies\<title>\<date>-<why>`, each
+/// with its `saves` and a `copy.txt` saying `kind=` and `made=` in seconds), and where each is. Their id is the
+/// folder's name, which is not shaped as ours are (`2026-12-31_17-28-29…`).
+fn engine_copies(root: &Path) -> Vec<(Backup, PathBuf)> {
+    let dir = root.join("enginehook").join("data").join("save-copies").join(TITLE);
+    if inside(root, &dir).is_err() {
+        return Vec::new();
+    }
+    fs::read_dir(&dir).into_iter().flatten().flatten().filter_map(|e| {
+        let id = e.file_name().to_string_lossy().into_owned();
+        let md = e.metadata().ok()?;
+        let saves = e.path().join("saves");
+        if !valid_id(&id) || id.contains('_') || !md.is_dir() || link(&md) || !saves.is_dir() {
+            return None;
+        }
+        let note = fs::read_to_string(e.path().join("copy.txt")).unwrap_or_default();
+        let word = |k: &str| note.lines().find_map(|l| l.strip_prefix(k)).map(str::trim).unwrap_or("").to_string();
+        let (size, saved, print) = measure(&saves);
+        let made = word("made=").parse::<u64>().map_or(ms(md.modified().unwrap_or(SystemTime::UNIX_EPOCH)), |s| s * 1000);
+        let meta = Meta { made, kind: ENGINE_KIND.into(), label: word("kind=").chars().take(60).collect(), title: TITLE.into(), print, saved, engine: "enginehook".into() };
+        Some((Backup { id, meta, size }, e.path()))
+    }).collect()
 }
 
 /// Takes back what an interrupted restore or copy left: the saves put back
@@ -510,6 +540,9 @@ fn backup_path(root: &Path, id: &str) -> Result<PathBuf, String> {
     if !valid_id(id) || !backups(root).iter().any(|b| b.id == id) {
         return Err(format!("Copie introuvable : {id}"));
     }
+    if let Some((_, at)) = engine_copies(root).into_iter().find(|(b, _)| b.id == id) {
+        return inside(root, &at);
+    }
     inside(root, &backups_dir(root).join(id))
 }
 
@@ -629,6 +662,9 @@ pub fn transfer(root: &Path, from: &str, to: &str) -> Result<Option<String>, Str
 /// Removes the copy `id`; the bytes freed.
 pub fn delete(root: &Path, id: &str) -> Result<u64, String> {
     let p = backup_path(root, id)?;
+    if engine_copies(root).iter().any(|(b, _)| b.id == id) {
+        return Err(ENGINE_OWN.into());
+    }
     let size = measure(&p).0;
     fs::remove_dir_all(&p).map_err(|e| format!("Suppression non faite : {e}"))?;
     Ok(size)
@@ -835,6 +871,36 @@ mod tests {
         assert!(s.current.modified > 0 && !s.current.print.is_empty());
         assert!(s.backups.is_empty());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// EngineHook's own copies are listed with ours, put back on its saves, exported, never removed.
+    #[test]
+    fn an_engines_own_copy_is_listed_and_put_back_not_removed() {
+        let root = tree("engine-copy");
+        let own = root.join("enginehook\\data\\save-copies").join(TITLE).join("20261231-172829-new-version");
+        let inner = "saves\\0009000000000001\\00000000-0000-0000-0000-00007952987a\\Player~1\\v1";
+        fs::create_dir_all(own.join(inner)).unwrap();
+        fs::write(own.join(inner).join("manifest"), "kept").unwrap();
+        fs::write(own.join("copy.txt"), "kind=new-version\nmade=1798738109\nprogram=3.3.0\n").unwrap();
+        // A folder that is not a copy (no `saves`) is not one.
+        fs::create_dir_all(own.with_file_name("20270101-000000-half")).unwrap();
+        let b = backups(&root).into_iter().find(|b| b.meta.kind == ENGINE_KIND).expect("listed");
+        assert_eq!((b.id.as_str(), b.meta.label.as_str(), b.meta.engine.as_str(), b.meta.made), ("20261231-172829-new-version", "new-version", "enginehook", 1_798_738_109_000));
+        assert_eq!(backups(&root).iter().filter(|b| b.meta.kind == ENGINE_KIND).count(), 1);
+        // Never removed by us, nor by the count of automatic copies kept.
+        assert_eq!(delete(&root, &b.id).unwrap_err(), ENGINE_OWN);
+        rotate(&root, 1, None);
+        assert!(own.join("copy.txt").is_file());
+        // Put back: on EngineHook's saves, the ones there copied first.
+        let mine = title_dir_of(&root, "enginehook").join("saves");
+        fs::create_dir_all(mine.join("a\\b\\Player~1\\v2")).unwrap();
+        fs::write(mine.join("a\\b\\Player~1\\v2\\manifest"), "now").unwrap();
+        let undo = restore(&root, &b.id, 5).unwrap().expect("the saves replaced are copied first");
+        assert_eq!(fs::read_to_string(mine.join(&inner[6..]).join("manifest")).unwrap(), "kept");
+        assert!(!mine.join("a").exists() && own.join(inner).join("manifest").is_file());
+        assert_eq!(backups(&root).into_iter().find(|x| x.id == undo).unwrap().meta.engine, "enginehook");
+        // Larp's saves were not touched.
+        assert_eq!(fs::read_to_string(slot(&root)).unwrap(), "slot-1");
     }
 
     #[test]
