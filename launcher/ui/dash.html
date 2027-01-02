@@ -5177,12 +5177,12 @@ function bnToast(head,name,left){const css=getComputedStyle(document.documentEle
 Object.assign(I18N.fr,{vrTool:"Outil VIrage",vrToolAbout:"VIrage fait voler la caméra du jeu seule sur les mêmes trajets à chaque fois et mesure chaque image que le moteur affiche : c'est ce qui rend deux moteurs comparables. Projet libre de VIrage-bench (github.com/VIrage-bench/VIrage), licence GPL-3.0-or-later.",
   vrToolLook:"Recherche…",vrToolOurs:"VIrage {0}",vrToolMandy:"VIrage {0} · copie du launcher Mandy",vrToolMissing:"À télécharger (≈ {0} Mo)",vrToolGet:"Téléchargement : {0} Mo",vrToolCheck:"Vérification…",vrToolUnpack:"Décompression…",
   vrGetT:"Télécharger VIrage {0} ?",vrGetGo:"Télécharger",vrGetSub:"Environ {0} Mo une fois décompressé, depuis la page des versions de VIrage sur GitHub (github.com/VIrage-bench/VIrage, version {1}). Le launcher vérifie l'empreinte SHA-256 de l'archive et de chaque fichier avant de garder quoi que ce soit, dans game\\tools\\virage. Licence GPL-3.0-or-later.",
-  vrGetStopT:"Arrêter le téléchargement ?",vrGetStop:"Arrêter",vrNewer:"VIrage {0} est disponible (Vodka en a besoin).",
+  vrGetStopT:"Arrêter le téléchargement ?",vrGetStop:"Arrêter",vrNewer:"VIrage {0} est disponible.",
   vrOffVal:"Désactivé pour {0} pour l'instant",vrOffT:"VIrage est désactivé pour {0}",vrOffTxt:"Avec {0}, la carte graphique décroche au début du passage. C'est désactivé en attendant une solution.\n\nPour mesurer {0}, utilise « Mesurer pendant que je joue ». Les autres moteurs passent par VIrage.",
-  vrGo:"Lancer le benchmark VIrage",vrGoAbout:"Environ {0} min pour le parcours de référence (six passages, dont 7 min 30 mesurées). Tu ne peux pas jouer pendant ce temps : le jeu démarre seul, la caméra vole seule. Génération d'images coupée et mods coupés pour la mesure, tes réglages et tes sauvegardes ne sont pas touchés.",
+  vrGo:"Lancer le benchmark VIrage",vrGoAbout:"Environ {0} min pour le parcours choisi. Tu ne peux pas jouer pendant ce temps : le jeu démarre seul, la caméra vole seule. Génération d'images coupée et mods coupés pour la mesure, tes réglages et tes sauvegardes ne sont pas touchés.",
   vrAll:"Tous les moteurs à la suite",vrAllAbout:"Chaque moteur installé l'un après l'autre, dans l'ordre. La file s'arrête au premier benchmark qui ne finit pas et garde ceux déjà faits.",vrAllVal:"{0} moteurs · ≈ {1} min",
   vrTrack:"Parcours",vrTrackAbout:"Le parcours de référence est celui que VIrage compare d'une machine à l'autre. Deux benchmarks ne se comparent que sur la même révision d'un parcours.",
-  vrT_ref:"Référence (≈ 11 min)",vrT_atl:"Côte atlantique",vrT_atlDn:"Côte atlantique jour et nuit",
+  vrT_short:"Centre-ville, court (≈ 4 min)",vrT_ref:"Référence, 7 passages (≈ 25 min)",vrT_quick:"Rapide, 1 min mesurée (≈ 2 min)",
   vrMin:"≈ {0} min",vrAskT:"Lancer le benchmark VIrage ?",vrAskAll:"Lancer le benchmark sur {0} moteurs ?",vrAskGo:"Lancer",
   vrAskTxt:"{0} : environ {1} min. Tu ne peux pas jouer pendant ce temps.\n\nLa génération d'images est coupée et les mods sont coupés pour la mesure. Tes réglages et tes sauvegardes ne sont pas touchés.",
   vrAskPrep:"Shaders pas encore préparés pour : {0}. Le premier démarrage les prépare d'abord, c'est plus long et la mesure peut en souffrir : prépare-les avant dans Moteurs.",
@@ -5191,26 +5191,26 @@ Object.assign(I18N.fr,{vrTool:"Outil VIrage",vrToolAbout:"VIrage fait voler la c
   vrBusy:"Le jeu tourne : quitte-le avant un benchmark.",vrNoTool:"Télécharge d'abord VIrage (ligne Outil VIrage).",vrOld:"VIrage {0} ne connaît pas Vodka : télécharge VIrage {1}.",
   vrLvAsked:"Démarrage…",vrLvLoad:"{0} · chargement du jeu",vrLvPass:"{0} · passage {1}/{2} · {3}",vrLvQueue:"{0} ({1}/{2})",vrLvNext:"Suivant : {0}",
   vrW_setup:"mise en place",vrW_phase:"vol",vrW_checkpoint:"vol mesuré",vrW_finish:"fin",vrW_pass:"départ",
-  vrUntested:"non testé",vrHead:"Benchmark VIrage",vrSessions:"Parties mesurées",vrHFps:"Images/s moyennes",vrHP95:"95e centile",vrHP99:"99e centile",vrHSet:"Réglages",
-  vrHPass:"Passage",vrMs:"{0} ms",vrFps:"{0} fps",vrNone:"Aucun benchmark VIrage encore : lance-le à droite (≈ 11 min par moteur).",vrNoRun:"Pas encore mesuré avec VIrage.",
+  vrUntested:"non testé",vrHead:"Benchmark VIrage",vrSessions:"Parties mesurées",vrHFps:"Images/s moyennes",vrHP95:"1 % bas",vrHP99:"0,1 % bas",vrHSet:"Réglages",
+  vrHPass:"Passage",vrMs:"{0} ms",vrFps:"{0} fps",vrNone:"Aucun benchmark VIrage encore : lance-le à droite.",vrNoRun:"Pas encore mesuré avec VIrage.",
   vrOne:"Mesure un autre moteur avec VIrage pour comparer.",vrSame:"Mêmes réglages et même parcours : la comparaison tient. ★ le meilleur.",
   vrRev:" Révision du parcours différente pour : {0} (non comparé).",vrF_upscaler:"upscaler",vrF_mode:"mode d'upscaling",vrPasses:"Dernier benchmark : {0} · {1}",
-  vrSum:"{0} images/s, 95e centile {1} ms, 99e centile {2} ms",vrDone:"Benchmark VIrage fini : {0}, {1} images/s.",vrDoneNext:" Suivant : {0}.",
+  vrSum:"{0} images/s, 1 % bas {1}, 0,1 % bas {2}",vrDone:"Benchmark VIrage fini : {0}, {1} images/s.",vrDoneNext:" Suivant : {0}.",
   vrX_complete:"fini",vrX_contaminated:"faussé par un autre programme (processeur ou carte occupés) : refais-le, rien d'autre ouvert",vrX_cancelled:"annulé",vrX_stopped:"arrêté",vrX_interrupted:"interrompu (launcher fermé pendant)",
   vrX_running:"en cours",vrX_internal:"erreur de VIrage",vrX_usage:"VIrage n'a pas accepté la commande",vrX_scenario_error:"le parcours n'a pas pu se dérouler",vrX_route:"la caméra a quitté le trajet (limite connue de ce moteur sur la conduite rapide)",
   vrX_startup_timeout:"le jeu n'est pas arrivé en jeu à temps",vrX_scenario_timeout:"le parcours a dépassé son temps",vrX_game_exited:"le jeu s'est fermé pendant la mesure",vrX_frames_stalled:"le jeu a cessé d'afficher des images",
   vrX_save_failed:"le résultat n'a pas pu être enregistré",vrX_host_busy:"le PC était trop occupé pour mesurer : ferme les autres programmes",vrX_scenario_mismatch:"parcours différent de celui attendu",vrX_frame_data:"mesure des images inutilisable",
   vrX_tooling:"un outil de VIrage manque",vrX_hook_not_loaded:"la mesure n'a pas pu s'attacher au moteur",vrX_launcher:"pas démarré",vrX_failed:"échoué",vrFail:"Benchmark VIrage {0} : {1}.",
-  vrCredit:"VIrage",vrCreditTxt:"Le benchmark utilise VIrage de VIrage-bench (github.com/VIrage-bench/VIrage), logiciel libre sous licence GPL-3.0-or-later, téléchargé seulement si tu le demandes ; sa licence est dans son dossier (licenses\\VIrage.txt)."});
+  vrCredit:"VIrage",vrCreditTxt:"Le benchmark utilise VIrage de VIrage-bench (github.com/VIrage-bench/VIrage), logiciel libre sous licence GPL-3.0-or-later, téléchargé seulement si tu le demandes ; sa licence est dans son dossier (LICENSE, SOURCE.txt)."});
 Object.assign(I18N.en,{vrTool:"VIrage tool",vrToolAbout:"VIrage flies the game's camera alone over the same routes every time and measures every picture the engine shows: that is what makes two engines comparable. Free software by VIrage-bench (github.com/VIrage-bench/VIrage), licence GPL-3.0-or-later.",
   vrToolLook:"Looking…",vrToolOurs:"VIrage {0}",vrToolMandy:"VIrage {0} · Mandy launcher's copy",vrToolMissing:"To download (≈ {0} MB)",vrToolGet:"Downloading: {0} MB",vrToolCheck:"Checking…",vrToolUnpack:"Unpacking…",
   vrGetT:"Download VIrage {0}?",vrGetGo:"Download",vrGetSub:"About {0} MB once unpacked, from VIrage's releases page on GitHub (github.com/VIrage-bench/VIrage, version {1}). The launcher checks the SHA-256 fingerprint of the archive and of every file before keeping anything, in game\\tools\\virage. Licence GPL-3.0-or-later.",
-  vrGetStopT:"Stop the download?",vrGetStop:"Stop",vrNewer:"VIrage {0} is available (Vodka needs it).",
+  vrGetStopT:"Stop the download?",vrGetStop:"Stop",vrNewer:"VIrage {0} is available.",
   vrOffVal:"Off for {0} for now",vrOffT:"VIrage is off for {0}",vrOffTxt:"With {0}, the graphics card drops out at the start of the run. It is off until a fix is found.\n\nTo measure {0}, use \u201cMeasure while I play\u201d. The other engines run VIrage.",
-  vrGo:"Start the VIrage benchmark",vrGoAbout:"About {0} min for the reference route (six passes, 7 min 30 of them measured). You cannot play meanwhile: the game starts by itself, the camera flies by itself. Frame generation and mods are off for the measure; your settings and saves are not touched.",
+  vrGo:"Start the VIrage benchmark",vrGoAbout:"About {0} min for the route chosen. You cannot play meanwhile: the game starts by itself, the camera flies by itself. Frame generation and mods are off for the measure; your settings and saves are not touched.",
   vrAll:"Every engine in turn",vrAllAbout:"Each installed engine one after the other, in order. The queue stops at the first benchmark that does not finish and keeps the ones already done.",vrAllVal:"{0} engines · ≈ {1} min",
   vrTrack:"Route",vrTrackAbout:"The reference route is the one VIrage compares from one machine to another. Two benchmarks only compare on the same revision of a route.",
-  vrT_ref:"Reference (≈ 11 min)",vrT_atl:"Atlantic coast",vrT_atlDn:"Atlantic coast day and night",
+  vrT_short:"Downtown, short (≈ 4 min)",vrT_ref:"Reference, 7 passes (≈ 25 min)",vrT_quick:"Quick, 1 min measured (≈ 2 min)",
   vrMin:"≈ {0} min",vrAskT:"Start the VIrage benchmark?",vrAskAll:"Start the benchmark on {0} engines?",vrAskGo:"Start",
   vrAskTxt:"{0}: about {1} min. You cannot play meanwhile.\n\nFrame generation and mods are off for the measure. Your settings and saves are not touched.",
   vrAskPrep:"Shaders not prepared yet for: {0}. The first start prepares them first, which takes longer and can spoil the measure: prepare them first in Engines.",
@@ -5219,26 +5219,26 @@ Object.assign(I18N.en,{vrTool:"VIrage tool",vrToolAbout:"VIrage flies the game's
   vrBusy:"The game is running: quit it before a benchmark.",vrNoTool:"Download VIrage first (VIrage tool line).",vrOld:"VIrage {0} does not know Vodka: download VIrage {1}.",
   vrLvAsked:"Starting…",vrLvLoad:"{0} · loading the game",vrLvPass:"{0} · pass {1}/{2} · {3}",vrLvQueue:"{0} ({1}/{2})",vrLvNext:"Next: {0}",
   vrW_setup:"setting up",vrW_phase:"flight",vrW_checkpoint:"measured flight",vrW_finish:"end",vrW_pass:"start",
-  vrUntested:"untested",vrHead:"VIrage benchmark",vrSessions:"Games measured",vrHFps:"Mean fps",vrHP95:"95th percentile",vrHP99:"99th percentile",vrHSet:"Settings",
-  vrHPass:"Pass",vrMs:"{0} ms",vrFps:"{0} fps",vrNone:"No VIrage benchmark yet: start one on the right (≈ 11 min per engine).",vrNoRun:"Not measured with VIrage yet.",
+  vrUntested:"untested",vrHead:"VIrage benchmark",vrSessions:"Games measured",vrHFps:"Mean fps",vrHP95:"1% low",vrHP99:"0.1% low",vrHSet:"Settings",
+  vrHPass:"Pass",vrMs:"{0} ms",vrFps:"{0} fps",vrNone:"No VIrage benchmark yet: start one on the right.",vrNoRun:"Not measured with VIrage yet.",
   vrOne:"Measure another engine with VIrage to compare.",vrSame:"Same settings and same route: the comparison holds. ★ the best.",
   vrRev:" Different route revision for: {0} (not compared).",vrF_upscaler:"upscaler",vrF_mode:"upscaling mode",vrPasses:"Latest benchmark: {0} · {1}",
-  vrSum:"{0} fps, 95th percentile {1} ms, 99th percentile {2} ms",vrDone:"VIrage benchmark done: {0}, {1} fps.",vrDoneNext:" Next: {0}.",
+  vrSum:"{0} fps, 1% low {1}, 0.1% low {2}",vrDone:"VIrage benchmark done: {0}, {1} fps.",vrDoneNext:" Next: {0}.",
   vrX_complete:"done",vrX_contaminated:"spoiled by another program (processor or card busy): run it again with nothing else open",vrX_cancelled:"cancelled",vrX_stopped:"stopped",vrX_interrupted:"interrupted (launcher closed during it)",
   vrX_running:"running",vrX_internal:"VIrage error",vrX_usage:"VIrage did not accept the command",vrX_scenario_error:"the route could not be flown",vrX_route:"the camera left the route (a known limit of this engine on the fast drive)",
   vrX_startup_timeout:"the game did not get into the game in time",vrX_scenario_timeout:"the route ran out of time",vrX_game_exited:"the game closed during the measure",vrX_frames_stalled:"the game stopped showing pictures",
   vrX_save_failed:"the result could not be saved",vrX_host_busy:"the PC was too busy to measure: close the other programs",vrX_scenario_mismatch:"another route than the one expected",vrX_frame_data:"picture measure unusable",
   vrX_tooling:"a VIrage tool is missing",vrX_hook_not_loaded:"the measure could not attach to the engine",vrX_launcher:"not started",vrX_failed:"failed",vrFail:"VIrage benchmark {0}: {1}.",
-  vrCredit:"VIrage",vrCreditTxt:"The benchmark uses VIrage by VIrage-bench (github.com/VIrage-bench/VIrage), free software under GPL-3.0-or-later, downloaded only when you ask; its licence is in its folder (licenses\\VIrage.txt)."});
+  vrCredit:"VIrage",vrCreditTxt:"The benchmark uses VIrage by VIrage-bench (github.com/VIrage-bench/VIrage), free software under GPL-3.0-or-later, downloaded only when you ask; its licence is in its folder (LICENSE, SOURCE.txt)."});
 Object.assign(I18N.es,{vrTool:"Herramienta VIrage",vrToolAbout:"VIrage hace volar sola la cámara del juego siempre por los mismos recorridos y mide cada imagen que muestra el motor: así se pueden comparar dos motores. Software libre de VIrage-bench (github.com/VIrage-bench/VIrage), licencia GPL-3.0-or-later.",
   vrToolLook:"Buscando…",vrToolOurs:"VIrage {0}",vrToolMandy:"VIrage {0} · copia del launcher Mandy",vrToolMissing:"Por descargar (≈ {0} MB)",vrToolGet:"Descargando: {0} MB",vrToolCheck:"Comprobando…",vrToolUnpack:"Descomprimiendo…",
   vrGetT:"¿Descargar VIrage {0}?",vrGetGo:"Descargar",vrGetSub:"Unos {0} MB una vez descomprimido, desde la página de versiones de VIrage en GitHub (github.com/VIrage-bench/VIrage, versión {1}). El launcher comprueba la huella SHA-256 del paquete y de cada archivo antes de guardar nada, en game\\tools\\virage. Licencia GPL-3.0-or-later.",
-  vrGetStopT:"¿Detener la descarga?",vrGetStop:"Detener",vrNewer:"VIrage {0} está disponible (Vodka lo necesita).",
+  vrGetStopT:"¿Detener la descarga?",vrGetStop:"Detener",vrNewer:"VIrage {0} está disponible.",
   vrOffVal:"Desactivado para {0} por ahora",vrOffT:"VIrage está desactivado para {0}",vrOffTxt:"Con {0}, la tarjeta gráfica deja de responder al inicio de la pasada. Está desactivado hasta encontrar una solución.\n\nPara medir {0}, usa «Medir mientras juego». Los demás motores usan VIrage.",
-  vrGo:"Iniciar el benchmark VIrage",vrGoAbout:"Unos {0} min para el recorrido de referencia (seis pasadas, 7 min 30 medidos). No puedes jugar mientras tanto: el juego se inicia solo, la cámara vuela sola. Generación de imágenes y mods desactivados para la medición; tus ajustes y partidas guardadas no se tocan.",
+  vrGo:"Iniciar el benchmark VIrage",vrGoAbout:"Unos {0} min para el recorrido elegido. No puedes jugar mientras tanto: el juego se inicia solo, la cámara vuela sola. Generación de imágenes y mods desactivados para la medición; tus ajustes y partidas guardadas no se tocan.",
   vrAll:"Todos los motores, uno tras otro",vrAllAbout:"Cada motor instalado uno tras otro, en orden. La cola se detiene en el primer benchmark que no termina y conserva los ya hechos.",vrAllVal:"{0} motores · ≈ {1} min",
   vrTrack:"Recorrido",vrTrackAbout:"El recorrido de referencia es el que VIrage compara de una máquina a otra. Dos benchmarks solo se comparan en la misma revisión de un recorrido.",
-  vrT_ref:"Referencia (≈ 11 min)",vrT_atl:"Costa atlántica",vrT_atlDn:"Costa atlántica día y noche",
+  vrT_short:"Centro, corto (≈ 4 min)",vrT_ref:"Referencia, 7 pasadas (≈ 25 min)",vrT_quick:"Rápido, 1 min medido (≈ 2 min)",
   vrMin:"≈ {0} min",vrAskT:"¿Iniciar el benchmark VIrage?",vrAskAll:"¿Iniciar el benchmark en {0} motores?",vrAskGo:"Iniciar",
   vrAskTxt:"{0}: unos {1} min. No puedes jugar mientras tanto.\n\nLa generación de imágenes y los mods se desactivan para la medición. Tus ajustes y partidas guardadas no se tocan.",
   vrAskPrep:"Shaders aún sin preparar para: {0}. El primer inicio los prepara antes: tarda más y la medición puede salir peor. Prepáralos antes en Motores.",
@@ -5247,17 +5247,17 @@ Object.assign(I18N.es,{vrTool:"Herramienta VIrage",vrToolAbout:"VIrage hace vola
   vrBusy:"El juego está en marcha: ciérralo antes de un benchmark.",vrNoTool:"Descarga primero VIrage (línea Herramienta VIrage).",vrOld:"VIrage {0} no conoce Vodka: descarga VIrage {1}.",
   vrLvAsked:"Iniciando…",vrLvLoad:"{0} · cargando el juego",vrLvPass:"{0} · pasada {1}/{2} · {3}",vrLvQueue:"{0} ({1}/{2})",vrLvNext:"Siguiente: {0}",
   vrW_setup:"preparación",vrW_phase:"vuelo",vrW_checkpoint:"vuelo medido",vrW_finish:"fin",vrW_pass:"salida",
-  vrUntested:"no probado",vrHead:"Benchmark VIrage",vrSessions:"Partidas medidas",vrHFps:"FPS medios",vrHP95:"Percentil 95",vrHP99:"Percentil 99",vrHSet:"Ajustes",
-  vrHPass:"Pasada",vrMs:"{0} ms",vrFps:"{0} fps",vrNone:"Aún no hay benchmark VIrage: inícialo a la derecha (≈ 11 min por motor).",vrNoRun:"Aún sin medir con VIrage.",
+  vrUntested:"no probado",vrHead:"Benchmark VIrage",vrSessions:"Partidas medidas",vrHFps:"FPS medios",vrHP95:"1 % bajo",vrHP99:"0,1 % bajo",vrHSet:"Ajustes",
+  vrHPass:"Pasada",vrMs:"{0} ms",vrFps:"{0} fps",vrNone:"Aún no hay benchmark VIrage: inícialo a la derecha.",vrNoRun:"Aún sin medir con VIrage.",
   vrOne:"Mide otro motor con VIrage para comparar.",vrSame:"Mismos ajustes y mismo recorrido: la comparación es válida. ★ el mejor.",
   vrRev:" Revisión del recorrido distinta para: {0} (no comparado).",vrF_upscaler:"upscaler",vrF_mode:"modo de escalado",vrPasses:"Último benchmark: {0} · {1}",
-  vrSum:"{0} fps, percentil 95 {1} ms, percentil 99 {2} ms",vrDone:"Benchmark VIrage terminado: {0}, {1} fps.",vrDoneNext:" Siguiente: {0}.",
+  vrSum:"{0} fps, 1 % bajo {1}, 0,1 % bajo {2}",vrDone:"Benchmark VIrage terminado: {0}, {1} fps.",vrDoneNext:" Siguiente: {0}.",
   vrX_complete:"terminado",vrX_contaminated:"alterado por otro programa (procesador o tarjeta ocupados): repítelo sin nada más abierto",vrX_cancelled:"cancelado",vrX_stopped:"detenido",vrX_interrupted:"interrumpido (se cerró el launcher)",
   vrX_running:"en curso",vrX_internal:"error de VIrage",vrX_usage:"VIrage no aceptó la orden",vrX_scenario_error:"no se pudo hacer el recorrido",vrX_route:"la cámara salió del recorrido (límite conocido de este motor en la conducción rápida)",
   vrX_startup_timeout:"el juego no llegó a cargar la partida a tiempo",vrX_scenario_timeout:"el recorrido superó su tiempo",vrX_game_exited:"el juego se cerró durante la medición",vrX_frames_stalled:"el juego dejó de mostrar imágenes",
   vrX_save_failed:"no se pudo guardar el resultado",vrX_host_busy:"el PC estaba demasiado ocupado para medir: cierra los demás programas",vrX_scenario_mismatch:"el recorrido no es el esperado",vrX_frame_data:"medición de imágenes inservible",
   vrX_tooling:"falta una herramienta de VIrage",vrX_hook_not_loaded:"la medición no pudo conectarse al motor",vrX_launcher:"no se inició",vrX_failed:"fallido",vrFail:"Benchmark VIrage {0}: {1}.",
-  vrCredit:"VIrage",vrCreditTxt:"El benchmark usa VIrage de VIrage-bench (github.com/VIrage-bench/VIrage), software libre bajo GPL-3.0-or-later, descargado solo si lo pides; su licencia está en su carpeta (licenses\\VIrage.txt)."});
+  vrCredit:"VIrage",vrCreditTxt:"El benchmark usa VIrage de VIrage-bench (github.com/VIrage-bench/VIrage), software libre bajo GPL-3.0-or-later, descargado solo si lo pides; su licencia está en su carpeta (LICENSE, SOURCE.txt)."});
 ERRS.push(["Le téléchargement de VIrage n'est pas fini.","The VIrage download is not finished.","La descarga de VIrage no ha terminado."],["VIrage n'est pas installé.","VIrage is not installed.","VIrage no está instalado."],
   ["Moteur non installé.","Engine not installed.","Motor no instalado."],["Archive VIrage différente de celle publiée : rien n'a été installé.","The VIrage archive differs from the published one: nothing was installed.","El archivo de VIrage difiere del publicado: no se instaló nada."],
   ["Archive VIrage trop grosse : rien n'a été installé.","The VIrage archive is too big: nothing was installed.","El archivo de VIrage es demasiado grande: no se instaló nada."],["Archive VIrage illisible : rien n'a été installé.","The VIrage archive cannot be read: nothing was installed.","El archivo de VIrage no se puede leer: no se instaló nada."],
@@ -5266,28 +5266,30 @@ ERRS.push(["Le téléchargement de VIrage n'est pas fini.","The VIrage download 
   ["Moteur Mandy introuvable (mandy\\bin\\leonida.exe)","Mandy engine not found (mandy\\bin\\leonida.exe)","Motor Mandy no encontrado (mandy\\bin\\leonida.exe)"]);
 // VR.tool: the host's "virage_tool" (null until it came); VR.runs: the runs kept; VR.live: the run under way ({state: asked|on, engine,
 // n, of: its place in the queue, pass, passes, what, name, minutes}); VR.get: the download under way ({step, got}); VR.track: the route.
-const VR={tool:null,runs:null,asked:false,live:null,get:null,track:"virage-reference"},VRMIN=11,VRUNPACK=15,
-  VRTRACKS=[["virage-reference","vrT_ref"],["atlantic","vrT_atl"],["atlantic-day-night","vrT_atlDn"]],
+const VR={tool:null,runs:null,asked:false,live:null,get:null,track:"portwatch-short"},VRMINS={"portwatch-short":4,"virage-reference":25,"city_60s":2},vrMin=()=>VRMINS[VR.track]||4,VRUNPACK=12,
+  VRTRACKS=[["portwatch-short","vrT_short"],["virage-reference","vrT_ref"],["city_60s","vrT_quick"]],
   VRCONF={larp:"named",vodka:"named",bogdy:"untested",mandy:"mandy"};
 const VROFF=["larp"],vrOff=e=>VROFF.includes(e),vrEngs=()=>engIds().filter(e=>BNORDER.includes(e)),vrCan=()=>vrEngs().filter(e=>!vrOff(e)),vrConf=e=>((VR.tool&&VR.tool.table||{})[e]||{}).confidence||VRCONF[e]||"untested",
-  vrRuns=e=>(VR.runs||[]).filter(r=>r.engine===e),vrOkRun=r=>r.status==="complete"&&!r.diagnostic&&!!r.track_sha256&&r.track===VR.track,
-  vrVer=v=>String(v||"").split(".").map(x=>+x||0),vrAtLeast=(a,b)=>{const x=vrVer(a),y=vrVer(b);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return true;};
+  vrRuns=e=>(VR.runs||[]).filter(r=>r.engine===e),vrOkRun=r=>r.status==="complete"&&!r.diagnostic&&!!r.track_sha256&&r.track===VR.track&&vrNew(r),
+  vrVer=v=>String(v||"").split(".").map(x=>+x||0),vrAtLeast=(a,b)=>{const x=vrVer(a),y=vrVer(b);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return true;},
+  // VIrage 1.0 measures the engine's own frames and flies other tracks: what 0.7 measured is kept, shown apart, never compared.
+  vrNew=r=>vrAtLeast(r&&r.virage,"1.0.0"),vrF=v=>typeof v==="number"&&isFinite(v)?T("vrFps",num(v)):"—";
 // The route's revision compared: the one of the newest finished run on it; each engine's run compared: its newest finished on that revision.
 function vrRef(){const r=(VR.runs||[]).filter(vrOkRun).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];return r?r.track_sha256:null;}
 function vrPicked(e){const ref=vrRef();return vrRuns(e).filter(vrOkRun).filter(r=>r.track_sha256===ref).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]||null;}
 const vrLast=e=>vrRuns(e).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]||null;
 // What a run that did not finish ran into, in the player's words.
 function vrWhy(r){if(!r)return "";if(r.status==="complete")return T("vrX_complete");if(r.event==="camera_not_on_route")return T("vrX_route");
-  const k=r.status==="failed"?r.failure||"failed":r.status,t=I18N.fr["vrX_"+k]?T("vrX_"+k):T("vrX_failed");return r.failure==="launcher"&&r.reason?t+" ("+said(r.reason)+")":t;}
+  const k=r.status==="failed"?r.failure||"failed":r.status,t=I18N.fr["vrX_"+k]?T("vrX_"+k):T("vrX_failed");return (r.failure==="launcher"||r.failure==="run_invalid")&&r.reason?t+" ("+said(r.reason)+")":t;}
 function vrToolText(){const g=VR.get,t=VR.tool;if(g)return g.step==="download"?T("vrToolGet",num(Math.round((g.got||0)/1048576))):g.step==="unpack"?T("vrToolUnpack"):T("vrToolCheck");
   if(!t)return T("vrToolLook");if(t.state!=="present")return T("vrToolMissing",VRUNPACK);return T(t.source==="mandy"?"vrToolMandy":"vrToolOurs",t.version);}
 function vrLiveText(){const L=VR.live;if(!L)return null;if(L.state==="asked")return T("vrLvAsked");const n=bnName(L.engine);
   const t=L.pass?T("vrLvPass",n,L.pass,L.passes||L.pass,L.what?T("vrW_"+L.what):""):T("vrLvLoad",n);return L.of>1?T("vrLvQueue",t,L.n,L.of):t;}
 function vrGoText(){const l=vrLiveText();if(l)return l;if(vrOff(bnEng()))return T("vrOffVal",bnName(bnEng()));const e=bnEng(),r=vrLast(e),u=vrConf(e)==="untested"?" · "+T("vrUntested"):"";
-  return (r&&r.status!=="running"?(r.status==="complete"?T("vrFps",num(r.fps)):vrWhy(r)):T("vrMin",VRMIN))+u;}
+  return (r&&r.status!=="running"?(r.status==="complete"?T("vrFps",num(r.fps)):vrWhy(r)):T("vrMin",vrMin()))+u;}
 // The download, asked after saying what, how much, from where and under which licence; asked again, it is stopped.
 function vrGet(){if(VR.get){return ask(T("vrGetStopT"),"",T("vrGetStop"),()=>{SND.pick();post("virage_stop");});}
-  const o=(VR.tool&&VR.tool.offer)||{version:"0.7.3"};ask(T("vrGetT",o.version),T("vrGetSub",VRUNPACK,o.version),T("vrGetGo"),()=>{SND.pick();VR.get={step:"download",got:0};post("virage_get");draw();});}
+  const o=(VR.tool&&VR.tool.offer)||{version:"1.1.2"};ask(T("vrGetT",o.version),T("vrGetSub",VRUNPACK,o.version),T("vrGetGo"),()=>{SND.pick();VR.get={step:"download",got:0};post("virage_get");draw();});}
 function vrToolAct(){const t=VR.tool;if(VR.get||(t&&(t.state!=="present"||!t.newest)))return vrGet();SND.no();}
 // A run, or the queue: refused while the game or a warm-up runs or without the tool; asked with what it takes, what is turned
 // off, the shaders not prepared and the starts not tested. Asked again while it runs, it is stopped.
@@ -5298,14 +5300,14 @@ function vrGo(all){if(VR.live)return ask(T("vrStopT"),T("vrStopTxt"),T("vrStop")
   const q=all?vrCan():[bnEng()].filter(Boolean);if(!q.length){SND.no();return setStatus("bnNoEng");}
   if(q.includes("vodka")&&!vrAtLeast(t.version,"0.7.3")){SND.no();STK=null;$("status").textContent=T("vrOld",t.version,"0.7.3");return;}
   const names=l=>l.map(bnName).join(", "),prep=q.filter(e=>{const x=engList().find(y=>y.id===e);return x&&x.shaders&&!x.shaders.ok;}),un=q.filter(e=>vrConf(e)==="untested");
-  const txt=[T("vrAskTxt",names(q),VRMIN*q.length)];if(prep.length)txt.push(T("vrAskPrep",names(prep)));if(un.length)txt.push(T("vrAskUntested",names(un)));if(t.source==="mandy")txt.push(T("vrAskMandyCopy"));
+  const txt=[T("vrAskTxt",names(q),vrMin()*q.length)];if(prep.length)txt.push(T("vrAskPrep",names(prep)));if(un.length)txt.push(T("vrAskUntested",names(un)));if(t.source==="mandy")txt.push(T("vrAskMandyCopy"));
   ask(q.length>1?T("vrAskAll",q.length):T("vrAskT"),txt.join("\n\n"),T("vrAskGo"),()=>{SND.pick();VR.live={state:"asked",engine:q[0],n:1,of:q.length};
     post("virage_run",{engine:q[0],track:VR.track,all:!!all,stats:vsOn()});draw();});}
 // Its lines, first in the page's controls (the engine line is the timed benchmark's, shared).
 {const bs=benchSec;benchSec=function(){const s=bs();if(!engIds().length)return s;const i=s.rows.findIndex(r=>r.id==="bn_eng")+1,more=[
     {id:"vr_tool",label:T("vrTool"),about:()=>T("vrToolAbout")+(VR.tool&&VR.tool.state==="present"&&!VR.tool.newest?"\n\n"+T("vrNewer",(VR.tool.offer||{}).version||""):""),val:vrToolText,act:vrToolAct},
-    {id:"vr_go",label:T("vrGo"),about:T("vrGoAbout",VRMIN),val:vrGoText,act:()=>vrGo(false)}];
-  if(vrCan().length>1)more.push({id:"vr_all",label:T("vrAll"),about:T("vrAllAbout"),val:()=>VR.live&&VR.live.of>1?vrLiveText():T("vrAllVal",vrCan().length,VRMIN*vrCan().length),act:()=>vrGo(true)});
+    {id:"vr_go",label:T("vrGo"),about:()=>T("vrGoAbout",vrMin()),val:vrGoText,act:()=>vrGo(false)}];
+  if(vrCan().length>1)more.push({id:"vr_all",label:T("vrAll"),about:T("vrAllAbout"),val:()=>VR.live&&VR.live.of>1?vrLiveText():T("vrAllVal",vrCan().length,vrMin()*vrCan().length),act:()=>vrGo(true)});
   more.push({id:"vr_track",label:T("vrTrack"),about:T("vrTrackAbout"),val:()=>T((VRTRACKS.find(x=>x[0]===VR.track)||VRTRACKS[0])[1]),opts:()=>VRTRACKS.map(([k,l])=>[k,T(l),""]),
     get:()=>VR.track,set:v=>{if(VR.live)return SND.no();VR.track=v;draw();}});
   s.rows.splice(i,0,...more);return s;};}
@@ -5320,7 +5322,7 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
   if(VR.runs===null)return vEl("div","vempty",T("bnLoad"),box);
   if(!(VR.runs||[]).length)return vEl("div","vempty",T("vrNone"),box);
   const diff=vrDiff(R),fair=R.length>1&&!diff.length,top=Math.max(...R.map(r=>r.fps||0),.001),best=(f,low)=>{const v=R.map(f).filter(x=>x!=null);return fair&&v.length>1?(low?Math.min(...v):Math.max(...v)):null;};
-  const bf=best(r=>r.fps),b95=best(r=>r.p95,true),b99=best(r=>r.p99,true),ref=vrRef();
+  const bf=best(r=>r.fps),b95=best(r=>r.low1),b99=best(r=>r.low01),ref=vrRef();
   const hd=vEl("div","bnrow bnhd",null,box);["",T("vrHFps"),T("vrHP95"),T("vrHP99"),T("vrHSet")].forEach(t=>vEl("span","",t,hd));
   const cell=(row,v,sub,w,isBest)=>{const c=vEl("div","bncell"+(isBest?" best":""),null,row);vEl("b","",v,c);
     if(w!=null){const b=vEl("div","bnbar",null,c);vEl("u","",null,b).style.width=(Math.max(0,Math.min(1,w))*100).toFixed(1)+"%";}vEl("small","",sub,c);return c;};
@@ -5328,18 +5330,18 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
     vEl("small","",(r?bnDate(r.at)+" · VIrage "+r.virage:"")+(vrConf(e)==="untested"?(r?" · ":"")+T("vrUntested"):""),n);
     if(!r){const l=vrLast(e);return vEl("div","bnno",l?bnDate(l.at)+" · "+vrWhy(l):T("vrNoRun"),row);}
     cell(row,T("vrFps",num(r.fps)),r.fps_passes!=null?"Σ "+T("vrFps",num(r.fps_passes)):"",r.fps/top,r.fps===bf);
-    cell(row,T("vrMs",num(r.p95)),"",null,r.p95===b95);cell(row,T("vrMs",num(r.p99)),"",null,r.p99===b99);
+    cell(row,vrF(r.low1),"",null,r.low1!=null&&r.low1===b95);cell(row,vrF(r.low01),"",null,r.low01!=null&&r.low01===b99);
     const c=vEl("div","bncell",null,row);vEl("small","",vrSet(r.setup),c);vEl("small","",r.card||"",c);});
   const other=BNORDER.filter(e=>vrRuns(e).some(r=>vrOkRun(r)&&r.track_sha256!==ref)&&!R.some(r=>r.engine===e)).map(bnName);
-  note.textContent=(R.length<2?T("vrOne"):diff.length?T("bnDiff",diff.join(", ")):T("vrSame"))+(other.length?T("vrRev",other.join(", ")):"");
+  note.textContent=(R.length<2?T("vrOne"):diff.length?T("bnDiff",diff.join(", ")):T("vrSame"))+(other.length?T("vrRev",other.join(", ")):"")+((VR.runs||[]).some(r=>!vrNew(r))?T("vrOldRuns"):"");
   // The latest run of the engine chosen: its figures overall and for each pass.
   const lp=last&&Array.isArray(last.passes)?last.passes.filter(p=>p&&typeof p==="object"):[];if(!last||!lp.length)return;
-  vEl("div","vnote",T("vrPasses",bnName(sel),bnDate(last.at))+" · "+(last.status==="complete"&&typeof last.fps==="number"?T("vrSum",num(last.fps),num(last.p95),num(last.p99)):vrWhy(last)),box);
+  vEl("div","vnote",T("vrPasses",bnName(sel),bnDate(last.at))+" · "+(last.status==="complete"&&typeof last.fps==="number"?T("vrSum",num(last.fps),vrF(last.low1),vrF(last.low01)):vrWhy(last)),box);
   const ph=vEl("div","bnrow bnhd",null,box);[T("vrHPass"),T("vrHFps"),T("vrHP95"),T("vrHP99"),""].forEach(t=>vEl("span","",t,ph));
   const ptop=Math.max(...lp.map(p=>p.fps||0),.001);
   lp.forEach(p=>{const row=vEl("div","bnrow",null,box);row.setAttribute("data-bn",sel);row.pass=p.index;const n=vEl("div","bnname",null,row);vEl("b","",p.part||String(p.index),n);vEl("small","",p.name||"",n);
     if(typeof p.fps!=="number")return vEl("div","bnno",T(I18N.fr["vrX_"+p.status]?"vrX_"+p.status:"vrX_failed"),row);
-    cell(row,T("vrFps",num(p.fps)),"",p.fps/ptop,false);cell(row,T("vrMs",num(p.p95)),"",null,false);cell(row,T("vrMs",num(p.p99)),"",null,false);
+    cell(row,T("vrFps",num(p.fps)),"",p.fps/ptop,false);cell(row,vrF(p.low1),"",null,false);cell(row,vrF(p.low01),"",null,false);
     cell(row,p.status==="complete"?"":T(I18N.fr["vrX_"+p.status]?"vrX_"+p.status:"vrX_failed"),"",null,false);});}
 // VIrage credited beside the launcher's own "About" in Système, with its licence; no logo.
 {const sections2=sections;sections=function(){const all=sections2(),sys=all.find(s=>s.id==="sys");
@@ -5358,6 +5360,14 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
     r.status==="complete"?SND.pick():SND.no();rebuild();}
   if(m.type==="idle"&&VR.live&&VR.live.state==="asked"){VR.live=null;draw();}
   if(m.type==="error"&&VR.get&&!VR.get.got){VR.get=null;draw();}};}
+// VIrage 1.x (the DLL flies and measures by itself, loaded by the engine as its only mod): what it says of a run that is no result,
+// the lows it gives, and the results of 0.7 left aside.
+Object.assign(I18N.fr,{vrX_run_invalid:"VIrage a jugé le passage non valable",vrX_setup_failed:"VIrage n'a pas pu se mettre en place dans ce moteur",vrX_verify:"le résultat n'a pas passé la vérification de VIrage",vrX_invalid:"non valable",
+  vrOldRuns:" Les résultats de VIrage 0.7 ne sont plus comparés : la mesure a changé.",xpCmpLowSub:"1 % bas · 0,1 % bas, en images/s"});
+Object.assign(I18N.en,{vrX_run_invalid:"VIrage ruled the pass invalid",vrX_setup_failed:"VIrage could not set itself up in this engine",vrX_verify:"the result did not pass VIrage's own check",vrX_invalid:"invalid",
+  vrOldRuns:" VIrage 0.7 results are no longer compared: the measure changed.",xpCmpLowSub:"1% low · 0.1% low, in fps"});
+Object.assign(I18N.es,{vrX_run_invalid:"VIrage consideró la pasada no válida",vrX_setup_failed:"VIrage no pudo prepararse en este motor",vrX_verify:"el resultado no pasó la verificación de VIrage",vrX_invalid:"no válida",
+  vrOldRuns:" Los resultados de VIrage 0.7 ya no se comparan: la medición cambió.",xpCmpLowSub:"1 % bajo · 0,1 % bajo, en fps"});
 /* lot m-stats */
 // --- What the PC did during a VIrage benchmark (sysstats.rs): sampled by the launcher once a second, sent live as
 // "virage_step" kind "sys" ({sample}), summed up in the run's record ("system"). The engine's own performance panel is
@@ -6782,7 +6792,7 @@ Object.assign(I18N.fr,{
   xpAchOff:"Les succès sont coupés : le jeu n'en signale aucun. △ pour les activer.",xpAchNone:"{0} : {1}",
   xpShotLine:"F4 en jeu pour capturer · une capture à chaque succès · les photos du mode photo du jeu",xpShotOpen:"Ouvrir le dossier",
   xpVrSub:"VIrage : le même trajet pour chaque moteur, des résultats qui se comparent",
-  xpVrAbout:"Un trajet de {0} min en six passages, toujours le même. Le jeu conduit, tu regardes.",xpVrGo:"Lancer VIrage avec {0} · {1} min",
+  xpVrAbout:"Un trajet d'environ {0} min, toujours le même. Le jeu conduit, tu regardes.",xpVrGo:"Lancer VIrage avec {0} · {1} min",
   xpVrAll:"Comparer les {0} moteurs · ≈ {1} min",xpVrGet:"Télécharger VIrage (≈ {0} Mo)",xpVrNoEng:"Installe un moteur dans Moteurs pour mesurer.",
   xpVrLarpOff:"VIrage est coupé pour Larp pour l'instant : Larp n'est pas dans la comparaison.",
   xpCkTool:"VIrage {0} installé",xpCkNoTool:"VIrage n'est pas encore là : il se télécharge au premier lancement",xpCkSh:"Shaders de {0} prêts",xpCkShNo:"Shaders de {0} pas préparés : prépare-les dans Moteurs",
@@ -6799,7 +6809,7 @@ Object.assign(I18N.fr,{
   xpCmpNone:"Aucune mesure VIrage pour l'instant.",xpCmpNoneSub:"Lance VIrage avec un moteur : son résultat s'affiche ici, puis la comparaison quand un autre moteur a le sien.",
   xpCmpOne:"{0} : {1} i/s sur le trajet de référence.",xpCmpOneSub:"Mesure un autre moteur pour comparer.",
   xpCmpEven:"{0} font jeu égal : {1} i/s.",xpCmpBest:"{0} est devant : {1} i/s, {2} % de plus que {3}.",xpCmpPartial:" {0} n'a pas tous ses passages.",
-  xpCmpEng:"Moteur",xpCmpFps:"Images par seconde",xpCmpMs:"Temps d'image",xpCmpPass:"Par passage · hachuré = pas mesuré",xpCmpMsSub:"p50 · p95 · p99",
+  xpCmpEng:"Moteur",xpCmpFps:"Images par seconde",xpCmpMs:"Images les plus lentes",xpCmpPass:"Par passage · hachuré = pas mesuré",xpCmpMsSub:"p50 · p95 · p99",
   xpCmpParts:"{0} passages sur {1}",xpCmpBestTag:"meilleur",xpCmpOff:"VIrage coupé pour Larp pour l'instant",xpCmpFail:"Interrompu : {0}",xpCmpNoRun:"Pas encore mesuré",
   xpCmpFoot:"Pour comparer, relance les passages manquants : {x} Relancer une mesure.",xpCmpSame:"mêmes réglages pour les {0}",xpMore:"Détails et mesure libre",xpBack:"Revenir à la comparaison",
   xpBnActs:"Benchmark",xpBnEng:"Moteur mesuré : {0}",xpKGo:"Lancer",xpKGet:"Installer",
@@ -6844,7 +6854,7 @@ Object.assign(I18N.en,{
   xpAchOff:"The achievements are off: the game reports none. △ to turn them on.",xpAchNone:"{0}: {1}",
   xpShotLine:"F4 in the game to capture · a capture at each achievement · the game's photo mode pictures",xpShotOpen:"Open the folder",
   xpVrSub:"VIrage: the same route for each engine, results that compare",
-  xpVrAbout:"A {0} min route in six passes, always the same. The game drives, you watch.",xpVrGo:"Run VIrage with {0} · {1} min",
+  xpVrAbout:"A route of about {0} min, always the same. The game drives, you watch.",xpVrGo:"Run VIrage with {0} · {1} min",
   xpVrAll:"Compare the {0} engines · ≈ {1} min",xpVrGet:"Download VIrage (≈ {0} MB)",xpVrNoEng:"Install an engine in Engines to measure.",
   xpVrLarpOff:"VIrage is off for Larp for now: Larp is not in the comparison.",
   xpCkTool:"VIrage {0} installed",xpCkNoTool:"VIrage is not here yet: it downloads at the first run",xpCkSh:"{0}'s shaders ready",xpCkShNo:"{0}'s shaders not prepared: prepare them in Engines",
@@ -6861,7 +6871,7 @@ Object.assign(I18N.en,{
   xpCmpNone:"No VIrage measure yet.",xpCmpNoneSub:"Run VIrage with an engine: its result shows here, then the comparison once another engine has its own.",
   xpCmpOne:"{0}: {1} fps on the reference route.",xpCmpOneSub:"Measure another engine to compare.",
   xpCmpEven:"{0} are level: {1} fps.",xpCmpBest:"{0} is ahead: {1} fps, {2}% more than {3}.",xpCmpPartial:" {0} does not have all its passes.",
-  xpCmpEng:"Engine",xpCmpFps:"Frames per second",xpCmpMs:"Frame time",xpCmpPass:"Per pass · hatched = not measured",xpCmpMsSub:"p50 · p95 · p99",
+  xpCmpEng:"Engine",xpCmpFps:"Frames per second",xpCmpMs:"Slowest frames",xpCmpPass:"Per pass · hatched = not measured",xpCmpMsSub:"p50 · p95 · p99",
   xpCmpParts:"{0} passes of {1}",xpCmpBestTag:"best",xpCmpOff:"VIrage off for Larp for now",xpCmpFail:"Stopped: {0}",xpCmpNoRun:"Not measured yet",
   xpCmpFoot:"To compare, run the missing passes again: {x} Run a measure again.",xpCmpSame:"same settings for the {0}",xpMore:"Details and free measure",xpBack:"Back to the comparison",
   xpBnActs:"Benchmark",xpBnEng:"Engine measured: {0}",xpKGo:"Run",xpKGet:"Install",
@@ -6906,7 +6916,7 @@ Object.assign(I18N.es,{
   xpAchOff:"Los logros están desactivados: el juego no registra ninguno. △ para activarlos.",xpAchNone:"{0}: {1}",
   xpShotLine:"F4 en el juego para capturar · una captura con cada logro · las fotos del modo foto del juego",xpShotOpen:"Abrir la carpeta",
   xpVrSub:"VIrage: el mismo recorrido para cada motor, resultados que se comparan",
-  xpVrAbout:"Un recorrido de {0} min en seis pasadas, siempre el mismo. El juego conduce; tú, a mirar.",xpVrGo:"Iniciar VIrage con {0} · {1} min",
+  xpVrAbout:"Un recorrido de unos {0} min, siempre el mismo. El juego conduce; tú, a mirar.",xpVrGo:"Iniciar VIrage con {0} · {1} min",
   xpVrAll:"Comparar los {0} motores · ≈ {1} min",xpVrGet:"Descargar VIrage (≈ {0} MB)",xpVrNoEng:"Instala un motor en Motores para medir.",
   xpVrLarpOff:"VIrage está desactivado para Larp por ahora: Larp no está en la comparación.",
   xpCkTool:"VIrage {0} instalado",xpCkNoTool:"VIrage aún no está: se descarga en el primer inicio",xpCkSh:"Shaders de {0} listos",xpCkShNo:"Shaders de {0} sin preparar: prepáralos en Motores",
@@ -6923,7 +6933,7 @@ Object.assign(I18N.es,{
   xpCmpNone:"Ninguna medición VIrage por ahora.",xpCmpNoneSub:"Inicia VIrage con un motor: su resultado aparecerá aquí, y la comparación cuando otro motor tenga el suyo.",
   xpCmpOne:"{0}: {1} fps en el recorrido de referencia.",xpCmpOneSub:"Mide otro motor para comparar.",
   xpCmpEven:"{0} están igualados: {1} fps.",xpCmpBest:"{0} va por delante: {1} fps, un {2} % más que {3}.",xpCmpPartial:" {0} no tiene todas sus pasadas.",
-  xpCmpEng:"Motor",xpCmpFps:"Imágenes por segundo",xpCmpMs:"Tiempo de imagen",xpCmpPass:"Por pasada · rayado = sin medir",xpCmpMsSub:"p50 · p95 · p99",
+  xpCmpEng:"Motor",xpCmpFps:"Imágenes por segundo",xpCmpMs:"Imágenes más lentas",xpCmpPass:"Por pasada · rayado = sin medir",xpCmpMsSub:"p50 · p95 · p99",
   xpCmpParts:"{0} pasadas de {1}",xpCmpBestTag:"mejor",xpCmpOff:"VIrage desactivado para Larp por ahora",xpCmpFail:"Interrumpido: {0}",xpCmpNoRun:"Aún sin medir",
   xpCmpFoot:"Para comparar, repite las pasadas que faltan: {x} Repetir una medición.",xpCmpSame:"mismos ajustes para los {0}",xpMore:"Detalles y medición libre",xpBack:"Volver a la comparación",
   xpBnActs:"Benchmark",xpBnEng:"Motor medido: {0}",xpKGo:"Iniciar",xpKGet:"Instalar",
@@ -7087,7 +7097,7 @@ vShot=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpshotp");
 // ===== Benchmark =====
 const xpOkRun=r=>!!r&&typeof r.fps==="number"&&isFinite(r.fps)&&r.fps>0,xpPasses=r=>r&&Array.isArray(r.passes)?r.passes.filter(p=>p&&typeof p==="object"):[];
 function xpGoText(){if(VR.live)return T("xpLStop");const t=VR.tool;if(t&&t.state!=="present")return T("xpVrGet",VRUNPACK);const e=bnEng();
-  if(vrOff(e))return T("vrOffVal",bnName(e));return T("xpVrGo",bnName(e),VRMIN);}
+  if(vrOff(e))return T("vrOffVal",bnName(e));return T("xpVrGo",bnName(e),vrMin());}
 // What stands before a run, in words: the tool, the shaders, the settings, the last stops, the starts not tested.
 function xpChecks(){const L=[],t=VR.tool,e=bnEng(),x=engList().find(y=>y.id===e);
   if(RUN)L.push(["bad",T("vrBusy")]);
@@ -7117,7 +7127,7 @@ function xpCmpHtml(){if(VR.runs===null)return '<div class="vempty">'+xpE(T("bnLo
     if(!r){const l=vrLast(e);h+=xpE(l?bnDate(l.at):"")+'</small></div><div class="xpcno">'+xpE(vrOff(e)?T("xpCmpOff"):l?T("xpCmpFail",vrWhy(l)):T("xpCmpNoRun"))+"</div></div>";return;}
     const ps=xpPasses(r),pt=Math.max(...ps.map(p=>typeof p.fps==="number"?p.fps:0),.001);
     h+=xpE(bnDate(r.at)+" · "+T("xpCmpParts",meas(r),total))+'</small></div><div class="xpcb"><span style="width:'+(fps(r)/top*100).toFixed(1)+'%"><b>'+xpE(T("vrFps",num(fps(r))))+"</b></span>"+(e===best?"<em>"+xpE(T("xpCmpBestTag"))+"</em>":"")+"</div>"+
-      '<div class="xpcm"><b>'+[r.p50,r.p95,r.p99].map(v=>typeof v==="number"?num(Math.round(v*10)/10):"—").join(" · ")+" ms</b><small>"+xpE(T("xpCmpMsSub"))+'</small></div><div class="xpcp">';
+      '<div class="xpcm"><b>'+[r.low1,r.low01].map(v=>typeof v==="number"?num(Math.round(v*10)/10):"—").join(" · ")+"</b><small>"+xpE(T("xpCmpLowSub"))+'</small></div><div class="xpcp">';
     for(let k=0;k<total;k++){const p=ps[k];h+=p&&typeof p.fps==="number"?'<i style="height:'+Math.max(8,p.fps/pt*100).toFixed(0)+'%"><small>'+xpE(num(p.fps))+"</small></i>":'<i class="no"></i>';}
     h+="</div></div>";});
   if(partial.length)h+='<div class="xmline run xpfoot"><i>i</i><div><b>'+xpE(T("xpCmpFoot")).replace("{x}",xpGl("y"))+"</b></div></div>";
@@ -7145,10 +7155,10 @@ vBench=function(s,pg){pg.classList.add("xpp");pg.classList.add("xpbn");
   const none=vIdx("bn_none");if(none>=0)vLine(none,vb,"xpinfo");
   vBlock("btns",btns,1,{});V.start="btns";
   if(BENCH===null&&!BNASK){BNASK=true;post("bench");}if(!VR.asked){VR.asked=true;post("virage_check");}
-  V.fill=()=>{const L=VR.live;$("xp-va").textContent=L?(L.pass?T("xpLBig",L.pass,L.passes||L.pass,bnName(L.engine)):T("xpLBigLoad",bnName(L.engine))):engIds().length?T("xpVrAbout",VRMIN):T("xpVrNoEng");
+  V.fill=()=>{const L=VR.live;$("xp-va").textContent=L?(L.pass?T("xpLBig",L.pass,L.passes||L.pass,bnName(L.engine)):T("xpLBigLoad",bnName(L.engine))):engIds().length?T("xpVrAbout",vrMin()):T("xpVrNoEng");
     xpH($("xp-vlive"),L?'<div class="xpsegs">'+Array.from({length:L.passes||6},(_,k)=>'<i class="'+(k+1<(L.pass||0)?"on":k+1===L.pass?"now":"")+'"></i>').join("")+'</div><div class="xpbig"><b>'+(L.pass||"—")+"</b><span>"+xpE(T("xpLPassOf",L.passes||6))+"</span></div><p>"+xpE(T("xpLWait"))+"</p>":"");
     xpH($("xp-vck"),L||!engIds().length?"":xpChecks().map(([k,t])=>'<li class="'+k+'"><i>'+(k==="ok"?"✓":k==="info"?"i":"!")+"</i>"+xpE(t)+"</li>").join(""));
-    ROWEL.forEach(d=>{if(!d||!d._bn)return;const t=d._bn==="vr_go"?xpGoText():VR.live&&VR.live.of>1?vrLiveText():T("xpVrAll",vrCan().length,VRMIN*vrCan().length);if(d._t.textContent!==t)d._t.textContent=t;
+    ROWEL.forEach(d=>{if(!d||!d._bn)return;const t=d._bn==="vr_go"?xpGoText():VR.live&&VR.live.of>1?vrLiveText():T("xpVrAll",vrCan().length,vrMin()*vrCan().length);if(d._t.textContent!==t)d._t.textContent=t;
       d.classList.toggle("stop",!!VR.live&&d._bn==="vr_go");d.classList.toggle("off",d._bn==="vr_go"&&!VR.live&&vrOff(bnEng()));d.style.display=d._bn==="vr_all"&&VR.live?"none":"";});
     $("xp-vlh").textContent=L?"":T("xpVrLast");
     const runs=(VR.runs||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,3);
@@ -7636,9 +7646,9 @@ Object.assign(I18N.es,{xbOldShow:"Ver los motores anteriores",xbOldHide:"Ocultar
     return sh.length<=5&&sh.every(x=>String(x[1]).length<=14)&&sh.reduce((n,x)=>n+String(x[1]).length,0)<=44?sh:o;};}));return L;};}
 Object.assign(I18N.fr,{xrDefShort:"Par défaut"});Object.assign(I18N.en,{xrDefShort:"Default"});Object.assign(I18N.es,{xrDefShort:"Predeterminado"});
 // No engine in brackets on a label.
-Object.assign(I18N.fr,{engCtaAmd:"Fork CTA AMD, sur LarpCity",vrNewer:"VIrage {0} est disponible : Vodka en a besoin."});
-Object.assign(I18N.en,{engCtaAmd:"CTA fork AMD, on LarpCity",vrNewer:"VIrage {0} is available: Vodka needs it."});
-Object.assign(I18N.es,{engCtaAmd:"Fork CTA AMD, sobre LarpCity",vrNewer:"VIrage {0} está disponible: Vodka lo necesita."});
+Object.assign(I18N.fr,{engCtaAmd:"Fork CTA AMD, sur LarpCity",vrNewer:"VIrage {0} est disponible."});
+Object.assign(I18N.en,{engCtaAmd:"CTA fork AMD, on LarpCity",vrNewer:"VIrage {0} is available."});
+Object.assign(I18N.es,{engCtaAmd:"Fork CTA AMD, sobre LarpCity",vrNewer:"VIrage {0} está disponible."});
 // ===== C. Motion =====
 // The engine's wipe takes the page as it was before the change, its texts included: the change itself (the engine named on
 // Jouer, the cards of Moteurs, the lines of Réglages) is made inside the transition, so what the edge has not passed yet is

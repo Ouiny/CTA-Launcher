@@ -30,8 +30,8 @@ const TABLE={larp:{confidence:"named"},vodka:{confidence:"named",needs:"0.7.3"},
 const tool=(o,runs)=>Object.assign({type:"virage_tool",state:"present",version:"0.7.3",source:"ours",newest:true,offer:{version:"0.7.3"},tracks:["virage-reference"],table:TABLE,runs:runs||[],running:false,getting:false},o||{});
 const SET={console:"series-x",output:"2560x1440",upscaler:"fsr",mode:"balanced",fg:"off"};
 const PASSES=[65.79,52.18,55.47,56.15,55.28,47.07].map((fps,i)=>({index:i+1,part:"p"+i,name:"day",status:"complete",fps,p95:20,p99:22}));
-const rec=(engine,at,o)=>Object.assign({id:engine+"-"+at.replace(/\D/g,""),engine,engine_version:"x",at,virage:"0.7.3",track:"virage-reference",track_sha256:"2bac",status:"complete",diagnostic:false,
-  setup:Object.assign({},SET),card:"Some GPU",fps:53.25,fps_passes:55.32,p50:18.35,p95:24.37,p99:27.51,samples:23917,seconds:449,wall:640,passes:PASSES,dir:""},o||{});
+const rec=(engine,at,o)=>Object.assign({id:engine+"-"+at.replace(/\D/g,""),engine,engine_version:"x",at,virage:"1.1.2",track:"portwatch-short",track_sha256:"2bac",status:"complete",diagnostic:false,
+  setup:Object.assign({},SET),card:"Some GPU",fps:53.25,fps_passes:55.32,p50:18.35,p95:24.37,p99:27.51,low1:41.2,low01:33.1,samples:23917,seconds:449,wall:640,passes:PASSES,dir:""},o||{});
 function feed(p,lang,four){p.R("sec=0;rcur=0;zone='list'");
   p.host({type:"init",settings:{console:"series-x",display:{lang,news_seen:"9.9.9",tour:"done"},overrides:{}},root:"C:\\g",running:false,version:"9.9.9"});
   p.host(four===false?ENG1:ENG4);p.host({type:"game",exe:"C:\\g\\x.exe",ok:true});p.host({type:"bench",runs:[]});p.R("rebuild()");}
@@ -44,8 +44,8 @@ for(const lang of ["fr","en","es"]){
   // 1. Benchmark: VIrage's panel, its button named with the engine and the minutes, Larp left out and said; the same "virage_run" as before.
   {const p=page(NOW);feed(p,lang);p.host(tool());go(p,"bench");
     ok(p.R("SECS[sec].tab")==="tools"&&p.ids.page.classList.contains("xpbn"),lang+" Benchmark in Outils, as VIrage");
-    ok(id(p)==="vr_go"&&p.R("ROWEL[rcur]._t.textContent")===T(p,"xpVrGo","Vodka",11),lang+" one main button: "+p.R("ROWEL[rcur]._t.textContent"));
-    ok(p.R("ROWEL[SECS[sec].rows.findIndex(r=>r.id==='vr_all')]._t.textContent")===T(p,"xpVrAll",3,33),lang+" « Comparer les 3 moteurs » (Larp left out)");
+    ok(id(p)==="vr_go"&&p.R("ROWEL[rcur]._t.textContent")===T(p,"xpVrGo","Vodka",4),lang+" one main button: "+p.R("ROWEL[rcur]._t.textContent"));
+    ok(p.R("ROWEL[SECS[sec].rows.findIndex(r=>r.id==='vr_all')]._t.textContent")===T(p,"xpVrAll",3,12),lang+" « Comparer les 3 moteurs » (Larp left out)");
     ok(p.ids["xp-vck"].innerHTML.includes(T(p,"xpVrLarpOff"))&&p.ids["xp-vck"].innerHTML.includes(T(p,"xpCkTool","0.7.3")),lang+" the conditions: the tool, Larp said "+p.ids["xp-vck"].innerHTML.slice(0,200));
     ok(p.ids["xp-vck"].innerHTML.includes(T(p,"xpCkShNo","Mandy").slice(0,10))||p.ids["xp-vck"].innerHTML.includes("Mandy"),lang+" Mandy's shaders not prepared said");
     ok(p.ids["xp-vr"].innerHTML.includes(T(p,"xpCmpNone")),lang+" no run: said honestly");
@@ -59,7 +59,7 @@ for(const lang of ["fr","en","es"]){
   {const p=page(NOW);feed(p,lang,false);p.host(tool());go(p,"bench");ok(p.R("ROWEL[rcur]._t.textContent")===T(p,"vrOffVal","Larp")&&p.ids["xp-vck"].innerHTML.includes(T(p,"xpVrLarpOff")),lang+" Larp alone: off, said "+p.R("ROWEL[rcur]._t.textContent"));
     ok(!p.R("SECS[sec].rows.some(r=>r.id==='vr_all')"),lang+" Larp alone: nothing to compare");}
   // No tool yet: the button downloads it.
-  {const p=page(NOW);feed(p,lang);p.host(tool({state:"missing",version:""}));go(p,"bench");ok(p.R("ROWEL[rcur]._t.textContent")===T(p,"xpVrGet",15),lang+" to download: "+p.R("ROWEL[rcur]._t.textContent"));}
+  {const p=page(NOW);feed(p,lang);p.host(tool({state:"missing",version:""}));go(p,"bench");ok(p.R("ROWEL[rcur]._t.textContent")===T(p,"xpVrGet",12),lang+" to download: "+p.R("ROWEL[rcur]._t.textContent"));}
 
   // 2. A run live: the passes, the PC's readings with their sparklines, the CPU temperature said unreadable, the frames per second left
   // to the game's own panel (the launcher has no live number for them); « Arrêter la mesure » asks, then the stop of before.
@@ -93,7 +93,7 @@ for(const lang of ["fr","en","es"]){
       try{vrCompare(box,note);return "ok "+kids.length;}catch(e){return "threw "+e.message;}})()`);});
     if(code===NOW)ok(res.every(r=>r.startsWith("ok")),lang+" now: empty, one, partial, malformed drawn "+J(res));
     else ok(res.some(r=>r.startsWith("threw")),lang+" before: it threw (the fault mended) "+J(res));}
-  {const p=page(NOW);feed(p,lang);p.host(tool({},[rec("vodka","2026-12-20T18:00:00Z",{passes:"x",fps:"bad"}),{engine:"bogdy",status:"complete",fps:40,passes:null,track:"virage-reference",track_sha256:"2bac"}]));
+  {const p=page(NOW);feed(p,lang);p.host(tool({},[rec("vodka","2026-12-20T18:00:00Z",{passes:"x",fps:"bad"}),{engine:"bogdy",status:"complete",fps:40,passes:null,track:"portwatch-short",track_sha256:"2bac"}]));
     let e="";try{go(p,"bench");}catch(x){e=x.message;}ok(!e&&p.ids["xp-vr"].innerHTML.length>0,lang+" the page with a malformed history: drawn "+e);}
 
   // 5. Stockage: « X à libérer sans risque », « Libérer X » asked then the deletion of before; the lines that can go; refused while the game runs.

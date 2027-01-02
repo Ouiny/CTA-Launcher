@@ -25,8 +25,8 @@ const tool=runs=>({type:"virage_tool",state:"present",version:"0.7.3",source:"ou
 const SET={console:"series-x",output:"2560x1440",upscaler:"fsr",mode:"balanced",fg:"off"};
 const SYS={samples:440,passes_only:true,cpu_avg:41.2,cpu_peak:77,gpu_avg:96.4,gpu_peak:100,ram_avg_mb:20000,ram_peak_mb:21504,ram_total_mb:32768,commit_peak_mb:30720,commit_limit_mb:65536,
   vram_avg_mb:10000,vram_peak_mb:11264,vram_total_mb:16384,gpu_temp_avg:66,gpu_temp_max:71,ram_full:false,vram_full:false,paging:false};
-const rec=(engine,at,o)=>Object.assign({id:engine+"-"+at.replace(/\D/g,""),engine,engine_version:"x",at,virage:"0.7.3",track:"virage-reference",track_sha256:"2bac",status:"complete",diagnostic:false,
-  setup:Object.assign({},SET),card:"card",fps:53.25,fps_passes:55.3,p50:18,p95:24,p99:27,samples:23917,seconds:449,wall:640,passes:[{index:1,part:"a",name:"b",status:"complete",fps:50,p95:20,p99:22}],dir:""},o||{});
+const rec=(engine,at,o)=>Object.assign({id:engine+"-"+at.replace(/\D/g,""),engine,engine_version:"x",at,virage:"1.1.2",track:"portwatch-short",track_sha256:"2bac",status:"complete",diagnostic:false,
+  setup:Object.assign({},SET),card:"card",fps:53.25,fps_passes:55.3,p50:18,p95:24,p99:27,low1:41.2,low01:33.1,samples:23917,seconds:449,wall:640,passes:[{index:1,part:"a",name:"b",status:"complete",fps:50,p95:20,p99:22}],dir:""},o||{});
 // Lot x-partie: the comparison of before is the page's « Détails et mesure libre » view (△), opened here.
 const open=p=>p.R("sec=SECS.findIndex(s=>s.id==='bench');zone='list';rcur=0;if(typeof XP!=='undefined')XP.bview='more';draw()");
 const T=(p,k,...a)=>p.R("T("+[k,...a].map(J).join(",")+")");

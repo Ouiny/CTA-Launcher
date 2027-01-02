@@ -26,9 +26,9 @@ use crate::bench::Setup;
 
 // --- The tool and its pins ---
 
-/// A release of VIrage we trust: the SHA-256 its release page publishes for its Windows archive
-/// (`SHA256SUMS`), and for a release whose files we have seen, those of its runner and of its DLL
-/// (what a copy unpacked by another launcher must hold to be used as it is).
+/// A release of VIrage we trust: the SHA-256 its release page publishes for its headless Windows archive
+/// (`SHA256SUMS`), and those of the two programs in it, as its release notes and its own `SHA256SUMS.txt`
+/// give them: its verifier (`VIrage-App.exe`) and its DLL (`mods/VIrage.asi`).
 pub struct Pin {
     pub version: &'static str,
     pub zip_sha256: &'static str,
@@ -36,31 +36,38 @@ pub struct Pin {
     pub dll_sha256: Option<&'static str>,
 }
 
-/// Newest first. 0.7.3 (20 Dec 2026): startup reliability and VODKA support, its archive's SHA-256
-/// read from its release's `SHA256SUMS`; its runner's own was never seen here. 0.7.2 (17 Dec 2026):
-/// the version Mandy's launcher pins; its runner and DLL as found in the copy that launcher unpacked,
-/// the same as the package's own `manifest.json` lists.
-pub const PINS: [Pin; 2] = [
-    Pin { version: "0.7.3", zip_sha256: "157326c0b9a89ea5d6f0e2a7c1322a75779559e3c521ba218e2f1e714ef6be3d", exe_sha256: None, dll_sha256: None },
-    Pin {
-        version: "0.7.2",
-        zip_sha256: "f460b2c2f6192d60245040e6ea99ec708b5ce478471a0e466d0d54da227108f5",
-        exe_sha256: Some("e43b817e472319c45cad5e2d86b2a44a985df947de4d06e665f466ed364ce777"),
-        dll_sha256: Some("d056ef20bbcfb06b089aa4f17c70968a00d643c44bde067cbc28a6250576cca5"),
-    },
-];
+/// Newest first. 1.1.2 (31 Dec 2026): the headless package, read here on 2027-01-02. From 1.0 on the
+/// DLL flies and measures by itself, loaded by the engine as a mod; the 0.7 runner (`virage.exe`) this
+/// launcher used before is gone, and a 0.7 package left on the disk is no longer used.
+pub const PINS: [Pin; 1] = [Pin {
+    version: "1.1.2",
+    zip_sha256: "ad61aef92d75afbdf7e4d49d50f48e9afc232d759b5cf028362a84e3d6b9a0d3",
+    exe_sha256: Some("9dfe08178a9b7379e5325e9772450e61000b540040902b71c3dbce89641fd2e4"),
+    dll_sha256: Some("2580427766ef25a444a428f999bb4827416abc5f7e747dc63c3ab61119255116"),
+}];
 
-/// The most a download may weigh: the 0.7.2 package unpacked is 15 MB.
+/// The most a download may weigh: the 1.1.2 headless archive is 5 MB.
 pub const ZIP_MOST: u64 = 64 << 20;
-/// What the 0.7.2 package takes once unpacked (75 files), told before a download: its archive's own
-/// size is not published.
-pub const UNPACKED: u64 = 15_004_785;
-/// The tracks the page offers, each a file of the package's `tracks` folder. The reference first:
-/// six passes, about 11 minutes, 7.5 of them measured.
-pub const TRACKS: [&str; 3] = ["virage-reference", "atlantic", "atlantic-day-night"];
+/// What the 1.1.2 headless package takes once unpacked (28 files), told before a download.
+pub const UNPACKED: u64 = 11_985_271;
+/// The tracks the page offers, the short one first: the downtown zone of the reference alone (about 4
+/// minutes; its results stand on their own), the reference (six zones, seven passes, about 25 minutes),
+/// and the quick route (one minute measured).
+pub const TRACKS: [&str; 3] = ["portwatch-short", "virage-reference", "city_60s"];
+
+/// A track's file, relative to the DLL's folder as `VIRAGE_ROUTE` wants it, its passes and about how
+/// many minutes it takes (VIrage's own words: `docs/launcher.md`, and seven passes for the reference).
+pub fn track_file(track: &str) -> Option<(&'static str, u32, u64)> {
+    match track {
+        "portwatch-short" => Some(("tracks\\portwatch-short.toml", 1, 4)),
+        "virage-reference" => Some(("tracks\\virage-reference.toml", 7, 25)),
+        "city_60s" => Some(("routes\\city_60s.flight", 1, 2)),
+        _ => None,
+    }
+}
 
 pub fn package(version: &str) -> String {
-    format!("virage-v{version}-win-x64")
+    format!("virage-v{version}-headless-win-x64")
 }
 
 pub fn url(version: &str) -> String {
@@ -70,11 +77,6 @@ pub fn url(version: &str) -> String {
 /// Where we keep ours: `<game folder>\tools\virage\<package>`.
 pub fn ours_dir(root: &Path) -> PathBuf {
     root.join("tools").join("virage")
-}
-
-/// Where Mandy's own launcher unpacks it (`%APPDATA%\app.mandy.launcher\benchmark-tools`): only read.
-fn mandy_dir() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("app.mandy.launcher").join("benchmark-tools"))
 }
 
 // --- SHA-256, so that a file is checked without a program run for it ---
@@ -197,44 +199,37 @@ pub struct Tool {
     pub source: String,
 }
 
-fn manifest(dir: &Path) -> Option<Value> {
-    serde_json::from_slice(&fs::read(dir.join("manifest.json")).ok()?).ok()
+/// The package's own list (`SHA256SUMS.txt`): each file's SHA-256 by its path (with `/`).
+fn listed(dir: &Path) -> Option<std::collections::BTreeMap<String, String>> {
+    let text = fs::read_to_string(dir.join(SUMS)).ok()?;
+    Some(text.lines().filter_map(|l| l.split_once(char::is_whitespace)).map(|(sha, name)| (name.trim().trim_start_matches('*').replace('\\', "/"), sha.to_ascii_lowercase())).collect())
 }
 
-/// Whether `dir` holds the package of `pin` whole enough to run: its runner and DLL there, its
-/// `manifest.json` naming this version, and both files with the SHA-256 the manifest lists for them
-/// (and the pinned ones, when `pinned` asks for them: a copy we did not unpack ourselves).
-fn package_ok(dir: &Path, pin: &Pin, pinned: bool) -> bool {
-    let Some(m) = manifest(dir) else { return false };
-    if m["version"].as_str() != Some(pin.version) {
-        return false;
-    }
-    let want = |name: &str, own: Option<&str>| {
-        let listed = m["files"][name].as_str().map(str::to_ascii_lowercase);
-        let Some(found) = cached_sha256(&dir.join(name)) else { return false };
-        listed.as_deref() == Some(found.as_str()) && (!pinned || own.is_some_and(|o| o.eq_ignore_ascii_case(&found)))
-    };
-    want("virage.exe", pin.exe_sha256) && want("tools/virage.dll", pin.dll_sha256) && dir.join("tracks").join("virage-reference.toml").is_file()
+const SUMS: &str = "SHA256SUMS.txt";
+const APP: &str = "VIrage-App.exe";
+const ASI: &str = "mods/VIrage.asi";
+
+/// Whether `dir` holds the package of `pin` whole enough to run: its verifier and its DLL there with
+/// the SHA-256 pinned, and the tracks the page offers.
+fn package_ok(dir: &Path, pin: &Pin) -> bool {
+    let want = |name: &str, own: Option<&str>| cached_sha256(&dir.join(name)).is_some_and(|found| own.is_some_and(|o| o.eq_ignore_ascii_case(&found)));
+    want(APP, pin.exe_sha256) && want(ASI, pin.dll_sha256) && TRACKS.iter().all(|t| track_file(t).is_some_and(|(f, _, _)| dir.join("mods").join(f).is_file()))
 }
 
-/// The tool to run: ours, newest pinned version first, else the copy Mandy's launcher unpacked when
-/// its runner and DLL are the ones pinned. `None`: to download.
-pub fn find_in(ours: &Path, mandy: Option<&Path>) -> Option<Tool> {
-    for p in &PINS {
+/// The tool to run: ours, newest pinned version first. `None`: to download.
+pub fn find_in(ours: &Path) -> Option<Tool> {
+    find_among(ours, &PINS)
+}
+
+fn find_among(ours: &Path, pins: &[Pin]) -> Option<Tool> {
+    pins.iter().find_map(|p| {
         let d = ours.join(package(p.version));
-        if package_ok(&d, p, false) {
-            return Some(Tool { dir: d, version: p.version.into(), source: "ours".into() });
-        }
-    }
-    let mandy = mandy?;
-    PINS.iter().filter(|p| p.exe_sha256.is_some()).find_map(|p| {
-        let d = mandy.join(package(p.version));
-        package_ok(&d, p, true).then(|| Tool { dir: d, version: p.version.into(), source: "mandy".into() })
+        package_ok(&d, p).then(|| Tool { dir: d, version: p.version.into(), source: "ours".into() })
     })
 }
 
 pub fn find(root: &Path) -> Option<Tool> {
-    find_in(&ours_dir(root), mandy_dir().as_deref())
+    find_in(&ours_dir(root))
 }
 
 /// The tool's state for the page (`virage_tool`): found or not, and what a download would be.
@@ -247,7 +242,7 @@ pub fn state(root: &Path) -> Value {
     }
 }
 
-/// Every file of an unpacked package (relative, with `/`), `manifest.json` left out.
+/// Every file of an unpacked package (relative, with `/`), its own list left out.
 fn files_under(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
     let mut todo = vec![PathBuf::new()];
@@ -258,50 +253,49 @@ fn files_under(dir: &Path) -> Vec<String> {
             if ty.is_dir() {
                 todo.push(r);
             } else {
-                // A link counts as a file: it is refused below, being in no manifest.
+                // A link counts as a file: it is refused below, being in no list.
                 out.push(r.to_string_lossy().replace('\\', "/"));
             }
         }
     }
-    out.retain(|f| f != "manifest.json");
+    out.retain(|f| f != SUMS);
     out.sort();
     out
 }
 
-/// An unpacked package checked against its own `manifest.json`, itself from an archive whose SHA-256
-/// was checked: the version pinned, every file it lists there with its SHA-256, and no other file.
+/// An unpacked package checked against its own list (`SHA256SUMS.txt`), itself from an archive whose
+/// SHA-256 was checked: every file it lists there with its SHA-256, no other file, and the two
+/// programs as pinned.
 pub fn check_unpacked(dir: &Path, pin: &Pin) -> Result<(), String> {
     let bad = || "Archive VIrage différente de celle publiée : rien n'a été installé.".to_string();
-    let m = manifest(dir).ok_or_else(bad)?;
-    if m["version"].as_str() != Some(pin.version) {
-        return Err(bad());
-    }
-    let listed = m["files"].as_object().ok_or_else(bad)?;
+    let listed = listed(dir).ok_or_else(bad)?;
     let found = files_under(dir);
     if found.len() != listed.len() || found.iter().any(|f| !listed.contains_key(f)) {
         return Err(bad());
     }
-    for (name, sha) in listed {
+    for (name, sha) in &listed {
         if name.contains("..") || Path::new(name).is_absolute() {
             return Err(bad());
         }
-        let ok = sha.as_str().is_some_and(|s| file_sha256(&dir.join(name)).is_some_and(|f| f.eq_ignore_ascii_case(s)));
-        if !ok {
+        if !file_sha256(&dir.join(name)).is_some_and(|f| f.eq_ignore_ascii_case(sha)) {
             return Err(bad());
         }
+    }
+    if !package_ok(dir, pin) {
+        return Err(bad());
     }
     Ok(())
 }
 
 /// Downloads the newest pinned version from its GitHub release into ours: the archive checked against
 /// the SHA-256 pinned (and refused past `ZIP_MOST`), unpacked aside with Windows' own `tar`, checked
-/// to hold its one folder and only the files its manifest lists, then put in place. Nothing of it is
+/// to hold its one folder and only the files its own list names, then put in place. Nothing of it is
 /// run before that. `said` hears the step, and during the download the bytes got. `stop` cancels it.
 pub fn install(root: &Path, mut said: impl FnMut(&str, u64), stop: &AtomicBool) -> Result<Tool, String> {
     let p = &PINS[0];
     let ours = ours_dir(root);
     let at = ours.join(package(p.version));
-    if package_ok(&at, p, false) {
+    if package_ok(&at, p) {
         return Ok(Tool { dir: at, version: p.version.into(), source: "ours".into() });
     }
     let tmp = ours.join(".download");
@@ -358,7 +352,8 @@ pub struct Plan {
     pub cache: PathBuf,
     pub settings: PathBuf,
     pub env: Vec<(String, String)>,
-    /// The variable naming its mods folder, pointed at the run's own empty folder.
+    /// The variable naming its mods folder, pointed at the run's own folder, which holds VIrage alone
+    /// (its DLL, its settings, its routes and tracks): the player's mods are not loaded.
     pub mods_env: Option<&'static str>,
     /// The oldest VIrage that names the engine, when it is not the oldest pinned.
     pub needs: Option<&'static str>,
@@ -422,7 +417,7 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
             env.extend(crate::vodka::runtimes_env(root).into_iter().map(|(k, v)| (k.to_string(), s(&v))));
             env.extend(backend::vodka_passed(root).into_iter().map(|(k, v)| (k.to_string(), v)));
             env.extend([("LARP_NO_MODS".into(), "1".into()), ("LARP_FRAME_GENERATION".into(), "off".into())]);
-            Ok(Plan { engine: "vodka", exe: bin.join("vodka.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: Some("LARP_MODS_DIR"), needs: Some("0.7.3"), panel: Some(("LARP_PERF_OVERLAY", "1")), confidence: "named" })
+            Ok(Plan { engine: "vodka", exe: bin.join("vodka.exe"), args, prefixes: vec!["LARP_"], dll_env: None, cache: home.join("cache"), settings: title(&home), env, mods_env: Some("LARP_MODS_DIR"), needs: None, panel: Some(("LARP_PERF_OVERLAY", "1")), confidence: "named" })
         }
         // bogdy::launch runs PLAY_AMD.ps1, which starts `victory-amd.exe run <game> --execute --console <c> -- -skipToIIS`
         // with BOGDY_CACHE_DIR / BOGDY_DATA_DIR / BOGDY_GAME_DIR and BOGDY_FSR_PATH, BOGDY_PRELOAD_THREADS=max, and
@@ -439,7 +434,7 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
                 ("BOGDY_NO_MODS".into(), "1".into()),
                 ("BOGDY_FRAME_GENERATION".into(), "off".into()),
             ];
-            Ok(Plan { engine: "bogdy", exe: bin.join("victory-amd.exe"), args, prefixes: vec!["BOGDY_", "VICTORY_"], dll_env: None, cache, settings: title(&home), env, mods_env: None, needs: None, panel: Some(("BOGDY_PERF_OVERLAY", "1")), confidence: "untested" })
+            Ok(Plan { engine: "bogdy", exe: bin.join("victory-amd.exe"), args, prefixes: vec!["BOGDY_", "VICTORY_"], dll_env: None, cache, settings: title(&home), env, mods_env: Some("BOGDY_MODS_DIR"), needs: None, panel: Some(("BOGDY_PERF_OVERLAY", "1")), confidence: "untested" })
         }
         // mandy::command + run_env, and what Mandy's own launcher gives VIrage (benchmark.rs of Mandy 2.1.2): its DLL
         // loaded by the engine itself from LEONIDA_BENCHMARK_DLL (`--no-inject --load-dlls-env LEONIDA_BENCHMARK_DLL`),
@@ -457,7 +452,7 @@ pub fn plan(root: &Path, engine: &str, console: &str, budget: Option<u32>) -> Re
 
 /// What stands behind each engine's line, for the page (the same as [`plan`] holds, without a PC).
 pub fn table() -> Value {
-    json!({"larp": {"confidence": "named", "needs": null}, "vodka": {"confidence": "named", "needs": "0.7.3"}, "bogdy": {"confidence": "untested", "needs": null}, "mandy": {"confidence": "mandy", "needs": null}})
+    json!({"larp": {"confidence": "named", "needs": null}, "vodka": {"confidence": "named", "needs": null}, "bogdy": {"confidence": "untested", "needs": null}, "mandy": {"confidence": "mandy", "needs": null}})
 }
 
 /// A version number as numbers, to compare two.
@@ -530,89 +525,119 @@ pub fn settings_copy(src: &Path, title: &Path) -> Result<String, String> {
     Ok(copy)
 }
 
-/// The runner's command for `plan`: its options, the engine's arguments one `--arg=` each, our
-/// variables over a clean environment, its output to files of the run's folder, no window.
-pub fn command(tool: &Tool, plan: &Plan, dirs: &RunDirs, track: &Path, game: &Path) -> Command {
-    let mut cmd = Command::new(tool.dir.join("virage.exe"));
-    cmd.current_dir(&tool.dir);
-    cmd.arg("--track").arg(track).arg("--executable").arg(&plan.exe).arg("--game").arg(game);
-    cmd.arg("--title-settings").arg(&dirs.title).arg("--runs").arg(&dirs.runs).arg("--cache").arg(&plan.cache);
-    // The first start of an engine makes its pipelines before the title runs: more than VIrage's 5 minutes.
-    cmd.args(["--startup-timeout", "900"]);
-    if let Some(var) = plan.dll_env {
-        cmd.args(["--no-inject", "--load-dlls-env", var]);
+/// The run's own mods folder filled with VIrage alone, as its launcher contract asks: its DLL (named
+/// `.dll`, which every engine here loads), its settings, its routes and its tracks beside it.
+pub fn mods_fill(tool: &Tool, mods: &Path) -> Result<PathBuf, String> {
+    fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+        fs::create_dir_all(to)?;
+        for e in fs::read_dir(from)?.flatten() {
+            let (a, b) = (e.path(), to.join(e.file_name()));
+            if e.file_type()?.is_dir() { copy(&a, &b)? } else { fs::copy(&a, &b).map(|_| ())? }
+        }
+        Ok(())
     }
-    for p in &plan.prefixes {
-        cmd.arg("--env-prefix").arg(p);
+    let src = tool.dir.join("mods");
+    let dll = mods.join(DLL);
+    let done = (|| {
+        fs::create_dir_all(mods)?;
+        fs::copy(src.join("VIrage.asi"), &dll)?;
+        fs::copy(src.join("VIrage.ini"), mods.join("VIrage.ini"))?;
+        copy(&src.join("routes"), &mods.join("routes"))?;
+        copy(&src.join("tracks"), &mods.join("tracks"))
+    })();
+    done.map(|()| dll).map_err(|e: std::io::Error| format!("VIrage non copié pour le benchmark : {e}"))
+}
+
+/// The name VIrage's DLL has in a run's mods folder.
+pub const DLL: &str = "VIrage.dll";
+
+/// The engine's own command for a benchmark, as the launcher starts it for a game (`<exe> run <game>
+/// --execute <args>`), over a clean environment: its data folder the run's own (the settings copied
+/// there, no save), its cache the one it plays with, its mods folder the run's (VIrage alone) or its DLL
+/// named to it, and what VIrage's DLL is asked (`docs/launcher.md`: fly `route` once and end the game,
+/// its results in the run's `runs` folder, its proof of loading in the run's folder). No window of ours.
+pub fn command(plan: &Plan, dirs: &RunDirs, route: &str, game: &Path) -> Command {
+    let mut cmd = Command::new(&plan.exe);
+    if let Some(bin) = plan.exe.parent() {
+        cmd.current_dir(bin);
     }
-    for a in &plan.args {
-        cmd.arg(format!("--arg={a}"));
-    }
+    cmd.arg("run").arg(game).arg("--execute").args(&plan.args);
     for (k, _) in std::env::vars() {
         if NOT_INHERITED.iter().any(|p| k.to_ascii_uppercase().starts_with(p)) {
             cmd.env_remove(k);
         }
     }
+    let loads_mods = plan.mods_env.is_some();
     for (k, v) in &plan.env {
-        cmd.env(k, v);
+        // Its mods are on for the run when that is how VIrage gets in: their folder is the run's own.
+        if !(loads_mods && k.ends_with("_NO_MODS")) {
+            cmd.env(k, v);
+        }
+    }
+    for p in &plan.prefixes {
+        cmd.env(format!("{p}DATA_DIR"), dirs.title.parent().unwrap_or(&dirs.dir));
+        cmd.env(format!("{p}CACHE_DIR"), &plan.cache);
+        // The game's folder named as each engine's own start names it (Mandy's plan carries its own).
+        if !plan.env.iter().any(|(k, _)| *k == format!("{p}GAME_DIR")) {
+            cmd.env(format!("{p}GAME_DIR"), game.parent().unwrap_or(game));
+        }
     }
     if let Some(var) = plan.mods_env {
         cmd.env(var, &dirs.mods);
     }
+    if let Some(var) = plan.dll_env {
+        cmd.env(var, dirs.mods.join(DLL));
+    }
+    cmd.env("VIRAGE_AUTO", "1").env("VIRAGE_EXIT", "1").env("VIRAGE_ROUTE", route).env("VIRAGE_RUNS", "1");
+    cmd.env("VIRAGE_SERIES_DIR", &dirs.runs).env("BENCHMARK_RUN_DIR", &dirs.dir);
     cmd.stdin(Stdio::null());
     cmd.creation_flags(backend::CREATE_NO_WINDOW);
     cmd
 }
 
+/// Whether the engine of `plan` has a way to load VIrage's DLL from the run's folder.
+pub fn loads(plan: &Plan) -> bool {
+    plan.mods_env.is_some() || plan.dll_env.is_some()
+}
+
 // --- Its progress ---
 
-/// A line of the runner's output as the page shows it: `pass` (n of all, its name, what it does) or
-/// `expected` (its duration). `Track <t>: pass <i>/<n> <name>` lists the passes before the start,
-/// `Flyover: pass <i>/<n> <kind> <name>` follows them (`setup teleport`, `phase warmup`, `phase flight`,
-/// `checkpoint ...`, `finish flyover`), `Expected duration: about <m> min, ...` comes once.
-pub fn step(line: &str) -> Option<Value> {
-    let line = line.trim();
-    if let Some(rest) = line.strip_prefix("Expected duration: about ") {
-        let min: u64 = rest.split_whitespace().next()?.parse().ok()?;
-        return Some(json!({"kind": "expected", "minutes": min}));
+/// The run documents VIrage's DLL has written under `series` so far (`run_NN.json`, in a folder per
+/// pass when the track has several), in the order of their paths.
+pub fn series_docs(series: &Path) -> Vec<PathBuf> {
+    fn walk(d: &Path, depth: u32, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).into_iter().flatten().flatten() {
+            let (p, name) = (e.path(), e.file_name().to_string_lossy().to_ascii_lowercase());
+            if p.is_dir() {
+                if depth > 0 {
+                    walk(&p, depth - 1, out);
+                }
+            } else if name.starts_with("run_") && name.ends_with(".json") {
+                out.push(p);
+            }
+        }
     }
-    if let Some(rest) = line.strip_prefix("Track ") {
-        let (_, r) = rest.split_once(": pass ")?;
-        let (frac, name) = r.split_once(' ')?;
-        let (i, n) = frac.split_once('/')?;
-        return Some(json!({"kind": "listed", "pass": i.parse::<u32>().ok()?, "of": n.parse::<u32>().ok()?, "name": name}));
-    }
-    let rest = line.strip_prefix("Flyover: ")?;
-    let rest = rest.strip_prefix("pass ")?;
-    let (frac, what) = rest.split_once(' ')?;
-    let (i, n) = frac.split_once('/')?;
-    let (kind, name) = what.split_once(' ').unwrap_or((what, ""));
-    Some(json!({"kind": "pass", "pass": i.parse::<u32>().ok()?, "of": n.parse::<u32>().ok()?, "what": kind, "name": name}))
+    let mut out = Vec::new();
+    walk(series, 3, &mut out);
+    out.sort();
+    out
+}
+
+/// A step for the page from how many passes are written: the next one is being flown.
+pub fn step(done: u32, of: u32) -> Value {
+    json!({"kind": "pass", "pass": (done + 1).min(of.max(1)), "of": of, "what": "phase", "name": "flight"})
 }
 
 // --- Its report ---
 
-/// The name of the runner's exit code (`docs/failures.md`, `EXIT_CODES` of `record.py`), the page's key for its words.
+/// The name of the game's exit code in a benchmark (`docs/failures.md`), the page's key for its words.
 pub fn exit_name(code: Option<i32>) -> &'static str {
     match code {
         Some(0) => "complete",
-        Some(1) => "internal",
-        Some(2) => "usage",
-        Some(3) => "contaminated",
-        Some(4) => "cancelled",
-        Some(10) => "scenario_error",
-        Some(11) => "startup_timeout",
-        Some(12) => "scenario_timeout",
-        Some(13) => "game_exited",
-        Some(14) => "frames_stalled",
-        Some(15) => "save_failed",
-        Some(16) => "host_busy",
-        Some(17) => "scenario_mismatch",
-        Some(18) => "frame_data",
-        Some(19) => "tooling",
-        Some(20) => "hook_not_loaded",
+        Some(21) => "run_invalid",
+        Some(22) => "setup_failed",
         None => "stopped",
-        _ => "internal",
+        _ => "game_exited",
     }
 }
 
@@ -630,6 +655,11 @@ pub struct PassRec {
     pub p95: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub p99: Option<f64>,
+    /// The mean of the slowest 1 % of its frames, as frames a second (VIrage 1.0 and later).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low1: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low01: Option<f64>,
 }
 
 /// One VIrage run as the page compares it. `status` is VIrage's (`complete`, `contaminated`, `failed`,
@@ -638,7 +668,9 @@ pub struct PassRec {
 /// event that stopped the flight (`camera_not_on_route`). `fps` is VIrage's `summary.fps_mean` (all
 /// frames of every pass: 1000 × frames / their total time in ms), `fps_passes` its `fps_mean_of_passes`
 /// (each pass counting the same), `p50`/`p95`/`p99` its frame-time percentiles (nearest rank, ms).
-/// VIrage gives no "1 % low": none is made up here.
+/// From VIrage 1.0 on the figures are those of its run documents: `fps` all frames over all the
+/// measured time, `low1`/`low01` the worst pass's 1 % and 0.1 % lows, the percentiles those of a
+/// one-pass run only (none is made up across passes).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Record {
     pub id: String,
@@ -677,6 +709,10 @@ pub struct Record {
     pub p99: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub samples: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low1: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low01: Option<f64>,
     /// The seconds the track measures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seconds: Option<u64>,
@@ -744,69 +780,70 @@ pub fn card_of(log: &str) -> Option<String> {
     })
 }
 
-/// The run's report (`run.json`) and its folder, found under `runs`: the newest.
-pub fn report_in(runs: &Path) -> Option<(PathBuf, Value)> {
-    let mut found: Vec<(PathBuf, Value)> = fs::read_dir(runs).ok()?.flatten().filter(|e| e.path().is_dir()).filter_map(|e| {
-        let v: Value = serde_json::from_slice(&fs::read(e.path().join("run.json")).ok()?).ok()?;
-        Some((e.path(), v))
+/// What the run documents say, into `rec`: each measured one a pass (its zone from its folder's name,
+/// its figures), the run's own figures from them all, and the track's fingerprint as the documents'
+/// notes give it (`track_sha256 <hash>`), else the route's own.
+pub fn read_series(rec: &mut Record, docs: &[(String, Value)]) {
+    let measured: Vec<&(String, Value)> = docs.iter().filter(|(_, v)| v["is_warmup_run"] != true).collect();
+    let num = |v: &Value| v.as_f64();
+    rec.passes = measured.iter().enumerate().map(|(i, (folder, v))| PassRec {
+        index: i as u32 + 1,
+        part: folder.split_once('_').and_then(|(_, r)| r.split_once('_')).map_or(folder.as_str(), |(_, name)| name).to_string(),
+        name: v["route"]["name"].as_str().unwrap_or("").to_string(),
+        status: if v["valid"] == true { "complete".into() } else { "invalid".into() },
+        fps: r2(num(&v["avg_fps"])),
+        p95: r2(num(&v["p95_ms"])),
+        p99: r2(num(&v["p99_ms"])),
+        low1: r2(num(&v["low_1pct_avg_fps"])),
+        low01: r2(num(&v["low_0_1pct_avg_fps"])),
     }).collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found.pop()
+    let (frames, secs): (u64, f64) = measured.iter().fold((0, 0.0), |(f, s), (_, v)| (f + v["frames"].as_u64().unwrap_or(0), s + num(&v["duration_s"]).unwrap_or(0.0)));
+    rec.samples = Some(frames).filter(|f| *f > 0);
+    rec.seconds = Some(secs.round() as u64).filter(|s| *s > 0);
+    rec.fps = r2((secs > 0.0).then(|| frames as f64 / secs));
+    let fps: Vec<f64> = rec.passes.iter().filter_map(|p| p.fps).collect();
+    rec.fps_passes = r2((!fps.is_empty()).then(|| fps.iter().sum::<f64>() / fps.len() as f64));
+    let least = |f: fn(&PassRec) -> Option<f64>| rec.passes.iter().filter_map(f).min_by(|a, b| a.total_cmp(b));
+    (rec.low1, rec.low01) = (least(|p| p.low1), least(|p| p.low01));
+    if let [(_, v)] = measured.as_slice() {
+        (rec.p50, rec.p95, rec.p99) = (r2(num(&v["p50_ms"])), r2(num(&v["p95_ms"])), r2(num(&v["p99_ms"])));
+    }
+    let noted = |v: &Value| v["notes"].as_array().into_iter().flatten().filter_map(Value::as_str).find_map(|n| {
+        let rest = &n[n.find("track_sha256 ")? + 13..];
+        Some(rest.chars().take_while(char::is_ascii_hexdigit).collect::<String>()).filter(|h| h.len() == 64)
+    });
+    rec.track_sha256 = measured.iter().find_map(|(_, v)| noted(v)).or_else(|| match measured.as_slice() {
+        [(_, v)] => v["route"]["sha256"].as_str().map(String::from),
+        _ => None,
+    });
+    rec.reason = measured.iter().find_map(|(_, v)| v["invalid_reason"].as_str().map(String::from));
+    rec.card = rec.card.take().or_else(|| measured.first().and_then(|(_, v)| v["system"]["gpus"][0]["name"].as_str().or(v["system"]["gpus"][0].as_str()).map(String::from)));
 }
 
-/// What a report says, into `rec`: its status and failure, the track and its fingerprint, the
-/// figures overall and of each pass.
-pub fn read_report(rec: &mut Record, v: &Value) {
-    if let Some(st) = v["status"].as_str() {
-        rec.status = st.to_string();
-    }
-    let f = &v["failure"];
-    if let Some(c) = f["code"].as_str() {
-        rec.failure = Some(c.to_string());
-    }
-    rec.event = f["event"].as_str().map(String::from).or(rec.event.take());
-    rec.reason = v["reason"].as_str().map(String::from);
-    rec.diagnostic = v["diagnostic"].as_bool().unwrap_or(false);
-    if let Some(t) = v["track"]["name"].as_str() {
-        rec.track = t.to_string();
-    }
-    rec.track_sha256 = v["track"]["sha256"].as_str().map(String::from);
-    let sm = &v["summary"];
-    rec.fps = r2(sm["fps_mean"].as_f64());
-    rec.fps_passes = r2(sm["fps_mean_of_passes"].as_f64());
-    rec.p50 = r2(sm["frametime_p50_ms"].as_f64());
-    rec.p95 = r2(sm["frametime_p95_ms"].as_f64());
-    rec.p99 = r2(sm["frametime_p99_ms"].as_f64());
-    rec.samples = sm["samples"].as_u64();
-    rec.seconds = v["requested_seconds"].as_u64();
-    rec.passes = v["passes"].as_array().map(|a| a.iter().map(|p| PassRec {
-        index: p["index"].as_u64().unwrap_or(0) as u32,
-        part: p["part"].as_str().unwrap_or("").to_string(),
-        name: p["name"].as_str().unwrap_or("").to_string(),
-        status: p["status"].as_str().unwrap_or("").to_string(),
-        fps: r2(p["summary"]["fps_mean"].as_f64()),
-        p95: r2(p["summary"]["frametime_p95_ms"].as_f64()),
-        p99: r2(p["summary"]["frametime_p99_ms"].as_f64()),
-    }).collect()).unwrap_or_default();
-}
-
-/// The record of a run that has ended: what its report says, else its exit code's name. `stopped`
-/// when the launcher ended it.
-pub fn finish(mut rec: Record, report: Option<&Value>, code: Option<i32>, stopped: bool) -> Record {
+/// The record of a run that has ended. `loaded`: VIrage's DLL left its proof of loading; `verified`:
+/// its own verifier accepted every document (`None`: it could not be asked); `passes`: those the track
+/// holds. Complete only with the game ended by VIrage itself (0), every pass written and valid, and
+/// the verifier's yes. `stopped` when the launcher ended it.
+pub fn finish(mut rec: Record, docs: &[(String, Value)], code: Option<i32>, loaded: bool, verified: Option<bool>, passes: u32, stopped: bool) -> Record {
     rec.code = code;
-    match report {
-        Some(v) => read_report(&mut rec, v),
-        None => {
-            rec.status = if code == Some(0) { "failed".into() } else { exit_name(code).to_string() };
-            if !matches!(rec.status.as_str(), "cancelled" | "contaminated" | "stopped") {
-                rec.failure = Some(if code == Some(0) { "frame_data".into() } else { exit_name(code).to_string() });
-                rec.status = "failed".into();
-            }
-        }
-    }
-    if stopped {
-        rec.status = "stopped".into();
-    }
+    read_series(&mut rec, docs);
+    // How many passes the track holds: as the documents' own notes say (`pass N/M of track`), else as listed here.
+    let noted = docs.iter().flat_map(|(_, v)| v["notes"].as_array().into_iter().flatten().filter_map(Value::as_str)).find_map(|n| {
+        let rest = n.strip_prefix("pass ")?;
+        rest.split_once('/')?.1.split_whitespace().next()?.parse::<u32>().ok()
+    });
+    let whole = rec.passes.len() as u32 >= noted.unwrap_or(passes).max(1) && rec.passes.iter().all(|p| p.status == "complete");
+    let (status, failure) = match (code, loaded) {
+        _ if stopped => ("stopped", None),
+        (_, false) => ("failed", Some("hook_not_loaded")),
+        (Some(0), _) if !whole => ("failed", Some("frame_data")),
+        (Some(0), _) if verified == Some(false) => ("failed", Some("verify")),
+        (Some(0), _) if verified.is_none() => ("failed", Some("tooling")),
+        (Some(0), _) => ("complete", None),
+        (c, _) => ("failed", Some(exit_name(c))),
+    };
+    rec.status = status.into();
+    rec.failure = failure.map(String::from);
     rec
 }
 
@@ -844,14 +881,14 @@ pub fn gpu_lost(exit: Option<u64>, reason: Option<&str>, log: &str) -> bool {
 /// (`game_exited`, exit code 0) and the engine's log says why (`title: suspending (window closed)`,
 /// Mandy's `constraining then suspending (window closed)`). Nothing of the launcher closes it.
 pub fn closed_by_player(rec: &Record, exit: Option<u64>, log: &str) -> bool {
-    rec.failure.as_deref() == Some("game_exited") && exit.is_none_or(|c| c == 0) && log.contains("suspending (window closed)")
+    matches!(rec.failure.as_deref(), Some("game_exited" | "frame_data")) && exit.is_none_or(|c| c == 0) && log.contains("suspending (window closed)")
 }
 
 /// The end of `rec` read with the engine's log: a card lost named (`gpu_lost`), a window closed by the
 /// player counted as stopped by him, the passes already flown kept either way.
-pub fn read_end(mut rec: Record, report: Option<&Value>, log: &str) -> Record {
-    let exit = report.and_then(|v| v["failure"]["game_exit_code"].as_u64());
-    if rec.status == "failed" && rec.failure.as_deref() == Some("game_exited") {
+pub fn read_end(mut rec: Record, log: &str) -> Record {
+    let exit = rec.code.map(|c| c as u32 as u64);
+    if rec.status == "failed" && matches!(rec.failure.as_deref(), Some("game_exited" | "frame_data")) {
         if gpu_lost(exit, rec.reason.as_deref(), log) {
             rec.failure = Some("gpu_lost".into());
         } else if closed_by_player(&rec, exit, log) {
@@ -1046,9 +1083,7 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
         rec.reason = Some(e);
         rec
     };
-    if !TRACKS.contains(&track) {
-        return fail(rec, "Parcours VIrage inconnu.".into());
-    }
+    let Some((route, passes, minutes)) = track_file(track).filter(|_| TRACKS.contains(&track)) else { return fail(rec, "Parcours VIrage inconnu.".into()) };
     let (game, ok) = backend::game_exe(root);
     let Some(game) = game.filter(|_| ok).map(PathBuf::from) else { return fail(rec, "Exe du jeu introuvable".into()) };
     let mut plan = match plan(root, engine, console, budget) {
@@ -1057,6 +1092,9 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     };
     if !tool_fits(&tool.version, plan.needs) {
         return fail(rec, format!("VIrage {} ne connaît pas ce moteur : télécharge VIrage {}.", tool.version, plan.needs.unwrap_or("")));
+    }
+    if !loads(&plan) {
+        return fail(rec, "Ce moteur ne sait pas charger VIrage depuis un dossier à part.".into());
     }
     let dirs = match run_dirs(root, engine, &stamp) {
         Ok(d) => d,
@@ -1068,6 +1106,9 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
         Err(e) => return fail(rec, e),
     };
     rec.setup = setup_of(&copy, console, &plan.env);
+    if let Err(e) = mods_fill(tool, &dirs.mods) {
+        return fail(rec, e);
+    }
     // The engine's own panel, for this run only (its variable, never the player's settings).
     if let Some((k, v)) = panel_env(&plan, opts.panel) {
         plan.env.push((k.to_string(), v.to_string()));
@@ -1080,60 +1121,59 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     }
     let marker = safe_marker(&plan);
     let marker_before = marker.as_deref().and_then(|m| fs::read(m).ok());
-    let track_file = tool.dir.join("tracks").join(format!("{track}.toml"));
-    let mut cmd = command(tool, &plan, &dirs, &track_file, &game);
-    let (out, err) = match (fs::File::create(dirs.dir.join("runner.log")), fs::File::create(dirs.dir.join("runner-errors.log"))) {
-        (Ok(o), Ok(e)) => (o, e),
-        _ => return fail(rec, "Journal du benchmark non créé.".into()),
+    let mut cmd = command(&plan, &dirs, route, &game);
+    let engine_log = dirs.dir.join("engine.log");
+    let (out, err) = match fs::File::create(&engine_log).and_then(|o| o.try_clone().map(|e| (o, e))) {
+        Ok(both) => both,
+        Err(_) => return fail(rec, "Journal du benchmark non créé.".into()),
     };
     cmd.stdout(out).stderr(err);
     let _ = fs::write(dirs.dir.join("cta.json"), serde_json::to_string_pretty(&rec).unwrap_or_default());
     keep(root, rec.clone());
-    // Mods off means the loader beside the engine too, for the length of the run.
+    // The player's mods off means the loader beside the engine too, for the length of the run.
     let _loader = plan.exe.parent().and_then(loader_aside);
     let began = std::time::Instant::now();
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            let r = fail(rec, format!("VIrage non démarré : {e}"));
+            let r = fail(rec, format!("Moteur non démarré pour le benchmark : {e}"));
             keep(root, r.clone());
             return r;
         }
     };
     started(child.id());
     said(json!({"kind": "start"}));
+    said(json!({"kind": "expected", "minutes": minutes}));
+    said(json!({"kind": "listed", "pass": passes, "of": passes, "name": track}));
     let pass = Arc::new(AtomicU32::new(0));
     let exe = plan.exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let sampler = crate::sysstats::Sampler::start(dirs.dir.join("system.jsonl"), child.id(), exe, pass.clone());
-    let mut said = |s: Value| {
-        if let Some(p) = measured_pass(&s) {
-            pass.store(p, Ordering::SeqCst);
-        }
-        said(s);
-    };
-    let log = dirs.dir.join("runner.log");
-    let (mut read, mut rest) = (0usize, String::new());
+    // The pass being flown: the one after those whose document is written, once VIrage is in the game.
+    let mut told = u32::MAX;
     let mut follow = |said: &mut dyn FnMut(Value)| {
-        let Ok(b) = fs::read(&log) else { return };
-        if b.len() <= read {
+        if !dirs.dir.join(LOADED).is_file() {
             return;
         }
-        rest.push_str(&String::from_utf8_lossy(&b[read..]));
-        read = b.len();
-        while let Some(end) = rest.find('\n') {
-            if let Some(s) = step(&rest[..end]) {
-                said(s);
-            }
-            rest.drain(..=end);
+        let done = series_docs(&dirs.runs).len() as u32;
+        if done != told {
+            told = done;
+            let s = step(done, passes);
+            pass.store(measured_pass(&s).unwrap_or(0), Ordering::SeqCst);
+            said(s);
         }
     };
+    // The longest a run may take: twice what VIrage says of its track, and a quarter of an hour for the
+    // engine's start (its first start makes its pipelines). Past it the game is ended, as VIrage's example does.
+    let limit = Duration::from_secs((minutes * 2 + 15) * 60);
+    let mut late = false;
     let code = loop {
         match child.try_wait() {
             Ok(Some(st)) => break st.code(),
             Ok(None) => {}
             Err(_) => break None,
         }
-        if stop.load(Ordering::SeqCst) {
+        late = began.elapsed() > limit;
+        if late || stop.load(Ordering::SeqCst) {
             let _ = Command::new("taskkill").args(["/PID", &child.id().to_string(), "/T", "/F"]).creation_flags(backend::CREATE_NO_WINDOW).output();
             let _ = child.wait();
             break None;
@@ -1144,34 +1184,65 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
         }
         std::thread::sleep(Duration::from_millis(500));
     };
-    follow(&mut said);
     let samples = sampler.stop();
     rec.wall = began.elapsed().as_secs();
     if !samples.is_empty() {
         rec.system = Some(crate::sysstats::summary(&samples, crate::sysstats::vram_total_mb()));
     }
-    let report = report_in(&dirs.runs);
-    let mut engine_log = String::new();
-    if let Some((dir, _)) = &report {
-        rec.card = fs::read(dir.join("victory.log")).ok().and_then(|b| card_of(&String::from_utf8_lossy(&b[..b.len().min(1 << 20)])));
-        engine_log = log_tail(&dir.join("victory.log"));
-    }
+    let stopped = stop.load(Ordering::SeqCst);
+    let docs: Vec<(String, Value)> = series_docs(&dirs.runs).into_iter().filter_map(|p| {
+        let v: Value = serde_json::from_slice(&fs::read(&p).ok()?).ok()?;
+        let folder = p.parent().filter(|d| *d != dirs.runs).and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Some((folder, v))
+    }).collect();
+    // Its own verifier says whether each document stands (`verify`: 0 yes, 1 no), its words kept beside the run.
+    let verified = if docs.is_empty() || stopped { Some(false) } else { verify(tool, &dirs) };
+    let log = log_tail(&engine_log);
+    rec.card = fs::read(&engine_log).ok().and_then(|b| card_of(&String::from_utf8_lossy(&b[..b.len().min(1 << 20)])));
     if let Some(m) = &marker {
         rec.safe_mode = settle_marker(m, marker_before.as_deref()).map(str::to_string);
     }
-    let rec = finish(rec, report.as_ref().map(|r| &r.1), code, stop.load(Ordering::SeqCst));
-    let rec = read_end(rec, report.as_ref().map(|r| &r.1), &engine_log);
+    let mut rec = finish(rec, &docs, code, dirs.dir.join(LOADED).is_file(), verified, passes, stopped);
+    if late && !stopped {
+        (rec.status, rec.failure) = ("failed".into(), Some("scenario_timeout".into()));
+    }
+    let rec = read_end(rec, &log);
     let _ = fs::write(dirs.dir.join("cta.json"), serde_json::to_string_pretty(&rec).unwrap_or_default());
     keep(root, rec.clone());
     rec
 }
 
+/// The file VIrage's DLL writes in the run's folder as soon as it is in the game.
+pub const LOADED: &str = "virage-loaded.txt";
+
+/// VIrage's own verifier asked about a run's documents (`VIrage-App.exe verify <series>`), without a
+/// window, two minutes at most: `Some(true)` when it accepts them all, `Some(false)` when it rejects
+/// one, `None` when it could not be run. What it printed is kept in `verify.log`.
+fn verify(tool: &Tool, dirs: &RunDirs) -> Option<bool> {
+    let out = fs::File::create(dirs.dir.join("verify.log")).ok()?;
+    let err = out.try_clone().ok()?;
+    let mut child = Command::new(tool.dir.join(APP)).arg("verify").arg(&dirs.runs).stdin(Stdio::null()).stdout(out).stderr(err).creation_flags(backend::CREATE_NO_WINDOW).spawn().ok()?;
+    let began = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(st)) => return match st.code() {
+                Some(0) => Some(true),
+                Some(1) => Some(false),
+                _ => None,
+            },
+            Ok(None) if began.elapsed() < Duration::from_secs(120) => std::thread::sleep(Duration::from_millis(200)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const RUN_JSON: &str = include_str!("virage-sample/run.json");
-    const RUNNER_LOG: &str = include_str!("virage-sample/runner.log");
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("cta-virage-{name}-{}", std::process::id()));
@@ -1226,57 +1297,93 @@ mod tests {
 
     #[test]
     fn the_pins() {
-        assert_eq!(PINS[0].version, "0.7.3");
-        assert_eq!(PINS[1].zip_sha256, "f460b2c2f6192d60245040e6ea99ec708b5ce478471a0e466d0d54da227108f5");
-        assert!(PINS.iter().all(|p| p.zip_sha256.len() == 64 && p.zip_sha256.bytes().all(|b| b.is_ascii_hexdigit())));
-        assert_eq!(url("0.7.3"), "https://github.com/VIrage-bench/VIrage/releases/download/v0.7.3/virage-v0.7.3-win-x64.zip");
+        assert_eq!(PINS[0].version, "1.1.2");
+        assert!(PINS.iter().all(|p| [Some(p.zip_sha256), p.exe_sha256, p.dll_sha256].iter().all(|h| h.is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())))));
+        assert_eq!(url("1.1.2"), "https://github.com/VIrage-bench/VIrage/releases/download/v1.1.2/virage-v1.1.2-headless-win-x64.zip");
+        // Every track offered has its file, relative to the DLL's folder and never going up.
+        assert!(TRACKS.iter().all(|t| track_file(t).is_some_and(|(f, passes, min)| !f.contains("..") && !Path::new(f).is_absolute() && passes >= 1 && min >= 1)));
+        assert_eq!(track_file("elsewhere"), None);
     }
 
-    /// A package as its manifest lists it: `files` named with their SHA-256.
-    fn lay(dir: &Path, version: &str, files: &[(&str, &[u8])]) {
-        let mut listed = serde_json::Map::new();
+    const FILES: [(&str, &[u8]); 7] = [
+        ("VIrage-App.exe", b"verifier"),
+        ("mods/VIrage.asi", b"dll"),
+        ("mods/VIrage.ini", b"[virage]"),
+        ("mods/routes/city_60s.flight", b"route"),
+        ("mods/tracks/portwatch-short.toml", b"[track]"),
+        ("mods/tracks/virage-reference.toml", b"[track]"),
+        ("mods/tracks/zones/downtown.toml", b"[zone]"),
+    ];
+
+    /// A package as its own list names it: each file with its SHA-256, as `sha256sum` writes them.
+    fn lay(dir: &Path, files: &[(&str, &[u8])]) {
+        let mut sums = String::new();
         for (n, b) in files {
             put(&dir.join(n), b);
-            listed.insert(n.to_string(), json!(sha256_hex(b)));
+            sums.push_str(&format!("{}  {n}\n", sha256_hex(b)));
         }
-        put(&dir.join("manifest.json"), json!({"schema": 1, "version": version, "files": listed}).to_string().as_bytes());
+        put(&dir.join(SUMS), sums.as_bytes());
     }
-    const FILES: [(&str, &[u8]); 3] = [("virage.exe", b"runner"), ("tools/virage.dll", b"dll"), ("tracks/virage-reference.toml", b"[override]")];
+
+    /// A pin for the package of [`FILES`].
+    fn pin() -> Pin {
+        let sha = |b: &[u8]| -> &'static str { Box::leak(sha256_hex(b).into_boxed_str()) };
+        Pin { version: "1.1.2", zip_sha256: "", exe_sha256: Some(sha(b"verifier")), dll_sha256: Some(sha(b"dll")) }
+    }
 
     #[test]
-    fn ours_first_then_mandys_copy_only_when_pinned() {
+    fn our_package_only_when_whole_and_as_pinned() {
         let d = scratch("find");
-        let (ours, mandy) = (d.join("ours"), d.join("mandy"));
-        assert_eq!(find_in(&ours, Some(&mandy)), None, "nothing: to download");
-        // Mandy's copy of 0.7.2 whole by its manifest but not the runner pinned: not used.
-        lay(&mandy.join(package("0.7.2")), "0.7.2", &FILES);
-        assert_eq!(find_in(&ours, Some(&mandy)), None, "another runner than the one pinned");
-        // Ours, 0.7.3, unpacked by us: its manifest is enough.
-        lay(&ours.join(package("0.7.3")), "0.7.3", &FILES);
-        let t = find_in(&ours, Some(&mandy)).unwrap();
-        assert_eq!((t.version.as_str(), t.source.as_str()), ("0.7.3", "ours"));
-        // A file changed after: no longer whole.
-        put(&ours.join(package("0.7.3")).join("virage.exe"), b"other");
-        assert_eq!(find_in(&ours, None), None);
-        // The wrong version in a folder's manifest is not taken for it.
-        lay(&ours.join(package("0.7.2")), "0.7.3", &FILES);
-        assert_eq!(find_in(&ours, None), None);
+        let pins = [pin()];
+        assert_eq!(find_among(&d, &pins), None, "nothing: to download");
+        assert_eq!(find_in(&d), None);
+        let at = d.join(package("1.1.2"));
+        lay(&at, &FILES);
+        let t = find_among(&d, &pins).unwrap();
+        assert_eq!((t.version.as_str(), t.source.as_str(), t.dir.clone()), ("1.1.2", "ours", at.clone()));
+        assert_eq!(find_in(&d), None, "not the programs pinned for real");
+        // A track the page offers gone: no longer whole.
+        fs::remove_file(at.join("mods/tracks/portwatch-short.toml")).unwrap();
+        assert_eq!(find_among(&d, &pins), None);
+        lay(&at, &FILES);
+        // Its DLL changed after: not used.
+        put(&at.join("mods/VIrage.asi"), b"another dll");
+        assert_eq!(find_among(&d, &pins), None);
         let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn an_unpacked_archive_holds_its_manifest_files_and_nothing_else() {
+    fn an_unpacked_archive_holds_the_files_of_its_list_and_nothing_else() {
         let d = scratch("unpack");
-        let p = &PINS[0];
-        lay(&d, "0.7.3", &FILES);
-        assert_eq!(check_unpacked(&d, p), Ok(()));
-        put(&d.join("tools").join("extra.dll"), b"x");
-        assert!(check_unpacked(&d, p).is_err(), "a file no manifest lists");
-        fs::remove_file(d.join("tools").join("extra.dll")).unwrap();
-        put(&d.join("tools").join("virage.dll"), b"changed");
-        assert!(check_unpacked(&d, p).is_err(), "a file changed");
-        lay(&d, "0.7.2", &FILES);
-        assert!(check_unpacked(&d, p).is_err(), "another version");
+        let p = pin();
+        lay(&d, &FILES);
+        assert_eq!(check_unpacked(&d, &p), Ok(()));
+        put(&d.join("mods").join("extra.dll"), b"x");
+        assert!(check_unpacked(&d, &p).is_err(), "a file its list does not name");
+        fs::remove_file(d.join("mods").join("extra.dll")).unwrap();
+        put(&d.join("mods").join("VIrage.ini"), b"changed");
+        assert!(check_unpacked(&d, &p).is_err(), "a file changed");
+        lay(&d, &FILES);
+        assert!(check_unpacked(&d, &PINS[0]).is_err(), "whole by its own list, but not the programs pinned");
+        fs::remove_file(d.join(SUMS)).unwrap();
+        assert!(check_unpacked(&d, &p).is_err(), "no list");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn virage_alone_in_the_mods_folder_of_a_run() {
+        let d = scratch("fill");
+        let tool = Tool { dir: d.join("pkg"), version: "1.1.2".into(), source: "ours".into() };
+        lay(&tool.dir, &FILES);
+        let mods = d.join("run").join("mods");
+        assert_eq!(mods_fill(&tool, &mods), Ok(mods.join("VIrage.dll")));
+        let mut found = files_under(&mods);
+        found.sort();
+        assert_eq!(found, ["VIrage.dll", "VIrage.ini", "routes/city_60s.flight", "tracks/portwatch-short.toml", "tracks/virage-reference.toml", "tracks/zones/downtown.toml"]);
+        assert_eq!(fs::read(mods.join("VIrage.dll")).unwrap(), b"dll");
+        // A package without its DLL: said, nothing started.
+        fs::remove_file(tool.dir.join("mods/VIrage.asi")).unwrap();
+        assert!(mods_fill(&tool, &d.join("other")).unwrap_err().contains("VIrage non copié"));
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -1302,52 +1409,53 @@ mod tests {
     fn each_engine_started_as_the_launcher_starts_it() {
         let root = scratch("plans");
         engines(&root);
-        let tool = Tool { dir: root.join("tools\\virage\\virage-v0.7.3-win-x64"), version: "0.7.3".into(), source: "ours".into() };
-        let dirs = run_dirs(&root, "x", "20261221-120000").unwrap();
+        let dirs = run_dirs(&root, "x", "20270102-120000").unwrap();
         let game = root.join("game").join("game_scarlett_master.exe");
-        let track = tool.dir.join("tracks\\virage-reference.toml");
+        let s = |x: &Path| x.display().to_string();
+        let route = "tracks\\portwatch-short.toml";
+        // What every engine is started with: its own command, and what VIrage's DLL is asked.
         let common = |c: &Command, p: &Plan| {
+            assert_eq!(c.get_program(), p.exe.as_os_str());
             let a = args(c);
-            let s = |x: &Path| x.display().to_string();
-            assert_eq!(&a[..14], &["--track".to_string(), s(&track), "--executable".into(), s(&p.exe), "--game".into(), s(&game), "--title-settings".into(), s(&dirs.title), "--runs".into(), s(&dirs.runs), "--cache".into(), s(&p.cache), "--startup-timeout".into(), "900".into()]);
-            assert_eq!(c.get_program(), tool.dir.join("virage.exe").as_os_str());
-            a[14..].to_vec()
+            assert_eq!(&a[..3], &["run".to_string(), s(&game), "--execute".into()]);
+            let e = envs(c);
+            for (k, v) in [("VIRAGE_AUTO", "1".to_string()), ("VIRAGE_EXIT", "1".into()), ("VIRAGE_ROUTE", route.into()), ("VIRAGE_RUNS", "1".into()), ("VIRAGE_SERIES_DIR", s(&dirs.runs)), ("BENCHMARK_RUN_DIR", s(&dirs.dir))] {
+                assert!(e.contains(&(k.into(), Some(v))), "{k}");
+            }
+            for pre in &p.prefixes {
+                assert!(e.contains(&(format!("{pre}DATA_DIR"), Some(s(&dirs.dir.join("title"))))), "the run's own data folder: no save of the player's");
+                assert!(e.contains(&(format!("{pre}CACHE_DIR"), Some(s(&p.cache)))));
+            }
+            (a[3..].to_vec(), e)
         };
-        // Larp: the console and the stream budget as arguments, LARP_ the prefix, its DLL injected, mods and frame generation off.
-        let p = plan(&root, "larp", "series-s", Some(3000)).unwrap();
-        let c = command(&tool, &p, &dirs, &track, &game);
-        assert_eq!(common(&c, &p), ["--env-prefix", "LARP_", "--arg=--console", "--arg=series-s", "--arg=--stream-budget", "--arg=3000"]);
-        let e = envs(&c);
-        assert!(e.contains(&("LARP_NO_MODS".into(), Some("1".into()))) && e.contains(&("LARP_FRAME_GENERATION".into(), Some("off".into()))));
-        assert!(e.contains(&("LARP_FSR_PATH".into(), Some(root.join("larp\\bin\\fsr").display().to_string()))));
-        assert_eq!((p.cache.clone(), p.settings.clone(), p.confidence), (root.join("larp\\cache"), root.join("larp\\data\\7952987A\\settings.ini"), "named"));
-        // Vodka: its mods folder the run's own (empty), its shader replacements, and VIrage 0.7.3 at least.
+        // Vodka: its mods folder the run's own (VIrage alone), so its mods are on for the run; its shader replacements.
         let p = plan(&root, "vodka", "series-x", Some(3000)).unwrap();
-        let c = command(&tool, &p, &dirs, &track, &game);
-        assert_eq!(common(&c, &p), ["--env-prefix", "LARP_", "--arg=--console", "--arg=series-x"], "no stream budget for Vodka");
-        let e = envs(&c);
-        assert!(e.contains(&("LARP_MODS_DIR".into(), Some(dirs.mods.display().to_string()))) && e.contains(&("LARP_NO_MODS".into(), Some("1".into()))));
-        assert!(e.contains(&("LARP_SHADER_REPLACE".into(), Some(root.join("vodka\\bin\\shader-replace").display().to_string()))));
-        assert_eq!(p.needs, Some("0.7.3"));
-        assert!(!tool_fits("0.7.2", p.needs) && tool_fits("0.7.3", p.needs) && tool_fits("0.7.2", None));
-        // VIctory Bogdy: its own prefix and Victory's, its FSR folder, untested.
+        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        assert_eq!(a, ["--console", "series-x"], "no stream budget for Vodka");
+        assert!(e.contains(&("LARP_MODS_DIR".into(), Some(s(&dirs.mods)))) && !e.iter().any(|(k, _)| k == "LARP_NO_MODS"));
+        assert!(e.contains(&("LARP_SHADER_REPLACE".into(), Some(s(&root.join("vodka\\bin\\shader-replace"))))) && e.contains(&("LARP_FRAME_GENERATION".into(), Some("off".into()))));
+        assert!(e.contains(&("LARP_GAME_DIR".into(), Some(s(&root.join("game"))))));
+        assert!(loads(&p) && tool_fits("1.1.2", p.needs));
+        // VIctory Bogdy: its own prefix and Victory's, its mods folder named the same way.
         let p = plan(&root, "bogdy", "series-x", None).unwrap();
-        let c = command(&tool, &p, &dirs, &track, &game);
-        assert_eq!(common(&c, &p), ["--env-prefix", "BOGDY_", "--env-prefix", "VICTORY_", "--arg=--console", "--arg=series-x"]);
-        let e = envs(&c);
-        assert!(e.contains(&("BOGDY_NO_MODS".into(), Some("1".into()))) && e.contains(&("BOGDY_FSR_PATH".into(), Some(root.join("bogdy\\bin\\fsr").display().to_string()))));
-        assert_eq!((p.exe.clone(), p.confidence), (root.join("bogdy\\bin\\victory-amd.exe"), "untested"));
-        // Mandy: as its own launcher gives it, the DLL loaded by the engine.
+        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        assert_eq!(a, ["--console", "series-x"]);
+        assert!(e.contains(&("BOGDY_MODS_DIR".into(), Some(s(&dirs.mods)))) && !e.iter().any(|(k, _)| k == "BOGDY_NO_MODS"));
+        assert!(e.contains(&("BOGDY_FSR_PATH".into(), Some(s(&root.join("bogdy\\bin\\fsr"))))) && e.contains(&("BOGDY_GAME_DIR".into(), Some(s(&root.join("game"))))));
+        assert_eq!(p.exe, root.join("bogdy\\bin\\victory-amd.exe"));
+        // Mandy: the DLL named to the engine, which loads it itself; its own mods and Lua stay off.
         let p = plan(&root, "mandy", "series-x", None).unwrap();
-        let c = command(&tool, &p, &dirs, &track, &game);
-        assert_eq!(common(&c, &p), ["--no-inject", "--load-dlls-env", "LEONIDA_BENCHMARK_DLL", "--env-prefix", "LEONIDA_", "--arg=--console", "--arg=series-x"]);
-        let e = envs(&c);
-        for (k, v) in [("LEONIDA_LUA", "0"), ("LEONIDA_NO_MODS", "1"), ("LEONIDA_FRAME_GENERATION", "off"), ("LEONIDA_LOG", "info")] {
-            assert!(e.contains(&(k.into(), Some(v.into()))), "{k}");
+        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        assert_eq!(a, ["--console", "series-x"]);
+        for (k, v) in [("LEONIDA_LUA", "0".to_string()), ("LEONIDA_NO_MODS", "1".into()), ("LEONIDA_FRAME_GENERATION", "off".into()), ("LEONIDA_BENCHMARK_DLL", s(&dirs.mods.join("VIrage.dll")))] {
+            assert!(e.contains(&(k.into(), Some(v))), "{k}");
         }
-        assert!(e.contains(&("LEONIDA_FSR_PATH".into(), Some(root.join("mandy\\bin\\fsr").display().to_string()))));
-        assert!(!e.iter().any(|(k, v)| k == "LEONIDA_DATA_DIR" && v.is_some()), "the data folder is the runner's");
         assert_eq!((p.cache.clone(), p.confidence), (root.join("mandy\\cache"), "mandy"));
+        // Larp: the console and the stream budget as arguments; no way named to load a DLL from a folder apart.
+        let p = plan(&root, "larp", "series-s", Some(3000)).unwrap();
+        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        assert_eq!(a, ["--console", "series-s", "--stream-budget", "3000"]);
+        assert!(e.contains(&("LARP_NO_MODS".into(), Some("1".into()))) && !loads(&p));
         assert!(plan(&root, "nope", "series-x", None).is_err());
         // An engine not there: said.
         fs::remove_file(root.join("bogdy\\bin\\victory-amd.exe")).unwrap();
@@ -1394,44 +1502,104 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
-    fn ended(exit: u64, reason: &str) -> (Record, Value) {
-        let v = json!({"status": "failed", "reason": reason, "failure": {"code": "game_exited", "game_exit_code": exit, "pass": 2}, "passes": []});
-        (finish(Record::default(), Some(&v), Some(13), false), v)
+    /// One run document as VIrage 1.x writes it (`run.v1`), cut to what is read here.
+    fn doc(valid: bool, frames: u64, secs: f64, low1: f64, note: &str) -> Value {
+        json!({"schema": "run.v1", "is_warmup_run": false, "valid": valid, "invalid_reason": if valid { Value::Null } else { json!("engine_stall") },
+            "frames": frames, "duration_s": secs, "avg_fps": frames as f64 / secs, "p50_ms": 13.1, "p95_ms": 17.456, "p99_ms": 21.0, "low_1pct_avg_fps": low1, "low_0_1pct_avg_fps": low1 - 6.0,
+            "route": {"name": "city_60s", "sha256": "ab".repeat(32)}, "system": {"gpus": [{"name": "AMD Radeon RX 7800 XT"}]}, "notes": [note]})
+    }
+
+    fn ended(code: i32, docs: &[(String, Value)], loaded: bool, verified: Option<bool>, passes: u32) -> Record {
+        finish(Record::default(), docs, Some(code), loaded, verified, passes, false)
+    }
+
+    #[test]
+    fn a_run_is_complete_only_when_virage_and_its_verifier_say_so() {
+        let one = vec![(String::new(), doc(true, 4200, 60.0, 55.0, "route flown"))];
+        let r = ended(0, &one, true, Some(true), 1);
+        assert_eq!((r.status.as_str(), r.failure.as_deref(), r.code), ("complete", None, Some(0)));
+        assert_eq!((r.fps, r.low1, r.low01, r.p50, r.p95, r.p99, r.samples, r.seconds), (Some(70.0), Some(55.0), Some(49.0), Some(13.1), Some(17.46), Some(21.0), Some(4200), Some(60)));
+        assert_eq!((r.track_sha256.as_deref(), r.card.as_deref()), (Some("ab".repeat(32).as_str()), Some("AMD Radeon RX 7800 XT")), "a lone route: its own fingerprint");
+        assert_eq!(r.passes, [PassRec { index: 1, part: String::new(), name: "city_60s".into(), status: "complete".into(), fps: Some(70.0), p95: Some(17.46), p99: Some(21.0), low1: Some(55.0), low01: Some(49.0) }]);
+        // Its verifier rejects a document, or could not be asked: not shown as a result.
+        assert_eq!(ended(0, &one, true, Some(false), 1).failure.as_deref(), Some("verify"));
+        assert_eq!(ended(0, &one, true, None, 1).failure.as_deref(), Some("tooling"));
+        // The DLL never got in the game: whatever the engine's end.
+        assert_eq!(ended(0, &[], false, Some(false), 1).failure.as_deref(), Some("hook_not_loaded"));
+        // VIrage's own codes: a run it calls invalid (its reason kept), a set-up it refused.
+        let bad = vec![(String::new(), doc(false, 900, 15.0, 20.0, ""))];
+        let r = ended(21, &bad, true, Some(false), 1);
+        assert_eq!((r.status.as_str(), r.failure.as_deref(), r.reason.as_deref(), r.passes[0].status.as_str()), ("failed", Some("run_invalid"), Some("engine_stall"), "invalid"));
+        assert_eq!(ended(22, &[], true, Some(false), 1).failure.as_deref(), Some("setup_failed"));
+        // The game ended well with a pass missing of the track's: not a result.
+        assert_eq!(ended(0, &one, true, Some(true), 7).failure.as_deref(), Some("frame_data"));
+        assert_eq!(finish(Record::default(), &one, None, true, Some(false), 1, true).status, "stopped");
+        assert_eq!((exit_name(Some(0)), exit_name(Some(21)), exit_name(Some(22)), exit_name(Some(-1073741819)), exit_name(None)), ("complete", "run_invalid", "setup_failed", "game_exited", "stopped"));
+    }
+
+    #[test]
+    fn the_passes_of_a_track_read_each_from_its_folder() {
+        let sha = "cd".repeat(32);
+        let note = |i: u32| format!("pass {i}/2 of track virage-reference (track_sha256 {sha})");
+        let docs = vec![
+            ("pass_01_downtown".to_string(), doc(true, 3000, 50.0, 48.0, &note(1))),
+            ("pass_02_fast-drive".to_string(), doc(true, 2000, 50.0, 31.5, &note(2))),
+            ("pass_00_prewarm".to_string(), json!({"is_warmup_run": true, "valid": true, "frames": 999, "duration_s": 9.0})),
+        ];
+        let r = ended(0, &docs, true, Some(true), 2);
+        assert_eq!((r.status.as_str(), r.passes.len()), ("complete", 2), "the warm-up run is no pass");
+        assert_eq!((r.passes[0].part.as_str(), r.passes[1].part.as_str(), r.passes[1].index), ("downtown", "fast-drive", 2));
+        assert_eq!((r.fps, r.fps_passes, r.low1, r.low01, r.samples, r.seconds), (Some(50.0), Some(50.0), Some(31.5), Some(25.5), Some(5000), Some(100)), "all frames over all the time; the worst pass's lows");
+        assert_eq!((r.p50, r.p95, r.p99), (None, None, None), "no percentile made up across passes");
+        assert_eq!(r.track_sha256.as_deref(), Some(sha.as_str()), "the track's fingerprint, from the notes");
+        // One of its passes invalid: the run is not complete, whatever the code.
+        let mut docs = docs;
+        docs[1].1 = doc(false, 100, 5.0, 10.0, &note(2));
+        assert_eq!(ended(0, &docs, true, Some(true), 2).failure.as_deref(), Some("frame_data"));
+        // The notes say how many passes the track holds: one missing is seen even when fewer were expected here.
+        docs.truncate(1);
+        assert_eq!(ended(0, &docs, true, Some(true), 1).failure.as_deref(), Some("frame_data"));
+    }
+
+    #[test]
+    fn the_documents_of_a_series_found_as_virage_writes_them() {
+        let d = scratch("series");
+        assert!(series_docs(&d).is_empty());
+        put(&d.join("run_01.json"), b"{}");
+        put(&d.join("run_01.csv"), b"x");
+        put(&d.join("series_summary.json"), b"{}");
+        put(&d.join("pass_02_coast").join("run_01.json"), b"{}");
+        put(&d.join("pass_01_city").join("run_01.json"), b"{}");
+        put(&d.join("metrics").join("load.jsonl"), b"x");
+        let found: Vec<String> = series_docs(&d).iter().map(|p| p.strip_prefix(&d).unwrap().to_string_lossy().replace('\\', "/")).collect();
+        assert_eq!(found, ["pass_01_city/run_01.json", "pass_02_coast/run_01.json", "run_01.json"]);
+        // The page is told the pass after those written, never past the track's last.
+        assert_eq!(step(0, 7), json!({"kind": "pass", "pass": 1, "of": 7, "what": "phase", "name": "flight"}));
+        assert_eq!((step(3, 7)["pass"].as_u64(), step(7, 7)["pass"].as_u64(), step(1, 1)["pass"].as_u64()), (Some(4), Some(7), Some(1)));
+        assert_eq!(measured_pass(&step(3, 7)), Some(4));
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
     fn a_card_lost_named_and_a_window_closed_by_the_player_stopped() {
         // Larp on his PC: 0x887A0005, the card removed.
-        let (r, v) = ended(2289696773, "Victory exited during flyover (2289696773)");
-        let r = read_end(r, Some(&v), "");
+        let r = read_end(ended(0x887A0005u32 as i32, &[], true, Some(false), 1), "");
         assert_eq!((r.status.as_str(), r.failure.as_deref(), r.closed), ("failed", Some("gpu_lost"), false));
         assert!(gpu_lost(None, Some("Victory exited during flyover (2289696774)"), ""), "hung, from the reason alone");
         assert!(gpu_lost(None, None, "larp: host GPU failure: host GPU device removed after 6 submissions"));
-        assert!(!gpu_lost(Some(1), Some("Victory exited during flyover (1)"), "title: suspending (window closed)"));
-        // Vodka, Bogdy, Mandy on his PC: the window closed, exit code 0: stopped by him, not a failure.
+        assert!(!gpu_lost(Some(1), None, "title: suspending (window closed)"));
+        // Vodka, Bogdy, Mandy on his PC: the window closed, exit code 0, no pass written: stopped by him, not a failure.
         for log in ["INFO larp_hle::modules::lifecycle: title: suspending (window closed) routines=2", "INFO leonida_hle::modules::lifecycle: title: constraining then suspending (window closed)"] {
-            let (r, v) = ended(0, "Victory exited during flyover (0)");
-            let r = read_end(r, Some(&v), log);
+            let r = read_end(ended(0, &[], true, Some(false), 1), log);
             assert_eq!((r.status.as_str(), r.closed), ("stopped", true), "{log}");
             assert!(!goes_on(&r), "the queue stops with it");
         }
         // The game left by itself without its window closed: still a failure.
-        let (r, v) = ended(0, "Victory exited during flyover (0)");
-        assert_eq!(read_end(r, Some(&v), "nothing said").status, "failed");
+        assert_eq!(read_end(ended(0, &[], true, Some(false), 1), "nothing said").status, "failed");
+        assert_eq!(read_end(ended(3, &[], true, Some(false), 1), "nothing said").failure.as_deref(), Some("game_exited"));
         // A run that ended well is left as it is.
         let ok = Record { status: "complete".into(), ..Default::default() };
-        assert_eq!(read_end(ok, None, "title: suspending (window closed)").status, "complete");
-    }
-
-    #[test]
-    fn the_pass_measured_from_the_runners_steps() {
-        let p = |l: &str| step(l).and_then(|s| measured_pass(&s));
-        assert_eq!(p("Flyover: pass 2/6 phase flight"), Some(2));
-        assert_eq!(p("Flyover: pass 2/6 checkpoint half"), Some(2));
-        assert_eq!(p("Flyover: pass 2/6 phase warmup"), Some(0), "the warm-up is not measured");
-        assert_eq!(p("Flyover: pass 2/6 finish flyover"), Some(0));
-        assert_eq!(p("Track virage-reference: pass 1/6 city"), None);
-        assert_eq!(p("Expected duration: about 7 min, 6 passes"), None);
+        assert_eq!(read_end(ok, "title: suspending (window closed)").status, "complete");
     }
 
     #[test]
@@ -1459,58 +1627,6 @@ mod tests {
         assert_eq!((s.console.as_deref(), s.output.as_deref(), s.fg.as_deref(), s.rt), (Some("series-s"), Some("2560x1440"), Some("off"), Some(true)));
         let s = setup_of("[picture]\nupscaler = FSR\nupscaler_mode = balanced\nrt = off\n", "series-x", &[("LARP_RESOLUTION".into(), "3440x1440".into())]);
         assert_eq!((s.output.as_deref(), s.upscaler.as_deref(), s.mode.as_deref(), s.rt), (Some("3440x1440"), Some("fsr"), Some("balanced"), Some(false)));
-        let _ = fs::remove_dir_all(&d);
-    }
-
-    #[test]
-    fn the_runners_lines_followed() {
-        let steps: Vec<Value> = RUNNER_LOG.lines().filter_map(step).collect();
-        assert_eq!(steps[0], json!({"kind": "listed", "pass": 1, "of": 6, "name": "abismo-key-road/day-night"}));
-        assert_eq!(steps[6], json!({"kind": "expected", "minutes": 10}));
-        assert!(steps.contains(&json!({"kind": "pass", "pass": 3, "of": 6, "what": "phase", "name": "flight"})));
-        assert!(steps.contains(&json!({"kind": "pass", "pass": 6, "of": 6, "what": "finish", "name": "session"})));
-        assert_eq!(step("Flyover: anchor player"), None);
-        assert_eq!(step("complete: D:\\g\\run.json"), None);
-    }
-
-    #[test]
-    fn exit_codes_named() {
-        assert_eq!([0, 3, 4, 10, 11, 13, 16, 20].map(|c| exit_name(Some(c))), ["complete", "contaminated", "cancelled", "scenario_error", "startup_timeout", "game_exited", "host_busy", "hook_not_loaded"]);
-        assert_eq!((exit_name(Some(7)), exit_name(None)), ("internal", "stopped"));
-        // Without a report: the code's name.
-        let r = finish(Record::default(), None, Some(20), false);
-        assert_eq!((r.status.as_str(), r.failure.as_deref(), r.code), ("failed", Some("hook_not_loaded"), Some(20)));
-        let r = finish(Record::default(), None, Some(3), false);
-        assert_eq!((r.status.as_str(), r.failure), ("contaminated", None));
-        assert_eq!(finish(Record::default(), None, None, true).status, "stopped");
-        // A failure the report names: its code and its event.
-        let v = json!({"status": "failed", "failure": {"code": "scenario_error", "event": "camera_not_on_route", "pass": 6}, "reason": "the camera left the route", "track": {"name": "virage-reference", "sha256": "ab"}, "passes": []});
-        let r = finish(Record::default(), Some(&v), Some(10), false);
-        assert_eq!((r.status.as_str(), r.failure.as_deref(), r.event.as_deref(), r.reason.as_deref()), ("failed", Some("scenario_error"), Some("camera_not_on_route"), Some("the camera left the route")));
-    }
-
-    #[test]
-    fn the_real_report_read() {
-        let v: Value = serde_json::from_str(RUN_JSON).unwrap();
-        let r = finish(Record { engine: "mandy".into(), ..Default::default() }, Some(&v), Some(0), false);
-        assert_eq!((r.status.as_str(), r.track.as_str(), r.track_sha256.as_deref()), ("complete", "virage-reference", Some("2bac4a4037b3751c0e63d00b4e2539532c882459bea67dd40f024c6a37cb428c")));
-        assert_eq!((r.fps, r.fps_passes, r.p50, r.p95, r.p99, r.samples, r.seconds), (Some(53.25), Some(55.32), Some(18.35), Some(24.37), Some(27.51), Some(23917), Some(449)));
-        assert_eq!(r.passes.len(), 6);
-        assert_eq!(r.passes[0], PassRec { index: 1, part: "abismo-key-road".into(), name: "day-night".into(), status: "complete".into(), fps: Some(65.79), p95: Some(16.55), p99: Some(17.36) });
-        assert_eq!((r.passes[5].part.as_str(), r.passes[5].fps), ("fast-drive", Some(47.07)));
-        assert!(!r.diagnostic && r.failure.is_none());
-        assert_eq!(card_of("leonida        build 2.1.2\ngpu            AMD Radeon RX 7800 XT (vendor 0x1002, device 0x747e), driver 1\n").as_deref(), Some("AMD Radeon RX 7800 XT"));
-        assert_eq!(card_of("no card"), None);
-    }
-
-    #[test]
-    fn the_report_found_in_the_runs_folder() {
-        let d = scratch("report");
-        assert!(report_in(&d).is_none());
-        put(&d.join("20261221T120843Z-1").join("run.json"), RUN_JSON.as_bytes());
-        put(&d.join("20261221T130000Z-2").join("notes.txt"), b"x");
-        let (dir, v) = report_in(&d).unwrap();
-        assert!(dir.ends_with("20261221T120843Z-1") && v["status"] == "complete");
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -1563,15 +1679,19 @@ mod tests {
     #[test]
     fn a_run_refused_before_anything_starts() {
         let root = scratch("refused");
-        let tool = Tool { dir: root.join("t"), version: "0.7.2".into(), source: "mandy".into() };
+        let tool = Tool { dir: root.join("t"), version: "1.1.2".into(), source: "ours".into() };
         let stop = AtomicBool::new(false);
-        let r = run(&root, &tool, "larp", "nowhere", "series-x", None, RunOpts::default(), |_| panic!("started"), |_| {}, &stop);
+        let r = run(&root, &tool, "vodka", "nowhere", "series-x", None, RunOpts::default(), |_| panic!("started"), |_| {}, &stop);
         assert_eq!((r.status.as_str(), r.failure.as_deref(), r.reason.as_deref()), ("failed", Some("launcher"), Some("Parcours VIrage inconnu.")));
         engines(&root);
-        // Vodka with VIrage 0.7.2: not named by it, refused before its folder is made.
-        let r = run(&root, &tool, "vodka", "virage-reference", "series-x", None, RunOpts::default(), |_| panic!("started"), |_| {}, &stop);
-        assert!(r.reason.unwrap().contains("0.7.3"));
-        assert!(!root.join("logs\\launcher\\virage\\vodka").exists());
+        // Larp names no way to load a DLL from a folder apart: refused before its folder is made.
+        let r = run(&root, &tool, "larp", "portwatch-short", "series-x", None, RunOpts::default(), |_| panic!("started"), |_| {}, &stop);
+        assert!(r.reason.unwrap().contains("ne sait pas charger VIrage"));
+        assert!(!root.join("logs\\launcher\\virage\\larp").exists());
+        // A package without its files: said before the engine starts.
+        let r = run(&root, &tool, "vodka", "portwatch-short", "series-x", None, RunOpts::default(), |_| panic!("started"), |_| {}, &stop);
+        assert!(r.reason.unwrap().contains("VIrage non copié"));
         let _ = fs::remove_dir_all(&root);
     }
+
 }
