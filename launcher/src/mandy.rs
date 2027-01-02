@@ -34,6 +34,8 @@ const LAUNCHER: &str = "mandy-launcher.exe";
 const THEIRS: &str = "app.mandy.launcher";
 /// Its releases: the newest one's description, from its Forgejo first, from GitHub when that cannot be reached.
 const LATEST: [&str; 2] = ["https://clearfieldswimming.com/api/v1/repos/leonida/mandy/releases/latest", "https://api.github.com/repos/MandyFR/mandy/releases/latest"];
+/// Its last releases with their texts, on GitHub (its Forgejo's robots.txt closes `/api/`).
+pub(crate) const RELEASES: &str = "https://api.github.com/repos/MandyFR/mandy/releases?per_page=50";
 /// The archive of a release and the file that holds its SHA-256.
 const ZIP: &str = "mandy-win64.zip";
 const SUMS: &str = "SHA256SUMS.txt";

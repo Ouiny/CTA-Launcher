@@ -19,6 +19,7 @@ mod enginehook_keys;
 mod friends;
 
 mod ingame;
+mod notes;
 mod notice;
 mod online;
 mod pad;
@@ -710,6 +711,12 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 Ok((tag, _, size, test)) => send(&proxy, json!({"type": "engine_latest", "source": source, "tag": tag, "size": size, "test": test})),
                 Err(e) => send(&proxy, json!({"type": "engine_latest", "source": source, "error": e})),
             });
+        }
+        // What an engine's releases newer than the installed one changed, in their authors' words (`notes`).
+        "engine_notes" => {
+            let (engine, source) = (v["engine"].as_str().unwrap_or("").to_string(), v["source"].as_str().unwrap_or("").to_string());
+            let beta = settings.as_ref().map_or_else(|| backend::engine_beta(&root), |s| s.display.get("engine_beta").is_some_and(|v| v == "1"));
+            std::thread::spawn(move || send(&proxy, notes::of(&root, &engine, &source, beta)));
         }
         "engine_update" => {
             let source = v["source"].as_str().unwrap_or("").to_string();
