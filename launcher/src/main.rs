@@ -2397,7 +2397,7 @@ fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) 
     RUN_BEHIND.store(false, Ordering::SeqCst);
     GAME_PID.store(child.id(), Ordering::SeqCst);
     STOP_ASKED.store(false, Ordering::SeqCst);
-    // A picture at each achievement when asked; the game's own photos are the engine's.
+    // A picture at each achievement when asked; the game's own photos are taken by our file, said in its log.
     watch_shots(root, proxy, succes::log(root), counted && s.display.get("shot_ach").map_or(false, |v| v == "1"), None, false);
     let began = std::time::Instant::now();
     let code = child.wait().ok().and_then(|s| s.code());

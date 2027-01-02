@@ -445,13 +445,22 @@ pub fn launch(root: &Path, s: &Settings, route: bool) -> Result<(Child, PathBuf)
     cmd.args(run_args(&game, crate::modsx::run_off(s), route));
     // The achievements, when asked for: our file among the programs beside it (`bin\mods`, where it
     // loads the loose `.dll` and `.asi` itself; never from its data folder's mods) keeps them in the
-    // file the engines share; taken out otherwise. The game's own photos are left to the engine,
-    // which writes them itself. A file of ours an earlier build put in the data folder's mods is removed.
+    // file the engines share. The same file takes the game's own photos (its photo and studio modes):
+    // this engine answers the game that no capture can be made (seen 2027-01-02, « Capture impossible »).
+    // So the file goes in whenever the mods are loaded, and is told to leave the achievements alone when
+    // they are not kept (a menu mod loaded, or not asked for). A file of ours an earlier build put in the
+    // data folder's mods is removed.
     let _ = crate::succes::ready_in(&mods_dir(root), false, root);
-    if let Some(file) = crate::succes::ready_in(&programs_dir(root), !route && achievements_kept(root, s), root)? {
+    if let Some(file) = crate::succes::ready_in(&programs_dir(root), !route && our_file_goes(root, s), root)? {
         cmd.env(crate::succes::WHERE, file);
-        cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
-        cmd.env(crate::succes::PHOTO_GAME, "0");
+        if !achievements_kept(root, s) {
+            cmd.env(crate::succes::ACHIEVEMENTS, "0");
+        }
+        if photos_by_our_file(root, s) {
+            cmd.env(crate::succes::PHOTO_DIR, crate::capture::dir(root));
+        } else {
+            cmd.env(crate::succes::PHOTO_GAME, "0");
+        }
     }
     let logs = root.join("enginehook").join("logs");
     let log = logs.join("play.log");
@@ -510,6 +519,17 @@ pub fn achievements_kept(root: &Path, s: &Settings) -> bool {
         && !crate::modsx::run_off(s)
         && !mods_held(root)
         && crate::modsx::achievements_with("enginehook", &crate::modsx::loaded(root, "enginehook", false, false)).0
+}
+
+/// Whether our file is among the programs it loads for a run: whenever it loads mods at all (not a run
+/// without mods, not while it holds them off), and there is something for the file to do.
+pub fn our_file_goes(root: &Path, s: &Settings) -> bool {
+    !crate::modsx::run_off(s) && !mods_held(root) && (achievements_kept(root, s) || s.display.get("shot_game").map(String::as_str) != Some("0"))
+}
+
+/// Whether that file takes the game's own photos in a run: it is loaded, and the player did not turn them off.
+pub fn photos_by_our_file(root: &Path, s: &Settings) -> bool {
+    our_file_goes(root, s) && s.display.get("shot_game").map(String::as_str) != Some("0")
 }
 
 fn held_file(root: &Path) -> PathBuf {
@@ -945,6 +965,15 @@ mod tests {
         assert!(achievements_kept(&root, &on));
         fs::write(programs_dir(&root).join("trainer.asi"), b"x").unwrap();
         assert!(!achievements_kept(&root, &on));
+        // Our file still goes in then, for the game's photos the engine does not take; not when those are turned off too.
+        assert!(our_file_goes(&root, &on) && photos_by_our_file(&root, &on) && our_file_goes(&root, &off));
+        let mut none = new();
+        none.display.insert("shot_game".into(), "0".into());
+        assert!(!our_file_goes(&root, &none) && !photos_by_our_file(&root, &none));
+        none.display.insert("larp_achievements".into(), "1".into());
+        fs::rename(programs_dir(&root).join("trainer.asi"), programs_dir(&root).join("trainer.asi.off")).unwrap();
+        assert!(our_file_goes(&root, &none) && !photos_by_our_file(&root, &none));
+        fs::rename(programs_dir(&root).join("trainer.asi.off"), programs_dir(&root).join("trainer.asi")).unwrap();
         fs::rename(programs_dir(&root).join("trainer.asi"), programs_dir(&root).join("trainer.asi.off")).unwrap();
         assert!(achievements_kept(&root, &on));
         // An update keeps the programs beside the engine.
@@ -956,7 +985,7 @@ mod tests {
         // Held off by the engine after a bad end: none kept, until it is let go.
         fs::create_dir_all(mods_dir(&root).join(".enginehook")).unwrap();
         fs::write(held_file(&root), b"").unwrap();
-        assert!(mods_held(&root) && !achievements_kept(&root, &on));
+        assert!(mods_held(&root) && !achievements_kept(&root, &on) && !our_file_goes(&root, &on));
         mods_release(&root).unwrap();
         assert!(!mods_held(&root) && achievements_kept(&root, &on) && mods_release(&root).is_ok());
         // Ended by the launcher's own Stop: its mark of a start is removed, a hold already there is left.
