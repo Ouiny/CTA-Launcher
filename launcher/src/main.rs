@@ -19,6 +19,7 @@ mod enginehook_keys;
 mod friends;
 
 mod ingame;
+mod logo;
 mod notes;
 mod notice;
 mod online;
@@ -406,18 +407,11 @@ fn console_mode() -> bool {
     !std::env::args().any(|a| a == "--classic")
 }
 /// The window icon, 64x64 RGBA: the player's own beside the launcher
-/// (`icon64.rgba`) when there is one of that size, else the dusk gradient
-/// of the plain cover.
+/// (`icon64.rgba`) when there is one of that size, else our mark.
 fn icon(root: &Path) -> Vec<u8> {
     match fs::read(root.join("icon64.rgba")) {
         Ok(own) if own.len() == 64 * 64 * 4 => own,
-        _ => (0..64 * 64u32)
-            .flat_map(|i| {
-                let t = (i / 64 + i % 64) as f32 / 126.0;
-                let mix = |a: f32, b: f32| (a + (b - a) * t) as u8;
-                [mix(58.0, 242.0), mix(29.0, 164.0), mix(92.0, 92.0), 255]
-            })
-            .collect(),
+        _ => logo::mark64(),
     }
 }
 
@@ -672,6 +666,7 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                 }
                 send(&proxy, game_info(&root));
                 send(&proxy, json!({"type": "hardware", "hw": backend::hardware()}));
+                send(&proxy, logo::message(&root, base64));
                 warm_check(&root, settings, &proxy);
             });
         }

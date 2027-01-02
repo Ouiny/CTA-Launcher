@@ -95,10 +95,10 @@ body.hasvid .list,body.hasvid .panel,body.hasvid .kboard,body.hasvid .kchip,body
 html{font-size:clamp(12px,min(1.5vh,.84vw),27px)}
 .frame{position:fixed;top:0;bottom:0;left:50%;width:min(100vw,200vh);transform:translateX(-50%);padding:3.2vh 4vh 3vh;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:1rem;color:var(--dim);font-size:.95rem;flex:none}
-.mark{width:2.1rem;height:2.1rem;border-radius:.6rem;background:var(--grad);display:grid;place-items:center;color:#1a0b22;font:700 1.05rem var(--display);flex:none}
+.mark{width:2.1rem;height:2.1rem;border-radius:.6rem;background:var(--grad);display:grid;place-items:center;padding:.32rem;box-sizing:border-box;flex:none}
 /* The brand, top left: the numeral outlined in the theme's first accent, a thin rule, the name. */
 .brand{display:flex;align-items:center;gap:1rem;font:500 1.45rem var(--display);letter-spacing:.02em;color:var(--foam);white-space:nowrap}
-.brand b{font:700 2.25rem/1 var(--display);color:transparent;-webkit-text-stroke:.11rem var(--flamingo)}
+.brand b{display:block;flex:none;width:2.5rem;height:2.5rem}.brand b svg,.mark svg{display:block;width:100%;height:100%}
 .brand i{width:1px;height:1.9rem;background:var(--edge)}
 .top .sp{flex:1}
 .pad{display:flex;align-items:center;gap:.6rem;padding:.4rem .9rem;border-radius:2rem;background:var(--glass);border:1px solid var(--edge)}
@@ -773,7 +773,8 @@ html[data-motion="none"] .emotif .ew,html[data-motion="none"] .emotif .ep{animat
 /* The chosen engine named at the top, in its own colour. */
 .echip{display:none;align-items:center;gap:.55rem;padding:.28rem .85rem;border-radius:2rem;border:1px solid rgba(var(--e-glow,var(--glow)),.5);
   font:600 .9rem var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--foam);white-space:nowrap}
-.echip.on{display:flex}
+.echip.on{display:flex}.echip img{display:none;width:1.3rem;height:1.3rem;border-radius:.3rem;object-fit:contain}.echip img.has{display:block}.echip img.has+i{display:none}
+.xelogo{display:none;flex:none;width:3rem;height:3rem;border-radius:.7rem;object-fit:contain}.xelogo.has{display:block}.xetop .xename{flex:1}
 .echip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--e-a1,var(--flamingo));box-shadow:0 0 .7rem var(--e-a1,var(--flamingo))}
 /* Motion: a few durations and the page's one easing (--ease) for everything that moves, so that the focus, the sections,
    the values and the windows move alike. Only transform and opacity are animated, never the layout. The focus moves on the
@@ -1698,7 +1699,7 @@ html[data-motion="none"] .muhead span.wait::before{animation:none}
 <div class="cover"></div><video class="vid" id="vid" muted loop playsinline disablepictureinpicture></video><div class="vdim"></div>
 <div class="emotif" id="emotif" aria-hidden="true"><div class="ep"></div><span class="ew was" id="ew-was"></span><span class="ew now" id="ew-now"></span></div>
 <div class="frame">
-<div class="top"><span class="brand"><b>VI</b><i></i>Claude Theft Auto</span><span class="sig hsig">Made by UniqueDreamers</span><span class="echip" id="echip"><i></i><span id="echip-t"></span></span><div class="sp"></div>
+<div class="top"><span class="brand"><b aria-label="VI"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="bka"><path d="M-9 -9H73V16.48L-9 46.32Z"/></clipPath><clipPath id="bkb"><path d="M-9 73H73V19.68L-9 49.52Z"/></clipPath></defs><g transform="translate(1.9 -.7)"><path clip-path="url(#bka)" fill="var(--foam)" d="M2 8L17.5 8L23 28.31L28.5 8L44 8L31 56L15 56ZM47.5 8h14.5v48h-14.5Z"/></g><g transform="translate(-1.9 .7)"><path clip-path="url(#bkb)" fill="var(--flamingo)" d="M2 8L17.5 8L23 28.31L28.5 8L44 8L31 56L15 56ZM47.5 8h14.5v48h-14.5Z"/></g></svg></b><i></i>Claude Theft Auto</span><span class="sig hsig">Made by UniqueDreamers</span><span class="echip" id="echip"><img id="echip-l" alt=""><i></i><span id="echip-t"></span></span><div class="sp"></div>
   <div class="pad" id="pad"><svg class="dev"><use id="padicon" href="#i-keys"/></svg><span id="padname">Clavier</span>
     <div class="batt" id="batt"><div class="cell"><b id="battfill"></b></div><svg class="bolt" viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg><svg class="plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4"/></svg><span id="batttext"></span></div></div><div id="clock"></div></div>
 <div class="tabs" id="tabs"></div>
@@ -1711,7 +1712,7 @@ html[data-motion="none"] .muhead span.wait::before{animation:none}
 <div class="news" id="news"><div class="box"><h2 id="n-title"></h2><div class="v" id="n-ver"></div><div id="n-list"></div><div class="ok" id="n-ok"></div><div class="sig nsig">Made by UniqueDreamers</div></div></div>
 <div class="news shotv" id="shotv"><div class="sv-nav" id="sv-l">&#8249;</div><img id="sv-img" alt=""><div class="sv-nav" id="sv-r">&#8250;</div><div class="sv-bar" id="sv-bar"></div></div>
 <div class="news ask" id="ask"><div class="box"><h2 id="a-title"></h2><p id="a-text"></p><div class="apw" id="a-pw"></div><div class="abtn"><div class="ok" id="a-yes"></div><div class="ok" id="a-no"></div></div></div></div>
-<div class="guide" id="guide"><div class="who"><div class="mark">C</div><span id="g-pad"></span><div class="sp" style="flex:1"></div><b id="g-clock" style="font:500 17px var(--display);color:var(--foam)"></b></div>
+<div class="guide" id="guide"><div class="who"><div class="mark"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="mka"><path d="M-9 -9H73V16.48L-9 46.32Z"/></clipPath><clipPath id="mkb"><path d="M-9 73H73V19.68L-9 49.52Z"/></clipPath></defs><g transform="translate(1.9 -.7)"><path clip-path="url(#mka)" fill="#1a0b22" d="M2 8L17.5 8L23 28.31L28.5 8L44 8L31 56L15 56ZM47.5 8h14.5v48h-14.5Z"/></g><g transform="translate(-1.9 .7)"><path clip-path="url(#mkb)" fill="#1a0b22" d="M2 8L17.5 8L23 28.31L28.5 8L44 8L31 56L15 56ZM47.5 8h14.5v48h-14.5Z"/></g></svg></div><span id="g-pad"></span><div class="sp" style="flex:1"></div><b id="g-clock" style="font:500 17px var(--display);color:var(--foam)"></b></div>
   <h2>Claude Theft Auto</h2><div class="sub" id="g-sub">En jeu</div><div class="glive" id="g-live"></div><div class="gcrumb" id="g-crumb"></div><div id="g-opts"></div><div class="gnote" id="g-note"></div>
   <div class="foot"><span><kbd class="a" id="g-a">A</kbd>Choisir</span><span><kbd class="b" id="g-b">B</kbd>Reprendre</span><span class="glr"><kbd class="lr" id="g-lr">◀ ▶</kbd>Valeur</span><span class="fk1"><kbd class="fk" id="g-f1">F1</kbd>Launcher</span><span class="fk2"><kbd class="fk" id="g-f2">F2</kbd>Fermer</span><span class="sig gsig">Made by UniqueDreamers</span></div></div>
 <div class="flash" id="flash"></div>
@@ -3624,6 +3625,7 @@ case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.it
   case "self_done":SELF.busy=false;STK="";if(m.error){$("status").textContent=said(m.error);SND.no();}else{SELF.done=m.tag;$("status").textContent=T("selfDone",m.tag);SND.pick();}rebuild();break;
   case "engine":{const was=ENG.installed?ENG.source:null;ENG=m;if(m.installed&&was!==m.source){post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");}rebuild();break;}
   case "engine_notes":newsGot(m);break;
+  case "engine_logos":ELOGO={};Object.keys(m.logos&&typeof m.logos==="object"?m.logos:{}).forEach(k=>{const u=m.logos[k];if(typeof u==="string"&&u.indexOf("data:image/png;base64,")===0)ELOGO[k]=u;});engApply();draw();break;
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
   case "vodka_latest":VLATEST=m;draw();break;
@@ -4941,6 +4943,8 @@ const ETHEMES=["larp","vodka","bogdy"],EWHO={larp:"eWhoLarp",vodka:"eWhoVodka",b
   engTheme=id=>!id?"none":ETHEMES.includes(id)?id:"other";
 // Every engine the page knows, installed or not, in a fixed order: name, who it is for, the version installed and the one
 // available (the update named "vA → vB"), whether its shaders are prepared when the page knows it, what it is doing.
+// The engines' own logos, read by the host from their programs installed here (engine_logos): never ours to ship.
+var ELOGO={};function engLogo(im,id){if(!im)return;const u=ELOGO[id]||"";if(im._u===u)return;im._u=u;if(u)im.src=u;if(im.classList)im.classList.toggle("has",!!u);}
 function engList(){const L=[],lat=x=>x&&!x.error?x.tag||"":"",sh=(inst,p)=>!inst?null:p?{ok:true,n:p.shaders||0}:{ok:false,n:0};
   const ll=lat(LATEST),ls=ENG.installed&&ENG.warm&&LWC?{ok:!LWC[0],n:LWC[0]}:null;
   L.push({id:"larp",name:"Larp",word:"LARP",installed:!!ENG.installed,tag:ENG.installed?ENG.tag||"":"",latest:eOffer()?ll:"",isNew:!!ENG.installed&&!!ll&&!eSame(),
@@ -5011,7 +5015,7 @@ function vEng(s,pg){}
 // quietly), then at each change with the whole movement (see the styles). The attribute is set at once, so that rapid
 // changes always end on the last one; the movement starts again from where the colours are.
 function engApply(){if(!S||!KNOWN.engine)return;const id=engChosen(),t=engTheme(id),h=document.documentElement,chip=$("echip");
-  if(chip&&chip.classList){chip.classList.toggle("on",!!id);if(chip.setAttribute)chip.setAttribute("data-engine",t);$("echip-t").textContent=id?engName(id):"";}
+  if(chip&&chip.classList){chip.classList.toggle("on",!!id);if(chip.setAttribute)chip.setAttribute("data-engine",t);$("echip-t").textContent=id?engName(id):"";engLogo($("echip-l"),id);}
   const word=id?(engList().find(e=>e.id===id)||{}).word||"":"";if(t===ETHEME&&EWORD===word)return;
   const was=ETHEME,ow=EWORD,lv=motionLevel(),re=e=>{if(!e||!e.classList)return;e.classList.remove("go");void e.offsetWidth;e.classList.add("go");};
   ETHEME=t;EWORD=word;
@@ -6202,7 +6206,7 @@ vEng=function(s,pg){const L=engList(),ch=engChosen();pg.classList.add("xpeng");
     c._band=vEl("div","xeband",null,c);vEl("b","","✓",c._band);c._bandt=vEl("span","","",c._band);
     const h=vFocus(vEl("div","xech",null,c),hi);h.engine=e.id;h._c=c;if(h.setAttribute)h.setAttribute("data-engine",th);
     vEl("div","xeshape",null,h).innerHTML='<svg viewBox="0 0 120 120" aria-hidden="true">'+(XPSHAPE[e.id]||XPSHAPE.other)+'</svg>';
-    const top=vEl("div","xetop",null,h);vEl("span","xename",e.name,top);h._chip=vEl("span","xechip","",top);
+    const top=vEl("div","xetop",null,h);h._logo=vEl("img","xelogo",null,top);vEl("span","xename",e.name,top);h._chip=vEl("span","xechip","",top);
     vEl("div","xewho",T(EWHO[e.id]||"eWhoOther"),h);
     const b=vEl("div","xebody",null,c),f=vEl("div","xefacts",null,b);
     h._f=[0,1,2].map(()=>{const d=vEl("div","",null,f);return [d,vEl("small","",null,d),vEl("b","",null,d)];});
@@ -6220,7 +6224,7 @@ function xpEngFill(s){const L=engList(),ch=engChosen(),r=s.rows[rcur]||{},foc=zo
     c.classList.toggle("on",foc===e.id);c._bandt.textContent=T("xsCurEng");
     h._chip.textContent=cur?"":!e.installed?T("eNotInst"):e.isNew?T("eUpd"):T("eInst");
     xpFacts(e).forEach(([l,v,k],j)=>{h._f[j][1].textContent=l;h._f[j][2].textContent=v;h._f[j][0].className=k;});
-    h._var.textContent=e.variant;h._warn.textContent=e.warn;
+    h._var.textContent=e.variant;h._warn.textContent=e.warn;engLogo(h._logo,e.id);
     if(h._m){h._m.textContent=M.t;["main","quiet","busy"].forEach(k=>h._m.classList.toggle(k,M.k===k));}
     h._hintt.textContent=(e.isNew?T("news")+", ":"")+T(!e.installed?"xpH_off":XPSTR[e.id]?"xpH_"+e.id:"xpH_x");});
   const rec=$("xp-rec"),t='<b>'+kesc(T("xpWhich"))+'</b> '+kesc(xpRec());if(rec&&rec._h!==t){rec.innerHTML=t;rec._h=t;}}

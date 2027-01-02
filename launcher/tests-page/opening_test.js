@@ -85,7 +85,7 @@ ok((html.replace(/\/\* lot m-anim: the opening \*\/[\s\S]*?\/\* end lot m-anim: 
 {const p=page(),cues=p.R("ICUE"),files=fs.readdirSync(path.join(__dirname,"..","ui","sons"));
   ok(cues.every(([n,at,v])=>files.includes(n+".mp3")&&at>=0&&at<B(p,"end")&&v>0),"the launcher's own sounds, within its length: "+JSON.stringify(cues));
   ok(cues.some(([n,at])=>n==="impact"&&at===0)&&cues.some(([n,at])=>n==="impact"&&at===B(p,"hit")),"a strike on the blade and on the hit");}
-ok(/html:has\(\.intro:not\(\.gone\)\) \.top \.brand b\{opacity:0\}/.test(css)&&/<span class="brand"><b>VI<\/b>/.test(html),"the page's mark waits under the opening, for the numeral to land on it");
+ok(/html:has\(\.intro:not\(\.gone\)\) \.top \.brand b\{opacity:0\}/.test(css)&&/<span class="brand"><b aria-label="VI"><svg /.test(html),"the page's mark waits under the opening, for the numeral to land on it");
 // --- The launch moment ---
 const lpage=d=>{const p=page({root:{"data-intro":"0"}});p.host({type:"init",settings:{console:"series-s",display:Object.assign({news_seen:"9.9.9",tour:"done"},d||{}),overrides:{}},root:"C:\\g",running:false});
   p.host({type:"engine",installed:true,tag:"t",source:"city-amd-cta",warm:true,city:true});p.host({type:"game",exe:"C:\\g\\x.exe",ok:true});p.R(`sec=0;rcur=0;zone="list";draw()`);p.sent.length=0;return p;};

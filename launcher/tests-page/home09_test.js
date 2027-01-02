@@ -20,7 +20,7 @@ const shown=id=>ids[id].style.display!=="none",state=()=>[ids["hs-t"].textConten
 
 // The markup: the picture layer, the brand, the sections' keys beside their names and no more on the key line.
 ok(/<div class="cover"><\/div><video[^>]* id="vid"/.test(html),"the cover layer under the video");
-ok(/<div class="top"><span class="brand"><b>VI<\/b><i><\/i>Claude Theft Auto<\/span>/.test(html),"the brand: the numeral outlined, then the name");
+ok(/<div class="top"><span class="brand"><b aria-label="VI"><svg viewBox="0 0 64 64"[^>]*>.*?<\/svg><\/b><i><\/i>Claude Theft Auto<\/span>/.test(html)&&!/<div class="mark">C<\/div>/.test(html),"the brand: the numeral cut on the slant, then the name; the same mark in the guide");
 ok(/tb\.innerHTML='<kbd id="t-l">LB<\/kbd>'/.test(code)&&/insertAdjacentHTML\("beforeend",'<kbd id="t-r">RB<\/kbd>'\)/.test(code),"L1 before the names, R1 after them");
 ok(/<div class="hints">/.test(html)&&!/id="k-l"|id="k-r"/.test(html)&&["h-a","h-bk","h-b","h-snd","h-min","h-y"].every(i=>html.includes(`id="${i}"`)),"the key line: the four buttons, each with its text");
 ok(/\.row\.on\{background:linear-gradient\(100deg,rgba\(var\(--warm\),\.92\),rgba\(var\(--glow\),\.92\)\)[^}]*color:var\(--on-grad\)\}/.test(html)&&/--on-grad:#1a0714/.test(html),"the selected line: the amber to rose gradient, dark text");
