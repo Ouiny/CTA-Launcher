@@ -44,7 +44,7 @@ for(const lang of ["fr","en","es"]){
     ok(row(p,"vr_tool")===T(p,"vrToolLook"),lang+" looking");ok(p.ids["v-vcmp"].children[0].textContent===T(p,"bnLoad"),lang+" reading");
     ok(p.ids["v-vhead"].textContent===T(p,"vrHead")&&p.ids["v-bhead"].textContent===T(p,"vrSessions"),lang+" VIrage first, the games after");
     p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('vodka')");
-    ok(p.R("SECS[sec].rows.find(r=>r.id==='vr_go').about()").includes("4")&&row(p,"vr_go")===T(p,"vrMin",4),lang+" its length said: "+row(p,"vr_go"));}
+    ok(p.R("SECS[sec].rows.find(r=>r.id==='vr_go').about()").includes("2")&&row(p,"vr_go")===T(p,"vrMin",2),lang+" its length said: "+row(p,"vr_go"));}
   // 2. The tool missing: a run asks for it first; the download asked with its size, source and licence, followed, then present.
   {const p=page();feed(p,lang);open(p);p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('vodka')");p.host(tool({state:"missing",version:undefined}));
     ok(row(p,"vr_tool")===T(p,"vrToolMissing",12),lang+" to download "+row(p,"vr_tool"));ok(p.ids["v-vcmp"].children[0].textContent===T(p,"vrNone"),lang+" no run yet");
@@ -59,7 +59,7 @@ for(const lang of ["fr","en","es"]){
     ok(p.R("SECS[sec].rows.find(r=>r.id==='vr_tool').about()").includes(T(p,"vrNewer","0.7.3")),lang+" the newer one offered");}
   // 3. A run: asked with its length, what is off, the shaders not prepared; sent; its passes followed; stopped when asked.
   {const p=page();feed(p,lang);open(p);p.host(tool());p.R("SECS[sec].rows.find(r=>r.id==='bn_eng').set('mandy')");p.sent.length=0;
-    act(p,"vr_go");const a=asked(p);ok(a&&a.title===T(p,"vrAskT")&&a.text.includes(T(p,"vrAskTxt","Mandy",4))&&a.text.includes(T(p,"vrAskPrep","Mandy"))&&!a.text.includes(T(p,"vrAskUntested","Mandy")),lang+" asked "+J(a));
+    act(p,"vr_go");const a=asked(p);ok(a&&a.title===T(p,"vrAskT")&&a.text.includes(T(p,"vrAskTxt","Mandy",2))&&a.text.includes(T(p,"vrAskPrep","Mandy"))&&!a.text.includes(T(p,"vrAskUntested","Mandy")),lang+" asked "+J(a));
     ok(!p.sent.some(m=>m.cmd==="virage_run"),lang+" nothing before the answer");yes(p);
     const r=p.sent.find(m=>m.cmd==="virage_run");ok(r&&r.engine==="mandy"&&r.track==="portwatch-short"&&r.all===false,lang+" sent "+J(r));ok(row(p,"vr_go")===T(p,"vrLvAsked"),lang+" starting");
     p.host({type:"running",exe:"virage.exe",variant:"VIrage",virage:"mandy"});p.host({type:"virage_step",kind:"begin",engine:"mandy",n:1,of:1});ok(row(p,"vr_go")===T(p,"vrLvLoad","Mandy"),lang+" loading "+row(p,"vr_go"));
@@ -94,7 +94,7 @@ for(const lang of ["fr","en","es"]){
   {const p=page();feed(p,lang);open(p);p.host(tool({version:"0.7.2",source:"mandy",newest:false}));
     {const q=page();feed(q,lang);q.host(tool({},[rec("vodka","2026-12-21T11:00:00Z",{virage:"0.7.3"}),rec("mandy","2026-12-21T12:00:00Z")]));open(q);
       ok(q.R("vrPicked('vodka')")===null&&q.R("!!vrPicked('mandy')")&&q.ids["v-vnote"].textContent.includes(T(q,"vrOldRuns")),lang+" a 0.7 result is left aside and said: "+q.ids["v-vnote"].textContent);}
-    ok(row(p,"vr_all")===T(p,"vrAllVal",3,12),lang+" three engines (Larp off for now), their length "+row(p,"vr_all"));
+    ok(row(p,"vr_all")===T(p,"vrAllVal",3,6),lang+" three engines (Larp off for now), their length "+row(p,"vr_all"));
     p.sent.length=0;act(p,"vr_all");ok(!p.R("ASK")&&p.ids.status.textContent===T(p,"vrOld","0.7.2","0.7.3"),lang+" Vodka needs 0.7.3: "+p.ids.status.textContent);
     p.host(tool());act(p,"vr_all");const a=asked(p);ok(a.title===T(p,"vrAskAll",3)&&a.text.includes(T(p,"vrAskUntested","VIctory Bogdy")),lang+" the queue asked "+J(a));yes(p);
     const r=p.sent.find(m=>m.cmd==="virage_run");ok(r&&r.all===true&&r.engine==="vodka",lang+" queue sent "+J(r));

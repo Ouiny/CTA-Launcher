@@ -44,8 +44,8 @@ for(const lang of ["fr","en","es"]){
   // 1. Benchmark: VIrage's panel, its button named with the engine and the minutes, Larp left out and said; the same "virage_run" as before.
   {const p=page(NOW);feed(p,lang);p.host(tool());go(p,"bench");
     ok(p.R("SECS[sec].tab")==="tools"&&p.ids.page.classList.contains("xpbn"),lang+" Benchmark in Outils, as VIrage");
-    ok(id(p)==="vr_go"&&p.R("ROWEL[rcur]._t.textContent")===T(p,"xpVrGo","Vodka",4),lang+" one main button: "+p.R("ROWEL[rcur]._t.textContent"));
-    ok(p.R("ROWEL[SECS[sec].rows.findIndex(r=>r.id==='vr_all')]._t.textContent")===T(p,"xpVrAll",3,12),lang+" « Comparer les 3 moteurs » (Larp left out)");
+    ok(id(p)==="vr_go"&&p.R("ROWEL[rcur]._t.textContent")===T(p,"xpVrGo","Vodka",2),lang+" one main button: "+p.R("ROWEL[rcur]._t.textContent"));
+    ok(p.R("ROWEL[SECS[sec].rows.findIndex(r=>r.id==='vr_all')]._t.textContent")===T(p,"xpVrAll",3,6),lang+" « Comparer les 3 moteurs » (Larp left out)");
     ok(p.ids["xp-vck"].innerHTML.includes(T(p,"xpVrLarpOff"))&&p.ids["xp-vck"].innerHTML.includes(T(p,"xpCkTool","0.7.3")),lang+" the conditions: the tool, Larp said "+p.ids["xp-vck"].innerHTML.slice(0,200));
     ok(p.ids["xp-vck"].innerHTML.includes(T(p,"xpCkShNo","Mandy").slice(0,10))||p.ids["xp-vck"].innerHTML.includes("Mandy"),lang+" Mandy's shaders not prepared said");
     ok(p.ids["xp-vr"].innerHTML.includes(T(p,"xpCmpNone")),lang+" no run: said honestly");
