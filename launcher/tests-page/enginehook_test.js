@@ -50,7 +50,7 @@ for(const lang of ["fr","en","es"]){
   ok(c._f[0][2].textContent==="3.3.0"&&!c.classList.contains("off")&&!c.classList.contains("up"),lang+" installed, its version "+c._f[0][2].textContent);
   ok(c._var.textContent.includes("AMD")&&c._var.textContent.includes("F:\\VI")&&/162/.test(c._var.textContent),lang+" its variant and its cache "+c._var.textContent);
   ok(c._hintt.textContent===R(`T("xpH_enginehook")`),lang+" its hint");
-  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehinst",false],["ehwarm",false],["ehbench",false],["ehruns",false],["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehinst","ehwarm","ehbench","ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
+  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehinst",false],["enews:enginehook",false],["ehwarm",false],["ehbench",false],["ehruns",false],["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehinst","ehwarm","ehbench","ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
   // Its own benchmark: asked first, started as a game with its route, its result shown as written (or said missing).
   sent.length=0;R(`hBenchGo()`);ok(!sent.length&&R("!!ASK"),lang+" the benchmark asked first");R(`askNav("left");askNav("a")`);
   ok(sent.some(m=>m.cmd==="launch"&&m.engine==="enginehook"&&m.route===true),lang+" the benchmark started "+J(sent));

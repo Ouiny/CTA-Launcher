@@ -50,7 +50,7 @@ for(const lang of ["fr","en","es"]){
     ok(main(p,"bogdy")===T(p,"xpInstall")&&card(p,"bogdy")._c.classList.contains("off"),lang+" VIctory Bogdy not installed: Installer");
     ok(main(p,"mandy")===T(p,"xpReady")||main(p,"mandy")===T(p,"xpPrep"),lang+" Mandy: its state "+main(p,"mandy"));
     ok(card(p,"larp")._m.textContent===main(p,"larp")&&card(p,"larp")._m.classList.contains("main"),lang+" the button drawn with its label");
-    ok(J(card(p,"larp")._c.children.filter(x=>x.className==="xebody").length?1:1)&&card(p,"vodka")._hintt.textContent===T(p,"xpH_vodka"),lang+" △ said under the button");
+    ok(J(card(p,"larp")._c.children.filter(x=>x.className==="xebody").length?1:1)&&card(p,"vodka")._hintt.textContent===(p.R(`engList().find(e=>e.id==="vodka").isNew`)?T(p,"news")+", ":"")+T(p,"xpH_vodka"),lang+" △ said under the button");
     // The two stops of a card and the strip: down from the header to the button, down again to the strip.
     at(p,"eng","ec:vodka");p.R("nav('down')");ok(p.R("SECS[sec].rows[rcur].id")==="em:vodka",lang+" header → button");p.R("nav('down')");ok(["ecmp","edetect"].includes(p.R("SECS[sec].rows[rcur].id")),lang+" button → strip");
     p.R("nav('up')");ok(p.R("SECS[sec].rows[rcur].id")==="em:vodka",lang+" strip → the card left");p.R("nav('up')");ok(p.R("SECS[sec].rows[rcur].id")==="ec:vodka",lang+" button → header");

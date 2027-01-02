@@ -3269,7 +3269,7 @@ pub struct EngineRelease {
 
 /// The version a release tag names: `v1.3.0` and `amd-4.6.1` are 1.3.0 and
 /// 4.6.1, `v1.3.1-arc-rc.4` is 1.3.1-arc-rc.4.
-fn tag_version(tag: &str) -> &str {
+pub(crate) fn tag_version(tag: &str) -> &str {
     tag.trim_start_matches(|c: char| !c.is_ascii_digit())
 }
 
@@ -3362,7 +3362,10 @@ pub(crate) fn sum_of(sums: &str, name: &str) -> Option<String> {
 
 fn engine_release(source: &str, version: Option<&str>, beta: bool) -> Result<EngineRelease, String> {
     let (_, repo, start, ending) = ENGINES.iter().find(|e| e.0 == source).ok_or("Moteur inconnu")?;
-    let mut r = pick_release(&releases(repo)?, start, ending, version, beta).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())?;
+    let all = releases(repo)?;
+    // What each release says it changed comes with the list: kept for the page (`notes`).
+    crate::notes::keep(repo, &all);
+    let mut r = pick_release(&all, start, ending, version, beta).ok_or_else(|| "Aucune version publiée à cette adresse (ou pas de connexion).".to_string())?;
     // An archive without its own sum is checked against the release's list, and not installed without it.
     if r.sha256.is_empty() {
         let name = r.url.rsplit('/').next().unwrap_or("");

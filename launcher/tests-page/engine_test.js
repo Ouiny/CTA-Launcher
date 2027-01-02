@@ -81,7 +81,7 @@ host({type:"finished",code:0,seconds:100});R("draw()");ok(hb()===qt,lang+" back 
 // the window of what's new: at the first start of a version, closed by A, not shown again
 {const news=()=>ids["news"].classList.contains("show");
 host({type:"init",version:"0.8.1",settings:{console:"series-s",display:{lang:"fr"},overrides:{}},root:"C:\\g",running:false});
-ok(news()&&R("NEWS"),"news opens at first start");ok(ids["n-ver"].textContent==="Launcher 1.0.6"&&ids["n-list"].children.length>=5&&!/^•/.test(ids["n-list"].children[0].textContent),"news content "+ids["n-ver"].textContent+" "+ids["n-list"].children.length);
+ok(news()&&R("NEWS"),"news opens at first start");ok(ids["n-title"].textContent==="Launcher 1.0.6"&&/^Nouveautés · .* 36$/.test(ids["n-ver"].textContent)&&ids["n-list"].children[0].className==="nwt"&&ids["n-list"].children[1].children.length===7,"news content "+ids["n-ver"].textContent+" "+ids["n-list"].children.length);
 clear();R(`nav("down")`);ok(news(),"other keys do nothing");R(`nav("a")`);ok(!news()&&J(sent).includes('"news_seen":"0.8.1"'),"A closes and notes it "+J(sent).slice(0,200));
 host({type:"init",version:"0.8.1",settings:{console:"series-s",display:{lang:"fr",news_seen:"0.8.1"},overrides:{}},root:"C:\\g",running:false});ok(!news(),"not shown again");
 host({type:"init",version:"0.8.2",settings:{console:"series-s",display:{lang:"fr",news_seen:"0.8.1"},overrides:{}},root:"C:\\g",running:false});ok(news(),"shown for the next version");R(`nav("b")`);ok(!news(),"B closes");
