@@ -59,9 +59,9 @@ pub const TRACKS: [&str; 3] = ["portwatch-short", "virage-reference", "city_60s"
 /// many minutes it takes (VIrage's own words: `docs/launcher.md`, and seven passes for the reference).
 pub fn track_file(track: &str) -> Option<(&'static str, u32, u64)> {
     match track {
-        "portwatch-short" => Some(("tracks\\portwatch-short.toml", 1, 4)),
+        "portwatch-short" => Some(("tracks\\portwatch-short.toml", 1, 3)),
         "virage-reference" => Some(("tracks\\virage-reference.toml", 7, 25)),
-        "city_60s" => Some(("routes\\city_60s.flight", 1, 4)),
+        "city_60s" => Some(("routes\\city_60s.flight", 1, 3)),
         _ => None,
     }
 }

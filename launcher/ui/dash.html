@@ -5231,7 +5231,7 @@ Object.assign(I18N.fr,{vrTool:"Outil VIrage",vrToolAbout:"VIrage fait voler la c
   vrGo:"Lancer le benchmark VIrage",vrGoAbout:"Environ {0} min pour le parcours choisi. Tu ne peux pas jouer pendant ce temps : le jeu démarre seul, la caméra vole seule. Génération d'images coupée et mods coupés pour la mesure, tes réglages et tes sauvegardes ne sont pas touchés.",
   vrAll:"Tous les moteurs à la suite",vrAllAbout:"Chaque moteur installé l'un après l'autre, dans l'ordre. La file s'arrête au premier benchmark qui ne finit pas et garde ceux déjà faits.",vrAllVal:"{0} moteurs · ≈ {1} min",
   vrTrack:"Parcours",vrTrackAbout:"Le parcours de référence est celui que VIrage compare d'une machine à l'autre. Deux benchmarks ne se comparent que sur la même révision d'un parcours.",
-  vrT_short:"Centre-ville, court (≈ 4 min avec le tour de chauffe)",vrT_ref:"Référence, 7 passages (≈ 25 min)",vrT_quick:"Rapide, 1 min mesurée (≈ 4 min)",
+  vrT_short:"Centre-ville, court (≈ 3 min avec le tour de chauffe)",vrT_ref:"Référence, 7 passages (≈ 25 min)",vrT_quick:"Rapide, 1 min mesurée (≈ 3 min)",
   vrMin:"≈ {0} min",vrAskT:"Lancer le benchmark VIrage ?",vrAskAll:"Lancer le benchmark sur {0} moteurs ?",vrAskGo:"Lancer",
   vrAskTxt:"{0} : environ {1} min. Tu ne peux pas jouer pendant ce temps.\n\nLa génération d'images est coupée et les mods sont coupés pour la mesure. Tes réglages et tes sauvegardes ne sont pas touchés.",
   vrAskPrep:"Shaders pas encore préparés pour : {0}. Le premier démarrage les prépare d'abord, c'est plus long et la mesure peut en souffrir : prépare-les avant dans Moteurs.",
@@ -5259,7 +5259,7 @@ Object.assign(I18N.en,{vrTool:"VIrage tool",vrToolAbout:"VIrage flies the game's
   vrGo:"Start the VIrage benchmark",vrGoAbout:"About {0} min for the route chosen. You cannot play meanwhile: the game starts by itself, the camera flies by itself. Frame generation and mods are off for the measure; your settings and saves are not touched.",
   vrAll:"Every engine in turn",vrAllAbout:"Each installed engine one after the other, in order. The queue stops at the first benchmark that does not finish and keeps the ones already done.",vrAllVal:"{0} engines · ≈ {1} min",
   vrTrack:"Route",vrTrackAbout:"The reference route is the one VIrage compares from one machine to another. Two benchmarks only compare on the same revision of a route.",
-  vrT_short:"Downtown, short (≈ 4 min with an unmeasured first lap)",vrT_ref:"Reference, 7 passes (≈ 25 min)",vrT_quick:"Quick, 1 min measured (≈ 4 min)",
+  vrT_short:"Downtown, short (≈ 3 min with an unmeasured first lap)",vrT_ref:"Reference, 7 passes (≈ 25 min)",vrT_quick:"Quick, 1 min measured (≈ 3 min)",
   vrMin:"≈ {0} min",vrAskT:"Start the VIrage benchmark?",vrAskAll:"Start the benchmark on {0} engines?",vrAskGo:"Start",
   vrAskTxt:"{0}: about {1} min. You cannot play meanwhile.\n\nFrame generation and mods are off for the measure. Your settings and saves are not touched.",
   vrAskPrep:"Shaders not prepared yet for: {0}. The first start prepares them first, which takes longer and can spoil the measure: prepare them first in Engines.",
@@ -5287,7 +5287,7 @@ Object.assign(I18N.es,{vrTool:"Herramienta VIrage",vrToolAbout:"VIrage hace vola
   vrGo:"Iniciar el benchmark VIrage",vrGoAbout:"Unos {0} min para el recorrido elegido. No puedes jugar mientras tanto: el juego se inicia solo, la cámara vuela sola. Generación de imágenes y mods desactivados para la medición; tus ajustes y partidas guardadas no se tocan.",
   vrAll:"Todos los motores, uno tras otro",vrAllAbout:"Cada motor instalado uno tras otro, en orden. La cola se detiene en el primer benchmark que no termina y conserva los ya hechos.",vrAllVal:"{0} motores · ≈ {1} min",
   vrTrack:"Recorrido",vrTrackAbout:"El recorrido de referencia es el que VIrage compara de una máquina a otra. Dos benchmarks solo se comparan en la misma revisión de un recorrido.",
-  vrT_short:"Centro, corto (≈ 4 min con la vuelta de calentamiento)",vrT_ref:"Referencia, 7 pasadas (≈ 25 min)",vrT_quick:"Rápido, 1 min medido (≈ 4 min)",
+  vrT_short:"Centro, corto (≈ 3 min con la vuelta de calentamiento)",vrT_ref:"Referencia, 7 pasadas (≈ 25 min)",vrT_quick:"Rápido, 1 min medido (≈ 3 min)",
   vrMin:"≈ {0} min",vrAskT:"¿Iniciar el benchmark VIrage?",vrAskAll:"¿Iniciar el benchmark en {0} motores?",vrAskGo:"Iniciar",
   vrAskTxt:"{0}: unos {1} min. No puedes jugar mientras tanto.\n\nLa generación de imágenes y los mods se desactivan para la medición. Tus ajustes y partidas guardadas no se tocan.",
   vrAskPrep:"Shaders aún sin preparar para: {0}. El primer inicio los prepara antes: tarda más y la medición puede salir peor. Prepáralos antes en Motores.",
@@ -5315,7 +5315,7 @@ ERRS.push(["Le téléchargement de VIrage n'est pas fini.","The VIrage download 
   ["Moteur Mandy introuvable (mandy\\bin\\leonida.exe)","Mandy engine not found (mandy\\bin\\leonida.exe)","Motor Mandy no encontrado (mandy\\bin\\leonida.exe)"]);
 // VR.tool: the host's "virage_tool" (null until it came); VR.runs: the runs kept; VR.live: the run under way ({state: asked|on, engine,
 // n, of: its place in the queue, pass, passes, what, name, minutes}); VR.get: the download under way ({step, got}); VR.track: the route.
-const VR={tool:null,runs:null,asked:false,live:null,get:null,track:"portwatch-short"},VRMINS={"portwatch-short":4,"virage-reference":25,"city_60s":4},vrMin=()=>VRMINS[VR.track]||4,VRUNPACK=12,
+const VR={tool:null,runs:null,asked:false,live:null,get:null,track:"portwatch-short"},VRMINS={"portwatch-short":3,"virage-reference":25,"city_60s":3},vrMin=()=>VRMINS[VR.track]||3,VRUNPACK=12,
   VRTRACKS=[["portwatch-short","vrT_short"],["virage-reference","vrT_ref"],["city_60s","vrT_quick"]],
   VRCONF={larp:"named",vodka:"named",bogdy:"untested",mandy:"mandy"};
 const VROFF=["larp"],vrOff=e=>VROFF.includes(e),vrEngs=()=>engIds().filter(e=>BNORDER.includes(e)),vrCan=()=>vrEngs().filter(e=>!vrOff(e)),vrConf=e=>((VR.tool&&VR.tool.table||{})[e]||{}).confidence||VRCONF[e]||"untested",
