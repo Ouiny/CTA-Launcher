@@ -549,7 +549,14 @@ pub fn mods_fill(tool: &Tool, mods: &Path) -> Result<PathBuf, String> {
 }
 
 /// The name VIrage's DLL has in a run's mods folder.
-pub const DLL: &str = "VIrage.dll";
+pub const DLL: &str = "virage.dll";
+
+/// The folder VIrage's DLL is told as the run's (`BENCHMARK_RUN_DIR`), where its proof of loading is
+/// written. Mandy loads the DLL itself and only takes one named `virage.dll` that sits in that very
+/// folder ("Expected the VIrage DLL in its own run directory", Mandy 2.2.7): for it, the DLL's own.
+pub fn loaded_dir(plan: &Plan, dirs: &RunDirs) -> PathBuf {
+    if plan.dll_env.is_some() { dirs.mods.clone() } else { dirs.dir.clone() }
+}
 
 /// The engine's own command for a benchmark, as the launcher starts it for a game (`<exe> run <game>
 /// --execute <args>`), over a clean environment: its data folder the run's own (the settings copied
@@ -589,7 +596,7 @@ pub fn command(plan: &Plan, dirs: &RunDirs, route: &str, game: &Path) -> Command
         cmd.env(var, dirs.mods.join(DLL));
     }
     cmd.env("VIRAGE_AUTO", "1").env("VIRAGE_EXIT", "1").env("VIRAGE_ROUTE", route).env("VIRAGE_RUNS", "1");
-    cmd.env("VIRAGE_SERIES_DIR", &dirs.runs).env("BENCHMARK_RUN_DIR", &dirs.dir);
+    cmd.env("VIRAGE_SERIES_DIR", &dirs.runs).env("BENCHMARK_RUN_DIR", loaded_dir(plan, dirs));
     cmd.stdin(Stdio::null());
     cmd.creation_flags(backend::CREATE_NO_WINDOW);
     cmd
@@ -1149,9 +1156,10 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     let exe = plan.exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let sampler = crate::sysstats::Sampler::start(dirs.dir.join("system.jsonl"), child.id(), exe, pass.clone());
     // The pass being flown: the one after those whose document is written, once VIrage is in the game.
+    let loaded = loaded_dir(&plan, &dirs).join(LOADED);
     let mut told = u32::MAX;
     let mut follow = |said: &mut dyn FnMut(Value)| {
-        if !dirs.dir.join(LOADED).is_file() {
+        if !loaded.is_file() {
             return;
         }
         let done = series_docs(&dirs.runs).len() as u32;
@@ -1202,7 +1210,7 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     if let Some(m) = &marker {
         rec.safe_mode = settle_marker(m, marker_before.as_deref()).map(str::to_string);
     }
-    let mut rec = finish(rec, &docs, code, dirs.dir.join(LOADED).is_file(), verified, passes, stopped);
+    let mut rec = finish(rec, &docs, code, loaded_dir(&plan, &dirs).join(LOADED).is_file(), verified, passes, stopped);
     if late && !stopped {
         (rec.status, rec.failure) = ("failed".into(), Some("scenario_timeout".into()));
     }
@@ -1376,11 +1384,11 @@ mod tests {
         let tool = Tool { dir: d.join("pkg"), version: "1.1.2".into(), source: "ours".into() };
         lay(&tool.dir, &FILES);
         let mods = d.join("run").join("mods");
-        assert_eq!(mods_fill(&tool, &mods), Ok(mods.join("VIrage.dll")));
+        assert_eq!(mods_fill(&tool, &mods), Ok(mods.join("virage.dll")));
         let mut found = files_under(&mods);
         found.sort();
-        assert_eq!(found, ["VIrage.dll", "VIrage.ini", "routes/city_60s.flight", "tracks/portwatch-short.toml", "tracks/virage-reference.toml", "tracks/zones/downtown.toml"]);
-        assert_eq!(fs::read(mods.join("VIrage.dll")).unwrap(), b"dll");
+        assert_eq!(found, ["VIrage.ini", "routes/city_60s.flight", "tracks/portwatch-short.toml", "tracks/virage-reference.toml", "tracks/zones/downtown.toml", "virage.dll"]);
+        assert_eq!(fs::read(mods.join("virage.dll")).unwrap(), b"dll");
         // A package without its DLL: said, nothing started.
         fs::remove_file(tool.dir.join("mods/VIrage.asi")).unwrap();
         assert!(mods_fill(&tool, &d.join("other")).unwrap_err().contains("VIrage non copié"));
@@ -1419,7 +1427,7 @@ mod tests {
             let a = args(c);
             assert_eq!(&a[..3], &["run".to_string(), s(&game), "--execute".into()]);
             let e = envs(c);
-            for (k, v) in [("VIRAGE_AUTO", "1".to_string()), ("VIRAGE_EXIT", "1".into()), ("VIRAGE_ROUTE", route.into()), ("VIRAGE_RUNS", "1".into()), ("VIRAGE_SERIES_DIR", s(&dirs.runs)), ("BENCHMARK_RUN_DIR", s(&dirs.dir))] {
+            for (k, v) in [("VIRAGE_AUTO", "1".to_string()), ("VIRAGE_EXIT", "1".into()), ("VIRAGE_ROUTE", route.into()), ("VIRAGE_RUNS", "1".into()), ("VIRAGE_SERIES_DIR", s(&dirs.runs)), ("BENCHMARK_RUN_DIR", s(&loaded_dir(p, &dirs)))] {
                 assert!(e.contains(&(k.into(), Some(v))), "{k}");
             }
             for pre in &p.prefixes {
@@ -1447,7 +1455,7 @@ mod tests {
         let p = plan(&root, "mandy", "series-x", None).unwrap();
         let (a, e) = common(&command(&p, &dirs, route, &game), &p);
         assert_eq!(a, ["--console", "series-x"]);
-        for (k, v) in [("LEONIDA_LUA", "0".to_string()), ("LEONIDA_NO_MODS", "1".into()), ("LEONIDA_FRAME_GENERATION", "off".into()), ("LEONIDA_BENCHMARK_DLL", s(&dirs.mods.join("VIrage.dll")))] {
+        for (k, v) in [("LEONIDA_LUA", "0".to_string()), ("LEONIDA_NO_MODS", "1".into()), ("LEONIDA_FRAME_GENERATION", "off".into()), ("LEONIDA_BENCHMARK_DLL", s(&dirs.mods.join("virage.dll"))), ("BENCHMARK_RUN_DIR", s(&dirs.mods))] {
             assert!(e.contains(&(k.into(), Some(v))), "{k}");
         }
         assert_eq!((p.cache.clone(), p.confidence), (root.join("mandy\\cache"), "mandy"));
