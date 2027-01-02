@@ -3049,6 +3049,7 @@ function sections(){const pic=LSET.filter(s=>s.section==="picture"),by0=keys=>ke
      {id:"sum",label:T("sumRow"),about:T("sumRowAbout"),val:()=>T(sumOn()?"sumV1":"sumV0"),isSet:()=>!sumOn(),opts:()=>[["",T("sumV1"),""],["0",T("sumV0"),""]],get:()=>sumOn()?"":"0",set:v=>{S.display.run_summary=v;post("save");}},
      {id:"report",label:T("repRow"),about:T("repRowAbout"),val:()=>T("repRowVal"),act:()=>{SND.pick();setStatus("repBusy");post("report");}},
      {id:"news",label:()=>T("news"),about:()=>T("newsText").replace(/^## /gm,""),val:()=>SELF.version||VERSION,act:()=>{SND.open();newsOpen();}},
+     {id:"shortcut",label:()=>T("scRow"),about:()=>T("scAbout"),val:()=>T(SHORTCUT==="busy"?"scBusy":SHORTCUT==="ok"?"scDone":SHORTCUT==="no"?"scNo":"scGo"),act:()=>{if(SHORTCUT==="busy")return SND.no();SND.pick();SHORTCUT="busy";post("shortcut");draw();}},
      {id:"selfbeta",label:T("selfBeta"),about:T("selfBetaAbout"),val:()=>T(S.display.launcher_beta==="1"?"engBetaOn":"engBetaOff"),isSet:()=>S.display.launcher_beta==="1",
        opts:()=>[["0",T("engBetaOff"),""],["1",T("engBetaOn"),""]],get:()=>S.display.launcher_beta==="1"?"1":"0",set:v=>{S.display.launcher_beta=v;post("save");SELF={version:SELF.version};post("self_check");}},
      {id:"self",label:()=>T(SELF.done?"selfRestart":"self"),about:()=>T("selfAbout",SELF.version||"…"),val:()=>SELF.done?SELF.done:SELF.busy?T("selfDl"):SELF.error?T("selfNone"):!SELF.tag?T("engChecking"):SELF.newer?T("selfNew",SELF.tag):T("selfSame",SELF.version),isSet:()=>!!SELF.newer||!!SELF.done,act:selfAct},
@@ -3625,6 +3626,7 @@ case "larp_settings":{const first=!LSET.length||(m.engine||"larp")!==SENG||(m.it
   case "self_done":SELF.busy=false;STK="";if(m.error){$("status").textContent=said(m.error);SND.no();}else{SELF.done=m.tag;$("status").textContent=T("selfDone",m.tag);SND.pick();}rebuild();break;
   case "engine":{const was=ENG.installed?ENG.source:null;ENG=m;if(m.installed&&was!==m.source){post("mods");post("larp_settings");post("larp_bindings");post("larp_recommend");}rebuild();break;}
   case "engine_notes":newsGot(m);break;
+  case "shortcut":SHORTCUT=m.ok?"ok":"no";if(m.ok)SND.pick();else SND.no();draw();break;
   case "engine_logos":ELOGO={};Object.keys(m.logos&&typeof m.logos==="object"?m.logos:{}).forEach(k=>{const u=m.logos[k];if(typeof u==="string"&&u.indexOf("data:image/png;base64,")===0)ELOGO[k]=u;});engApply();draw();break;
   case "engine_latest":if(m.source===esrc()){LATEST=m;draw();}break;
   case "engine_step":EST={download:"engDl",unpack:"engUnpack",install:"engInst"}[m.step]||EST;rebuild();break;
@@ -4944,7 +4946,7 @@ const ETHEMES=["larp","vodka","bogdy"],EWHO={larp:"eWhoLarp",vodka:"eWhoVodka",b
 // Every engine the page knows, installed or not, in a fixed order: name, who it is for, the version installed and the one
 // available (the update named "vA → vB"), whether its shaders are prepared when the page knows it, what it is doing.
 // The engines' own logos, read by the host from their programs installed here (engine_logos): never ours to ship.
-var ELOGO={};function engLogo(im,id){if(!im)return;const u=ELOGO[id]||"";if(im._u===u)return;im._u=u;if(u)im.src=u;if(im.classList)im.classList.toggle("has",!!u);}
+var ELOGO={},SHORTCUT="";function engLogo(im,id){if(!im)return;const u=ELOGO[id]||"";if(im._u===u)return;im._u=u;if(u)im.src=u;if(im.classList)im.classList.toggle("has",!!u);}
 function engList(){const L=[],lat=x=>x&&!x.error?x.tag||"":"",sh=(inst,p)=>!inst?null:p?{ok:true,n:p.shaders||0}:{ok:false,n:0};
   const ll=lat(LATEST),ls=ENG.installed&&ENG.warm&&LWC?{ok:!LWC[0],n:LWC[0]}:null;
   L.push({id:"larp",name:"Larp",word:"LARP",installed:!!ENG.installed,tag:ENG.installed?ENG.tag||"":"",latest:eOffer()?ll:"",isNew:!!ENG.installed&&!!ll&&!eSame(),
@@ -5417,13 +5419,16 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
 // the lows it gives, and the results of 0.7 left aside.
 Object.assign(I18N.fr,{vrX_run_invalid:"VIrage a jugé le passage non valable",vrX_setup_failed:"VIrage n'a pas pu se mettre en place dans ce moteur",vrX_verify:"le résultat n'a pas passé la vérification de VIrage",vrX_invalid:"non valable",
   vrOldRuns:" Les résultats de VIrage 0.7 ne sont plus comparés : la mesure a changé.",xpCmpLowSub:"1 % bas · 0,1 % bas, en images/s",vrWn_cold:"départ à froid",vrWn_background:"PC occupé pendant la mesure",vrWn_settings:"réglages du jeu non lus",
-  vrWnNote:" ⚠ VIrage signale des réserves sur certains passages : la comparaison est moins sûre."});
+  vrWnNote:" ⚠ VIrage signale des réserves sur certains passages : la comparaison est moins sûre.",
+  scRow:"Raccourci sur le Bureau",scAbout:"Crée un raccourci vers le launcher sur le Bureau et dans le menu Démarrer. À refaire si tu déplaces le dossier du launcher.",scGo:"Créer",scBusy:"Création…",scDone:"Créé",scNo:"Impossible"});
 Object.assign(I18N.en,{vrX_run_invalid:"VIrage ruled the pass invalid",vrX_setup_failed:"VIrage could not set itself up in this engine",vrX_verify:"the result did not pass VIrage's own check",vrX_invalid:"invalid",
   vrOldRuns:" VIrage 0.7 results are no longer compared: the measure changed.",xpCmpLowSub:"1% low · 0.1% low, in fps",vrWn_cold:"cold start",vrWn_background:"PC busy during the measure",vrWn_settings:"game settings not read",
-  vrWnNote:" ⚠ VIrage has reservations about some runs: the comparison is less sure."});
+  vrWnNote:" ⚠ VIrage has reservations about some runs: the comparison is less sure.",
+  scRow:"Desktop shortcut",scAbout:"Makes a shortcut to the launcher on the Desktop and in the Start menu. Make it again if you move the launcher's folder.",scGo:"Create",scBusy:"Creating…",scDone:"Created",scNo:"Not possible"});
 Object.assign(I18N.es,{vrX_run_invalid:"VIrage consideró la pasada no válida",vrX_setup_failed:"VIrage no pudo prepararse en este motor",vrX_verify:"el resultado no pasó la verificación de VIrage",vrX_invalid:"no válida",
   vrOldRuns:" Los resultados de VIrage 0.7 ya no se comparan: la medición cambió.",xpCmpLowSub:"1 % bajo · 0,1 % bajo, en fps",vrWn_cold:"arranque en frío",vrWn_background:"PC ocupado durante la medición",vrWn_settings:"ajustes del juego no leídos",
-  vrWnNote:" ⚠ VIrage señala reservas en algunas pasadas: la comparación es menos segura."});
+  vrWnNote:" ⚠ VIrage señala reservas en algunas pasadas: la comparación es menos segura.",
+  scRow:"Acceso directo en el Escritorio",scAbout:"Crea un acceso directo al launcher en el Escritorio y en el menú de Windows. Vuelve a crearlo si mueves la carpeta del launcher.",scGo:"Crear",scBusy:"Creando…",scDone:"Creado",scNo:"Imposible"});
 /* lot m-stats */
 // --- What the PC did during a VIrage benchmark (sysstats.rs): sampled by the launcher once a second, sent live as
 // "virage_step" kind "sys" ({sample}), summed up in the run's record ("system"). The engine's own performance panel is

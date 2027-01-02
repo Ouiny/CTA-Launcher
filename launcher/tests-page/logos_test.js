@@ -25,6 +25,12 @@ S0("fr");
   R("engLogo(IM,'larp')");ok(!im.classList.contains("has"),"an engine without one shows none (its name is written)");
   host({type:"engine_logos"});ok(R("Object.keys(ELOGO).length")===0,"a message without logos clears them");
   R("engLogo(null,'bogdy')");}
+// The shortcut line: asks the host once, says what came of it.
+{sent.length=0;R("SECS.forEach(s=>s.rows.forEach(r=>{if(r.id==='shortcut')globalThis.SC=r;}))");ok(R("typeof SC")==="object"&&R("SC.val()")===R("T('scGo')"),"the shortcut line is there");
+  R("SC.act()");ok(sent.filter(m=>m.cmd==="shortcut").length===1&&R("SC.val()")===R("T('scBusy')"),"asked of the host "+JSON.stringify(sent));
+  R("SC.act()");ok(sent.filter(m=>m.cmd==="shortcut").length===1,"not asked twice while it is made");
+  host({type:"shortcut",ok:true});ok(R("SC.val()")===R("T('scDone')"),"made, and said");
+  host({type:"shortcut",ok:false,error:"x"});ok(R("SC.val()")===R("T('scNo')"),"not made, and said");}
 const html=fs.readFileSync(__dirname+"/../ui/dash.html","utf8");
 ok(/<img id="echip-l" alt="">/.test(html)&&/\.xelogo\.has\{display:block\}/.test(html),"the chip and the tile have a place for it");
 ok(!/data:image\/png;base64,[A-Za-z0-9+\/]{200}/.test(html),"no engine logo is shipped in the page");

@@ -30,6 +30,7 @@ mod quick;
 mod stats;
 mod saves;
 mod session;
+mod shortcut;
 mod settings_sync;
 mod storage;
 mod succes;
@@ -2052,6 +2053,12 @@ fn handle(msg: &str, root: &Path, proxy: &EventLoopProxy<UserEvent>) {
                     .creation_flags(0x0800_0000)
                     .spawn();
             }
+        }
+        "shortcut" => {
+            std::thread::spawn(move || {
+                let made = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| shortcut::make(&exe, None));
+                send(&proxy, json!({"type": "shortcut", "ok": made.is_ok(), "error": made.err()}));
+            });
         }
         "quit" => {
             if RUNNING.load(Ordering::SeqCst) {
