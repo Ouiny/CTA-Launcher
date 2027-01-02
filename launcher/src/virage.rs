@@ -59,11 +59,51 @@ pub const TRACKS: [&str; 3] = ["portwatch-short", "virage-reference", "city_60s"
 /// many minutes it takes (VIrage's own words: `docs/launcher.md`, and seven passes for the reference).
 pub fn track_file(track: &str) -> Option<(&'static str, u32, u64)> {
     match track {
-        "portwatch-short" => Some(("tracks\\portwatch-short.toml", 1, 2)),
+        "portwatch-short" => Some(("tracks\\portwatch-short.toml", 1, 4)),
         "virage-reference" => Some(("tracks\\virage-reference.toml", 7, 25)),
-        "city_60s" => Some(("routes\\city_60s.flight", 1, 2)),
+        "city_60s" => Some(("routes\\city_60s.flight", 1, 4)),
         _ => None,
     }
+}
+
+/// Whether a track is flown once unmeasured first (`VIRAGE_WARMUP_RUNS=1`), so that the measured flight
+/// is not the first of its game process, which VIrage warns about (shader, pipeline and streaming caches
+/// cold). The two one-pass tracks: one more flight of about a minute and a half. Not the reference, which
+/// it would double.
+pub fn warms_up(track: &str) -> bool {
+    matches!(track, "portwatch-short" | "city_60s")
+}
+
+/// What VIrage itself warns of in a series (`series_summary.json`, `comparability`), as the page's keys:
+/// `cold` (a measured run was the first flight of its process), `background` (other programs loaded the
+/// PC during the measure), `settings` (it could not read the game's own settings, and so compares nothing).
+pub fn warnings(series: &Path) -> Vec<String> {
+    fn walk(d: &Path, depth: u32, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth > 0 {
+                    walk(&p, depth - 1, out);
+                }
+            } else if e.file_name() == "series_summary.json" {
+                out.push(p);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(series, 3, &mut files);
+    let mut out: Vec<String> = Vec::new();
+    for f in files {
+        let Some(v) = fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { continue };
+        let c = &v["comparability"];
+        let some = |k: &str| c[k].as_array().is_some_and(|a| !a.is_empty());
+        for (key, on) in [("cold", some("cold_start_runs")), ("background", some("elevated_runs")), ("settings", c["settings"].as_str() == Some("SETTINGS UNKNOWN"))] {
+            if on && !out.iter().any(|k| k == key) {
+                out.push(key.to_string());
+            }
+        }
+    }
+    out
 }
 
 pub fn package(version: &str) -> String {
@@ -563,7 +603,7 @@ pub fn loaded_dir(plan: &Plan, dirs: &RunDirs) -> PathBuf {
 /// there, no save), its cache the one it plays with, its mods folder the run's (VIrage alone) or its DLL
 /// named to it, and what VIrage's DLL is asked (`docs/launcher.md`: fly `route` once and end the game,
 /// its results in the run's `runs` folder, its proof of loading in the run's folder). No window of ours.
-pub fn command(plan: &Plan, dirs: &RunDirs, route: &str, game: &Path) -> Command {
+pub fn command(plan: &Plan, dirs: &RunDirs, route: &str, warm: bool, game: &Path) -> Command {
     let mut cmd = Command::new(&plan.exe);
     if let Some(bin) = plan.exe.parent() {
         cmd.current_dir(bin);
@@ -595,7 +635,7 @@ pub fn command(plan: &Plan, dirs: &RunDirs, route: &str, game: &Path) -> Command
     if let Some(var) = plan.dll_env {
         cmd.env(var, dirs.mods.join(DLL));
     }
-    cmd.env("VIRAGE_AUTO", "1").env("VIRAGE_EXIT", "1").env("VIRAGE_ROUTE", route).env("VIRAGE_RUNS", "1");
+    cmd.env("VIRAGE_AUTO", "1").env("VIRAGE_EXIT", "1").env("VIRAGE_ROUTE", route).env("VIRAGE_RUNS", "1").env("VIRAGE_WARMUP_RUNS", if warm { "1" } else { "0" });
     cmd.env("VIRAGE_SERIES_DIR", &dirs.runs).env("BENCHMARK_RUN_DIR", loaded_dir(plan, dirs));
     cmd.stdin(Stdio::null());
     cmd.creation_flags(backend::CREATE_NO_WINDOW);
@@ -720,6 +760,9 @@ pub struct Record {
     pub low1: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub low01: Option<f64>,
+    /// What VIrage itself warns of in this run ([`warnings`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
     /// The seconds the track measures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seconds: Option<u64>,
@@ -1128,7 +1171,7 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     }
     let marker = safe_marker(&plan);
     let marker_before = marker.as_deref().and_then(|m| fs::read(m).ok());
-    let mut cmd = command(&plan, &dirs, route, &game);
+    let mut cmd = command(&plan, &dirs, route, warms_up(track), &game);
     let engine_log = dirs.dir.join("engine.log");
     let (out, err) = match fs::File::create(&engine_log).and_then(|o| o.try_clone().map(|e| (o, e))) {
         Ok(both) => both,
@@ -1162,7 +1205,8 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
         if !loaded.is_file() {
             return;
         }
-        let done = series_docs(&dirs.runs).len() as u32;
+        // A warm-up flight writes its document too: it is no pass of the track.
+        let done = (series_docs(&dirs.runs).len() as u32).saturating_sub(warms_up(track) as u32);
         if done != told {
             told = done;
             let s = step(done, passes);
@@ -1210,6 +1254,7 @@ pub fn run(root: &Path, tool: &Tool, engine: &str, track: &str, console: &str, b
     if let Some(m) = &marker {
         rec.safe_mode = settle_marker(m, marker_before.as_deref()).map(str::to_string);
     }
+    rec.warnings = warnings(&dirs.runs);
     let mut rec = finish(rec, &docs, code, loaded_dir(&plan, &dirs).join(LOADED).is_file(), verified, passes, stopped);
     if late && !stopped {
         (rec.status, rec.failure) = ("failed".into(), Some("scenario_timeout".into()));
@@ -1427,7 +1472,7 @@ mod tests {
             let a = args(c);
             assert_eq!(&a[..3], &["run".to_string(), s(&game), "--execute".into()]);
             let e = envs(c);
-            for (k, v) in [("VIRAGE_AUTO", "1".to_string()), ("VIRAGE_EXIT", "1".into()), ("VIRAGE_ROUTE", route.into()), ("VIRAGE_RUNS", "1".into()), ("VIRAGE_SERIES_DIR", s(&dirs.runs)), ("BENCHMARK_RUN_DIR", s(&loaded_dir(p, &dirs)))] {
+            for (k, v) in [("VIRAGE_AUTO", "1".to_string()), ("VIRAGE_EXIT", "1".into()), ("VIRAGE_ROUTE", route.into()), ("VIRAGE_RUNS", "1".into()), ("VIRAGE_WARMUP_RUNS", "1".into()), ("VIRAGE_SERIES_DIR", s(&dirs.runs)), ("BENCHMARK_RUN_DIR", s(&loaded_dir(p, &dirs)))] {
                 assert!(e.contains(&(k.into(), Some(v))), "{k}");
             }
             for pre in &p.prefixes {
@@ -1438,7 +1483,7 @@ mod tests {
         };
         // Vodka: its mods folder the run's own (VIrage alone), so its mods are on for the run; its shader replacements.
         let p = plan(&root, "vodka", "series-x", Some(3000)).unwrap();
-        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        let (a, e) = common(&command(&p, &dirs, route, true, &game), &p);
         assert_eq!(a, ["--console", "series-x"], "no stream budget for Vodka");
         assert!(e.contains(&("LARP_MODS_DIR".into(), Some(s(&dirs.mods)))) && !e.iter().any(|(k, _)| k == "LARP_NO_MODS"));
         assert!(e.contains(&("LARP_SHADER_REPLACE".into(), Some(s(&root.join("vodka\\bin\\shader-replace"))))) && e.contains(&("LARP_FRAME_GENERATION".into(), Some("off".into()))));
@@ -1446,14 +1491,14 @@ mod tests {
         assert!(loads(&p) && tool_fits("1.1.2", p.needs));
         // VIctory Bogdy: its own prefix and Victory's, its mods folder named the same way.
         let p = plan(&root, "bogdy", "series-x", None).unwrap();
-        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        let (a, e) = common(&command(&p, &dirs, route, true, &game), &p);
         assert_eq!(a, ["--console", "series-x"]);
         assert!(e.contains(&("BOGDY_MODS_DIR".into(), Some(s(&dirs.mods)))) && !e.iter().any(|(k, _)| k == "BOGDY_NO_MODS"));
         assert!(e.contains(&("BOGDY_FSR_PATH".into(), Some(s(&root.join("bogdy\\bin\\fsr"))))) && e.contains(&("BOGDY_GAME_DIR".into(), Some(s(&root.join("game"))))));
         assert_eq!(p.exe, root.join("bogdy\\bin\\victory-amd.exe"));
         // Mandy: the DLL named to the engine, which loads it itself; its own mods and Lua stay off.
         let p = plan(&root, "mandy", "series-x", None).unwrap();
-        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        let (a, e) = common(&command(&p, &dirs, route, true, &game), &p);
         assert_eq!(a, ["--console", "series-x"]);
         for (k, v) in [("LEONIDA_LUA", "0".to_string()), ("LEONIDA_NO_MODS", "1".into()), ("LEONIDA_FRAME_GENERATION", "off".into()), ("LEONIDA_BENCHMARK_DLL", s(&dirs.mods.join("virage.dll"))), ("BENCHMARK_RUN_DIR", s(&dirs.mods))] {
             assert!(e.contains(&(k.into(), Some(v))), "{k}");
@@ -1461,7 +1506,7 @@ mod tests {
         assert_eq!((p.cache.clone(), p.confidence), (root.join("mandy\\cache"), "mandy"));
         // Larp: the console and the stream budget as arguments; no way named to load a DLL from a folder apart.
         let p = plan(&root, "larp", "series-s", Some(3000)).unwrap();
-        let (a, e) = common(&command(&p, &dirs, route, &game), &p);
+        let (a, e) = common(&command(&p, &dirs, route, true, &game), &p);
         assert_eq!(a, ["--console", "series-s", "--stream-budget", "3000"]);
         assert!(e.contains(&("LARP_NO_MODS".into(), Some("1".into()))) && !loads(&p));
         assert!(plan(&root, "nope", "series-x", None).is_err());
@@ -1585,6 +1630,14 @@ mod tests {
         assert_eq!(step(0, 7), json!({"kind": "pass", "pass": 1, "of": 7, "what": "phase", "name": "flight"}));
         assert_eq!((step(3, 7)["pass"].as_u64(), step(7, 7)["pass"].as_u64(), step(1, 1)["pass"].as_u64()), (Some(4), Some(7), Some(1)));
         assert_eq!(measured_pass(&step(3, 7)), Some(4));
+        // What VIrage warns of, read from its summary; none when it says the series is clean.
+        assert!(warnings(&d).is_empty());
+        put(&d.join("series_summary.json"), br#"{"comparability":{"cold_start_runs":[1],"elevated_runs":[],"settings":"SETTINGS UNKNOWN"}}"#);
+        put(&d.join("pass_01_city").join("series_summary.json"), br#"{"comparability":{"cold_start_runs":[],"elevated_runs":[1],"settings":"SINGLE RUN (nothing to compare)"}}"#);
+        let mut w = warnings(&d);
+        w.sort();
+        assert_eq!(w, ["background", "cold", "settings"]);
+        assert!(warms_up("portwatch-short") && warms_up("city_60s") && !warms_up("virage-reference"));
         let _ = fs::remove_dir_all(&d);
     }
 

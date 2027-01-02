@@ -5231,7 +5231,7 @@ Object.assign(I18N.fr,{vrTool:"Outil VIrage",vrToolAbout:"VIrage fait voler la c
   vrGo:"Lancer le benchmark VIrage",vrGoAbout:"Environ {0} min pour le parcours choisi. Tu ne peux pas jouer pendant ce temps : le jeu démarre seul, la caméra vole seule. Génération d'images coupée et mods coupés pour la mesure, tes réglages et tes sauvegardes ne sont pas touchés.",
   vrAll:"Tous les moteurs à la suite",vrAllAbout:"Chaque moteur installé l'un après l'autre, dans l'ordre. La file s'arrête au premier benchmark qui ne finit pas et garde ceux déjà faits.",vrAllVal:"{0} moteurs · ≈ {1} min",
   vrTrack:"Parcours",vrTrackAbout:"Le parcours de référence est celui que VIrage compare d'une machine à l'autre. Deux benchmarks ne se comparent que sur la même révision d'un parcours.",
-  vrT_short:"Centre-ville, court (≈ 2 min)",vrT_ref:"Référence, 7 passages (≈ 25 min)",vrT_quick:"Rapide, 1 min mesurée (≈ 2 min)",
+  vrT_short:"Centre-ville, court (≈ 4 min avec le tour de chauffe)",vrT_ref:"Référence, 7 passages (≈ 25 min)",vrT_quick:"Rapide, 1 min mesurée (≈ 4 min)",
   vrMin:"≈ {0} min",vrAskT:"Lancer le benchmark VIrage ?",vrAskAll:"Lancer le benchmark sur {0} moteurs ?",vrAskGo:"Lancer",
   vrAskTxt:"{0} : environ {1} min. Tu ne peux pas jouer pendant ce temps.\n\nLa génération d'images est coupée et les mods sont coupés pour la mesure. Tes réglages et tes sauvegardes ne sont pas touchés.",
   vrAskPrep:"Shaders pas encore préparés pour : {0}. Le premier démarrage les prépare d'abord, c'est plus long et la mesure peut en souffrir : prépare-les avant dans Moteurs.",
@@ -5259,7 +5259,7 @@ Object.assign(I18N.en,{vrTool:"VIrage tool",vrToolAbout:"VIrage flies the game's
   vrGo:"Start the VIrage benchmark",vrGoAbout:"About {0} min for the route chosen. You cannot play meanwhile: the game starts by itself, the camera flies by itself. Frame generation and mods are off for the measure; your settings and saves are not touched.",
   vrAll:"Every engine in turn",vrAllAbout:"Each installed engine one after the other, in order. The queue stops at the first benchmark that does not finish and keeps the ones already done.",vrAllVal:"{0} engines · ≈ {1} min",
   vrTrack:"Route",vrTrackAbout:"The reference route is the one VIrage compares from one machine to another. Two benchmarks only compare on the same revision of a route.",
-  vrT_short:"Downtown, short (≈ 2 min)",vrT_ref:"Reference, 7 passes (≈ 25 min)",vrT_quick:"Quick, 1 min measured (≈ 2 min)",
+  vrT_short:"Downtown, short (≈ 4 min with an unmeasured first lap)",vrT_ref:"Reference, 7 passes (≈ 25 min)",vrT_quick:"Quick, 1 min measured (≈ 4 min)",
   vrMin:"≈ {0} min",vrAskT:"Start the VIrage benchmark?",vrAskAll:"Start the benchmark on {0} engines?",vrAskGo:"Start",
   vrAskTxt:"{0}: about {1} min. You cannot play meanwhile.\n\nFrame generation and mods are off for the measure. Your settings and saves are not touched.",
   vrAskPrep:"Shaders not prepared yet for: {0}. The first start prepares them first, which takes longer and can spoil the measure: prepare them first in Engines.",
@@ -5287,7 +5287,7 @@ Object.assign(I18N.es,{vrTool:"Herramienta VIrage",vrToolAbout:"VIrage hace vola
   vrGo:"Iniciar el benchmark VIrage",vrGoAbout:"Unos {0} min para el recorrido elegido. No puedes jugar mientras tanto: el juego se inicia solo, la cámara vuela sola. Generación de imágenes y mods desactivados para la medición; tus ajustes y partidas guardadas no se tocan.",
   vrAll:"Todos los motores, uno tras otro",vrAllAbout:"Cada motor instalado uno tras otro, en orden. La cola se detiene en el primer benchmark que no termina y conserva los ya hechos.",vrAllVal:"{0} motores · ≈ {1} min",
   vrTrack:"Recorrido",vrTrackAbout:"El recorrido de referencia es el que VIrage compara de una máquina a otra. Dos benchmarks solo se comparan en la misma revisión de un recorrido.",
-  vrT_short:"Centro, corto (≈ 2 min)",vrT_ref:"Referencia, 7 pasadas (≈ 25 min)",vrT_quick:"Rápido, 1 min medido (≈ 2 min)",
+  vrT_short:"Centro, corto (≈ 4 min con la vuelta de calentamiento)",vrT_ref:"Referencia, 7 pasadas (≈ 25 min)",vrT_quick:"Rápido, 1 min medido (≈ 4 min)",
   vrMin:"≈ {0} min",vrAskT:"¿Iniciar el benchmark VIrage?",vrAskAll:"¿Iniciar el benchmark en {0} motores?",vrAskGo:"Iniciar",
   vrAskTxt:"{0}: unos {1} min. No puedes jugar mientras tanto.\n\nLa generación de imágenes y los mods se desactivan para la medición. Tus ajustes y partidas guardadas no se tocan.",
   vrAskPrep:"Shaders aún sin preparar para: {0}. El primer inicio los prepara antes: tarda más y la medición puede salir peor. Prepáralos antes en Motores.",
@@ -5315,14 +5315,14 @@ ERRS.push(["Le téléchargement de VIrage n'est pas fini.","The VIrage download 
   ["Moteur Mandy introuvable (mandy\\bin\\leonida.exe)","Mandy engine not found (mandy\\bin\\leonida.exe)","Motor Mandy no encontrado (mandy\\bin\\leonida.exe)"]);
 // VR.tool: the host's "virage_tool" (null until it came); VR.runs: the runs kept; VR.live: the run under way ({state: asked|on, engine,
 // n, of: its place in the queue, pass, passes, what, name, minutes}); VR.get: the download under way ({step, got}); VR.track: the route.
-const VR={tool:null,runs:null,asked:false,live:null,get:null,track:"portwatch-short"},VRMINS={"portwatch-short":2,"virage-reference":25,"city_60s":2},vrMin=()=>VRMINS[VR.track]||2,VRUNPACK=12,
+const VR={tool:null,runs:null,asked:false,live:null,get:null,track:"portwatch-short"},VRMINS={"portwatch-short":4,"virage-reference":25,"city_60s":4},vrMin=()=>VRMINS[VR.track]||4,VRUNPACK=12,
   VRTRACKS=[["portwatch-short","vrT_short"],["virage-reference","vrT_ref"],["city_60s","vrT_quick"]],
   VRCONF={larp:"named",vodka:"named",bogdy:"untested",mandy:"mandy"};
 const VROFF=["larp"],vrOff=e=>VROFF.includes(e),vrEngs=()=>engIds().filter(e=>BNORDER.includes(e)),vrCan=()=>vrEngs().filter(e=>!vrOff(e)),vrConf=e=>((VR.tool&&VR.tool.table||{})[e]||{}).confidence||VRCONF[e]||"untested",
   vrRuns=e=>(VR.runs||[]).filter(r=>r.engine===e),vrOkRun=r=>r.status==="complete"&&!r.diagnostic&&!!r.track_sha256&&r.track===VR.track&&vrNew(r),
   vrVer=v=>String(v||"").split(".").map(x=>+x||0),vrAtLeast=(a,b)=>{const x=vrVer(a),y=vrVer(b);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return true;},
   // VIrage 1.0 measures the engine's own frames and flies other tracks: what 0.7 measured is kept, shown apart, never compared.
-  vrNew=r=>vrAtLeast(r&&r.virage,"1.0.0"),vrF=v=>typeof v==="number"&&isFinite(v)?T("vrFps",num(v)):"—";
+  vrNew=r=>vrAtLeast(r&&r.virage,"1.0.0"),vrWarn=r=>(r&&Array.isArray(r.warnings)?r.warnings:[]).filter(k=>I18N.fr["vrWn_"+k]).map(k=>T("vrWn_"+k)),vrWarnT=r=>{const w=vrWarn(r);return w.length?" · ⚠ "+w.join(", "):"";},vrF=v=>typeof v==="number"&&isFinite(v)?T("vrFps",num(v)):"—";
 // The route's revision compared: the one of the newest finished run on it; each engine's run compared: its newest finished on that revision.
 function vrRef(){const r=(VR.runs||[]).filter(vrOkRun).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];return r?r.track_sha256:null;}
 function vrPicked(e){const ref=vrRef();return vrRuns(e).filter(vrOkRun).filter(r=>r.track_sha256===ref).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]||null;}
@@ -5376,13 +5376,13 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
   const cell=(row,v,sub,w,isBest)=>{const c=vEl("div","bncell"+(isBest?" best":""),null,row);vEl("b","",v,c);
     if(w!=null){const b=vEl("div","bnbar",null,c);vEl("u","",null,b).style.width=(Math.max(0,Math.min(1,w))*100).toFixed(1)+"%";}vEl("small","",sub,c);return c;};
   E.forEach(([e,r])=>{const row=vEl("div","bnrow",null,box);row.engine=e;row.setAttribute("data-bn",e);const n=vEl("div","bnname",null,row);vEl("b","",bnName(e),n);
-    vEl("small","",(r?bnDate(r.at)+" · VIrage "+r.virage:"")+(vrConf(e)==="untested"?(r?" · ":"")+T("vrUntested"):""),n);
+    vEl("small","",(r?bnDate(r.at)+" · VIrage "+r.virage+vrWarnT(r):"")+(vrConf(e)==="untested"?(r?" · ":"")+T("vrUntested"):""),n);
     if(!r){const l=vrLast(e);return vEl("div","bnno",l?bnDate(l.at)+" · "+vrWhy(l):T("vrNoRun"),row);}
     cell(row,T("vrFps",num(r.fps)),r.fps_passes!=null?"Σ "+T("vrFps",num(r.fps_passes)):"",r.fps/top,r.fps===bf);
     cell(row,vrF(r.low1),"",null,r.low1!=null&&r.low1===b95);cell(row,vrF(r.low01),"",null,r.low01!=null&&r.low01===b99);
     const c=vEl("div","bncell",null,row);vEl("small","",vrSet(r.setup),c);vEl("small","",r.card||"",c);});
   const other=BNORDER.filter(e=>vrRuns(e).some(r=>vrOkRun(r)&&r.track_sha256!==ref)&&!R.some(r=>r.engine===e)).map(bnName);
-  note.textContent=(R.length<2?T("vrOne"):diff.length?T("bnDiff",diff.join(", ")):T("vrSame"))+(other.length?T("vrRev",other.join(", ")):"")+((VR.runs||[]).some(r=>!vrNew(r))?T("vrOldRuns"):"");
+  note.textContent=(R.length<2?T("vrOne"):diff.length?T("bnDiff",diff.join(", ")):T("vrSame"))+(other.length?T("vrRev",other.join(", ")):"")+((VR.runs||[]).some(r=>!vrNew(r))?T("vrOldRuns"):"")+(R.some(r=>vrWarn(r).length)?T("vrWnNote"):"");
   // The latest run of the engine chosen: its figures overall and for each pass.
   const lp=last&&Array.isArray(last.passes)?last.passes.filter(p=>p&&typeof p==="object"):[];if(!last||!lp.length)return;
   vEl("div","vnote",T("vrPasses",bnName(sel),bnDate(last.at))+" · "+(last.status==="complete"&&typeof last.fps==="number"?T("vrSum",num(last.fps),vrF(last.low1),vrF(last.low01)):vrWhy(last)),box);
@@ -5405,18 +5405,21 @@ function vrCompare(box,note){const E=[...new Set([...vrEngs(),...BNORDER.filter(
     else if(m.kind==="pass")Object.assign(L,{pass:m.pass|0,passes:m.of|0,what:m.what||"",name:m.name||""});draw();}
   if(m.type==="virage_done"){const r=m.run||{};if(VR.runs){VR.runs=VR.runs.filter(x=>x.id!==r.id);VR.runs.unshift(r);}
     VR.live=m.next?{state:"on",engine:m.next,n:(m.n|0)+1,of:m.of|0,pass:0,passes:0}:null;STK=null;
-    $("status").textContent=(r.status==="complete"?T("vrDone",bnName(r.engine),num(r.fps)):T("vrFail",bnName(r.engine),vrWhy(r)))+(m.next?T("vrDoneNext",bnName(m.next)):"");
+    $("status").textContent=(r.status==="complete"?T("vrDone",bnName(r.engine),num(r.fps))+vrWarnT(r):T("vrFail",bnName(r.engine),vrWhy(r)))+(m.next?T("vrDoneNext",bnName(m.next)):"");
     r.status==="complete"?SND.pick():SND.no();rebuild();}
   if(m.type==="idle"&&VR.live&&VR.live.state==="asked"){VR.live=null;draw();}
   if(m.type==="error"&&VR.get&&!VR.get.got){VR.get=null;draw();}};}
 // VIrage 1.x (the DLL flies and measures by itself, loaded by the engine as its only mod): what it says of a run that is no result,
 // the lows it gives, and the results of 0.7 left aside.
 Object.assign(I18N.fr,{vrX_run_invalid:"VIrage a jugé le passage non valable",vrX_setup_failed:"VIrage n'a pas pu se mettre en place dans ce moteur",vrX_verify:"le résultat n'a pas passé la vérification de VIrage",vrX_invalid:"non valable",
-  vrOldRuns:" Les résultats de VIrage 0.7 ne sont plus comparés : la mesure a changé.",xpCmpLowSub:"1 % bas · 0,1 % bas, en images/s"});
+  vrOldRuns:" Les résultats de VIrage 0.7 ne sont plus comparés : la mesure a changé.",xpCmpLowSub:"1 % bas · 0,1 % bas, en images/s",vrWn_cold:"départ à froid",vrWn_background:"PC occupé pendant la mesure",vrWn_settings:"réglages du jeu non lus",
+  vrWnNote:" ⚠ VIrage signale des réserves sur certains passages : la comparaison est moins sûre."});
 Object.assign(I18N.en,{vrX_run_invalid:"VIrage ruled the pass invalid",vrX_setup_failed:"VIrage could not set itself up in this engine",vrX_verify:"the result did not pass VIrage's own check",vrX_invalid:"invalid",
-  vrOldRuns:" VIrage 0.7 results are no longer compared: the measure changed.",xpCmpLowSub:"1% low · 0.1% low, in fps"});
+  vrOldRuns:" VIrage 0.7 results are no longer compared: the measure changed.",xpCmpLowSub:"1% low · 0.1% low, in fps",vrWn_cold:"cold start",vrWn_background:"PC busy during the measure",vrWn_settings:"game settings not read",
+  vrWnNote:" ⚠ VIrage has reservations about some runs: the comparison is less sure."});
 Object.assign(I18N.es,{vrX_run_invalid:"VIrage consideró la pasada no válida",vrX_setup_failed:"VIrage no pudo prepararse en este motor",vrX_verify:"el resultado no pasó la verificación de VIrage",vrX_invalid:"no válida",
-  vrOldRuns:" Los resultados de VIrage 0.7 ya no se comparan: la medición cambió.",xpCmpLowSub:"1 % bajo · 0,1 % bajo, en fps"});
+  vrOldRuns:" Los resultados de VIrage 0.7 ya no se comparan: la medición cambió.",xpCmpLowSub:"1 % bajo · 0,1 % bajo, en fps",vrWn_cold:"arranque en frío",vrWn_background:"PC ocupado durante la medición",vrWn_settings:"ajustes del juego no leídos",
+  vrWnNote:" ⚠ VIrage señala reservas en algunas pasadas: la comparación es menos segura."});
 /* lot m-stats */
 // --- What the PC did during a VIrage benchmark (sysstats.rs): sampled by the launcher once a second, sent live as
 // "virage_step" kind "sys" ({sample}), summed up in the run's record ("system"). The engine's own performance panel is
@@ -7177,7 +7180,7 @@ function xpCmpHtml(){if(VR.runs===null)return '<div class="vempty">'+xpE(T("bnLo
   P.forEach(([e,r])=>{h+='<div class="xpcr'+(e===best?" best":"")+'" data-engine="'+engTheme(e)+'"><div class="xpcn"><b>'+xpE(bnName(e))+"</b><small>";
     if(!r){const l=vrLast(e);h+=xpE(l?bnDate(l.at):"")+'</small></div><div class="xpcno">'+xpE(vrOff(e)?T("xpCmpOff"):l?T("xpCmpFail",vrWhy(l)):T("xpCmpNoRun"))+"</div></div>";return;}
     const ps=xpPasses(r),pt=Math.max(...ps.map(p=>typeof p.fps==="number"?p.fps:0),.001);
-    h+=xpE(bnDate(r.at)+" · "+T("xpCmpParts",meas(r),total))+'</small></div><div class="xpcb"><span style="width:'+(fps(r)/top*100).toFixed(1)+'%"><b>'+xpE(T("vrFps",num(fps(r))))+"</b></span>"+(e===best?"<em>"+xpE(T("xpCmpBestTag"))+"</em>":"")+"</div>"+
+    h+=xpE(bnDate(r.at)+" · "+T("xpCmpParts",meas(r),total)+vrWarnT(r))+'</small></div><div class="xpcb"><span style="width:'+(fps(r)/top*100).toFixed(1)+'%"><b>'+xpE(T("vrFps",num(fps(r))))+"</b></span>"+(e===best?"<em>"+xpE(T("xpCmpBestTag"))+"</em>":"")+"</div>"+
       '<div class="xpcm"><b>'+[r.low1,r.low01].map(v=>typeof v==="number"?num(Math.round(v*10)/10):"—").join(" · ")+"</b><small>"+xpE(T("xpCmpLowSub"))+'</small></div><div class="xpcp">';
     for(let k=0;k<total;k++){const p=ps[k];h+=p&&typeof p.fps==="number"?'<i style="height:'+Math.max(8,p.fps/pt*100).toFixed(0)+'%"><small>'+xpE(num(p.fps))+"</small></i>":'<i class="no"></i>';}
     h+="</div></div>";});
