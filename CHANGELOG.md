@@ -1,5 +1,32 @@
 # Changelog
 
+## Launcher 1.1.0 (beta)
+
+**Beta.** The stable version stays 1.0.6. Offered by the launcher's update only when "Launcher beta versions" is on in the settings.
+
+### Multiplayer
+
+- **Tried with several players.** Creating a session from the launcher, joining it and playing together works, on our relay and on a group's own server. Known and not fixed: traffic and pedestrians are not the same for every player, and the host's game stopped twice (a guest boarding as a passenger; a guest's lethal hit on a pedestrian). The mod the launcher installs is unchanged since 1.0.6.
+- **EngineHook takes the sessions' mod too**, like Larp, Vodka and VIctory Bogdy.
+- **Your name for the sessions** is asked before the first one when Discord is off, and can be changed in the tab.
+
+### Engines
+
+- **EngineHook, a fifth engine.** Found on the PC or downloaded from its author's releases, with its options in Settings, its keys, its saves among the others' (and its own copies listed, put back or exported), its sizes in Storage, its preparation, the achievements, the game's photos, its data mods switched from the Mods page, and its own benchmark started from its card. Not tried: the download and the update themselves, putting one of its save copies back.
+- **Each engine's release notes**, from its card: what was published since the version installed. Larp and Mandy publish notes; the others say they have none.
+- **Each engine's own logo** on its card and on the engine chip, read on the PC from the icon of its installed program. None is shipped with the launcher; an engine without one keeps its name alone.
+
+### Benchmark
+
+- **VIrage 1.1.2**, its headless package downloaded from its author's release and checked file by file. Three tracks: downtown short (about 3 min), the full reference (about 25 min), a quick one. The short ones fly an unmeasured first lap. VIrage's own verifier is run on each result, and its reservations (PC busy, game settings not read) are shown beside the figures. Run for real on Vodka, VIctory Bogdy and Mandy. Not available with Larp or EngineHook.
+
+### Launcher
+
+- **One logo** (the numeral cut on the slant) in the top bar, the guide, the window and the exe's own icon.
+- **Release notes redrawn** as cards by theme.
+- **A shortcut** to the launcher on the Desktop and in the Start menu, made from the settings.
+- **A test menu** of ours in the Mods page (vehicles, moving around), put on the engines when turned on. It reuses code of Mandy's trainer (GPL-3) and ViceHook (MIT): see `trainer/CREDITS.txt`.
+
 ## Launcher 1.0.6 (beta)
 
 **Beta.** Multiplayer was still only tried by one player. The stable version stays 1.0.4.
