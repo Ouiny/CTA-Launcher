@@ -50,7 +50,7 @@ for(const lang of ["fr","en","es"]){
   ok(c._f[0][2].textContent==="3.3.0"&&!c.classList.contains("off")&&!c.classList.contains("up"),lang+" installed, its version "+c._f[0][2].textContent);
   ok(c._var.textContent.includes("AMD")&&c._var.textContent.includes("F:\\VI")&&/162/.test(c._var.textContent),lang+" its variant and its cache "+c._var.textContent);
   ok(c._hintt.textContent===R(`T("xpH_enginehook")`),lang+" its hint");
-  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehinst",false],["ehwarm",false],["ehbench",false],["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehinst","ehwarm","ehbench","ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
+  ok(J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`))===J([["ehinst",false],["ehwarm",false],["ehbench",false],["ehruns",false],["ehtake",false],["edetect",false],["engbeta",false],["ehrm",true]])||J(R(`xsEngItems("enginehook").map(x=>x.id)`).filter(x=>/^eh/.test(x)))===J(["ehinst","ehwarm","ehbench","ehtake","ehrm"]),lang+" its actions "+J(R(`xsEngItems("enginehook").map(x=>[x.id,!!x.bad])`)));
   // Its own benchmark: asked first, started as a game with its route, its result shown as written (or said missing).
   sent.length=0;R(`hBenchGo()`);ok(!sent.length&&R("!!ASK"),lang+" the benchmark asked first");R(`askNav("left");askNav("a")`);
   ok(sent.some(m=>m.cmd==="launch"&&m.engine==="enginehook"&&m.route===true),lang+" the benchmark started "+J(sent));
@@ -81,7 +81,7 @@ for(const lang of ["fr","en","es"]){
   if(lang!=="fr")for(const m of FR){const lit=m.replace(/\{[^}]*\}/g,"X");ok(R(`said(${J(lit)})`)!==lit,lang+" not said: "+lit);}
 }
 ok(/\[data-engine="enginehook"\]\{--e-night:/.test(html)&&/\/\* lot enginehook \*\//.test(html),"identity block enginehook");
-ok(R(`ETHEMES.includes("enginehook")&&EACTS.enginehook.length===7&&DETE.includes("enginehook")&&vname("enginehook")==="EngineHook"`),"in the engine lists");
+ok(R(`ETHEMES.includes("enginehook")&&EACTS.enginehook.length===8&&DETE.includes("enginehook")&&vname("enginehook")==="EngineHook"`),"in the engine lists");
 // Its options in Réglages: its own texts and value words, each placed in a group, the launcher's lines that are other engines' left out;
 // a change posted as any engine's option. Its keys in Touches: its own actions by family, a key moved within one place only.
 const ITEMS=[{key:"internal_resolution",section:"picture",label:"Internal resolution",about:"",values:["1080p","1440p","2160p","2880p"],value:"1440p",when:"reset"},

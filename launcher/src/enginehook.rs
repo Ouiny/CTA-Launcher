@@ -475,30 +475,104 @@ pub fn launch(root: &Path, s: &Settings, route: bool) -> Result<(Child, PathBuf)
 /// What its benchmark wrote since `since`: the newest file of a `benchmark\results` folder under the engine's own
 /// (its data folder or beside the program; the caches and the saves are not walked), and its text.
 pub fn route_result(root: &Path, since: std::time::SystemTime) -> Option<(PathBuf, String)> {
-    fn walk(d: &Path, depth: u32, since: std::time::SystemTime, best: &mut Option<(std::time::SystemTime, PathBuf)>) {
+    let (_, file) = route_files(root).into_iter().find(|(m, _)| *m >= since)?;
+    let raw = fs::read(&file).ok()?;
+    let text = String::from_utf8_lossy(&raw[..raw.len().min(8192)]).trim().to_string();
+    Some((file, text))
+}
+
+/// One run of its benchmark, as its result file says it: when, the figures of its `Average` line (fps, and the
+/// worst frame in ms), the sizes the picture was drawn and shown at, and the whole text.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct RouteRun {
+    pub file: String,
+    pub at: u64,
+    pub mean: Option<f64>,
+    pub low1: Option<f64>,
+    pub low01: Option<f64>,
+    pub worst_ms: Option<f64>,
+    pub drawn: String,
+    pub shown: String,
+    pub text: String,
+}
+
+/// The number written just after `label` in `text`.
+fn figure(text: &str, label: &str) -> Option<f64> {
+    let rest = text[text.find(label)? + label.len()..].trim_start();
+    let end = rest.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(rest.len());
+    rest[..end].parse().ok()
+}
+
+/// A size (`960x540`) written just after `label`.
+fn size_after(text: &str, label: &str) -> String {
+    let Some(at) = text.find(label) else { return String::new() };
+    let rest = text[at + label.len()..].trim_start();
+    let end = rest.find(|c: char| !c.is_ascii_digit() && c != 'x').unwrap_or(rest.len());
+    Some(&rest[..end]).filter(|s| s.split('x').count() == 2 && s.split('x').all(|n| !n.is_empty())).unwrap_or("").to_string()
+}
+
+/// A result file's text read into a run.
+pub fn route_read(file: &str, at: u64, text: &str) -> RouteRun {
+    RouteRun { file: file.into(), at, mean: figure(text, "Average"), low1: figure(text, "1 % low").filter(|_| text.contains("   1 % low")), low01: figure(text, "0.1 % low"),
+        worst_ms: figure(text, "Worst frame"), drawn: size_after(text, "rendered at"), shown: size_after(text, "shown at"), text: text.into() }
+}
+
+/// Its benchmark's runs, the newest first, twenty at most.
+pub fn route_runs(root: &Path) -> Vec<RouteRun> {
+    route_files(root).into_iter().take(20).filter_map(|(m, file)| {
+        let raw = fs::read(&file).ok()?;
+        let text = String::from_utf8_lossy(&raw[..raw.len().min(8192)]).trim().to_string();
+        let at = m.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        Some(route_read(&file.file_name()?.to_string_lossy(), at, &text))
+    }).collect()
+}
+
+/// The files of the `benchmark\results` folders under the engine's own, the newest first.
+fn route_files(root: &Path) -> Vec<(std::time::SystemTime, PathBuf)> {
+    fn walk(d: &Path, depth: u32, all: &mut Vec<(std::time::SystemTime, PathBuf)>) {
         let here = d.file_name().is_some_and(|n| n.eq_ignore_ascii_case("results")) && d.parent().and_then(Path::file_name).is_some_and(|n| n.eq_ignore_ascii_case("benchmark"));
         for e in fs::read_dir(d).into_iter().flatten().flatten() {
             let (p, Ok(t)) = (e.path(), e.file_type()) else { continue };
             if t.is_dir() {
                 let name = e.file_name().to_string_lossy().to_ascii_lowercase();
                 if depth > 0 && !["cache", "saves", "save-copies", "mods", "d3d12"].contains(&name.as_str()) {
-                    walk(&p, depth - 1, since, best);
+                    walk(&p, depth - 1, all);
                 }
             } else if here && t.is_file() {
-                if let Some(m) = e.metadata().ok().and_then(|m| m.modified().ok()).filter(|m| *m >= since) {
-                    if best.as_ref().is_none_or(|b| m > b.0) {
-                        *best = Some((m, p));
-                    }
+                if let Some(m) = e.metadata().ok().and_then(|m| m.modified().ok()) {
+                    all.push((m, p));
                 }
             }
         }
     }
-    let mut best = None;
-    walk(&root.join("enginehook"), 5, since, &mut best);
-    let (_, file) = best?;
-    let raw = fs::read(&file).ok()?;
-    let text = String::from_utf8_lossy(&raw[..raw.len().min(8192)]).trim().to_string();
-    Some((file, text))
+    let mut all = Vec::new();
+    walk(&root.join("enginehook"), 5, &mut all);
+    all.sort_by(|a, b| b.0.cmp(&a.0));
+    all
+}
+
+#[test]
+fn a_benchmark_result_is_read_as_the_engine_wrote_it() {
+    // The head of a real result (2027-01-02, EngineHook 3.3.0).
+    let text = "EngineHook benchmark, route 1, EngineHook 3.3.0 (amd-ags, 0cbed3c879ae)\nAverage 71.7 fps   1 % low 54.5 fps   0.1 % low 51.9 fps   Worst frame 19.4 ms\nUPSCALED with FSR 4, FSR4 INT8: rendered at 960x540, shown at 1920x1080 (50 %)\nNo frame cap, no V-sync\n";
+    let r = route_read("a.txt", 5, text);
+    assert_eq!((r.mean, r.low1, r.low01, r.worst_ms, r.drawn.as_str(), r.shown.as_str()), (Some(71.7), Some(54.5), Some(51.9), Some(19.4), "960x540", "1920x1080"));
+    // Another wording: nothing invented, the text kept.
+    let other = route_read("b.txt", 6, "Something else entirely");
+    assert_eq!((other.mean, other.low1, other.drawn.as_str(), other.text.as_str()), (None, None, "", "Something else entirely"));
+    // The runs listed, the newest first, from the results folder only.
+    let root = std::env::temp_dir().join(format!("cta-hook-runs-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let dir = root.join("enginehook").join("data").join("benchmark").join("results");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("one.txt"), text).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    fs::write(dir.join("two.txt"), text.replace("71.7", "80.0")).unwrap();
+    fs::create_dir_all(root.join("enginehook").join("data").join("benchmark").join("run")).unwrap();
+    fs::write(root.join("enginehook").join("data").join("benchmark").join("run").join("x.txt"), text).unwrap();
+    let runs = route_runs(&root);
+    assert_eq!(runs.iter().map(|r| (r.file.as_str(), r.mean)).collect::<Vec<_>>(), [("two.txt", Some(80.0)), ("one.txt", Some(71.7))]);
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// Where it reads its own kind of mods: `mods` in its data folder (a folder or a zip per mod, data

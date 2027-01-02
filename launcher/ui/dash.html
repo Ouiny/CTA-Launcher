@@ -8590,13 +8590,23 @@ function hBenchGo(){if(engBusy())return SND.no();if(RUN||WARMING)return busyNo()
   ask(T("hBench"),T("hBenchAsk"),T("hBenchYes"),()=>{SND.pick();RUN=true;stage("starting");PLAYENG="enginehook";post("launch",{engine:"enginehook",route:true});draw();});}
 {const h0=window.host;window.host=m=>{h0(m);
   if(m.type==="finished"&&m.engine==="enginehook"&&m.route){if(ASK)askEnd(false);tell(T("hBenchT"),m.route.text?m.route.text+"\n\n"+T("hBenchFile",m.route.file||""):T("hBenchNone"));}};}
-EACTS.enginehook=["ech:enginehook","ehinst","ehwarm","ehbench","ehmods","ehtake","ehrm"];ESETS.enginehook=[];
+EACTS.enginehook=["ech:enginehook","ehinst","ehwarm","ehbench","ehruns","ehmods","ehtake","ehrm"];
+// Its benchmark's runs, as its result files say them: listed the newest first, the last one whole.
+Object.assign(I18N.fr,{hRuns:"Passages du benchmark",hRunsAbout:"Les résultats déjà écrits par le benchmark d'EngineHook, du plus récent au plus ancien : moyenne, 1 % et 0,1 % les plus lents, taille de l'image. Pour voir l'effet d'un réglage, compare deux passages.",hRunsNone:"aucun",hRunsN:"{0} · dernier {1} images/s",hRunL:"{0} images/s · 1 % {1} · 0,1 % {2}",hRunVs:"{0} images/s par rapport au passage d'avant"});
+Object.assign(I18N.en,{hRuns:"Benchmark runs",hRunsAbout:"The results EngineHook's benchmark has written, the newest first: average, 1 % and 0.1 % lows, picture size. To see what a setting does, compare two runs.",hRunsNone:"none",hRunsN:"{0} · last {1} fps",hRunL:"{0} fps · 1 % {1} · 0.1 % {2}",hRunVs:"{0} fps against the run before"});
+Object.assign(I18N.es,{hRuns:"Pasadas del benchmark",hRunsAbout:"Los resultados que el benchmark de EngineHook ya escribió, del más reciente al más antiguo: media, 1 % y 0,1 % más lentos, tamaño de la imagen. Para ver el efecto de un ajuste, compara dos pasadas.",hRunsNone:"ninguna",hRunsN:"{0} · última {1} fps",hRunL:"{0} fps · 1 % {1} · 0,1 % {2}",hRunVs:"{0} fps respecto a la pasada anterior"});
+function hRuns(){return (hok()&&hok().runs)||[];}
+function hRunLine(r){const n=v=>v==null?"?":String(v);return svWhen(r.at)+"  \u00b7  "+T("hRunL",n(r.mean),n(r.low1),n(r.low01))+(r.drawn&&r.shown?"  \u00b7  "+r.drawn+" \u2192 "+r.shown:"");}
+function hRunsGo(){const a=hRuns();if(!a.length)return SND.no();SND.pick();
+  const d=a.length>1&&a[0].mean!=null&&a[1].mean!=null?Math.round((a[0].mean-a[1].mean)*10)/10:null;
+  tell(T("hRuns"),a.map(hRunLine).join("\n")+(d==null?"":"\n\n"+T("hRunVs",(d>0?"+":"")+d))+"\n\n"+a[0].text);}ESETS.enginehook=[];
 {const f=sections;sections=function(){const a=f(),s=a.find(x=>x.id==="eng"),h=hok();if(!s||!h||!h.installed)return a;
   const e1=()=>engList().find(x=>x.id==="enginehook")||{};
   s.rows.push({id:"ehinst",label:()=>HST?hStep():T("eUpdBtn"),about:T("hUpdAbout"),isSet:()=>!!e1().isNew,
     val:()=>{const x=e1();return x.checking?T("engChecking"):x.isNew?(x.tag||"?")+" → "+x.latest:x.latest?T("eUpToDate"):x.tag;},act:hInstall});
   s.rows.push({id:"ehwarm",label:()=>T(HWARM?"warmStop":"warm"),about:T("hwAbout"),isSet:()=>HWARM,val:()=>HWARM?hwSay():hReady()?T("eShOk"):T("vwNever"),act:()=>HWARM?hwarmStop():hwarmGo()});
   s.rows.push({id:"ehbench",label:T("hBench"),about:T("hBenchAbout"),val:()=>"",act:hBenchGo});
+  s.rows.push({id:"ehruns",label:T("hRuns"),about:T("hRunsAbout"),val:()=>{const a=hRuns();return a.length?T("hRunsN",a.length,a[0].mean==null?"?":a[0].mean):T("hRunsNone");},act:hRunsGo});
   if(h.mods_held)s.rows.push({id:"ehmods",label:T("hHeldBtn"),about:T("hHeldAbout"),val:()=>T("hHeld"),act:hHeldGo});
   s.rows.push({id:"ehtake",label:T("hTake"),about:T("hTakeAbout"),val:()=>"",act:hTake},{id:"ehrm",label:T("hRemove"),about:T("hRmAsk"),val:()=>HRMB?T("vrmBusy"):"",act:hRemove});return a;};}
 {const h0=window.host;window.host=m=>{h0(m);

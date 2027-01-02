@@ -383,7 +383,7 @@ fn engine_info(root: &Path) -> Value {
         // Mandy, the fourth engine. The engines already on this PC are told apart (`detect`).
         "mandy": {"adopted": mandy::adopt_theirs(root), "installed": mandy::dir(root).is_some(), "tag": mandy::installed(root), "saves": saves::held(root, "mandy"), "prepared": mandy::prepared(root)},
         // EngineHook, the fifth engine: taken from a folder of this PC, in the variant that folder holds.
-        "enginehook": {"installed": enginehook::dir(root).is_some(), "tag": enginehook::installed(root), "variant": enginehook::variant(root), "saves": saves::held(root, "enginehook"), "prepared": enginehook::prepared(root), "mods_held": enginehook::mods_held(root),
+        "enginehook": {"installed": enginehook::dir(root).is_some(), "tag": enginehook::installed(root), "variant": enginehook::variant(root), "saves": saves::held(root, "enginehook"), "prepared": enginehook::prepared(root), "mods_held": enginehook::mods_held(root), "runs": enginehook::route_runs(root),
             "cache": enginehook::cache_outside(root).map(|(path, size)| json!({"path": path, "size": size}))}})
 }
 
@@ -2416,6 +2416,10 @@ fn run_enginehook(root: &Path, proxy: &EventLoopProxy<UserEvent>, s: &Settings) 
         "summary": Value::Null, "why": enginehook::why(code, stopped), "engine": "enginehook", "frames": frames.map(|(n, ms)| json!({"count": n, "mean_ms": ms})),
         // Its benchmark's own words, when this start was one and it wrote them.
         "route": if route { enginehook::route_result(root, since).map_or(json!({}), |(f, t)| json!({"file": f.display().to_string(), "text": t})) } else { Value::Null }}));
+    // The runs of its benchmark, with the one just made.
+    if route {
+        send(proxy, engine_info(root));
+    }
 }
 
 /// A run with Mandy: its engine started (the process is the game's own), waited for, and its end
